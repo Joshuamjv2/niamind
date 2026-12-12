@@ -88,11 +88,7 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .nav a:not(.btn) { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .nav a:not(.btn):hover { background: rgba(27, 34, 64, .06); }
-@media (max-width: 640px) {
-  .nav a.hide-sm { display: none; }
-  .site-header .wrap { padding-top: 24px; padding-bottom: 24px; }
-  .hero { padding: 40px 0 88px; }
-}
+
 
 /* ---------- sections ---------- */
 .section { padding: 96px 0; }
@@ -186,6 +182,7 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .join .kicker { color: var(--mustard); }
 .join h2 { font-size: clamp(32px, 4vw, 52px); line-height: 1.05; }
 .join p { margin: 16px 0 0; font-size: 18px; color: var(--letters); }
+.join .kicker { margin: 0; font-size: 30px; color: var(--mustard); }
 
 /* ---------- long pages (privacy, terms) ---------- */
 .doc { padding: 40px 0 96px; }
@@ -210,3 +207,41 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .site-footer .brand span { font-family: var(--body); font-size: 15px; font-weight: 500; color: var(--muted); }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; }
 .nia { margin: 0; flex-basis: 100%; font-size: 14px; color: var(--muted); }
+
+/* ---------- phones ---------- */
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 20px; }
+  .nav a.hide-sm { display: none; }
+  .site-header .wrap { padding-top: 18px; padding-bottom: 18px; }
+  .logo svg { width: 128px; height: auto; }
+
+  .hero { padding: 20px 0 56px; }
+  .hero .lead { font-size: 18px; margin-top: 18px; }
+  .hero .btns { margin-top: 28px; flex-direction: column; gap: 12px; }
+  .hero .btns .btn { width: 100%; }
+  .hero .art { gap: 14px; }
+  .letter.tilt { width: 92%; }
+
+  .section { padding: 56px 0; }
+  .split { gap: 32px; }
+  .kicker { font-size: 26px; }
+  h2 { font-size: 32px; }
+  .lead { font-size: 17px; margin-top: 14px; }
+  .grid { margin-top: 28px; gap: 14px; }
+  .card { padding: 20px; border-radius: 18px; }
+  .feature h3 { margin-top: 14px; font-size: 21px; }
+  .ticks { margin-top: 22px; gap: 12px; }
+  .stamps { gap: 5px; flex-wrap: nowrap; }
+  .stamps i { width: 24px; height: 29px; }
+
+  .faq { margin-top: 24px; }
+  .faq summary { font-size: 17px; padding: 12px 18px; min-height: 56px; }
+  .faq .answer { padding: 0 18px 16px; }
+
+  .join { padding: 28px 22px; border-radius: 22px; gap: 22px; }
+  .join .btn { width: 100%; }
+  .join + .small, section.wrap[style] { padding-bottom: 56px !important; }
+
+  .site-footer .wrap { padding-top: 24px; padding-bottom: 24px; }
+}
