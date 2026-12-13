@@ -1,68 +1,58 @@
-name: Global Code Quality
+# The web app (web/) and the website (landing/): install exactly what the lockfile says, check types,
+# run the tests and build. Vercel deploys landing/ on its own; this makes sure a broken build is caught here first.
+name: code-quality
 
 on:
   push:
+    branches: [main]
   pull_request:
 
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  lint-backend:
-    name: Lint Backend (Python)
-    runs-on: ubuntu-24.04
-
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
-          python-version: "3.13.2"
-
-      - name: Install Ruff
-        run: python -m pip install ruff
-
-      - name: Lint backend
-        working-directory: backend
-        run: |
-          ruff check .
-          ruff format --check .
-
-
-  lint-dashboard:
-    name: Lint Dashboard (Node v22)
-    runs-on: ubuntu-24.04
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: dashboard/package-lock.json
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsr generate
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high
 
-      - name: Install dependencies
-        working-directory: dashboard
-        run: npm ci
-
-
-  lint-landing:
-    name: Lint Landing Page (Node v22)
-    runs-on: ubuntu-24.04
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: landing/package-lock.json
-
-      - name: Install dependencies
+  landing:
+    name: Website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
         working-directory: landing
-        run: npm ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: landing/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: landing/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build

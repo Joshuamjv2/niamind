@@ -1,0 +1,50 @@
+/** Shapes the API sends and expects (mirrors the backend's schemas.py files). */
+
+export type ApiProfile = { bio: string; about: string; avatar_drawn: Record<string, unknown> | null };
+
+export type ApiUser = {
+  id: string;
+  email: string;
+  email_verified: boolean;
+  handle: string;
+  display_name: string;
+  timezone: string;
+  created_at: string;
+  profile: ApiProfile;
+};
+
+export type AuthResponse = { access_token: string; token_type: string; expires_in: number; user: ApiUser };
+
+export type SignupInput = {
+  email: string;
+  password: string;
+  handle: string;
+  display_name?: string;
+  adult_18: true;
+  terms_version?: string;
+  turnstile_token?: string;
+};
+export type LoginInput = { email: string; password: string; turnstile_token?: string };
+
+export type OAuthProviderId = 'google' | 'apple';
+export type OAuthProvider = { id: OAuthProviderId; name: string };
+export type OAuthPending = { provider: string; email: string };
+export type OAuthCompleteInput = { handle: string; display_name?: string; adult_18: true; terms_version?: string; turnstile_token?: string };
+export type ApiIdentities = { has_password: boolean; identities: { provider: string; email: string | null; linked_at: string }[] };
+export type HandleCheck = { handle: string; available: boolean; reason: string | null };
+
+export type MediaVariant = { width: number; height: number; url: string };
+export type MediaStatus = 'pending' | 'processing' | 'ready' | 'failed';
+export type Media = {
+  id: string;
+  kind: 'photo' | 'video';
+  status: MediaStatus;
+  alt_text: string | null;
+  width: number | null;
+  height: number | null;
+  placeholder: string | null;
+  variants: MediaVariant[];
+  failure_code: string | null;
+};
+export type MediaLimits = { kinds: string[]; content_types: string[]; max_bytes: number; daily_uploads: number; max_per_post: number; sizes: number[] };
+export type UploadTicket = { id: string; upload: { url: string; method: 'PUT'; headers: Record<string, string>; expires_in: number }; max_bytes: number };

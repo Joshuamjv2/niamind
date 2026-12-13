@@ -1,0 +1,61 @@
+import { Link } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, errorCode, qk, type Relation } from '@/data/api';
+import { Avatar, Button, Sheet, useToast } from '@/ui';
+import { usePersonSheet } from './personSheetStore';
+
+const said: Record<Exclude<Relation, 'me'>, string> = {
+  friends: 'In your circle. You can write to each other.',
+  asked: 'You asked to be friends. Waiting to hear back.',
+  asking: 'They asked to be friends with you.',
+  none: '',
+};
+
+/** Someone you share a space with: who they are to you, and one gentle action. No counts, no follower numbers. */
+export function PersonSheet() {
+  const { id, close } = usePersonSheet();
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const { data: card, isPending } = useQuery({ queryKey: ['person', id], queryFn: () => api.personCard(id!), enabled: !!id });
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ['person', id] });
+    void qc.invalidateQueries({ queryKey: qk.circle });
+  };
+  const ask = useMutation({
+    mutationFn: () => api.askFriend(id!),
+    onSuccess: (r) => {
+      done();
+      say(r === 'friends' ? 'You are friends now.' : 'Asked. They will see it in their circle.');
+    },
+    onError: (e) => say(errorCode(e) === 'forbidden' ? 'You can ask people you share a space with.' : 'Could not ask right now.'),
+  });
+  const accept = useMutation({ mutationFn: () => api.acceptRequest(card!.requestId!), onSuccess: () => { done(); say('Added to your circle.'); } });
+
+  const p = card?.person;
+  return (
+    <Sheet open={!!id} onClose={close} title={p ? p.name : 'Someone'}>
+      {isPending ? <p className="nm-muted m-0">One moment…</p> : null}
+      {!isPending && !card ? <p className="m-0">You can see people you share a space with.</p> : null}
+      {card && p ? (
+        <div>
+          <div className="flex items-center gap-3">
+            <Avatar a={p.avatar} label={p.name} size={56} />
+            <div className="min-w-0">
+              <p className="m-0 text-lg font-bold">{p.name}</p>
+              <p className="nm-muted m-0 text-sm">{p.handle}</p>
+            </div>
+          </div>
+          {card.shared.length ? <p className="mb-0 mt-3 text-[15px]">You are both in {card.shared.join(', ')}.</p> : null}
+          {card.relation !== 'me' && said[card.relation] ? <p className="nm-muted mb-0 mt-1 text-sm">{said[card.relation]}</p> : null}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {card.relation === 'none' ? <Button disabled={ask.isPending} onClick={() => ask.mutate()}>Ask to be friends</Button> : null}
+            {card.relation === 'asking' ? <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Accept</Button> : null}
+            {card.relation === 'friends' ? (
+              <Link to="/letters/new" search={{ to: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Write a letter</Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </Sheet>
+  );
+}

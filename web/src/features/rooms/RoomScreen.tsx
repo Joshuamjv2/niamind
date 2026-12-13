@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState } from 'react';
+import { usePersonSheet } from '@/features/people/personSheetStore';
+import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { api, qk, type RoomMessage } from '@/data/api';
+import { ROOM_CAP_MIN } from '@/data/api/types';
+import { Avatar, Button, Chip, useToast } from '@/ui';
+import { useUi } from '@/lib/ui-store';
+import { journalRepo } from '@/data/device/db';
+import { BackIcon, PenIcon } from '@/app/shell/icons';
+import { useRefreshRooms, useRoomView } from './hooks';
+import { useRoomUi } from './roomStore';
+import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { VoicePlayer } from '@/features/voice/VoicePlayer';
+
+type Tab = 'chat' | 'kept' | 'host';
+
+const ghost = 'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
+
+/**
+ * A room. Chat starts from when you came in; pinned lines and shared notes catch you up. The back arrow does not
+ * leave: you stay in the room (the yellow bar) while you move around. Leave is its own button.
+ */
+export function RoomScreen() {
+  const openPerson = usePersonSheet((st) => st.open);
+  const { id } = useParams({ from: '/_app/rooms/$id' });
+  const router = useRouter();
+  const navigate = useNavigate();
+  const say = useToast((s) => s.say);
+  const refresh = useRefreshRooms();
+  const { askJoin, markSeen } = useRoomUi();
+  const { setNotebook, setNotebookRoom } = useUi();
+  const { data: view, isPending } = useRoomView(id);
+  const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const [tab, setTab] = useState<Tab>('chat');
+  const [menu, setMenu] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+
+  const room = view?.room;
+  const count = view?.messages.length ?? 0;
+  useEffect(() => {
+    if (room && view?.joined) setNotebookRoom({ id: room.id, title: room.title });
+    return () => setNotebookRoom(null);
+  }, [room?.id, room?.title, view?.joined, setNotebookRoom]);
+  useEffect(() => {
+    if (view?.joined) markSeen(id, count);
+    end.current?.scrollIntoView?.({ block: 'end' });
+  }, [id, count, view?.joined, markSeen]);
+
+  if (isPending) return <p className="mt-6 text-muted">Opening the room…</p>;
+  if (!view || !room)
+    return (
+      <div className="mt-8">
+        <p className="text-lg font-bold">This room has closed.</p>
+        <p className="text-muted">Nothing in it was kept, except the notes people took with them.</p>
+        <Button onClick={() => navigate({ to: '/out-there' })}>Back to your spaces</Button>
+      </div>
+    );
+
+  const spaceName = room.spaceId === 'open' ? 'Open to everyone' : spaces.find((s) => s.id === room.spaceId)?.title ?? '';
+  const act = async (fn: () => Promise<unknown>, done?: string) => {
+    try {
+      await fn();
+      await refresh(id);
+      if (done) say(done);
+    } catch {
+      say('That did not work. Try again.');
+    }
+  };
+  const keep = async (m: RoomMessage) => {
+    await journalRepo.add(`${m.text || 'A voice note'}\n(${m.author.id === 'me' ? 'you' : m.author.name}, in “${room.title}”)`, { roomId: room.id, title: room.title }, undefined, m.author.id === 'me' ? m.voice : undefined);
+    setMenu(null);
+    say('Kept in your notebook. Private to you.');
+  };
+  const leave = () => act(async () => { await api.leaveRoom(); void navigate({ to: '/out-there', search: room.spaceId === 'open' ? {} : { space: room.spaceId } }); }, 'You left the room.');
+  const send = async () => {
+    const t = draft.trim();
+    if (!t) return;
+    setDraft('');
+    await act(() => api.sendRoomMessage(t));
+  };
+  // Kept holds what lasts while the room is on: pins and shared notes. Host tools is a place, not a person.
+  const kept = view.pins.length + view.notes.length;
+  const tabs: [Tab, string][] = [['chat', 'Chat'], ['kept', `Kept${kept ? ' ' + kept : ''}`], ...(view.isHost ? ([['host', view.pinRequests.length ? `Host tools · ${view.pinRequests.length}` : 'Host tools']] as [Tab, string][]) : [])];
+
+  return (
+    <section aria-label={room.title} className="fixed inset-0 z-40 flex flex-col bg-cream md:sticky md:top-0 md:z-auto md:-mb-12 md:h-dvh md:border-x-2 md:border-ink">
+      <header className="flex flex-none items-center gap-1.5 border-b-2 border-ink bg-mint py-3 pl-2 pr-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+        <button type="button" aria-label="Back" onClick={() => router.history.back()} className="grid size-11 flex-none place-items-center bg-transparent"><BackIcon /></button>
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 truncate font-display text-[19px] font-bold leading-tight tracking-tight">{room.title}</h1>
+          <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">{room.here} here · {spaceName}</p>
+        </div>
+        <button type="button" aria-label="Open your notebook" onClick={() => setNotebook(true)} className="grid size-11 flex-none place-items-center bg-transparent"><PenIcon /></button>
+        {view.joined ? <button type="button" onClick={() => void leave()} className={ghost + ' !min-h-11'}>Leave</button> : null}
+      </header>
+
+      <div className="flex-none border-b-2 border-dashed border-line bg-paper">
+        <div className="px-4 pb-1 pt-2.5">
+          <p className="nm-label text-xl" style={{ color: 'var(--color-rust-deep)' }}>on the table</p>
+          <p className="m-0 mt-px text-[15px] font-bold leading-snug">{room.topic || 'Whatever comes up'}</p>
+        </div>
+        <div className="nm-scroll flex gap-1.5 overflow-x-auto px-3 pb-2.5">
+          {room.faces.map((p) => (
+            <button key={p.id} type="button" disabled={p.id === 'me'} onClick={() => openPerson(p.id)} className="flex min-h-11 flex-none items-center gap-2 rounded-full bg-cream py-0 pl-1.5 pr-3 text-sm font-bold text-ink disabled:opacity-100">
+              <Avatar a={p.avatar} size={28} />
+              {p.id === 'me' ? 'You' : p.name}
+              {room.hosts.some((h) => h.id === p.id) ? <span className="rounded-full border-[1.5px] border-ink bg-mustard px-1.5 text-[11px] font-bold">Host</span> : null}
+            </button>
+          ))}
+        </div>
+        <div className="nm-scroll flex gap-2 overflow-x-auto px-3 pb-2.5">
+          {tabs.map(([k, label]) => (
+            <Chip key={k} pressed={tab === k} className="!min-h-10 flex-none text-sm" onClick={() => setTab(k)}>{label}</Chip>
+          ))}
+        </div>
+        {room.closing ? (
+          <div className="mx-3 mb-3 rounded-[14px] border-2 border-dashed border-ink bg-butter px-3.5 py-3">
+            <p className="m-0 font-bold">This room is closing soon.</p>
+            <p className="m-0 mb-2 mt-1 text-sm leading-snug">Nothing is kept. Leave a note first, and keep any pinned line you want.</p>
+            <Button onClick={() => setNotebook(true)} className="!min-h-11 text-[15px]">Open your notebook</Button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="nm-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        {!view.joined ? (
+          <div className="rounded-2xl border-2 border-dashed border-ink p-4">
+            <p className="m-0 font-bold">You’re not in this room.</p>
+            <p className="nm-muted mb-3 mt-1 text-sm">You can read what’s pinned. Join to listen in.</p>
+            <Button onClick={() => askJoin(room.id)}>Join the room</Button>
+          </div>
+        ) : null}
+
+        {tab === 'chat' && view.joined ? (
+          <div className="flex flex-col gap-3">
+            {view.messages.length === 0 ? <p className="nm-muted m-0 text-[15px] leading-snug">Chat starts from when you came in. What was said before reaches you only if it was pinned. See Kept.</p> : null}
+            {view.messages.map((m) => {
+              const mine = m.author.id === 'me';
+              return (
+                <div key={m.id} className={['flex items-end gap-2.5', mine ? 'justify-end' : ''].join(' ')}>
+                  {!mine ? <Avatar a={m.author.avatar} size={30} /> : null}
+                  <div className="max-w-[80%]">
+                    {!mine ? <p className="m-0 mb-0.5 ml-1 text-xs font-bold text-muted">{m.author.name}</p> : null}
+                    {m.voice ? <div className="mb-1"><VoicePlayer voice={m.voice} /></div> : null}
+                    {m.text ? <button
+                      type="button"
+                      aria-expanded={menu === m.id}
+                      onClick={() => setMenu(menu === m.id ? null : m.id)}
+                      className={['block w-full border-[1.5px] border-ink px-3.5 py-2 text-left text-base leading-snug text-ink', mine ? 'rounded-[16px_16px_4px_16px] bg-mustard' : 'rounded-[16px_16px_16px_4px] bg-paper'].join(' ')}
+                    >
+                      {m.text}
+                    </button> : null}
+                    {m.pinned ? <p className={['m-0 mx-1 mt-0.5 text-xs font-bold text-rust-deep', mine ? 'text-right' : ''].join(' ')}>Pinned</p> : null}
+                    {menu === m.id ? (
+                      <div className={['nm-pop mt-1.5 flex flex-wrap gap-2', mine ? 'justify-end' : ''].join(' ')}>
+                        <button type="button" className={ghost} onClick={() => void keep(m)}>Keep in my notebook</button>
+                        {view.isHost ? (
+                          <button type="button" className={ghost} onClick={() => { setMenu(null); void act(() => api.setPinned(m.id, !m.pinned), m.pinned ? 'Unpinned.' : 'Pinned for everyone, and for anyone who comes in late.'); }}>{m.pinned ? 'Unpin' : 'Pin'}</button>
+                        ) : (
+                          <button type="button" className={ghost} disabled={m.pinned || m.suggested} onClick={() => { setMenu(null); void act(() => api.suggestPin(m.id), 'Suggested to the host.'); }}>{m.pinned ? 'Pinned' : m.suggested ? 'Suggested' : 'Suggest pin'}</button>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={end} />
+          </div>
+        ) : null}
+
+        {tab === 'kept' ? (
+          <div>
+            <p className="nm-label mb-1 text-2xl">pinned</p>
+            <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">The only chat that catches people up. Hosts choose what to pin. Pins go when the room closes.</p>
+            {view.pins.length === 0 ? <p className="nm-muted rounded-[14px] border-2 border-dashed border-ink px-3.5 py-3 text-[15px]">Nothing pinned yet.</p> : null}
+            {view.pins.map((p) => (
+              <div key={p.id} className="mb-2.5 rounded-2xl border-[1.5px] border-ink bg-paper px-3.5 py-3 shadow-[2px_2px_0_var(--color-shadow)]">
+                <div className="flex items-center gap-2"><Avatar a={p.author.avatar} size={24} /><span className="text-sm font-bold">{p.author.id === 'me' ? 'You' : p.author.name}</span></div>
+                <p className="m-0 mb-1 mt-1.5 text-[17px] leading-normal">{p.text}</p>
+                <div className="flex gap-3.5">
+                  <button type="button" onClick={() => void keep(p)} className="min-h-11 bg-transparent p-0 text-[15px] font-bold text-link">Keep in my notebook</button>
+                  {view.isHost ? <button type="button" onClick={() => void act(() => api.setPinned(p.id, false), 'Unpinned.')} className="min-h-11 bg-transparent p-0 text-[15px] font-bold text-muted">Unpin</button> : null}
+                </div>
+              </div>
+            ))}
+            <p className="nm-label mb-1 mt-6 text-2xl">notes shared here</p>
+            <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">Writing people chose to share in this room. When it closes, everyone keeps only their own copy.</p>
+            {view.notes.length === 0 ? <p className="nm-muted rounded-[14px] border-2 border-dashed border-ink px-3.5 py-3 text-[15px]">Nobody has shared a note yet.</p> : null}
+            {view.notes.map((n) => (
+              <div key={n.id} className="mb-2.5 rounded-2xl border-[1.5px] border-ink bg-butter px-3.5 py-3">
+                <div className="flex items-center gap-2"><Avatar a={n.author.avatar} size={24} /><span className="text-sm font-bold">{n.author.id === 'me' ? 'You' : n.author.name}</span></div>
+                <p className="m-0 mt-1.5 whitespace-pre-wrap text-[17px] leading-normal">{n.text}</p>
+              </div>
+            ))}
+            {view.joined ? <Button className="mt-1.5 w-full" onClick={() => setNotebook(true)}>Write a note</Button> : null}
+          </div>
+        ) : null}
+
+        {tab === 'host' && view.isHost ? (
+          <div>
+            <p className="nm-label mb-1.5 text-2xl">pin suggestions</p>
+            {view.pinRequests.length === 0 ? <p className="nm-muted mb-2.5 mt-0 text-[15px] leading-snug">None right now. Anyone in the room can suggest a message. You can also pin any line yourself.</p> : null}
+            {view.pinRequests.map((r) => (
+              <div key={r.id} className="mb-2.5 rounded-2xl border-[1.5px] border-ink bg-paper px-3.5 py-3">
+                <p className="nm-muted m-0 text-[13px] font-bold">Suggested for pinning</p>
+                <p className="m-0 mb-2 mt-1 text-base leading-snug">{r.text}</p>
+                <div className="flex gap-2.5">
+                  <Button className="!min-h-11 text-[15px]" onClick={() => void act(() => api.setPinned(r.id, true), 'Pinned.')}>Pin</Button>
+                  <Button variant="secondary" className="!min-h-11 text-[15px]" onClick={() => void act(() => api.dismissPin(r.id))}>Not this one</Button>
+                </div>
+              </div>
+            ))}
+            <p className="nm-label mb-1.5 mt-5 text-2xl">room size</p>
+            <div className="flex items-center gap-3">
+              <button type="button" aria-label="Fewer people" disabled={room.cap <= Math.max(ROOM_CAP_MIN, room.here)} onClick={() => void act(() => api.setRoomCap(room.cap - 1))} className={ghost + ' !min-h-12 w-12 !px-0 text-[22px]'}>−</button>
+              <p className="m-0 flex-1 text-center font-bold">Up to {room.cap} people</p>
+              <button type="button" aria-label="More people" disabled={room.cap >= 30} onClick={() => void act(() => api.setRoomCap(room.cap + 1))} className={ghost + ' !min-h-12 w-12 !px-0 text-[22px]'}>+</button>
+            </div>
+            <p className="nm-label mb-1.5 mt-5 text-2xl">closing</p>
+            <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">Everyone gets a heads-up first. Then the room and its chat are gone. Nothing is kept.</p>
+            <Button variant="secondary" className="w-full" disabled={room.closing} onClick={() => void act(() => api.closeRoom(), 'Everyone has been told the room is closing.')}>{room.closing ? 'Closing soon' : 'Close the room'}</Button>
+          </div>
+        ) : null}
+      </div>
+
+      {view.joined && tab === 'chat' ? (
+        view.speaking ? (
+          <form className="flex flex-none items-center gap-2.5 border-t-2 border-ink bg-paper px-3.5 pb-5 pt-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+            <VoiceRecorder compact label="Send a voice note" onRecorded={(blob, secs) => act(() => api.sendRoomVoice(blob, secs), 'Voice note sent.')} />
+            <input className="nm-field min-w-0 flex-1 !rounded-full !px-4" aria-label="Write a message" placeholder="Say something. Everyone here can see it." value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <Button type="submit" aria-label="Send" disabled={!draft.trim()} className="!min-w-12 !px-0">→</Button>
+          </form>
+        ) : (
+          <div className="flex-none border-t-2 border-ink bg-paper px-4 pb-6 pt-3.5">
+            <p className="nm-muted m-0 mb-2.5 text-center text-sm">You’re listening in. Nobody can see you until you speak.</p>
+            <Button className="w-full" onClick={() => void act(() => api.speak())}>Join the conversation</Button>
+          </div>
+        )
+      ) : null}
+    </section>
+  );
+}

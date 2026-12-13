@@ -1,0 +1,321 @@
+"""Posts, private hearts and comments. One visibility rule: yours, or not private and in an open space you are in.
+
+Hearts are private: a person sees only their own heart on others' posts, and the author alone sees the count and who.
+Every heart keeps who and when, which is what a later recommendation ranking (across and within spaces) will read;
+`feed()` is the one place that ordering would change.
+"""
+
+import uuid
+from collections.abc import Sequence
+
+from sqlalchemy import Select, delete, exists, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import AppError, forbidden, not_found
+from app.modules.accounts.people import people_by_id
+from app.modules.media import service as media
+from app.modules.posts.models import Comment, CommentHeart, Post, PostHeart
+from app.modules.posts.schemas import (
+    CommentIn,
+    CommentOut,
+    ListBody,
+    MyPostOut,
+    NewPostIn,
+    PostOut,
+    VoiceRef,
+    WordsStyle,
+)
+from app.modules.spaces.models import Space, SpaceMember
+from app.modules.spaces.service import get_by_slug, is_member
+
+FEED_LIMIT = 50
+
+
+def _visible(user_id: uuid.UUID) -> Select[Post, str]:
+    """Posts this person may see, with their space's slug."""
+    member = exists().where(SpaceMember.space_id == Post.space_id, SpaceMember.user_id == user_id)
+    return (
+        select(Post, Space.slug)
+        .join(Space, Space.id == Post.space_id)
+        .where((Post.author_id == user_id) | (~Post.private & (Space.status == "open") & member))
+    )
+
+
+async def _outs(
+    db: AsyncSession, rows: Sequence[tuple[Post, str]], user_id: uuid.UUID
+) -> list[PostOut]:
+    if not rows:
+        return []
+    ids = [p.id for p, _ in rows]
+    liked = set(
+        await db.scalars(
+            select(PostHeart.post_id).where(
+                PostHeart.user_id == user_id, PostHeart.post_id.in_(ids)
+            )
+        )
+    )
+    counts = dict(
+        (
+            await db.execute(
+                select(Comment.post_id, func.count())
+                .where(Comment.post_id.in_(ids))
+                .group_by(Comment.post_id)
+            )
+        ).all()
+    )
+    own = [p.id for p, _ in rows if p.author_id == user_id]
+    hearts: dict[uuid.UUID, int] = {}
+    if own:
+        q = (
+            select(PostHeart.post_id, func.count())
+            .where(PostHeart.post_id.in_(own))
+            .group_by(PostHeart.post_id)
+        )
+        hearts = dict((await db.execute(q)).all())
+    people = await people_by_id(db, {p.author_id for p, _ in rows})
+    photos = await media.for_posts(db, ids)
+    return [
+        PostOut(
+            id=p.id,
+            space_id=slug,
+            author=people[p.author_id],
+            kind=p.kind,
+            text=p.text,
+            words=WordsStyle(**p.words) if p.words else None,
+            list=ListBody(**p.list) if p.list else None,
+            voice=VoiceRef(**p.voice) if p.voice else None,
+            photos=photos.get(p.id, []),
+            mood=p.mood,
+            mine=p.author_id == user_id,
+            private=p.private if p.author_id == user_id else False,
+            liked=p.id in liked,
+            comment_count=counts.get(p.id, 0),
+            like_count=hearts.get(p.id, 0) if p.author_id == user_id else None,
+            created_at=p.created_at,
+        )
+        for p, slug in rows
+    ]
+
+
+async def feed(
+    db: AsyncSession, user_id: uuid.UUID, space: str | None, muted: list[str]
+) -> list[PostOut]:
+    q = _visible(user_id).where(~Post.private)
+    if space:
+        q = q.where(Space.slug == space)
+    elif muted:
+        q = q.where(Space.slug.not_in(muted))
+    rows = (
+        await db.execute(q.order_by(Post.created_at.desc(), Post.id.desc()).limit(FEED_LIMIT))
+    ).all()
+    return await _outs(db, list(rows), user_id)
+
+
+async def _visible_post(
+    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID
+) -> tuple[Post, str]:
+    row = (await db.execute(_visible(user_id).where(Post.id == post_id))).first()
+    if row is None:
+        raise not_found("We could not find that post.")
+    return row
+
+
+async def get(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> PostOut:
+    return (await _outs(db, [await _visible_post(db, user_id, post_id)], user_id))[0]
+
+
+async def create(db: AsyncSession, user_id: uuid.UUID, body: NewPostIn) -> uuid.UUID:
+    space = await get_by_slug(db, body.space_id)
+    if space.status != "open" or not await is_member(db, space.id, user_id):
+        raise forbidden("You can post in open spaces you are in.")
+    post = Post(
+        space_id=space.id,
+        author_id=user_id,
+        kind=body.kind,
+        text=body.text,
+        mood=body.mood,
+        words=body.words.model_dump() if body.kind == "words" and body.words else None,
+        list=body.list.model_dump() if body.kind == "list" and body.list else None,
+        voice=body.voice.model_dump() if body.kind == "voice" and body.voice else None,
+    )
+    db.add(post)
+    if body.photos:
+        await db.flush()  # the post needs its id before photos can point at it
+        await media.attach(db, user_id, body.photos, post.id)
+    await db.commit()
+    return post.id
+
+
+async def set_heart(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on: bool) -> None:
+    await _visible_post(db, user_id, post_id)
+    if on:
+        await db.execute(
+            insert(PostHeart).values(post_id=post_id, user_id=user_id).on_conflict_do_nothing()
+        )
+    else:
+        await db.execute(
+            delete(PostHeart).where(PostHeart.post_id == post_id, PostHeart.user_id == user_id)
+        )
+    await db.commit()
+
+
+async def comments(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> list[CommentOut]:
+    await _visible_post(db, user_id, post_id)
+    rows = list(
+        await db.scalars(
+            select(Comment)
+            .where(Comment.post_id == post_id)
+            .order_by(Comment.created_at, Comment.id)
+        )
+    )
+    people = await people_by_id(db, {c.author_id for c in rows})
+    ids = [c.id for c in rows]
+    mine_liked: set[uuid.UUID] = set()
+    counts: dict[uuid.UUID, int] = {}
+    if ids:
+        mine_liked = set(
+            await db.scalars(
+                select(CommentHeart.comment_id).where(
+                    CommentHeart.user_id == user_id, CommentHeart.comment_id.in_(ids)
+                )
+            )
+        )
+        own = [c.id for c in rows if c.author_id == user_id]
+        if own:
+            q = (
+                select(CommentHeart.comment_id, func.count())
+                .where(CommentHeart.comment_id.in_(own))
+                .group_by(CommentHeart.comment_id)
+            )
+            counts = {k: int(v) for k, v in (await db.execute(q)).all()}
+    return [
+        CommentOut(
+            id=c.id,
+            post_id=c.post_id,
+            author=people[c.author_id],
+            text=c.text,
+            parent=c.parent_id,
+            created_at=c.created_at,
+            liked=c.id in mine_liked,
+            like_count=counts.get(c.id, 0) if c.author_id == user_id else None,
+        )
+        for c in rows
+    ]
+
+
+async def set_comment_heart(
+    db: AsyncSession, user_id: uuid.UUID, comment_id: uuid.UUID, on: bool
+) -> None:
+    c = await db.get(Comment, comment_id)
+    if c is None:
+        raise not_found("We could not find that comment.")
+    await _visible_post(db, user_id, c.post_id)
+    if on:
+        await db.execute(
+            insert(CommentHeart)
+            .values(comment_id=comment_id, user_id=user_id)
+            .on_conflict_do_nothing()
+        )
+    else:
+        await db.execute(
+            delete(CommentHeart).where(
+                CommentHeart.comment_id == comment_id, CommentHeart.user_id == user_id
+            )
+        )
+    await db.commit()
+
+
+async def add_comment(
+    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, body: CommentIn
+) -> uuid.UUID:
+    await _visible_post(db, user_id, post_id)
+    if body.parent is not None:
+        parent = await db.get(Comment, body.parent)
+        if parent is None or parent.post_id != post_id or parent.parent_id is not None:
+            raise AppError("bad_parent", "You can reply to a comment on this post.", 422)
+    c = Comment(post_id=post_id, author_id=user_id, parent_id=body.parent, text=body.text)
+    db.add(c)
+    await db.commit()
+    return c.id
+
+
+async def _own(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> Post:
+    post = await db.get(Post, post_id)
+    if post is None or post.author_id != user_id:
+        raise not_found("We could not find that post.")
+    return post
+
+
+async def _activity(
+    db: AsyncSession, post_ids: list[uuid.UUID]
+) -> tuple[dict[uuid.UUID, list[uuid.UUID]], dict[uuid.UUID, int]]:
+    likers: dict[uuid.UUID, list[uuid.UUID]] = {i: [] for i in post_ids}
+    for pid, uid in await db.execute(
+        select(PostHeart.post_id, PostHeart.user_id)
+        .where(PostHeart.post_id.in_(post_ids))
+        .order_by(PostHeart.created_at)
+    ):
+        likers[pid].append(uid)
+    others = dict(
+        (
+            await db.execute(
+                select(Comment.post_id, func.count())
+                .join(Post, Post.id == Comment.post_id)
+                .where(Comment.post_id.in_(post_ids), Comment.author_id != Post.author_id)
+                .group_by(Comment.post_id)
+            )
+        ).all()
+    )
+    return likers, others
+
+
+async def my_posts(db: AsyncSession, user_id: uuid.UUID) -> list[MyPostOut]:
+    rows = list(
+        (
+            await db.execute(
+                select(Post, Space.slug)
+                .join(Space, Space.id == Post.space_id)
+                .where(Post.author_id == user_id)
+                .order_by(Post.created_at.desc())
+                .limit(100)
+            )
+        ).all()
+    )
+    base = await _outs(db, rows, user_id)
+    likers, others = await _activity(db, [p.id for p, _ in rows])
+    people = await people_by_id(db, {u for ids in likers.values() for u in ids})
+    out = []
+    for (post, _), b in zip(rows, base, strict=True):
+        ls = likers[post.id]
+        out.append(
+            MyPostOut(
+                **b.model_dump(),
+                likers=[people[u] for u in ls],
+                new_likes=max(0, len(ls) - post.seen_likes),
+                new_comments=max(0, others.get(post.id, 0) - post.seen_comments),
+            )
+        )
+    return out
+
+
+async def mark_seen(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:
+    post = await _own(db, user_id, post_id)
+    likers, others = await _activity(db, [post_id])
+    post.seen_likes = len(likers[post_id])
+    post.seen_comments = others.get(post_id, 0)
+    await db.commit()
+
+
+async def set_private(
+    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, private: bool
+) -> None:
+    (await _own(db, user_id, post_id)).private = private
+    await db.commit()
+
+
+async def remove(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:
+    await _own(db, user_id, post_id)
+    await media.purge_post_media(db, post_id)
+    await db.delete(await _own(db, user_id, post_id))
+    await db.commit()

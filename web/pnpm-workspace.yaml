@@ -1,0 +1,11 @@
+# pnpm supply-chain settings (current practice against poisoned packages)
+# New versions must be at least 3 days old before they can be installed: most malicious releases
+# are found and pulled within hours.
+minimumReleaseAge: 4320
+# Refuse a package whose publisher trust got weaker than an earlier release (e.g. lost provenance).
+trustPolicy: no-downgrade
+# Install scripts are code that runs on your machine. Only the packages listed here may run them;
+# anything else that wants to is an error you have to look at, not a silent risk.
+strictDepBuilds: true
+onlyBuiltDependencies:
+  - esbuild

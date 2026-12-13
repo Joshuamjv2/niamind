@@ -1,0 +1,284 @@
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+
+from tests.helpers import bearer, signup
+
+pytestmark = pytest.mark.usefixtures("seeded")
+
+
+async def person(client: httpx.AsyncClient, n: int, *spaces: str) -> dict[str, str]:
+    h = bearer(await signup(client, n))
+    for s in spaces:
+        assert (await client.post(f"/v1/spaces/{s}/join", headers=h)).status_code == 200
+    return h
+
+
+async def post(client: httpx.AsyncClient, h: dict[str, str], **body: Any) -> str:
+    r = await client.post(
+        "/v1/posts",
+        headers=h,
+        json={"space_id": "night-owls", "kind": "words", "text": "Some nights are long.", **body},
+    )
+    assert r.status_code == 201, r.text
+    pid: str = r.json()["id"]
+    return pid
+
+
+async def test_post_words_and_see_it_in_the_feed(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    pid = await post(
+        client,
+        a,
+        words={"bg": "#F5C242", "font": "hand", "size": "big", "align": "center"},
+        mood="Tired",
+    )
+    feed = (await client.get("/v1/feed", headers=b)).json()
+    assert [p["id"] for p in feed] == [pid]
+    p = feed[0]
+    assert p["space_id"] == "night-owls"
+    assert p["author"]["handle"] == "@quiet_fox1"
+    assert set(p["author"]["avatar"]) == {"bg", "skin", "hair", "shirt", "hairStyle"}
+    assert (p["mine"], p["liked"], p["comment_count"], p["mood"]) == (False, False, 0, "Tired")
+    assert p["words"] == {
+        "bg": "#F5C242",
+        "fg": None,
+        "font": "hand",
+        "size": "big",
+        "align": "center",
+    }
+    assert (await client.get("/v1/feed", headers=a)).json()[0]["mine"] is True
+
+
+async def test_lists_and_recordings(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    lid = await post(
+        client,
+        a,
+        kind="list",
+        text="",
+        list={"title": "Small wins", "items": [" Slept ", "", "Ate"]},
+    )
+    vid = await post(
+        client,
+        a,
+        kind="voice",
+        text="Said it out loud.",
+        voice={"ref": "device:abc-123", "secs": 12},
+    )
+    got = {p["id"]: p for p in (await client.get("/v1/feed", headers=a)).json()}
+    assert got[lid]["list"] == {"title": "Small wins", "items": ["Slept", "Ate"]}
+    assert got[vid]["voice"] == {"ref": "device:abc-123", "secs": 12}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"kind": "words", "text": "   "},
+        {"kind": "list", "text": ""},
+        {"kind": "voice", "voice": {"ref": "https://evil.example/x", "secs": 5}},
+        {"kind": "voice", "voice": {"ref": "device:a", "secs": 600}},
+        {"kind": "words", "text": "hi", "words": {"bg": "url(x)"}},
+        {"kind": "words", "text": "hi", "mood": "Furious"},
+        {"kind": "photo", "text": "hi"},
+    ],
+)
+async def test_bad_posts_are_refused(client: httpx.AsyncClient, body: dict[str, Any]) -> None:
+    a = await person(client, 1, "night-owls")
+    r = await client.post("/v1/posts", headers=a, json={"space_id": "night-owls", **body})
+    assert r.status_code == 422
+
+
+async def test_you_can_only_post_where_you_are(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls", "slow-mornings")
+    for space in ("animals", "slow-mornings"):  # not in it / still forming
+        r = await client.post(
+            "/v1/posts", headers=a, json={"space_id": space, "kind": "words", "text": "hi"}
+        )
+        assert r.status_code == 403
+
+
+async def test_feed_shows_only_your_spaces_and_respects_filters(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls", "animals")
+    outsider = await person(client, 2, "new-city")
+    n = await post(client, a)
+    m = await post(client, a, space_id="animals", text="The cat says hi.")
+    assert (await client.get("/v1/feed", headers=outsider)).json() == []
+    assert [p["id"] for p in (await client.get("/v1/feed?space=animals", headers=a)).json()] == [m]
+    assert [p["id"] for p in (await client.get("/v1/feed?muted=animals", headers=a)).json()] == [n]
+    assert (await client.get(f"/v1/posts/{n}", headers=outsider)).status_code == 404
+
+
+async def test_hearts_are_private(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    c = await person(client, 3, "night-owls")
+    pid = await post(client, a)
+    for h in (b, c):
+        assert (await client.put(f"/v1/posts/{pid}/heart", headers=h)).status_code == 204
+    assert (
+        await client.put(f"/v1/posts/{pid}/heart", headers=b)
+    ).status_code == 204  # twice is fine
+    seen_by_b = (await client.get(f"/v1/posts/{pid}", headers=b)).json()
+    assert seen_by_b["liked"] is True
+    assert (
+        "likers" not in seen_by_b and seen_by_b["like_count"] is None
+    )  # no totals on someone else's post
+    assert (await client.get(f"/v1/posts/{pid}", headers=a)).json()[
+        "like_count"
+    ] == 2  # the author sees the count
+    assert (await client.get("/v1/feed", headers=a)).json()[0]["like_count"] == 2
+    mine = (await client.get("/v1/me/posts", headers=a)).json()[0]
+    assert [p["handle"] for p in mine["likers"]] == ["@quiet_fox2", "@quiet_fox3"]
+    assert mine["new_likes"] == 2
+    assert (await client.post(f"/v1/me/posts/{pid}/seen", headers=a)).status_code == 204
+    assert (await client.get("/v1/me/posts", headers=a)).json()[0]["new_likes"] == 0
+    assert (await client.delete(f"/v1/posts/{pid}/heart", headers=b)).status_code == 204
+    assert (await client.get(f"/v1/posts/{pid}", headers=b)).json()["liked"] is False
+    # someone else's list of your posts is not a thing
+    assert (await client.get("/v1/me/posts", headers=b)).json() == []
+
+
+async def test_comments_and_one_level_of_replies(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    pid = await post(client, a)
+    root = (
+        await client.post(f"/v1/posts/{pid}/comments", headers=b, json={"text": " Same here. "})
+    ).json()["id"]
+    reply = (
+        await client.post(
+            f"/v1/posts/{pid}/comments", headers=a, json={"text": "Thank you", "parent": root}
+        )
+    ).json()["id"]
+    nested = await client.post(
+        f"/v1/posts/{pid}/comments", headers=b, json={"text": "deeper", "parent": reply}
+    )
+    assert nested.json()["error"]["code"] == "bad_parent"
+    assert (
+        await client.post(f"/v1/posts/{pid}/comments", headers=b, json={"text": "   "})
+    ).status_code == 422
+    thread = (await client.get(f"/v1/posts/{pid}/comments", headers=a)).json()["comments"]
+    assert [(c["text"], c["parent"]) for c in thread] == [("Same here.", None), ("Thank you", root)]
+    assert (await client.get(f"/v1/posts/{pid}", headers=b)).json()["comment_count"] == 2
+    mine = (await client.get("/v1/me/posts", headers=a)).json()[0]
+    assert mine["new_comments"] == 1  # your own reply is not news to you
+
+
+async def test_comments_and_replies_can_be_liked(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    pid = await post(client, a)
+    root = (
+        await client.post(f"/v1/posts/{pid}/comments", headers=b, json={"text": "Same here."})
+    ).json()["id"]
+    reply = (
+        await client.post(
+            f"/v1/posts/{pid}/comments", headers=a, json={"text": "Thank you", "parent": root}
+        )
+    ).json()["id"]
+    assert (await client.put(f"/v1/comments/{root}/heart", headers=a)).status_code == 204
+    assert (await client.put(f"/v1/comments/{reply}/heart", headers=b)).status_code == 204
+    assert (
+        await client.put(f"/v1/comments/{reply}/heart", headers=a)
+    ).status_code == 204  # your own
+    by_b = {
+        c["id"]: c
+        for c in (await client.get(f"/v1/posts/{pid}/comments", headers=b)).json()["comments"]
+    }
+    assert by_b[root]["like_count"] == 1  # b wrote it, so b sees the number
+    assert by_b[reply]["liked"] is True and by_b[reply]["like_count"] is None  # not b's: no number
+    by_a = {
+        c["id"]: c
+        for c in (await client.get(f"/v1/posts/{pid}/comments", headers=a)).json()["comments"]
+    }
+    assert by_a[reply]["like_count"] == 2 and by_a[root]["liked"] is True
+    assert (await client.delete(f"/v1/comments/{root}/heart", headers=a)).status_code == 204
+    by_a = {
+        c["id"]: c
+        for c in (await client.get(f"/v1/posts/{pid}/comments", headers=a)).json()["comments"]
+    }
+    assert by_a[root]["liked"] is False
+    missing = await client.put("/v1/comments/01a260d9-6a5c-71cc-bc36-c7828efe506c/heart", headers=a)
+    assert missing.status_code == 404
+
+
+async def test_you_can_like_your_own_post(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    pid = await post(client, a)
+    assert (await client.put(f"/v1/posts/{pid}/heart", headers=a)).status_code == 204
+    mine = (await client.get(f"/v1/posts/{pid}", headers=a)).json()
+    assert mine["liked"] is True and mine["like_count"] == 1
+
+
+async def test_private_and_remove(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    pid = await post(client, a)
+    assert (
+        await client.patch(f"/v1/me/posts/{pid}", headers=a, json={"private": True})
+    ).status_code == 204
+    assert (await client.get("/v1/feed", headers=b)).json() == []
+    assert (await client.get(f"/v1/posts/{pid}", headers=b)).status_code == 404
+    assert (await client.get("/v1/me/posts", headers=a)).json()[0]["private"] is True
+    assert (
+        await client.patch(f"/v1/me/posts/{pid}", headers=b, json={"private": False})
+    ).status_code == 404
+    assert (await client.delete(f"/v1/me/posts/{pid}", headers=b)).status_code == 404
+    assert (await client.delete(f"/v1/me/posts/{pid}", headers=a)).status_code == 204
+    assert (await client.get("/v1/me/posts", headers=a)).json() == []
+
+
+async def test_a_post_with_photos(client: httpx.AsyncClient, storage: Any) -> None:
+    from tests.api.test_media import upload
+    from tests.helpers import make_image
+
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    first = (await upload(client, a, make_image()))["id"]
+    second = (await upload(client, a, make_image(size=(600, 900))))["id"]
+
+    # photos alone are enough; their order is kept
+    pid = await post(client, a, text="", photos=[second, first])
+    p = (await client.get("/v1/feed", headers=b)).json()[0]
+    assert p["id"] == pid and p["text"] == ""
+    assert [m["id"] for m in p["photos"]] == [second, first]
+    assert p["photos"][0]["variants"] and p["photos"][0]["height"] > p["photos"][0]["width"]
+
+    # a photo can be in one post only, and only its owner can use it
+    r = await client.post(
+        "/v1/posts", headers=a, json={"space_id": "night-owls", "kind": "words", "photos": [first]}
+    )
+    assert r.status_code == 409
+    theirs = (await upload(client, b, make_image()))["id"]
+    r = await client.post(
+        "/v1/posts", headers=a, json={"space_id": "night-owls", "kind": "words", "photos": [theirs]}
+    )
+    assert r.status_code == 404
+    # nothing half-made was left behind by the failed attempts
+    assert len((await client.get("/v1/feed", headers=b)).json()) == 1
+
+    # deleting the post deletes its photo files
+    assert list((storage.root / "public").rglob("*.webp"))
+    assert (await client.delete(f"/v1/me/posts/{pid}", headers=a)).status_code == 204
+    assert (await client.get(f"/v1/media/{first}", headers=a)).status_code == 404
+    left = {p.parent.name for p in (storage.root / "public").rglob("*.webp")}
+    assert len(left) == 1  # only b's unused photo
+
+
+async def test_photos_go_with_words_posts_only(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    r = await client.post(
+        "/v1/posts",
+        headers=a,
+        json={
+            "space_id": "night-owls",
+            "kind": "list",
+            "list": {"title": "t", "items": ["x"]},
+            "photos": [str(uuid.uuid4())],
+        },
+    )
+    assert r.status_code == 422

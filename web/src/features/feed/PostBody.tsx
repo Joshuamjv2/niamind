@@ -1,0 +1,82 @@
+import type { Post } from '@/data/api';
+import { wordsStyle } from '@/features/journal/look';
+import { VoicePlayer } from '@/features/voice/VoicePlayer';
+import { Photo } from '@/features/media/Photo';
+import type { PostPhoto } from '@/data/api';
+
+/** What a post says or shows, without its header and buttons. */
+export function PostBody({ post }: { post: Post }) {
+  return (
+    <>
+      {post.kind === 'words' && post.words ? <Words post={post} /> : null}
+      {post.kind === 'voice' && post.voice ? (
+        <div className="mt-3">
+          <VoicePlayer voice={post.voice} />
+          {post.text ? <p className="mb-0 mt-2">{post.text}</p> : null}
+        </div>
+      ) : null}
+      {post.kind === 'photo' && post.text ? <p className="mb-0 mt-3 whitespace-pre-wrap">{post.text}</p> : null}
+      {post.photos?.length ? <Photos photos={post.photos} /> : null}
+      {post.kind === 'list' && post.list ? (
+        <div className="mt-3">
+          <h3 className="m-0 font-display text-lg font-bold">{post.list.title}</h3>
+          <ul className="mb-0 mt-2 grid list-none gap-1.5 p-0">
+            {post.list.items.map((it) => (
+              <li key={it} className="flex gap-2"><span aria-hidden="true" className="text-rust">•</span>{it}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Styled words, the same way as "Style the words" in the composer and the notebook. */
+function Words({ post }: { post: Post }) {
+  const w = post.words!;
+  const s = wordsStyle({ font: w.font, size: w.size ?? 'small', align: w.align ?? 'left', bg: w.bg });
+  if (w.bg === 'none') {
+    // plain words: just the text, in the writing the person picked
+    const fz = w.font === 'plain' && (w.size ?? 'small') === 'small' ? 17 : s.fz;
+    return (
+      <p className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: fz, textAlign: s.align, lineHeight: 1.5 }}>
+        {post.text}
+      </p>
+    );
+  }
+  return (
+    <p className={['mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]', s.paper ? 'border border-line' : ''].join(' ')} style={{ background: s.bg, color: w.fg ?? s.fg, fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: s.lh, padding: s.pad }}>
+      {post.text}
+    </p>
+  );
+}
+
+/**
+ * A post's photos. One shows in its own shape (very tall ones are trimmed to 4:5);
+ * two sit side by side; three put the first across the top; four make a square of squares.
+ */
+export function Photos({ photos }: { photos: PostPhoto[] }) {
+  const one = photos.length === 1;
+  const p0 = photos[0]!;
+  const tall = one && (p0.height ?? 1) / (p0.width ?? 1) > 1.25;
+  return (
+    <div className={['mt-3 grid gap-1.5 overflow-hidden rounded-2xl', one ? '' : 'grid-cols-2'].join(' ')}>
+      {photos.map((m, i) => {
+        const wide = photos.length === 3 && i === 0;
+        const ratio = one ? (tall ? '4 / 5' : undefined) : wide ? '16 / 9' : photos.length === 2 ? '4 / 5' : '1 / 1';
+        return (
+          <Photo
+            key={m.id}
+            media={m}
+            frameless
+            rounded="rounded-none"
+            eager={i === 0}
+            {...(ratio ? { ratio } : {})}
+            className={wide ? 'col-span-2' : undefined}
+            sizes={one || wide ? '(min-width: 640px) 560px, 100vw' : '(min-width: 640px) 280px, 50vw'}
+          />
+        );
+      })}
+    </div>
+  );
+}

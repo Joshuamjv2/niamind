@@ -1,0 +1,87 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { server } from '@/test/server';
+import { signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+import { api } from '@/data/api';
+import { mockTiming } from '@/data/api/mockDb';
+import { useRoomUi } from '@/features/rooms/roomStore';
+
+beforeEach(() => {
+  server.use(...signedInHandlers());
+  mockTiming.chatterMs = 999_999;
+});
+afterEach(async () => {
+  await api.leaveRoom();
+  localStorage.clear();
+});
+
+describe('the welcome', () => {
+  it('pick spaces, join them, then step into a room that is on', async () => {
+    const { router } = renderApp('/welcome');
+    expect(await screen.findByText('Step 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Your circle')).toBeInTheDocument(); // the four ideas, once
+    await userEvent.click(screen.getByRole('button', { name: 'Pick my spaces' }));
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+    const go = screen.getByRole('button', { name: 'Pick at least one' });
+    expect(go).toBeDisabled();
+    // pretend the late-night room is on in Money worries, a space this account has not joined yet
+    const real = await api.rooms();
+    const spy = vi.spyOn(api, 'rooms').mockImplementation(async () => real.map((r) => (r.id === 'r1' ? { ...r, spaceId: 'money' } : r)));
+    await userEvent.click(await screen.findByRole('button', { name: /Money worries/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
+
+    expect(await screen.findByText('Some people are around right now.')).toBeInTheDocument();
+    expect((await api.spaces()).map((s) => s.id)).toContain('money');
+    spy.mockRestore();
+    expect(screen.getByRole('button', { name: 'Join The porch' })).toBeInTheDocument(); // always there, last
+    await userEvent.click(await screen.findByRole('button', { name: 'Join Late night, no talking required' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/rooms/r1`));
+    expect(await api.currentRoom()).toBe('r1');
+    expect(localStorage.getItem('niamind.welcomed.u-1') ?? localStorage.length).toBeTruthy();
+  });
+
+  it('with nothing on in your spaces, you start in your own space', async () => {
+    const { router } = renderApp('/welcome');
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick my spaces' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Faith and doubt/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByText('Some people are around right now.')).not.toBeInTheDocument();
+  });
+
+  it('can be skipped', async () => {
+    const { router } = renderApp('/welcome');
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
+describe('choosing a space', () => {
+  it('opening a room in a space you are not in joins you to it first', async () => {
+    renderApp('/');
+    useRoomUi.getState().startRoom(null);
+    const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
+    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Money talk');
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'Another space' }));
+    await userEvent.click(await within(sheet).findByRole('button', { name: /Money worries/ }));
+    expect(within(sheet).getByText('You’ll join Money worries when you do this.')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await waitFor(async () => expect((await api.spaces()).map((s) => s.id)).toContain('money'));
+    await waitFor(async () => {
+      const id = await api.currentRoom();
+      expect((await api.roomView(id!))?.room).toMatchObject({ title: 'Money talk', spaceId: 'money' });
+    });
+  });
+
+  it('posting picks one of your spaces by default, and any of them can be chosen', async () => {
+    renderApp('/');
+    useRoomUi.getState().compose(null);
+    const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
+    expect(await within(sheet).findByRole('button', { name: 'Animals' })).toBeInTheDocument(); // every space you are in, not only favourites
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Animals' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'The cat approves.');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await waitFor(async () => expect((await api.feed('pets', [])).some((p) => p.text === 'The cat approves.')).toBe(true));
+  });
+});

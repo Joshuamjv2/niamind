@@ -1,0 +1,198 @@
+import re
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+
+from app.security.passwords import HANDLE_RE
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+Handle = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=40)
+]
+Password = Annotated[str, Field(min_length=1, max_length=128)]  # policy is checked in the service
+Code = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
+Email = Annotated[EmailStr, Field(max_length=254)]
+BotToken = Annotated[
+    str, Field(max_length=2048)
+]  # Cloudflare Turnstile answer, when it is switched on
+
+
+def _norm_email(v: str) -> str:
+    return str(v).strip().lower()
+
+
+def _check_adult(v: bool) -> bool:
+    if v is not True:
+        raise ValueError("Niamind is for people who are 18 or older.")
+    return v
+
+
+def _check_handle(v: str) -> str:
+    if not HANDLE_RE.match(v):
+        raise ValueError("Handles are 3 to 20 characters: letters, numbers and underscores.")
+    return v
+
+
+def _check_plain_name(v: str | None) -> str | None:
+    if v is not None and re.search(r"[\x00-\x1f\x7f<>]", v):
+        raise ValueError("Please use plain characters in your name.")
+    return v
+
+
+class SignupIn(Strict):
+    email: Email
+    password: Password
+    handle: Handle
+    display_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
+    ) = None
+    adult_18: bool
+    terms_version: str | None = Field(default=None, max_length=40)
+    turnstile_token: BotToken | None = None
+
+    _email = field_validator("email", mode="after")(_norm_email)
+
+    _adult = field_validator("adult_18")(_check_adult)
+    _handle = field_validator("handle")(_check_handle)
+    _name = field_validator("display_name")(_check_plain_name)
+
+
+class LoginIn(Strict):
+    email: Email
+    password: Password
+    turnstile_token: BotToken | None = None
+
+    _email = field_validator("email", mode="after")(_norm_email)
+
+
+class ChangePasswordIn(Strict):
+    current_password: Password
+    new_password: Password
+
+
+class ForgotIn(Strict):
+    email: Email
+    turnstile_token: BotToken | None = None
+
+    _email = field_validator("email", mode="after")(_norm_email)
+
+
+class ResetIn(Strict):
+    email: Email
+    code: Code
+    new_password: Password
+
+    _email = field_validator("email", mode="after")(_norm_email)
+
+
+class VerifyEmailIn(Strict):
+    code: Code
+
+
+AVATAR_KEYS = {"look", "bg", "shirt", "skin", "hair", "style", "extra"}
+
+
+class ProfilePatch(Strict):
+    display_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
+    ) = None
+    bio: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    about: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+    avatar_drawn: dict[str, str] | None = None
+
+    @field_validator("display_name", "bio", "about")
+    @classmethod
+    def _plain_text(cls, v: str | None) -> str | None:
+        if v is not None and re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f<>]", v):
+            raise ValueError("Please use plain text only.")
+        return v
+
+    @field_validator("avatar_drawn")
+    @classmethod
+    def _avatar(cls, v: dict[str, str] | None) -> dict[str, str] | None:
+        if v is None:
+            return v
+        if set(v) - AVATAR_KEYS:
+            raise ValueError("Unknown avatar option.")
+        if any(len(x) > 32 for x in v.values()):
+            raise ValueError("Avatar options are short.")
+        return v
+
+
+class ProfileOut(BaseModel):
+    bio: str
+    about: str
+    avatar_drawn: dict[str, Any] | None
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    email_verified: bool
+    handle: str
+    display_name: str
+    timezone: str
+    created_at: datetime
+    profile: ProfileOut
+
+
+class AuthOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserOut
+
+
+class MessageOut(BaseModel):
+    message: str
+
+
+class HandleCheckOut(BaseModel):
+    handle: str
+    available: bool
+    reason: str | None = None
+
+
+class OAuthCompleteIn(Strict):
+    handle: Handle
+    display_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
+    ) = None
+    adult_18: bool
+    terms_version: str | None = Field(default=None, max_length=40)
+    turnstile_token: BotToken | None = None
+
+    _adult = field_validator("adult_18")(_check_adult)
+    _handle = field_validator("handle")(_check_handle)
+    _name = field_validator("display_name")(_check_plain_name)
+
+
+class PendingOut(BaseModel):
+    provider: str
+    email: str
+
+
+class ProviderOut(BaseModel):
+    id: str
+    name: str
+
+
+class IdentityOut(BaseModel):
+    provider: str
+    email: str | None
+    linked_at: datetime
+
+
+class IdentitiesOut(BaseModel):
+    has_password: bool
+    identities: list[IdentityOut]
+
+
+class LinkStartOut(BaseModel):
+    url: str

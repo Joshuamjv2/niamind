@@ -1,0 +1,176 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { server } from '@/test/server';
+import { signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+import { api } from '@/data/api';
+import { mockTiming } from '@/data/api/mockDb';
+import { deviceDb } from '@/data/device/db';
+
+beforeEach(() => {
+  server.use(...signedInHandlers());
+  mockTiming.chatterMs = 999_999;
+});
+afterEach(async () => {
+  await api.leaveRoom();
+  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+});
+
+const room = () => screen.findByRole('region', { name: 'Late night, no talking required' }).catch(() => null);
+
+async function joinLateNight() {
+  const out = renderApp('/out-there?space=night');
+  await userEvent.click(await screen.findByRole('button', { name: /Late night, no talking required\. 7 here/ }));
+  const sheet = await screen.findByRole('dialog', { name: 'Join Late night, no talking required' });
+  expect(within(sheet).getByText('Hosted by Kito')).toBeInTheDocument();
+  expect(within(sheet).getByText('You’ll come in as a listener. Nobody sees you until you choose to speak.')).toBeInTheDocument();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Join the room' }));
+  await waitFor(() => expect(out.router.state.location.pathname).toBe('/rooms/r1'));
+  return out;
+}
+
+describe('the pretend server', () => {
+  it('lets you be in one room at a time', async () => {
+    await api.joinRoom('r0');
+    await api.joinRoom('r1');
+    expect(await api.currentRoom()).toBe('r1');
+    const rooms = await api.rooms();
+    expect(rooms.find((r) => r.id === 'r0')!.here).toBe(6);
+    expect(rooms.find((r) => r.id === 'r1')!.here).toBe(8);
+  });
+  it('keeps the porch first and refuses full or unstarted rooms', async () => {
+    expect((await api.rooms())[0]!.title).toBe('The porch');
+    await expect(api.joinRoom('r2')).rejects.toThrow('full');
+    await expect(api.joinRoom('r3')).rejects.toThrow('not_started');
+  });
+  it('shows chat only from when you came in, but pins always', async () => {
+    await api.joinRoom('r1');
+    const v = (await api.roomView('r1'))!;
+    expect(v.messages).toEqual([]);
+    expect(v.pins.map((p) => p.text)).toEqual(['House rule: no advice unless someone asks for it.']);
+  });
+  it('listeners cannot write; only hosts pin', async () => {
+    await api.joinRoom('r1');
+    await expect(api.sendRoomMessage('hi')).rejects.toThrow('listening');
+    await api.speak();
+    await api.sendRoomMessage('hi');
+    const m = (await api.roomView('r1'))!.messages[0]!;
+    await expect(api.setPinned(m.id, true)).rejects.toThrow('not_host');
+  });
+});
+
+describe('a room', () => {
+  it('you listen, then join the conversation and speak, and can keep a line', async () => {
+    await joinLateNight();
+    const r = (await room())!;
+    expect(within(r).getByText('You’re listening in. Nobody can see you until you speak.')).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'Join the conversation' }));
+    await userEvent.type(await within(r).findByRole('textbox', { name: 'Write a message' }), 'Evening, all.');
+    await userEvent.click(within(r).getByRole('button', { name: 'Send' }));
+    await userEvent.click(await within(r).findByRole('button', { name: 'Evening, all.' }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Keep in my notebook' }));
+    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.ctx).toEqual({ roomId: 'r1', title: 'Late night, no talking required' }));
+  });
+
+  it('a late joiner sees pins and shared notes', async () => {
+    await joinLateNight();
+    const r = (await room())!;
+    expect(within(r).getByText(/Chat starts from when you came in/)).toBeInTheDocument();
+    // pins and shared notes live together in Kept
+    await userEvent.click(within(r).getByRole('button', { name: /^Kept \d+$/ }));
+    expect(within(r).getByText('House rule: no advice unless someone asks for it.')).toBeInTheDocument();
+    expect(within(r).getByText(/three things that went fine/)).toBeInTheDocument();
+  });
+
+  it('back keeps you in the room, with the yellow bar; Leave on the bar leaves', async () => {
+    const { router } = await joinLateNight();
+    await userEvent.click(within((await room())!).getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/rooms/r1'));
+    const bar = await screen.findByRole('region', { name: 'You are in a room' });
+    expect(within(bar).getByText('Late night, no talking required')).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'You are in a room' })).not.toBeInTheDocument());
+    expect(await api.currentRoom()).toBeNull();
+  });
+
+  it('a note from the notebook can be shared to the room', async () => {
+    await joinLateNight();
+    const r = (await room())!;
+    await userEvent.click(within(r).getByRole('button', { name: /^Kept/ }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Write a note' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Notebook' });
+    expect(within(sheet).getByText(/In “Late night, no talking required”/)).toBeInTheDocument();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Write a note' }), 'One good thing: soup.');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save and share to this room' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(await within(r).findByText('One good thing: soup.')).toBeInTheDocument();
+    expect((await deviceDb.journal.toArray())[0]?.ctx?.roomId).toBe('r1');
+  });
+
+  it('a full room offers the line; a later room offers a reminder', async () => {
+    const { router } = renderApp('/out-there?space=scared');
+    await userEvent.click(await screen.findByRole('button', { name: /Pitch practice\. Full/ }));
+    let sheet = await screen.findByRole('dialog', { name: 'Join Pitch practice' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Join the line' }));
+    expect(await within(sheet).findByRole('button', { name: 'Leave the line' })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+    await router.navigate({ to: '/out-there', search: { space: 'night' } });
+    await userEvent.click(await screen.findByRole('button', { name: /Write-it-out hour\. Starts 9 pm/ }));
+    sheet = await screen.findByRole('dialog', { name: 'Join Write-it-out hour' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'You’re going. Tap to undo' }));
+    expect(await within(sheet).findByRole('button', { name: 'I’ll be there at 9 pm' })).toBeInTheDocument();
+  });
+});
+
+describe('hosting', () => {
+  it('opens a room, pins a line, changes the size and closes it', async () => {
+    mockTiming.closeMs = 999_999;
+    const { router } = renderApp('/out-there?space=night');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
+    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Sunday check-in');
+    await userEvent.type(within(sheet).getByLabelText('On the table'), 'One good thing');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'More people' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/rooms\/r\d+$/));
+
+    const r = await screen.findByRole('region', { name: 'Sunday check-in' });
+    await userEvent.type(within(r).getByRole('textbox', { name: 'Write a message' }), 'Welcome in.');
+    await userEvent.click(within(r).getByRole('button', { name: 'Send' }));
+    await userEvent.click(await within(r).findByRole('button', { name: 'Welcome in.' }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Pin' }));
+    expect(await within(r).findByText('Pinned')).toBeInTheDocument();
+
+    await userEvent.click(within(r).getByRole('button', { name: /^Host tools/ }));
+    expect(within(r).getByText('Up to 9 people')).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'More people' }));
+    expect(await within(r).findByText('Up to 10 people')).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'Close the room' }));
+    expect(await within(r).findByText('This room is closing soon.')).toBeInTheDocument();
+  });
+});
+
+describe('posting', () => {
+  it('posts styled words to a space; it shows in the feed and in your posts', async () => {
+    renderApp('/out-there?space=night');
+    await userEvent.click(await screen.findByRole('button', { name: 'Post here' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'Made it through Tuesday.');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Proud' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText('Made it through Tuesday.')).toBeInTheDocument();
+    const mine = await api.myPosts();
+    expect(mine[0]).toMatchObject({ text: 'Made it through Tuesday.', spaceId: 'night', mood: 'Proud' });
+  });
+
+  it('posts a list', async () => {
+    renderApp('/out-there?space=scared');
+    await userEvent.click(await screen.findByRole('button', { name: 'Post here' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'List' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'List title' }), 'Tiny wins');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'List items, one per line' }), 'Slept{Enter}Ate{Enter}');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText('Tiny wins')).toBeInTheDocument();
+  });
+});

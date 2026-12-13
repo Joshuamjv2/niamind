@@ -1,0 +1,114 @@
+# Deploying Niamind next to another app on a VPS with Traefik
+
+Niamind runs as its own Docker Compose project, `niamind`. It includes the API, a small worker, Redis and its own
+PostgreSQL. **It opens no ports on the server**, so it can't clash with your other app's ports. That
+includes Redis and PostgreSQL, which stay on Niamind's private Docker network. The API joins the Traefik
+network only so Traefik can send `api.niamind.com` to it. Your other containers, networks and databases
+are left alone.
+
+Deploys are automatic. Every push to `main` that passes the backend checks is copied to the server and
+started by `.github/workflows/deploy.yaml`, and you can also run it by hand from Actions → deploy.
+
+## 1. Prepare the server (once)
+
+Log in to the VPS as the user in the `VPS_USER` secret:
+
+```bash
+# the deploy key: put the PUBLIC half of VPS_SSH_KEY here
+echo "ssh-ed25519 AAAA... github-deploy" >> ~/.ssh/authorized_keys
+
+# docker without sudo, and rsync for copying the code
+sudo usermod -aG docker $USER          # log out and back in afterwards
+sudo apt-get install -y rsync
+```
+
+Optional but recommended: add a repository secret `VPS_KNOWN_HOSTS` containing the output of
+`ssh-keyscan -H <your server>` (run that on your own computer). The runner then checks it's really your server.
+If the server's SSH isn't on port 22, add `VPS_PORT`.
+
+## 2. Find your Traefik settings (once)
+
+```bash
+docker ps --format '{{.Names}}\t{{.Image}}'          # find Traefik and your current API
+docker network ls                                     # Traefik's network: often "web", "proxy" or "traefik"
+docker inspect <your-current-api-container> --format '{{json .Config.Labels}}' | tr ',' '\n' | grep traefik
+```
+
+| Look for in those labels | Example | Goes in `.env` as |
+| --- | --- | --- |
+| `traefik.docker.network=...` (or the network both share) | `web` | `TRAEFIK_NETWORK` |
+| `...routers.<name>.entrypoints=...` | `websecure` | `TRAEFIK_ENTRYPOINT` |
+| `...routers.<name>.tls.certresolver=...` | `letsencrypt` | `TRAEFIK_CERTRESOLVER` |
+
+Also run `docker compose ls`. If something is already called `niamind`, change `PROJECT` at the top of
+`deploy.yaml`.
+
+## 3. First deploy, and the settings
+
+1. Run the workflow once (Actions → deploy → Run workflow). It copies the code to `~/niamind-api`, then
+   stops with "`.env` is missing". That's expected.
+2. On the server:
+   ```bash
+   cd ~/niamind-api
+   cp deploy/vps.env.example .env
+   nano .env      # fill in every change-me; make secrets with: openssl rand -base64 48
+   ```
+3. Run the workflow again. It builds, runs the migrations, starts everything and waits until the API is healthy.
+4. Add the starting spaces and the porch. Do this once; it's safe to repeat:
+   ```bash
+   cd ~/niamind-api
+   docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml run --rm api python -m app.cli seed
+   ```
+
+`.env` stays on the server and is never overwritten by a deploy.
+
+## 4. DNS on Cloudflare
+
+Add an `A` record `api` pointing to the VPS's IP address.
+
+- **DNS only (grey cloud)** is the simplest. Traefik gets the certificate as it does for your other app.
+- **Proxied (orange cloud):** set SSL/TLS mode to **Full (strict)**, and set `BEHIND_CLOUDFLARE=true` in `.env`
+  so rate limits see each visitor's real address.
+
+## 5. Photos on Cloudflare R2
+
+Photos are uploaded straight from the person's browser to R2. The API then checks each one, strips
+location and camera data, makes three sizes in WebP and publishes only those.
+
+1. **R2 → Create bucket** twice: `niamind-incoming` (private, leave public access off) and `niamind-media`.
+2. **niamind-media → Settings → Custom Domains → Connect domain:** `media.niamind.com`.
+3. **niamind-incoming → Settings → CORS policy → Add:** paste `deploy/r2-cors.json`. Without this,
+   browsers can't upload.
+4. **R2 → Manage API tokens → Create API token:** Object Read & Write, limited to those two buckets.
+   Copy the Access Key ID and Secret Access Key.
+5. In `.env`, fill in these settings, then set `MEDIA_STORAGE=s3`:
+   - `S3_ENDPOINT_URL`: your account ID, which is on the R2 overview page.
+   - `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
+6. Restart:
+   ```bash
+   docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml up -d
+   ```
+
+Photos that are uploaded but never posted are deleted after a day, and a deleted post takes its photos with it.
+
+## Everyday commands
+
+```bash
+cd ~/niamind-api
+alias nm='docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml'
+nm ps                 # what's running
+nm logs -f api        # follow the API's logs (email codes appear here while EMAIL_BACKEND=console)
+curl https://api.niamind.com/healthz
+```
+
+**Rolling back:** each deploy is tagged with its commit, and the last three images are kept:
+`IMAGE_TAG=<previous tag> nm up -d --no-build api worker` (see the tags with `docker image ls niamind-api`).
+Only do this when the newer release added no database changes.
+
+## Good to know
+
+- **Email codes** print in the API's logs (`EMAIL_BACKEND=console`) until you add SMTP details.
+- **Backups:** the database lives in the Docker volume `niamind_pg-data`. A nightly dump:
+  `nm exec -T postgres pg_dump -U niamind niamind | gzip > ~/niamind-$(date +%F).sql.gz`
+- **Memory:** the whole stack uses up to about 2.3 GB at peak (API 1 GB, worker 512 MB, PostgreSQL 512 MB,
+  Redis 192 MB). Lower `WEB_CONCURRENCY` to 1 on a small server.

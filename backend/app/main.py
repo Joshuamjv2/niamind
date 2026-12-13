@@ -1,0 +1,90 @@
+import logging
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.db import engine
+from app.errors import install_error_handlers
+from app.http import close_http
+from app.modules.accounts.oauth_router import oauth
+from app.modules.accounts.router import auth, me
+from app.modules.circle.router import router as circle
+from app.modules.dev.router import router as dev
+from app.modules.health.router import router as health
+from app.modules.media.router import local as media_local
+from app.modules.media.router import public_files as media_public_files
+from app.modules.media.router import router as media
+from app.modules.posts.router import router as posts
+from app.modules.rooms.router import mine as my_room
+from app.modules.rooms.router import router as rooms
+from app.modules.spaces.router import router as spaces
+from app.redis import close_redis
+from app.security.api_limit import Limited
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    await close_http()
+    await close_redis()
+    await engine.dispose()
+
+
+def create_app() -> FastAPI:
+    s = get_settings()
+    logging.basicConfig(level=s.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    app = FastAPI(
+        title=s.app_name,
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if s.docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if s.docs_enabled else None,
+    )
+    install_error_handlers(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=s.cors_origins,
+        allow_credentials=True,  # the refresh cookie
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        max_age=600,
+    )
+
+    @app.middleware("http")
+    async def request_basics(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault(
+            "X-Request-ID", request.headers.get("x-request-id") or uuid.uuid4().hex
+        )
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/v1"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    app.include_router(health)
+    app.include_router(auth, dependencies=Limited)
+    app.include_router(oauth, dependencies=Limited)
+    app.include_router(me, dependencies=Limited)
+    app.include_router(spaces, dependencies=Limited)
+    app.include_router(posts, dependencies=Limited)
+    app.include_router(rooms, dependencies=Limited)
+    app.include_router(my_room, dependencies=Limited)
+    app.include_router(circle, dependencies=Limited)
+    app.include_router(dev, dependencies=Limited)
+    app.include_router(media_local, dependencies=Limited)  # specific path first: /local-upload
+    app.include_router(media, dependencies=Limited)
+    if s.media_storage == "local":
+        app.include_router(media_public_files)  # development stand-in for the CDN
+    return app
+
+
+app = create_app()

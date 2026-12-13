@@ -1,0 +1,122 @@
+import { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Button, useToast, Hint } from '@/ui';
+import { affirmRepo, pickShown, type Affirmation } from '@/data/device/db';
+import { PauseIcon, PlayIcon, SparkIcon } from '@/app/shell/icons';
+import { clock } from './dates';
+import { toggleAffirmation, usePlayer } from './affirmationAudio';
+import { canRecord, startRecording, type Recorder } from '@/features/voice/recorder';
+import { RemoveButton } from './RemoveButton';
+
+/** Write as many as you like. The one marked "Showing" is on Home. You can say it in your own voice. */
+export function AffirmationTab() {
+  const say = useToast((s) => s.say);
+  const list = useLiveQuery(() => affirmRepo.list(), [], [] as Affirmation[]);
+  const shownId = useLiveQuery(() => affirmRepo.shownId(), []);
+  const playingId = usePlayer((s) => s.playingId);
+  const [text, setText] = useState('');
+  const [recording, setRecording] = useState(false);
+  const rec = useRef<Recorder | null>(null);
+  const shown = pickShown(list, shownId);
+
+  const add = async () => {
+    if (!text.trim()) return;
+    await affirmRepo.add(text);
+    setText('');
+    say('Added. Tap “Show this one” to put it on Home.');
+  };
+
+  const record = async () => {
+    if (!shown) return;
+    if (recording && rec.current) {
+      const r = await rec.current.stop();
+      rec.current = null;
+      setRecording(false);
+      await affirmRepo.setVoice(shown.id, r.blob, r.secs);
+      say('Your voice is saved on this device.');
+      return;
+    }
+    if (!canRecord()) return say('Recording is not available on this device.');
+    try {
+      const target = shown.id;
+      rec.current = await startRecording(async (r) => {
+        rec.current = null;
+        setRecording(false);
+        await affirmRepo.setVoice(target, r.blob, r.secs);
+        say('That was a minute, so we stopped. Your voice is saved.');
+      });
+      setRecording(true);
+    } catch {
+      say('Niamind could not use the microphone. You can allow it in your browser settings.');
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center gap-2.5">
+        <SparkIcon size={30} />
+        <p className="nm-label text-[25px]">notes to self</p>
+      </div>
+      <Hint id="notes-to-self" className="nm-muted mb-3 mt-1 text-[15px] leading-snug">Write as many as you like. The one marked Showing is on your Home.</Hint>
+      <div>
+        {list.map((a) => {
+          const isShown = a.id === shown?.id;
+          const on = playingId === a.id;
+          return (
+            <div key={a.id} className="nm-line flex items-center gap-1 py-2">
+              <button
+                type="button"
+                aria-label={isShown ? 'Showing on Home' : `Show this one: ${a.text}`}
+                aria-pressed={isShown}
+                onClick={async () => {
+                  await affirmRepo.setShown(a.id);
+                  if (!isShown) say('That one is on your Home now.');
+                }}
+                className="grid size-11 flex-none place-items-center bg-transparent"
+              >
+                <span className="grid size-6 place-items-center rounded-full border-[1.5px] border-ink bg-paper">
+                  <span className="block size-3 rounded-full" style={{ background: isShown ? 'var(--color-mustard)' : 'var(--color-paper)' }} />
+                </span>
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="m-0 font-hand text-2xl font-semibold leading-none">{a.text}</p>
+                {isShown ? <p className="nm-muted m-0 mt-0.5 text-xs font-bold">Showing on Home</p> : null}
+              </div>
+              <button type="button" aria-label={on ? 'Pause' : `Play: ${a.text}`} onClick={() => toggleAffirmation(a)} className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-ink bg-teal">
+                {on ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <RemoveButton
+                label="Remove note"
+                onClick={async () => {
+                  if (!(await affirmRepo.remove(a.id))) say('Keep at least one note to self.');
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <form
+        className="mt-4 flex gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <input className="nm-field min-w-0 flex-1" aria-label="New note to self" placeholder="Write a new one" value={text} onChange={(e) => setText(e.target.value)} />
+        <Button type="submit" disabled={!text.trim()} className="px-5">Add</Button>
+      </form>
+
+      <div className="mt-5 rounded-2xl border-2 border-dashed border-ink px-4 py-3.5">
+        <p className="m-0 text-base font-bold">Say it in your own voice</p>
+        <p className="nm-muted mb-2.5 mt-1 text-sm">Record the one that’s showing. It stays on your device and plays from Home.</p>
+        <Button onClick={() => void record()}>{recording ? 'Stop recording' : shown?.voice ? 'Record again' : 'Record'}</Button>
+        {shown?.voice ? (
+          <p className="m-0 mt-2.5 flex items-center gap-3 text-sm font-bold">
+            Your voice is saved. {clock(shown.voiceSecs ?? 0)}
+            <button type="button" onClick={() => affirmRepo.setVoice(shown.id, undefined)} className="min-h-11 bg-transparent p-0 font-semibold text-muted underline">Remove recording</button>
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

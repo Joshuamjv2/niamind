@@ -62,3 +62,14 @@ Thumbs.db
 
 .vscode/
 .idea/
+
+# ============================================================
+# Niamind app folders
+# ============================================================
+
+.media/
+*.egg-info/
+.mypy_cache/
+coverage.xml
+.tanstack/
+.env.legacy-backend

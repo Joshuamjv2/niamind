@@ -1,0 +1,133 @@
+import type { Media } from './dto';
+import type { DrawnAvatar } from '@/ui';
+import type { LetterStyle, PaperTint } from '@/paper';
+
+export type Person = { id: string; name: string; handle: string; avatar: DrawnAvatar };
+/** How many people a new space needs before it opens. One constant, shared with the server's rule. */
+export const SPACE_MIN_MEMBERS = 8;
+/** A soft cap on how many spaces one person keeps, so each one stays meaningful. */
+export const SPACE_CAP = 12;
+
+/**
+ * A space. Open spaces never show how many people are in them. A forming space shows its progress toward
+ * SPACE_MIN_MEMBERS, because that number is the point: it opens when enough people want it.
+ */
+export type Space = {
+  id: string;
+  title: string;
+  initial: string;
+  colour: string;
+  about: string;
+  status: 'open' | 'forming';
+  /** you are in it (for a forming space: you are on its waiting list) */
+  joined: boolean;
+  /** you started it */
+  mine?: boolean;
+  /** forming spaces only */
+  members?: number;
+  live: boolean;
+  activity: string;
+  /** posts you have not seen yet (a yes/no, never a number) */
+  fresh?: boolean;
+};
+export type CreateSpaceInput = { title: string; about: string; colour: string };
+
+export type PostKind = 'words' | 'photo' | 'list' | 'voice';
+export type Post = {
+  id: string;
+  spaceId: string;
+  authorId: string;
+  /** who wrote it (the feed brings this along, so the app never needs a list of everyone) */
+  author: Person;
+  kind: PostKind;
+  mood?: string;
+  text?: string;
+  words?: { bg: string; fg?: string; font: 'hand' | 'plain' | 'display'; size?: 'big' | 'small'; align?: 'center' | 'left' };
+  /** photos, in the order the author chose (words posts can carry up to 4) */
+  photos?: PostPhoto[];
+  list?: { title: string; items: string[] };
+  /** kind voice: your own recording */
+  voice?: VoiceRef;
+  ago: string;
+  /** yours: only you see who liked it */
+  mine?: boolean;
+  /** yours, pulled out of the space: only you can see it */
+  private?: boolean;
+  /** did you heart it (private: nobody sees a total) */
+  liked?: boolean;
+  commentCount: number;
+  /** How many hearts. Only ever set on your own posts: on anyone else's you see your own heart and nothing more. */
+  likeCount?: number;
+};
+
+/** A ready photo as a post shows it: sizes to pick from, its shape and its average colour. */
+export type PostPhoto = Pick<Media, 'id' | 'width' | 'height' | 'placeholder' | 'alt_text' | 'variants'>;
+
+export type Comment = {
+  id: string; postId: string; authorId: string; author: Person; text: string; ago: string; parent?: string;
+  /** did you heart it */
+  liked?: boolean;
+  /** how many hearts: only ever set on your own comments */
+  likeCount?: number;
+};
+export type Thread = { comments: Comment[] };
+/** One of your posts, with the activity only you can see. */
+export type MyPost = Post & { likers: Person[]; newLikes: number; newComments: number };
+
+/** A small live room inside a space. Nothing in it is kept when it closes, except notes people take with them. */
+export type Room = {
+  id: string;
+  /** 'open' for the porch, which belongs to no space */
+  spaceId: string;
+  title: string;
+  topic: string;
+  hosts: Person[];
+  cap: number;
+  here: number;
+  faces: Person[];
+  /** set when the room has not started yet: "Starts 9 pm" */
+  startsAt?: string;
+  going?: boolean;
+  inLine?: boolean;
+  closing?: boolean;
+};
+/** A voice note as the server sees it: a reference and a length. See features/voice/transport.ts. */
+/** A voice note. `url` is set when it lives on the server (room voice notes) and can be played anywhere. */
+export type VoiceRef = { ref: string; secs: number; url?: string };
+export type RoomMessage = { id: string; author: Person; text: string; at: number; pinned: boolean; suggested?: boolean; voice?: VoiceRef };
+export type RoomNote = { id: string; author: Person; text: string };
+/** What you see of a room. Chat starts from when you came in; pins and shared notes catch you up. */
+export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[] };
+export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number };
+export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[] };
+
+export type LetterStatus = 'sealed' | 'delivered' | 'returned';
+export type Letter = {
+  id: string;
+  dir: 'in' | 'out';
+  personId: string;
+  /** who wrote it (in) or who it is for (out) */
+  person: Person;
+  body: string;
+  paper: PaperTint;
+  style: LetterStyle;
+  signature: string;
+  when: string;
+  /** the date on the postmark, e.g. "10 Dec" */
+  postmark: string;
+  status: LetterStatus;
+  opened: boolean;
+};
+/** A fresh set every Monday (in your own time zone). */
+export type Stamps = { left: number; perWeek: number; resetsAt: string };
+export const STAMPS_PER_WEEK = 10;
+/** Two people is a room too: meet in a context instead of texting all day. */
+export const ROOM_CAP_MIN = 2;
+export const ROOM_CAP_MAX = 30;
+export type Relation = 'me' | 'friends' | 'asked' | 'asking' | 'none';
+/** Someone you share a space with, as they are to you. */
+export type PersonCard = { person: Person; relation: Relation; requestId?: string; shared: string[] };
+
+export type FriendRequest = { id: string; personId: string; via: string };
+export type Circle = { friends: Person[]; requests: (FriendRequest & { person: Person })[]; /** people you asked, still waiting */ asked: Person[] };
+export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };

@@ -1,0 +1,35 @@
+import { mockApi } from './mockDb';
+import { httpApi } from './http';
+import { env } from '@/lib/env';
+import { isApiError } from '../http/errors';
+import type { NiamindApi } from './contract';
+
+export * from './types';
+export type { NiamindApi } from './contract';
+/**
+ * The one place the app talks to the server: the FastAPI backend (http.ts), or the in-memory mock for tests and
+ * VITE_MOCK_DATA / VITE_USE_MOCKS. Both implement the same NiamindApi.
+ */
+export const api: NiamindApi = env.mockData ? mockApi : httpApi;
+// Real mode talks only to the API: no sample data mixed in.
+
+/** The stable code of a failed call: the server's error code, or the mock's Error(code). Screens turn codes into words. */
+export function errorCode(e: unknown): string {
+  return isApiError(e) ? e.code : e instanceof Error ? e.message : 'error';
+}
+
+export const qk = {
+  spaces: ['spaces'] as const,
+  findSpaces: (q: string) => ['spaces', 'find', q] as const,
+  feed: (space: string, muted: string) => ['feed', space, muted] as const,
+  circle: ['circle'] as const,
+  letters: ['letters'] as const,
+  letter: (id: string) => ['letter', id] as const,
+  stamps: ['me', 'stamps'] as const,
+  comments: (postId: string) => ['comments', postId] as const,
+  myPosts: ['me', 'posts'] as const,
+  post: (id: string) => ['post', id] as const,
+  rooms: ['rooms'] as const,
+  room: (id: string) => ['room', id] as const,
+  currentRoom: ['me', 'room'] as const,
+};

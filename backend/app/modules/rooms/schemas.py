@@ -1,0 +1,128 @@
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.modules.accounts.people import PersonOut
+from app.modules.posts.schemas import VoiceRef
+
+CAP_MIN, CAP_MAX = 2, 30  # two people is a room too: meet in a context instead of texting all day
+
+
+def _tidy(v: str) -> str:
+    return " ".join(v.split())
+
+
+class RoomOut(BaseModel):
+    id: uuid.UUID
+    space_id: str  # the space's slug, or "open" for the porch
+    title: str
+    topic: str
+    hosts: list[PersonOut]
+    cap: int
+    here: int
+    faces: list[PersonOut]  # people who stepped forward to speak; listeners stay unseen
+    starts_at: datetime | None  # only while it has not started
+    going: bool
+    in_line: bool
+    closing: bool
+
+
+class RoomVoiceOut(VoiceRef):
+    """A voice note in a room. `url` is where to play it; null for one that stayed on the phone that made it."""
+
+    url: str | None = None
+
+
+class MessageOut(BaseModel):
+    id: uuid.UUID
+    author: PersonOut
+    text: str
+    voice: RoomVoiceOut | None
+    pinned: bool
+    suggested: bool
+    at: datetime
+
+
+class NoteOut(BaseModel):
+    id: uuid.UUID
+    author: PersonOut
+    text: str
+
+
+class RoomViewOut(BaseModel):
+    room: RoomOut
+    joined: bool
+    speaking: bool
+    is_host: bool
+    messages: list[MessageOut]  # only from when you came in
+    pins: list[MessageOut]
+    notes: list[NoteOut]
+    pin_requests: list[MessageOut]  # hosts only
+
+
+class CurrentOut(BaseModel):
+    id: uuid.UUID | None
+
+
+class OpenRoomIn(BaseModel):
+    space_id: str = Field(min_length=2, max_length=40)
+    title: str = Field(min_length=1, max_length=60)
+    topic: str = Field(default="", max_length=140)
+    cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
+    starts_at: datetime | None = None
+
+    @field_validator("title", "topic")
+    @classmethod
+    def _t(cls, v: str) -> str:
+        return _tidy(v)
+
+    @model_validator(mode="after")
+    def _title(self) -> "OpenRoomIn":
+        if not self.title:
+            raise ValueError("A room needs a name.")
+        return self
+
+
+class MessageIn(BaseModel):
+    text: str = Field(default="", max_length=1000)
+    voice: VoiceRef | None = None
+
+    @field_validator("text")
+    @classmethod
+    def _t(cls, v: str) -> str:
+        return v.strip()
+
+    @model_validator(mode="after")
+    def _some(self) -> "MessageIn":
+        if not self.text and self.voice is None:
+            raise ValueError("Say something, or send a voice note.")
+        return self
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def _t(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("A note needs some words.")
+        return v
+
+
+class CapIn(BaseModel):
+    cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
+
+
+class CapOut(BaseModel):
+    cap: int
+
+
+class ToggleOut(BaseModel):
+    on: bool
+
+
+class CreatedOut(BaseModel):
+    id: uuid.UUID

@@ -1,0 +1,58 @@
+import { useEffect } from 'react';
+import { PersonSheet } from '@/features/people/PersonSheet';
+import { Outlet } from '@tanstack/react-router';
+import { TopBar } from './TopBar';
+import { TabIsland } from './TabIsland';
+import { SideNav } from './SideNav';
+import { RightRail } from './RightRail';
+import { NotebookSheet } from '@/features/notebook/NotebookSheet';
+import { SpacePicker } from '@/features/spaces/SpacePicker';
+import { CommentsSheet } from '@/features/feed/CommentsSheet';
+import { LikersSheet } from '@/features/feed/LikersSheet';
+import { JoinRoomSheet } from '@/features/rooms/JoinRoomSheet';
+import { OpenRoomSheet } from '@/features/rooms/OpenRoomSheet';
+import { RoomBar } from '@/features/rooms/RoomBar';
+import { ComposeSheet } from '@/features/compose/ComposeSheet';
+import { StartSheet } from '@/features/create/StartSheet';
+import { PauseOverlay } from '@/features/create/PauseOverlay';
+import { CreateSpaceSheet, InviteSheet } from '@/features/spaces/CreateSpaceSheet';
+import { affirmRepo } from '@/data/device/db';
+import { useReminders } from '@/features/journal/useReminders';
+
+/**
+ * Phone: one column with the top bar and the bottom island.
+ * 768px+: navigation moves to a left rail and the column keeps a readable width.
+ * 1280px+: a right rail shows what is live and what is waiting.
+ */
+export function AppShell() {
+  useEffect(() => {
+    void affirmRepo.ensureSeed();
+  }, []);
+  useReminders();
+  return (
+    <div className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <SideNav />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-[660px]">
+        <TopBar />
+        <main className="nm-scroll nm-main min-h-0 flex-1 px-4 pb-32 pt-3 md:px-2 md:pb-12 md:pt-5">
+          <Outlet />
+        </main>
+      </div>
+      <RightRail />
+      <TabIsland />
+      <NotebookSheet />
+      <SpacePicker />
+      <CommentsSheet />
+      <LikersSheet />
+      <PersonSheet />
+      <JoinRoomSheet />
+      <OpenRoomSheet />
+      <ComposeSheet />
+      <RoomBar />
+      <StartSheet />
+      <CreateSpaceSheet />
+      <InviteSheet />
+      <PauseOverlay />
+    </div>
+  );
+}

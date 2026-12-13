@@ -1,0 +1,64 @@
+# Niamind on a VPS that already runs Traefik (and other apps). Adds Niamind's own PostgreSQL, puts the API
+# behind Traefik at API_DOMAIN, and keeps everything else on Niamind's private network. Nothing here
+# touches other containers: different project name, own network, own volumes, a uniquely named router.
+#
+#   cd backend
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up -d --build
+#
+# Settings come from backend/.env (copy deploy/vps.env.example and fill it in).
+name: niamind
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: niamind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: niamind
+    volumes: [pg-data:/var/lib/postgresql/data]
+    networks: [internal]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U niamind -d niamind"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:${POSTGRES_PASSWORD}@postgres:5432/niamind
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:${POSTGRES_PASSWORD}@postgres:5432/niamind
+    # not published on the host at all: only Traefik reaches it, over its network
+    ports: !reset []
+    networks: [internal, traefik]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-web}"
+      - "traefik.http.routers.niamind-api.rule=Host(`${API_DOMAIN:-api.niamind.com}`)"
+      - "traefik.http.routers.niamind-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.niamind-api.tls=true"
+      - "traefik.http.routers.niamind-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.services.niamind-api.loadbalancer.server.port=8000"
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:${POSTGRES_PASSWORD}@postgres:5432/niamind
+
+volumes:
+  pg-data:
+
+networks:
+  # the network your Traefik container is on (find it with: docker network ls)
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-web}

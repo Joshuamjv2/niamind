@@ -1,0 +1,48 @@
+import io
+import re
+from typing import Any
+
+import httpx
+
+PASSWORD = "correct horse battery"
+
+
+def signup_body(n: int = 1, **over: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "email": f"person{n}@example.com",
+        "password": PASSWORD,
+        "handle": f"quiet_fox{n}",
+        "adult_18": True,
+    }
+    body.update(over)
+    return body
+
+
+async def signup(client: httpx.AsyncClient, n: int = 1, **over: Any) -> dict[str, Any]:
+    r = await client.post("/v1/auth/signup", json=signup_body(n, **over))
+    assert r.status_code == 201, r.text
+    data: dict[str, Any] = r.json()
+    return data
+
+
+def bearer(data: dict[str, Any]) -> dict[str, str]:
+    return {"Authorization": f"Bearer {data['access_token']}"}
+
+
+def code_from(mail_body: str) -> str:
+    m = re.search(r"\b(\d{6})\b", mail_body)
+    assert m, mail_body
+    return m.group(1)
+
+
+def make_image(
+    fmt: str = "JPEG", size: tuple[int, int] = (900, 600), colour: str = "#d04030", **save: Any
+) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    if fmt in {"PNG", "WEBP"} and save.pop("alpha", False):
+        Image.new("RGBA", size, (200, 50, 50, 120)).save(buf, fmt, **save)  # half see-through
+    else:
+        Image.new("RGB", size, colour).save(buf, fmt, **save)
+    return buf.getvalue()

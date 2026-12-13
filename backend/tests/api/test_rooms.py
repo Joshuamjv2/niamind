@@ -1,0 +1,392 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import select, update
+
+from app.db import SessionLocal
+from app.modules.media.storage import LocalStorage
+from app.modules.rooms import service
+from app.modules.rooms.models import Room, RoomMessage
+from tests.helpers import bearer, signup
+
+pytestmark = pytest.mark.usefixtures("seeded")
+
+
+async def person(client: httpx.AsyncClient, n: int, *spaces: str) -> dict[str, str]:
+    h = bearer(await signup(client, n))
+    for s in spaces:
+        assert (await client.post(f"/v1/spaces/{s}/join", headers=h)).status_code == 200
+    return h
+
+
+async def open_room(client: httpx.AsyncClient, h: dict[str, str], **body: object) -> str:
+    r = await client.post(
+        "/v1/rooms",
+        headers=h,
+        json={
+            "space_id": "night-owls",
+            "title": "Late, quiet",
+            "topic": "slow week",
+            "cap": 4,
+            **body,
+        },
+    )
+    assert r.status_code == 201, r.text
+    rid: str = r.json()["id"]
+    return rid
+
+
+async def porch_id(client: httpx.AsyncClient, h: dict[str, str]) -> str:
+    rooms = (await client.get("/v1/rooms", headers=h)).json()
+    assert rooms[0]["space_id"] == "open" and rooms[0]["title"] == "The porch"
+    pid: str = rooms[0]["id"]
+    return pid
+
+
+async def test_everyone_sees_the_porch_and_only_rooms_in_their_spaces(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2)
+    rid = await open_room(client, a)
+    seen_by_a = (await client.get("/v1/rooms", headers=a)).json()
+    assert [r["title"] for r in seen_by_a] == ["The porch", "Late, quiet"]
+    assert seen_by_a[0]["hosts"][0]["name"] == "Niamind team"
+    mine = seen_by_a[1]
+    assert (
+        mine["space_id"] == "night-owls"
+        and mine["here"] == 1
+        and mine["cap"] == 4
+        and not mine["closing"]
+    )
+    assert [f["handle"] for f in mine["faces"]] == [f["handle"] for f in mine["hosts"]]
+    assert [r["title"] for r in (await client.get("/v1/rooms", headers=b)).json()] == ["The porch"]
+    assert (await client.get(f"/v1/rooms/{rid}", headers=b)).status_code == 404
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 404
+
+
+async def test_one_room_at_a_time_and_chat_starts_when_you_come_in(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a)
+    assert (await client.get("/v1/me/room", headers=a)).json() == {"id": rid}
+    assert (
+        await client.post("/v1/me/room/messages", headers=a, json={"text": "Before you came."})
+    ).status_code == 201
+
+    porch = await porch_id(client, b)
+    assert (await client.post(f"/v1/rooms/{porch}/join", headers=b)).status_code == 204
+    assert (
+        await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    ).status_code == 204  # moves b out of the porch
+    assert (await client.get("/v1/me/room", headers=b)).json() == {"id": rid}
+    assert (await client.get("/v1/rooms", headers=b)).json()[0]["here"] == 0
+
+    v = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()
+    assert v["joined"] and not v["speaking"] and not v["is_host"] and v["messages"] == []
+    assert v["room"]["here"] == 2 and len(v["room"]["faces"]) == 1  # listeners are unseen
+
+    r = await client.post("/v1/me/room/messages", headers=b, json={"text": "hi"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "listening"
+    assert (await client.post("/v1/me/room/speak", headers=b)).status_code == 204
+    assert (
+        await client.post("/v1/me/room/messages", headers=b, json={"text": "  hi  "})
+    ).status_code == 201
+    voice = {"ref": "device:abc-1", "secs": 12}
+    assert (
+        await client.post("/v1/me/room/messages", headers=b, json={"voice": voice})
+    ).status_code == 201
+    assert (
+        await client.post("/v1/me/room/messages", headers=b, json={"text": " "})
+    ).status_code == 422
+
+    v = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()
+    assert [m["text"] for m in v["messages"]] == ["hi", ""] and v["messages"][1]["voice"] == {
+        **voice,
+        "url": None,
+    }
+    assert v["speaking"] and len(v["room"]["faces"]) == 2
+    host_view = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()
+    assert [m["text"] for m in host_view["messages"]] == ["Before you came.", "hi", ""]
+
+    assert (await client.post("/v1/me/room/leave", headers=b)).status_code == 204
+    assert (await client.get("/v1/me/room", headers=b)).json() == {"id": None}
+    assert (await client.post("/v1/me/room/speak", headers=b)).json()["error"][
+        "code"
+    ] == "not_in_room"
+    assert (
+        await client.post("/v1/me/room/leave", headers=b)
+    ).status_code == 204  # leaving twice is fine
+
+
+async def test_pins_notes_and_what_only_hosts_can_do(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a)
+    await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    await client.post("/v1/me/room/speak", headers=b)
+    mid = (
+        await client.post(
+            "/v1/me/room/messages", headers=b, json={"text": "No advice unless asked."}
+        )
+    ).json()["id"]
+
+    assert (
+        await client.post(f"/v1/me/room/messages/{mid}/suggest-pin", headers=b)
+    ).status_code == 204
+    assert (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["pin_requests"] == []
+    asks = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()["pin_requests"]
+    assert [m["id"] for m in asks] == [mid]
+
+    for call in (
+        client.put(f"/v1/me/room/messages/{mid}/pin", headers=b),
+        client.delete(f"/v1/me/room/messages/{mid}/suggest-pin", headers=b),
+        client.patch("/v1/me/room", headers=b, json={"cap": 10}),
+        client.post("/v1/me/room/close", headers=b),
+    ):
+        r = await call
+        assert r.status_code == 403 and r.json()["error"]["code"] == "not_host"
+
+    assert (
+        await client.delete(f"/v1/me/room/messages/{mid}/suggest-pin", headers=a)
+    ).status_code == 204
+    assert (await client.get(f"/v1/rooms/{rid}", headers=a)).json()["pin_requests"] == []
+    assert (await client.put(f"/v1/me/room/messages/{mid}/pin", headers=a)).status_code == 204
+    c = await person(client, 3, "night-owls")
+    await client.post(f"/v1/rooms/{rid}/join", headers=c)
+    late = (await client.get(f"/v1/rooms/{rid}", headers=c)).json()
+    assert late["messages"] == [] and [p["text"] for p in late["pins"]] == [
+        "No advice unless asked."
+    ]  # pins catch you up
+    assert (await client.delete(f"/v1/me/room/messages/{mid}/pin", headers=a)).status_code == 204
+    assert (await client.get(f"/v1/rooms/{rid}", headers=c)).json()["pins"] == []
+    missing = "00000000-0000-7000-8000-000000000000"
+    assert (await client.put(f"/v1/me/room/messages/{missing}/pin", headers=a)).status_code == 404
+
+    assert (
+        await client.post(
+            "/v1/me/room/notes", headers=c, json={"text": "  Breathe out longer than in.  "}
+        )
+    ).status_code == 204
+    assert (
+        await client.post("/v1/me/room/notes", headers=c, json={"text": "   "})
+    ).status_code == 422
+    notes = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()["notes"]
+    assert [n["text"] for n in notes] == ["Breathe out longer than in."]
+
+
+async def test_full_rooms_the_line_and_size(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    rid = await open_room(client, a, cap=4)
+    others = [await person(client, n, "night-owls") for n in range(2, 6)]
+    for h in others[:3]:
+        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 204
+    last = others[3]
+    r = await client.post(f"/v1/rooms/{rid}/join", headers=last)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "full"
+    assert (await client.post(f"/v1/rooms/{rid}/line", headers=last)).json() == {"on": True}
+    assert (await client.get("/v1/rooms", headers=last)).json()[1]["in_line"] is True
+
+    assert (await client.patch("/v1/me/room", headers=a, json={"cap": 31})).status_code == 422
+    assert (await client.patch("/v1/me/room", headers=a, json={"cap": 6})).json() == {"cap": 6}
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=last)).status_code == 204
+    assert (await client.get("/v1/rooms", headers=last)).json()[1][
+        "in_line"
+    ] is False  # out of the line once in
+    # never below who is in
+    assert (await client.patch("/v1/me/room", headers=a, json={"cap": 4})).json() == {"cap": 5}
+    assert (await client.post(f"/v1/rooms/{rid}/line", headers=last)).json() == {"on": True}
+    assert (await client.post(f"/v1/rooms/{rid}/line", headers=last)).json() == {"on": False}
+
+
+async def test_rooms_that_start_later(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    later = datetime.now(UTC) + timedelta(hours=3)
+    rid = await open_room(client, a, title="Write-it-out hour", starts_at=later.isoformat())
+    assert (await client.get("/v1/me/room", headers=a)).json() == {"id": None}  # not in it yet
+    room = next(r for r in (await client.get("/v1/rooms", headers=b)).json() if r["id"] == rid)
+    assert room["starts_at"] is not None and room["going"] is False
+    assert (await client.get("/v1/rooms", headers=a)).json()[-1][
+        "going"
+    ] is True  # the host is going
+    r = await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_started"
+    assert (await client.post(f"/v1/rooms/{rid}/going", headers=b)).json() == {"on": True}
+    assert (await client.post(f"/v1/rooms/{rid}/going", headers=b)).json() == {"on": False}
+    too_far = (datetime.now(UTC) + timedelta(days=8)).isoformat()
+    r = await client.post(
+        "/v1/rooms",
+        headers=a,
+        json={"space_id": "night-owls", "title": "x", "cap": 4, "starts_at": too_far},
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "too_far"
+
+    async with SessionLocal() as db:  # time passes
+        await db.execute(
+            update(Room)
+            .where(Room.title == "Write-it-out hour")
+            .values(starts_at=datetime.now(UTC) - timedelta(minutes=1))
+        )
+        await db.commit()
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+
+
+async def test_opening_a_room_needs_a_space_you_are_in(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    for space in ("open", "work-life", "slow-mornings", "nowhere-at-all"):
+        r = await client.post(
+            "/v1/rooms", headers=a, json={"space_id": space, "title": "Hi", "cap": 4}
+        )
+        assert r.status_code in (403, 404), space
+    for bad in ({"title": "   "}, {"cap": 1}, {"cap": 31}, {"title": "x" * 61}):
+        body = {"space_id": "night-owls", "title": "Hi", "cap": 4, **bad}
+        assert (await client.post("/v1/rooms", headers=a, json=body)).status_code == 422, bad
+
+
+async def test_closing_warns_then_the_sweep_deletes_everything(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a)
+    await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    await client.post("/v1/me/room/messages", headers=a, json={"text": "Thanks, all."})
+    assert (await client.post("/v1/me/room/close", headers=a)).status_code == 204
+    assert (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]["closing"] is True
+    r = await client.post("/v1/me/room/messages", headers=a, json={"text": "one more"})
+    assert r.json()["error"]["code"] == "closing"
+    c = await person(client, 3, "night-owls")
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=c)).status_code == 404
+
+    async with SessionLocal() as db:
+        assert (await service.sweep(db))["rooms"] == 0  # still inside the heads-up
+        await db.execute(
+            update(Room)
+            .where(Room.porch.is_(False))
+            .values(closing_at=datetime.now(UTC) - timedelta(minutes=5))
+        )
+        await db.commit()
+        assert (await service.sweep(db))["rooms"] == 1
+        assert (
+            await db.scalar(select(RoomMessage.id).where(RoomMessage.text == "Thanks, all."))
+        ) is None
+    assert (await client.get("/v1/me/room", headers=b)).json() == {"id": None}
+    assert (await client.get(f"/v1/rooms/{rid}", headers=a)).status_code == 404
+
+
+async def test_empty_rooms_go_away_and_the_porch_forgets_slowly(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    rid = await open_room(client, a)
+    porch = await porch_id(client, a)
+    assert (
+        await client.post(f"/v1/rooms/{porch}/join", headers=a)
+    ).status_code == 204  # leaves rid empty
+    assert (await client.post("/v1/me/room/close", headers=a)).json()["error"]["code"] == "not_host"
+    await client.post("/v1/me/room/speak", headers=a)
+    await client.post("/v1/me/room/messages", headers=a, json={"text": "evening"})
+    await client.post("/v1/me/room/notes", headers=a, json={"text": "a note"})
+
+    async with SessionLocal() as db:
+        assert await service.sweep(db) == {"rooms": 0, "porch_messages": 0, "porch_notes": 0}
+        old = datetime.now(UTC) - timedelta(hours=7)
+        await db.execute(update(Room).where(Room.porch.is_(False)).values(emptied_at=old))
+        await db.execute(update(RoomMessage).values(created_at=old))
+        from app.modules.rooms.models import RoomNote
+
+        await db.execute(update(RoomNote).values(created_at=old))
+        await db.commit()
+        assert await service.sweep(db) == {"rooms": 1, "porch_messages": 1, "porch_notes": 1}
+        assert (
+            await db.scalar(select(Room.id).where(Room.porch)) is not None
+        )  # the porch never closes
+    assert (await client.get(f"/v1/rooms/{rid}", headers=a)).status_code == 404
+
+
+async def test_the_team_can_not_close_the_porch(client: httpx.AsyncClient) -> None:
+    async with SessionLocal() as db:
+        from app.modules.accounts.models import User
+        from app.modules.rooms.models import RoomMember
+
+        team = await db.scalar(select(User.id).where(User.handle == "niamind"))
+        porch = await db.scalar(select(Room.id).where(Room.porch))
+        assert team and porch
+        db.add(RoomMember(user_id=team, room_id=porch, speaking=True))
+        await db.commit()
+        with pytest.raises(Exception, match="The porch stays open"):
+            await service.close(db, team)
+
+
+WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 200
+
+
+async def test_voice_notes_in_a_room_play_for_everyone_and_go_with_the_room(
+    client: httpx.AsyncClient, storage: LocalStorage
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a, cap=2)  # two people is a room too
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+
+    def voice(
+        h: dict[str, str], data: bytes = WEBM, ctype: str = "audio/webm;codecs=opus", secs: int = 7
+    ) -> Any:
+        return client.post(
+            f"/v1/me/room/voice?secs={secs}", headers={**h, "content-type": ctype}, content=data
+        )
+
+    r = await voice(b)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "listening"
+    assert (await voice(a)).status_code == 201
+    note = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["messages"][-1]["voice"]
+    assert note["secs"] == 7 and note["ref"].startswith("media:") and note["url"].endswith(".webm")
+    files = list((storage.root / "public" / "rooms").rglob("*.webm"))
+    assert len(files) == 1
+    played = await client.get("/media/" + note["url"].split("/media/", 1)[1])
+    assert played.status_code == 200 and played.headers["content-type"] == "audio/webm"
+
+    for data, ctype, code in (
+        (b"<html>", "audio/webm", "bad_audio"),  # says audio, is not
+        (WEBM, "image/png", "bad_audio"),
+        (b"", "audio/webm", "bad_audio"),
+        (b"OggS" + b"\x00" * 2_000_000, "audio/ogg", "too_big"),
+    ):
+        r = await voice(a, data, ctype)
+        assert r.json()["error"]["code"] == code, (ctype, r.text)
+    assert (await voice(a, secs=61)).status_code == 422
+    for data, ctype in (
+        (b"OggS..", "audio/ogg"),
+        (b"\x00\x00\x00\x18ftypM4A ", "audio/mp4"),
+        (b"ID3....", "audio/mpeg"),
+        (b"\xff\xf1..", "audio/aac"),
+    ):
+        assert (await voice(a, data, ctype)).status_code == 201, ctype
+
+    await client.post("/v1/me/room/close", headers=a)
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room)
+            .where(Room.porch.is_(False))
+            .values(closing_at=datetime.now(UTC) - timedelta(minutes=5))
+        )
+        await db.commit()
+        await service.sweep(db)
+    assert (
+        list((storage.root / "public" / "rooms").rglob("*.*")) == []
+    )  # the sound goes with the room
+
+
+async def test_voice_notes_need_storage(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.media import storage as storage_module
+
+    monkeypatch.setattr(storage_module, "_storage", lambda: None)
+    a = await person(client, 1, "night-owls")
+    await open_room(client, a)
+    r = await client.post(
+        "/v1/me/room/voice?secs=3", headers={**a, "content-type": "audio/webm"}, content=WEBM
+    )
+    assert r.status_code == 503 and r.json()["error"]["code"] == "voice_unavailable"

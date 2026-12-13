@@ -1,0 +1,26 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, qk } from '@/data/api';
+
+/** Rooms are live: these poll today, and become a websocket subscription when the backend has one. */
+export const useRooms = () => useQuery({ queryKey: qk.rooms, queryFn: api.rooms, refetchInterval: 10_000 });
+export const useCurrentRoom = () => useQuery({ queryKey: qk.currentRoom, queryFn: api.currentRoom, refetchInterval: 5_000 });
+export const useRoomView = (id: string | null | undefined, live = true) =>
+  useQuery({ queryKey: qk.room(id ?? ''), queryFn: () => api.roomView(id!), enabled: !!id, refetchInterval: live ? 2_500 : false });
+
+export function useRefreshRooms() {
+  const qc = useQueryClient();
+  return (id?: string) =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.rooms }),
+      qc.invalidateQueries({ queryKey: qk.currentRoom }),
+      id ? qc.invalidateQueries({ queryKey: qk.room(id) }) : Promise.resolve(),
+    ]);
+}
+
+export function roomSub(r: { here: number; cap: number; startsAt?: string; closing?: boolean }, youAreIn: boolean): string {
+  if (youAreIn) return 'You’re here';
+  if (r.closing) return 'Closing';
+  if (r.startsAt) return `Starts ${r.startsAt}`;
+  if (r.here >= r.cap) return 'Full';
+  return `${r.here} here`;
+}

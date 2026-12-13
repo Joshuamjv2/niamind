@@ -1,0 +1,202 @@
+import { api as call } from '../http/client';
+import { useAuth } from '@/features/auth/store';
+import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto } from './types';
+import type { NiamindApi as Full } from './contract';
+import { postmarkOf } from './postmark';
+
+/**
+ * The real API (FastAPI): spaces, posts, hearts, comments, rooms, the circle and letters.
+ * It turns the server's snake_case into the app's types, and your own id into 'me' (which the screens use).
+ */
+
+type PersonDto = { id: string; name: string; handle: string; avatar: Person['avatar'] };
+type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean };
+type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
+type PostDto = {
+  id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
+  mood: string | null; mine: boolean; private: boolean; liked: boolean; comment_count: number; like_count: number | null; created_at: string;
+};
+type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
+type RoomDto = {
+  id: string; space_id: string; title: string; topic: string; hosts: PersonDto[]; cap: number; here: number; faces: PersonDto[];
+  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean;
+};
+type MessageDto = { id: string; author: PersonDto; text: string; voice: { ref: string; secs: number; url: string | null } | null; pinned: boolean; suggested: boolean; at: string };
+type RoomViewDto = {
+  room: RoomDto; joined: boolean; speaking: boolean; is_host: boolean; messages: MessageDto[]; pins: MessageDto[];
+  notes: { id: string; author: PersonDto; text: string }[]; pin_requests: MessageDto[];
+};
+type LetterDto = {
+  id: string; dir: 'in' | 'out'; person: PersonDto; body: string; paper: Letter['paper']; style: Letter['style']; signature: string;
+  sent_at: string; deliver_at: string; status: Letter['status']; opened: boolean;
+};
+type CircleDto = { friends: PersonDto[]; requests: { id: string; person: PersonDto; via: string }[]; asked: PersonDto[] };
+type CommentDto = { id: string; post_id: string; author: PersonDto; text: string; parent: string | null; created_at: string; liked?: boolean; like_count?: number | null };
+
+const meId = () => useAuth.getState().user?.id;
+const who = (id: string) => (id === meId() ? 'me' : id);
+const person = (p: PersonDto): Person => ({ ...p, id: who(p.id) });
+
+/** "just now", "12 min ago", "3 h ago", "Yesterday", "4 days ago", or a date. */
+export function ago(iso: string, now = Date.now()): string {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 2 * 86_400) return 'Yesterday';
+  if (s < 7 * 86_400) return `${Math.floor(s / 86_400)} days ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+const space = (s: SpaceDto): Space => ({
+  id: s.id, title: s.title, initial: s.initial, colour: s.colour, about: s.about, status: s.status, joined: s.joined, mine: s.mine,
+  ...(s.members !== null ? { members: s.members } : {}), live: s.live, fresh: s.fresh, activity: s.status === 'forming' ? 'Forming' : '',
+});
+
+const post = (p: PostDto): Post => ({
+  id: p.id, spaceId: p.space_id, authorId: who(p.author.id), author: person(p.author), kind: p.kind, text: p.text,
+  ...(p.words ? { words: { bg: p.words.bg, ...(p.words.fg ? { fg: p.words.fg } : {}), font: p.words.font, size: p.words.size, align: p.words.align } } : {}),
+  ...(p.list ? { list: p.list } : {}), ...(p.voice ? { voice: p.voice } : {}), ...(p.photos?.length ? { photos: p.photos } : {}), ...(p.mood ? { mood: p.mood } : {}),
+  mine: p.mine, private: p.private, liked: p.liked, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at),
+});
+
+const comment = (c: CommentDto): Comment => ({
+  id: c.id, postId: c.post_id, authorId: who(c.author.id), author: person(c.author), text: c.text, ago: ago(c.created_at).replace(' ago', ''), ...(c.parent ? { parent: c.parent } : {}),
+  liked: !!c.liked, ...(c.like_count != null ? { likeCount: c.like_count } : {}),
+});
+
+/** "9 pm", "9:30 pm", or "Sat 9 pm" when it is not today. */
+export function clock(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const h = d.getHours() % 12 || 12;
+  const t = `${h}${d.getMinutes() ? ':' + String(d.getMinutes()).padStart(2, '0') : ''} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString('en', { weekday: 'short' })} ${t}`;
+}
+
+const room = (r: RoomDto): Room => ({
+  id: r.id, spaceId: r.space_id, title: r.title, topic: r.topic, hosts: r.hosts.map(person), cap: r.cap, here: r.here, faces: r.faces.map(person),
+  ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}), going: r.going, inLine: r.in_line, closing: r.closing,
+});
+const message = (m: MessageDto): RoomMessage => ({
+  id: m.id, author: person(m.author), text: m.text, at: Date.parse(m.at), pinned: m.pinned, suggested: m.suggested,
+  ...(m.voice ? { voice: { ref: m.voice.ref, secs: m.voice.secs, ...(m.voice.url ? { url: m.voice.url } : {}) } } : {}),
+});
+
+const letter = (l: LetterDto): Letter => ({
+  id: l.id, dir: l.dir, personId: who(l.person.id), person: person(l.person), body: l.body, paper: l.paper, style: l.style, signature: l.signature,
+  status: l.status, opened: l.opened, postmark: postmarkOf(new Date(l.deliver_at)),
+  when: l.status === 'returned' ? 'Came back unread' : l.status === 'sealed' ? 'Sealed, on its way' : `${l.dir === 'in' ? 'Arrived' : 'Delivered'} ${ago(l.deliver_at).toLowerCase()}`,
+});
+
+const enc = encodeURIComponent;
+const missing = async <T,>(p: Promise<T>): Promise<T | null> => {
+  try {
+    return await p;
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status === 404 || status === 422) return null;
+    throw e;
+  }
+};
+
+export const httpApi = {
+  spaces: async () => (await call<SpaceDto[]>('/v1/spaces?joined=true')).map(space),
+  findSpaces: async (q = '') => (await call<SpaceDto[]>(`/v1/spaces/discover?q=${enc(q)}`)).map(space),
+  joinSpace: async (id: string) => (await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, { method: 'POST' })).status,
+  leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),
+  createSpace: async (input: { title: string; about: string; colour: string }) => (await call<{ id: string }>('/v1/spaces', { method: 'POST', body: input })).id,
+  inviteToSpace: async (): Promise<number> => {
+    // Invites need the circle (friends), which comes with the next backend part.
+    throw new Error('not_available');
+  },
+
+  feed: async (spaceId: string | undefined, muted: string[]) => {
+    const q = new URLSearchParams();
+    if (spaceId) q.set('space', spaceId);
+    else if (muted.length) q.set('muted', muted.join(','));
+    return (await call<PostDto[]>(`/v1/feed${q.size ? `?${q}` : ''}`)).map(post);
+  },
+  post: async (id: string) => {
+    try {
+      return post(await call<PostDto>(`/v1/posts/${enc(id)}`));
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
+  },
+  createPost: async (input: NewPostInput) => {
+    const { spaceId, ...rest } = input;
+    return (await call<{ id: string }>('/v1/posts', { method: 'POST', body: { space_id: spaceId, text: rest.text ?? '', ...rest } })).id;
+  },
+  likePost: (id: string, on: boolean) => call<void>(`/v1/posts/${enc(id)}/heart`, { method: on ? 'PUT' : 'DELETE' }),
+  likeComment: (id: string, on: boolean) => call<void>(`/v1/comments/${enc(id)}/heart`, { method: on ? 'PUT' : 'DELETE' }),
+  comments: async (postId: string): Promise<Thread> => ({ comments: (await call<{ comments: CommentDto[] }>(`/v1/posts/${enc(postId)}/comments`)).comments.map(comment) }),
+  addComment: async (postId: string, text: string, parent?: string) =>
+    (await call<{ id: string }>(`/v1/posts/${enc(postId)}/comments`, { method: 'POST', body: { text, ...(parent ? { parent } : {}) } })).id,
+  myPosts: async (): Promise<MyPost[]> =>
+    (await call<MyPostDto[]>('/v1/me/posts')).map((p) => ({ ...post(p), likers: p.likers.map(person), newLikes: p.new_likes, newComments: p.new_comments })),
+  markActivitySeen: (id: string) => call<void>(`/v1/me/posts/${enc(id)}/seen`, { method: 'POST' }),
+  setPostPrivate: (id: string, isPrivate: boolean) => call<void>(`/v1/me/posts/${enc(id)}`, { method: 'PATCH', body: { private: isPrivate } }),
+  removePost: (id: string) => call<void>(`/v1/me/posts/${enc(id)}`, { method: 'DELETE' }),
+
+  // rooms: polled (see features/rooms/hooks.ts); a websocket later
+  rooms: async () => (await call<RoomDto[]>('/v1/rooms')).map(room),
+  currentRoom: async () => (await call<{ id: string | null }>('/v1/me/room')).id,
+  roomView: async (id: string): Promise<RoomView | null> => {
+    try {
+      const v = await call<RoomViewDto>(`/v1/rooms/${enc(id)}`);
+      return {
+        room: room(v.room), joined: v.joined, speaking: v.speaking, isHost: v.is_host, messages: v.messages.map(message), pins: v.pins.map(message),
+        notes: v.notes.map((n) => ({ id: n.id, text: n.text, author: person(n.author) })), pinRequests: v.pin_requests.map(message),
+      };
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 404 || status === 422) return null;
+      throw e;
+    }
+  },
+  joinRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }),
+  leaveRoom: () => call<void>('/v1/me/room/leave', { method: 'POST' }),
+  speak: () => call<void>('/v1/me/room/speak', { method: 'POST' }),
+  sendRoomMessage: (text: string, voice?: VoiceRef) => call<{ id: string }>('/v1/me/room/messages', { method: 'POST', body: { text, ...(voice ? { voice } : {}) } }),
+  sendRoomVoice: (blob: Blob, secs: number) =>
+    call<{ id: string }>(`/v1/me/room/voice?secs=${Math.max(1, Math.min(60, Math.round(secs)))}`, { method: 'POST', body: blob, timeoutMs: 60_000 }),
+  suggestPin: (msgId: string) => call<void>(`/v1/me/room/messages/${enc(msgId)}/suggest-pin`, { method: 'POST' }),
+  setPinned: (msgId: string, pinned: boolean) => call<void>(`/v1/me/room/messages/${enc(msgId)}/pin`, { method: pinned ? 'PUT' : 'DELETE' }),
+  dismissPin: (msgId: string) => call<void>(`/v1/me/room/messages/${enc(msgId)}/suggest-pin`, { method: 'DELETE' }),
+  shareRoomNote: (text: string) => call<void>('/v1/me/room/notes', { method: 'POST', body: { text } }),
+  toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
+  toggleGoing: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/going`, { method: 'POST' })).on,
+  openRoom: async (input: OpenRoomInput) =>
+    (await call<{ id: string }>('/v1/rooms', { method: 'POST', body: { space_id: input.spaceId, title: input.title, topic: input.topic, cap: input.cap } })).id,
+  setRoomCap: async (cap: number) => (await call<{ cap: number }>('/v1/me/room', { method: 'PATCH', body: { cap } })).cap,
+  closeRoom: () => call<void>('/v1/me/room/close', { method: 'POST' }),
+
+  // the circle and letters
+  circle: async (): Promise<Circle> => {
+    const c = await call<CircleDto>('/v1/circle');
+    return {
+      friends: c.friends.map(person), asked: c.asked.map(person),
+      requests: c.requests.map((r) => ({ id: r.id, personId: who(r.person.id), person: person(r.person), via: r.via })),
+    };
+  },
+  personCard: async (id: string): Promise<PersonCard | null> => {
+    const c = await missing(call<{ person: PersonDto; relation: Relation; request_id: string | null; shared: string[] }>(`/v1/people/${enc(id === 'me' ? meId() ?? id : id)}`));
+    return c && { person: person(c.person), relation: c.relation, ...(c.request_id ? { requestId: c.request_id } : {}), shared: c.shared };
+  },
+  askFriend: async (id: string) => (await call<{ relation: Relation }>('/v1/circle/requests', { method: 'POST', body: { to: id } })).relation,
+  acceptRequest: (id: string) => call<void>(`/v1/circle/requests/${enc(id)}/accept`, { method: 'POST' }),
+  declineRequest: (id: string) => call<void>(`/v1/circle/requests/${enc(id)}`, { method: 'DELETE' }),
+  letters: async () => (await call<LetterDto[]>('/v1/letters')).map(letter),
+  letter: async (id: string) => {
+    const l = await missing(call<LetterDto>(`/v1/letters/${enc(id)}`));
+    return l && letter(l);
+  },
+  markOpened: (id: string) => call<void>(`/v1/letters/${enc(id)}/opened`, { method: 'POST' }),
+  returnLetter: (id: string) => call<void>(`/v1/letters/${enc(id)}/return`, { method: 'POST' }),
+  stamps: async (): Promise<Stamps> => {
+    const s = await call<{ left: number; per_week: number; resets_at: string }>('/v1/me/stamps');
+    return { left: s.left, perWeek: s.per_week, resetsAt: s.resets_at };
+  },
+  sendLetter: (input: SendLetterInput) => call<{ id: string }>('/v1/letters', { method: 'POST', body: input }),
+} satisfies Full;

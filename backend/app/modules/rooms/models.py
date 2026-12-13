@@ -1,0 +1,135 @@
+"""Live rooms. Nothing here is meant to last: a closed or emptied room is deleted with its chat and notes.
+
+The porch is the one room that belongs to no space and never closes; its chat is cleared as it ages.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+from app.ids import uuid7
+
+
+class Room(Base):
+    __tablename__ = "rooms"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    # null only for the porch, which is open to everyone
+    space_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"))
+    porch: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    title: Mapped[str] = mapped_column(Text)
+    topic: Mapped[str] = mapped_column(Text, server_default="")
+    cap: Mapped[int] = mapped_column(Integer)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # set when a host closes it: everyone inside gets a heads-up, then the sweep deletes it
+    closing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # set when the last person leaves; an empty room is deleted after a short while
+    emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("cap between 2 and 50", name="cap_range"),
+        CheckConstraint("char_length(title) between 1 and 60", name="title_length"),
+        CheckConstraint("char_length(topic) <= 140", name="topic_length"),
+        CheckConstraint("porch or space_id is not null", name="space_unless_porch"),
+        Index("ix_rooms_space", "space_id"),
+        Index("uq_rooms_one_porch", "porch", unique=True, postgresql_where="porch"),
+    )
+
+
+class RoomHost(Base):
+    __tablename__ = "room_hosts"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class RoomMember(Base):
+    """Who is in a room right now. One room per person: joining another moves you."""
+
+    __tablename__ = "room_members"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"))
+    # listeners are invisible; speakers show as faces and can write
+    speaking: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_room_members_room", "room_id"),)
+
+
+class RoomMessage(Base):
+    __tablename__ = "room_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(Text, server_default="")
+    voice: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # someone asked a host to pin it
+    suggested: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("char_length(text) <= 1000", name="text_length"),
+        Index("ix_room_messages_room_created", "room_id", "created_at"),
+    )
+
+
+class RoomNote(Base):
+    """A note someone shared with the room. Gone with the room, unless people saved it to their own notebook."""
+
+    __tablename__ = "room_notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("char_length(text) between 1 and 500", name="text_length"),
+        Index("ix_room_notes_room", "room_id"),
+    )
+
+
+class RoomLine(Base):
+    """Waiting for a place in a full room."""
+
+    __tablename__ = "room_line"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RoomGoing(Base):
+    """Planning to come to a room that has not started yet."""
+
+    __tablename__ = "room_going"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )

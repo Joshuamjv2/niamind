@@ -1,0 +1,39 @@
+import '@testing-library/jest-dom/vitest';
+import 'fake-indexeddb/auto';
+import { cleanup, configure } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll } from 'vitest';
+import { server } from './server';
+import { closeChannel } from '@/data/http/crossTab';
+import { resetRefreshState } from '@/data/http/refresh';
+import { resetAuthStore } from '@/features/auth/store';
+import { mockTiming, resetMockDb } from '@/data/api/mockDb';
+import { usePostSheets } from '@/features/feed/postSheets';
+import { useRoomUi } from '@/features/rooms/roomStore';
+import { useUi } from '@/lib/ui-store';
+
+// Under a full parallel run the default 1s wait is too tight; real failures still fail, just a little later.
+configure({ asyncUtilTimeout: 3000 });
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  resetRefreshState();
+  resetAuthStore();
+  closeChannel();
+  sessionStorage.clear();
+  resetMockDb();
+  Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 });
+  useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, seen: {} });
+  useUi.setState({ notebookOpen: false, notebookRoom: null });
+  usePostSheets.getState().close();
+});
+afterAll(() => server.close());
+
+// jsdom has no layout; native <dialog> methods are missing too
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};

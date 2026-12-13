@@ -1,0 +1,48 @@
+# Local development on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Adds a throwaway Postgres, mounts the source and reloads on change.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: niamind
+      POSTGRES_PASSWORD: niamind
+      POSTGRES_DB: niamind
+    volumes: [dev-db:/var/lib/postgresql/data]
+    networks: [internal]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U niamind -d niamind"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:niamind@db:5432/niamind
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:niamind@db:5432/niamind
+      APP_ENV: development
+      MEDIA_STORAGE: local
+      MEDIA_LOCAL_DIR: /media-data
+      PUBLIC_API_URL: http://localhost:8000
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    volumes: ["./app:/app/app:ro", "dev-media:/media-data"]
+    read_only: false
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://niamind:niamind@db:5432/niamind
+      APP_ENV: development
+      MEDIA_STORAGE: local
+      MEDIA_LOCAL_DIR: /media-data
+    volumes: ["dev-media:/media-data"]
+    read_only: false
+
+volumes:
+  dev-db:
+  dev-media:

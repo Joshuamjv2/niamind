@@ -1,0 +1,361 @@
+"""The circle (friends) and letters.
+
+- You can ask someone to be friends only if you are both in an open space. If they already asked you, you are friends.
+- Declining is silent: the request just goes away.
+- Letters go only to friends, cost one stamp, and arrive at the next post (never instantly).
+- Stamps: a fresh set every week, from Monday 00:00 in your own time zone.
+- A reader can send a letter back unread; the writer sees it came back.
+"""
+
+import uuid
+from datetime import UTC, datetime, time, timedelta, timezone, tzinfo
+from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.errors import AppError, forbidden, not_found
+from app.modules.accounts.models import User
+from app.modules.accounts.people import people_by_id
+from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.circle.schemas import (
+    CircleOut,
+    LetterIn,
+    LetterOut,
+    PersonCardOut,
+    Relation,
+    RequestOut,
+    StampsOut,
+)
+from app.modules.spaces.models import Space, SpaceMember
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _pair(a: uuid.UUID, b: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
+    return (a, b) if a < b else (b, a)
+
+
+KAMPALA = timezone(timedelta(hours=3), "Africa/Kampala")
+
+
+def _tz(name: str | None) -> tzinfo:
+    """The person's time zone. Never fails: an unknown name, or a machine without time zone data (Windows without
+    the tzdata package), falls back to Kampala's fixed +03:00."""
+    for key in (name, "Africa/Kampala"):
+        if not key:
+            continue
+        try:
+            return ZoneInfo(key)
+        except (KeyError, ValueError, ZoneInfoNotFoundError):
+            continue
+    return KAMPALA
+
+
+async def friend_ids(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    rows = await db.execute(
+        select(Friendship.user_a, Friendship.user_b).where(
+            or_(Friendship.user_a == user_id, Friendship.user_b == user_id)
+        )
+    )
+    return [b if a == user_id else a for a, b in rows.all()]
+
+
+async def are_friends(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> bool:
+    x, y = _pair(a, b)
+    return await db.get(Friendship, (x, y)) is not None
+
+
+async def shared_spaces(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> list[str]:
+    mine = select(SpaceMember.space_id).where(SpaceMember.user_id == a)
+    q = (
+        select(Space.title)
+        .join(SpaceMember, SpaceMember.space_id == Space.id)
+        .where(SpaceMember.user_id == b, Space.status == "open", Space.id.in_(mine))
+        .order_by(Space.title)
+    )
+    return list((await db.scalars(q)).all())
+
+
+async def _request_between(db: AsyncSession, frm: uuid.UUID, to: uuid.UUID) -> FriendRequest | None:
+    q = select(FriendRequest).where(FriendRequest.from_id == frm, FriendRequest.to_id == to)
+    return (await db.execute(q)).scalar_one_or_none()
+
+
+async def _relation(
+    db: AsyncSession, me: uuid.UUID, other: uuid.UUID
+) -> tuple[Relation, FriendRequest | None]:
+    if me == other:
+        return "me", None
+    if await are_friends(db, me, other):
+        return "friends", None
+    if await _request_between(db, me, other):
+        return "asked", None
+    theirs = await _request_between(db, other, me)
+    if theirs:
+        return "asking", theirs
+    return "none", None
+
+
+async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
+    friends = await friend_ids(db, user_id)
+    incoming = list(
+        (
+            await db.scalars(
+                select(FriendRequest)
+                .where(FriendRequest.to_id == user_id)
+                .order_by(FriendRequest.created_at)
+            )
+        ).all()
+    )
+    outgoing = list(
+        (
+            await db.scalars(select(FriendRequest.to_id).where(FriendRequest.from_id == user_id))
+        ).all()
+    )
+    people = await people_by_id(db, {*friends, *outgoing, *(r.from_id for r in incoming)})
+    return CircleOut(
+        friends=sorted((people[f] for f in friends if f in people), key=lambda p: p.name.lower()),
+        requests=[
+            RequestOut(id=r.id, person=people[r.from_id], via=r.via)
+            for r in incoming
+            if r.from_id in people
+        ],
+        asked=[people[u] for u in outgoing if u in people],
+    )
+
+
+async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCardOut:
+    """Someone you can see: you share a space, you are friends, or one of you asked."""
+    people = await people_by_id(db, {other})
+    if other not in people:
+        raise not_found("We could not find that person.")
+    relation, req = await _relation(db, me, other)
+    shared = await shared_spaces(db, me, other) if relation != "me" else []
+    if relation == "none" and not shared:
+        raise not_found("We could not find that person.")
+    return PersonCardOut(
+        person=people[other], relation=relation, request_id=req.id if req else None, shared=shared
+    )
+
+
+async def _befriend(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> None:
+    x, y = _pair(a, b)
+    if await db.get(Friendship, (x, y)) is None:
+        db.add(Friendship(user_a=x, user_b=y))
+    await db.execute(
+        delete(FriendRequest).where(
+            or_(
+                and_(FriendRequest.from_id == a, FriendRequest.to_id == b),
+                and_(FriendRequest.from_id == b, FriendRequest.to_id == a),
+            )
+        )
+    )
+
+
+async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
+    relation, theirs = await _relation(db, me, other)
+    if relation == "me":
+        raise AppError("self", "That is you.", 422)
+    if relation in ("friends", "asked"):
+        return relation
+    if theirs is not None:  # they asked first: that is a yes both ways
+        await _befriend(db, me, other)
+        await db.commit()
+        return "friends"
+    shared = await shared_spaces(db, me, other)
+    if not shared:
+        raise forbidden("You can ask people you share a space with.")
+    db.add(FriendRequest(from_id=me, to_id=other, via=shared[0]))
+    await db.commit()
+    return "asked"
+
+
+async def accept(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None:
+    req = await db.get(FriendRequest, request_id)
+    if req is None or req.to_id != me:
+        raise not_found("That request is not there any more.")
+    await _befriend(db, me, req.from_id)
+    await db.commit()
+
+
+async def drop_request(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None:
+    """Decline (if it was to you) or take back (if it was yours). Nobody is told."""
+    req = await db.get(FriendRequest, request_id)
+    if req is None or me not in (req.to_id, req.from_id):
+        raise not_found("That request is not there any more.")
+    await db.delete(req)
+    await db.commit()
+
+
+async def take_back(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
+    req = await _request_between(db, me, other)
+    if req:
+        await db.delete(req)
+        await db.commit()
+
+
+async def unfriend(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
+    x, y = _pair(me, other)
+    await db.execute(delete(Friendship).where(Friendship.user_a == x, Friendship.user_b == y))
+    await db.commit()
+
+
+# ---------- stamps and the post ----------
+
+
+def week_start(now: datetime, tz: tzinfo) -> datetime:
+    local = now.astimezone(tz)
+    monday = (local - timedelta(days=local.weekday())).date()
+    return datetime.combine(monday, time(0), tz)
+
+
+def next_post(now: datetime, tz: tzinfo) -> datetime:
+    """The next collection at least half an hour away (letters are slow on purpose)."""
+    s = get_settings()
+    if s.letters_deliver_now:
+        return now
+    if s.letter_delay_minutes > 0:
+        return now + timedelta(minutes=s.letter_delay_minutes)
+    times = sorted(
+        time.fromisoformat(t.strip()) for t in s.letter_post_times.split(",") if t.strip()
+    )
+    earliest = now + timedelta(minutes=30)
+    day = earliest.astimezone(tz).date()
+    for d in range(3):
+        for t in times:
+            at = datetime.combine(day + timedelta(days=d), t, tz)
+            if at >= earliest:
+                return at.astimezone(UTC)
+    return earliest  # pragma: no cover - only with no post times configured
+
+
+async def stamps(db: AsyncSession, user: User) -> StampsOut:
+    now = _now()
+    start = week_start(now, _tz(user.timezone))
+    used = (
+        await db.scalar(
+            select(func.count()).where(Letter.from_id == user.id, Letter.created_at >= start)
+        )
+        or 0
+    )
+    per_week = get_settings().stamps_per_week
+    return StampsOut(
+        left=max(0, per_week - used), per_week=per_week, resets_at=start + timedelta(days=7)
+    )
+
+
+# ---------- letters ----------
+
+
+def _status(letter: Letter, now: datetime) -> Literal["sealed", "delivered", "returned"]:
+    if letter.returned_at is not None:
+        return "returned"
+    return "delivered" if letter.deliver_at <= now else "sealed"
+
+
+async def _outs(db: AsyncSession, me: uuid.UUID, letters: list[Letter]) -> list[LetterOut]:
+    now = _now()
+    people = await people_by_id(
+        db, {(lt.to_id if lt.from_id == me else lt.from_id) for lt in letters}
+    )
+    out = []
+    for lt in letters:
+        mine = lt.from_id == me
+        other = lt.to_id if mine else lt.from_id
+        if other not in people:
+            continue
+        out.append(
+            LetterOut(
+                id=lt.id,
+                dir="out" if mine else "in",
+                person=people[other],
+                body=lt.body,
+                paper=lt.paper,
+                style=lt.style,
+                signature=lt.signature,
+                sent_at=lt.created_at,
+                deliver_at=lt.deliver_at,
+                status=_status(lt, now),
+                opened=True if mine else lt.opened_at is not None,
+            )
+        )
+    return out
+
+
+def _visible(me: uuid.UUID, now: datetime) -> ColumnElement[bool]:
+    """Yours, or to you once it has arrived (and you did not send it back)."""
+    return or_(
+        Letter.from_id == me,
+        and_(Letter.to_id == me, Letter.deliver_at <= now, Letter.returned_at.is_(None)),
+    )
+
+
+async def letters(db: AsyncSession, me: uuid.UUID) -> list[LetterOut]:
+    now = _now()
+    q = select(Letter).where(_visible(me, now)).order_by(Letter.deliver_at.desc()).limit(200)
+    return await _outs(db, me, list((await db.scalars(q)).all()))
+
+
+async def _letter(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> Letter:
+    lt = (
+        await db.execute(select(Letter).where(Letter.id == letter_id, _visible(me, _now())))
+    ).scalar_one_or_none()
+    if lt is None:
+        raise not_found("This letter is not here any more.")
+    return lt
+
+
+async def letter(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> LetterOut:
+    (out,) = await _outs(db, me, [await _letter(db, me, letter_id)])
+    return out
+
+
+async def _received(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> Letter:
+    lt = await _letter(db, me, letter_id)
+    if lt.to_id != me:
+        raise forbidden("Only the person it was written to can do that.")
+    return lt
+
+
+async def mark_opened(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> None:
+    lt = await _received(db, me, letter_id)
+    if lt.opened_at is None:
+        lt.opened_at = _now()
+    await db.commit()
+
+
+async def send_back(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> None:
+    lt = await _received(db, me, letter_id)
+    if lt.opened_at is not None:
+        raise AppError("already_opened", "You have read this one.", 409)
+    lt.returned_at = _now()
+    await db.commit()
+
+
+async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID, datetime]:
+    # lock the writer's row so two letters sent at once cannot share a stamp
+    await db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    if not await are_friends(db, user.id, body.to):
+        raise AppError("not_friends", "Letters go only to friends.", 403)
+    if (await stamps(db, user)).left < 1:
+        raise AppError("no_stamps", "You are out of stamps this week.", 409)
+    now = _now()
+    to = await db.get(User, body.to)
+    lt = Letter(
+        from_id=user.id,
+        to_id=body.to,
+        body=body.body,
+        paper=body.paper,
+        style=body.style,
+        signature=body.signature,
+        created_at=now,
+        deliver_at=next_post(now, _tz(to.timezone if to else None)),
+    )
+    db.add(lt)
+    await db.commit()
+    return lt.id, lt.deliver_at

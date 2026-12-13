@@ -1,0 +1,61 @@
+"""Housekeeping the worker runs every few minutes. Safe to run twice at once."""
+
+import asyncio
+import contextlib
+import logging
+import signal
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.db import SessionLocal, engine
+from app.modules.accounts.models import AuthChallenge, RefreshToken
+from app.modules.media import service as media
+from app.modules.rooms import service as rooms
+
+log = logging.getLogger("niamind.worker")
+
+
+async def cleanup_expired(db: AsyncSession) -> dict[str, int]:
+    """Old sessions and emailed codes are useless; keep a few days only to explain odd reports."""
+    now = datetime.now(UTC)
+    tokens = await db.execute(
+        delete(RefreshToken).where(RefreshToken.expires_at < now - timedelta(days=7))
+    )
+    codes = await db.execute(
+        delete(AuthChallenge).where(AuthChallenge.expires_at < now - timedelta(days=1))
+    )
+    await db.commit()
+    return {"refresh_tokens": tokens.rowcount or 0, "codes": codes.rowcount or 0}  # type: ignore[attr-defined]
+
+
+async def run_once() -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    async with SessionLocal() as db:
+        result["cleanup"] = await cleanup_expired(db)
+    async with SessionLocal() as db:
+        result["media"] = await media.sweep(db)
+    async with SessionLocal() as db:
+        result["rooms"] = await rooms.sweep(db)
+    return result
+
+
+async def run_forever() -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, stop.set)
+    interval = get_settings().worker_interval_seconds
+    log.info("worker started, every %s seconds", interval)
+    while not stop.is_set():
+        try:
+            log.info("housekeeping: %s", await run_once())
+        except Exception:
+            log.exception("housekeeping failed; trying again next round")
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+    await engine.dispose()
+    log.info("worker stopped")

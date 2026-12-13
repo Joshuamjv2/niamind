@@ -1,179 +1,117 @@
-name: Backend Pipeline
+# The API (backend/): lint, types, migrations and tests on every change, and a Docker image from main.
+name: backend
 
 on:
   push:
-    paths:
-      - "backend/**"
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yaml"]
   pull_request:
-    paths:
-      - "backend/**"
+    paths: ["backend/**", ".github/workflows/backend.yaml"]
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.13"
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
-  backend-test-suite:
-    name: Lint and Run Pytest
-    runs-on: ubuntu-24.04
-
+  lint:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app tests
+      # known vulnerabilities in pinned dependencies
+      - run: pip install pip-audit && pip-audit -r requirements.txt --strict
 
-      - name: Ensure Docker Compose is Available
-        run: docker compose version
-
-      - name: Install Dependencies
-        working-directory: backend
-        run: |
-          python -m pip install --upgrade pip
-
-          if [ -f requirements-dev.txt ]; then
-            pip install -r requirements-dev.txt
-          else
-            pip install \
-              pytest \
-              pytest-asyncio \
-              pytest-docker \
-              ruff \
-              phonenumbers \
-              sqlalchemy \
-              asyncpg \
-              pydantic-settings \
-              httpx \
-              redis \
-              alembic \
-              fastapi \
-              "uvicorn[standard]"
-          fi
-
-      - name: Pre-test Lint Check
-        working-directory: backend
-        run: |
-          ruff check .
-          ruff format --check .
-
-      # Start PostgreSQL and Redis before starting FastAPI.
-      - name: Start Test Services
-        working-directory: backend
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
         env:
-          POSTGRES_USER: "postgres"
-          POSTGRES_PASSWORD: "postgres"
-          POSTGRES_DB: "niamind_test"
+          POSTGRES_USER: niamind
+          POSTGRES_PASSWORD: niamind
+          POSTGRES_DB: niamind_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U niamind -d niamind_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://niamind:niamind@localhost:5432/niamind_test
+      TEST_DATABASE_URL: postgresql+asyncpg://niamind:niamind@localhost:5432/niamind_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Migrations apply on an empty database
+        run: alembic upgrade head
+      - name: Models and migrations agree (no drift)
+        run: alembic check
+      - name: Exactly one migration head
+        run: test "$(alembic heads | grep -c '(head)')" = "1"
+      - name: Newest migration round-trips
+        run: alembic downgrade -1 && alembic upgrade head
+      - name: Seed is idempotent
         run: |
-          docker compose -f docker-compose.test.yml up -d --wait
-
-      - name: Run Pytest Suite
-        working-directory: backend
-        env:
-          # App
-          APP_NAME: "Niamind"
-          APP_ENV: "ci"
-          API_VERSION: "v1"
-          DEBUG: "False"
-          SECRET_KEY: "ci-pipeline-temporary-stub-key"
-          ALLOWED_HOSTS: "localhost,127.0.0.1"
-          CORS_ORIGINS: "http://localhost:3000,http://localhost:5173"
-
-          # Database — CI uses the test database exclusively
-          POSTGRES_USER: "postgres"
-          POSTGRES_PASSWORD: "postgres"
-          POSTGRES_DB: "niamind_test"
-          DB_URL: "postgresql+asyncpg://postgres:postgres@localhost:5433/niamind_test"
-          TEST_DB_URL: "postgresql+asyncpg://postgres:postgres@localhost:5433/niamind_test"
-
-          # Redis
-          REDIS_URL: "redis://:redis_password_123@localhost:6380/0"
-          TEST_REDIS_URL: "redis://:redis_password_123@localhost:6380/4"
-          REDIS_HOST: "localhost"
-          REDIS_PORT: "6380"
-          REDIS_PASSWORD: "redis_password_123"
-          REDIS_CACHE_DB: "0"
-          REDIS_PUBSUB_DB: "1"
-          REDIS_CELERY_DB: "2"
-          REDIS_CELERY_RESULTS_DB: "3"
-          REDIS_TEST_DB: "4"
-
-          # Celery
-          CELERY_BROKER_URL: "redis://:redis_password_123@localhost:6380/2"
-          CELERY_RESULT_BACKEND: "redis://:redis_password_123@localhost:6380/3"
-          CELERY_TASK_SERIALIZER: "json"
-          CELERY_RESULT_SERIALIZER: "json"
-          CELERY_TIMEZONE: "UTC"
-
-          # Auth
-          ACCESS_TOKEN_EXPIRE_MINUTES: "30"
-          REFRESH_TOKEN_EXPIRE_DAYS: "30"
-          ALGORITHM: "HS256"
-
-          # Email
-          EMAIL_HOST: ""
-          EMAIL_PORT: "587"
-          EMAIL_USERNAME: ""
-          EMAIL_PASSWORD: ""
-          EMAIL_FROM: "contact@niamind.com"
-          EMAIL_TLS: "True"
-
-          # Kafka
-          KAFKA_BOOTSTRAP_SERVERS: "localhost:9092"
-          KAFKA_ENABLED: "False"
-
-          # Monitoring
-          FLOWER_PORT: "5555"
-          SENTRY_DSN: ""
-
-        run: |
-          set -e
-
-          # Apply migrations to the CI test database.
-          alembic upgrade head
-
-          # Start FastAPI in the background.
-          uvicorn api.main:app \
-            --host 127.0.0.1 \
-            --port 8000 \
-            > api.log 2>&1 &
-
-          API_PID=$!
-
-          # Stop the server when this step finishes.
-          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
-
-          # Wait for the root endpoint to become reachable.
-          python - <<'PY' || { cat api.log; exit 1; }
-          import time
-          import urllib.request
-
-          url = "http://127.0.0.1:8000/"
-
-          for _ in range(30):
-              try:
-                  with urllib.request.urlopen(url, timeout=2) as response:
-                      if response.status == 200:
-                          print("FastAPI root endpoint is ready.")
-                          break
-              except Exception:
-                  time.sleep(2)
-          else:
-              raise SystemExit(
-                  "FastAPI failed to respond within 60 seconds."
-              )
-          PY
-
-          # Run unit, integration, and E2E tests.
-          pytest --cache-clear
-
-      - name: Show API Logs on Failure
-        if: failure()
-        working-directory: backend
-        run: |
-          if [ -f api.log ]; then
-            cat api.log
-          fi
-
-      - name: Stop Test Services
+          python -m app.cli seed
+          python -m app.cli seed | tee /dev/stderr | grep -q "seed: 0 new"
+      - name: Tests
+        run: pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+      - uses: actions/upload-artifact@v4
         if: always()
-        working-directory: backend
-        run: docker compose -f docker-compose.test.yml down -v
+        with:
+          name: coverage
+          path: backend/coverage.xml
+
+  image:
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}/api
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          target: runtime
+          # builds on every PR to prove the image works; only pushes from main
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,54 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+from app.ids import uuid7
+
+
+class Space(Base):
+    """A small community. `forming` until enough people are in, then `open`. Public id is the slug."""
+
+    __tablename__ = "spaces"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    slug: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    initial: Mapped[str] = mapped_column(Text)
+    colour: Mapped[str] = mapped_column(Text)
+    about: Mapped[str] = mapped_column(Text, server_default="")
+    status: Mapped[str] = mapped_column(Text, server_default="open")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("slug ~ '^[a-z0-9-]{2,40}$'", name="slug_format"),
+        CheckConstraint("colour ~ '^#[0-9A-Fa-f]{6}$'", name="colour_format"),
+        CheckConstraint("status in ('open', 'forming')", name="status_known"),
+        CheckConstraint("char_length(about) <= 140", name="about_length"),
+        Index("uq_spaces_slug", "slug", unique=True),
+        Index("ix_spaces_created_by", "created_by"),
+    )
+
+
+class SpaceMember(Base):
+    """You are in a space (or, while it forms, on its waiting list)."""
+
+    __tablename__ = "space_members"
+
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_space_members_user", "user_id"),)
