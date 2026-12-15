@@ -52,6 +52,7 @@ import fakeredis  # noqa: E402
 import httpx  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app import live  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.mailer import ConsoleMailer, get_mailer  # noqa: E402
 from app.main import app  # noqa: E402
@@ -113,6 +114,14 @@ async def seeded() -> None:
 @pytest.fixture
 def redis() -> fakeredis.FakeAsyncRedis:
     return fakeredis.FakeAsyncRedis(decode_responses=True)
+
+
+@pytest.fixture(autouse=True)
+async def _live_on_fake_redis(redis: fakeredis.FakeAsyncRedis) -> AsyncIterator[None]:
+    """Live nudges go through the same in-memory Redis as everything else in a test."""
+    live.use_redis(lambda: redis)
+    yield
+    await live.hub.close()
 
 
 @pytest.fixture

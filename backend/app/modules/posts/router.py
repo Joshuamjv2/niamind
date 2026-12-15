@@ -1,10 +1,13 @@
 import uuid
 
 from fastapi import APIRouter, Query, Response
+from sqlalchemy import select
 
+from app import live
 from app.config import get_settings
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.posts import service
+from app.modules.posts.models import Comment, Post
 from app.modules.posts.schemas import (
     CommentIn,
     CreatedOut,
@@ -19,6 +22,19 @@ from app.security import ratelimit
 
 router = APIRouter(prefix="/v1", tags=["posts"])
 DAY = 86_400
+
+
+async def _post_changed(db: Session, post_id: uuid.UUID, *, author_too: bool = True) -> None:
+    """Live nudges: people looking at its comments, and its author (their posts' likes and comments)."""
+    await live.nudge(f"post:{post_id}", t="post", id=str(post_id))
+    if author_too:
+        author = await db.scalar(select(Post.author_id).where(Post.id == post_id))
+        if author:
+            await live.user_changed(author, "posts")
+
+
+async def _comment_post(db: Session, comment_id: uuid.UUID) -> uuid.UUID | None:
+    return await db.scalar(select(Comment.post_id).where(Comment.id == comment_id))
 
 
 @router.get("/feed", response_model=list[PostOut])
@@ -39,7 +55,9 @@ async def feed(
 @router.post("/posts", response_model=CreatedOut, status_code=201)
 async def create_post(body: NewPostIn, db: Session, user: CurrentUser, redis: Cache) -> CreatedOut:
     await ratelimit.enforce(redis, f"rl:posts:{user.id}", get_settings().posts_per_day, DAY)
-    return CreatedOut(id=await service.create(db, user.id, body))
+    pid = await service.create(db, user.id, body)
+    await live.nudge("feed", t="feed", space=body.space_id)
+    return CreatedOut(id=pid)
 
 
 @router.get("/posts/{post_id}", response_model=PostOut)
@@ -50,24 +68,30 @@ async def get_post(post_id: uuid.UUID, db: Session, user: CurrentUser) -> PostOu
 @router.put("/posts/{post_id}/heart", status_code=204)
 async def heart(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_heart(db, user.id, post_id, True)
+    await _post_changed(db, post_id)
     return Response(status_code=204)
 
 
 @router.put("/comments/{comment_id}/heart", status_code=204)
 async def comment_heart(comment_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_comment_heart(db, user.id, comment_id, True)
+    if pid := await _comment_post(db, comment_id):
+        await _post_changed(db, pid, author_too=False)
     return Response(status_code=204)
 
 
 @router.delete("/comments/{comment_id}/heart", status_code=204)
 async def comment_unheart(comment_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_comment_heart(db, user.id, comment_id, False)
+    if pid := await _comment_post(db, comment_id):
+        await _post_changed(db, pid, author_too=False)
     return Response(status_code=204)
 
 
 @router.delete("/posts/{post_id}/heart", status_code=204)
 async def unheart(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_heart(db, user.id, post_id, False)
+    await _post_changed(db, post_id)
     return Response(status_code=204)
 
 
@@ -81,7 +105,9 @@ async def add_comment(
     post_id: uuid.UUID, body: CommentIn, db: Session, user: CurrentUser, redis: Cache
 ) -> CreatedOut:
     await ratelimit.enforce(redis, f"rl:comments:{user.id}", get_settings().comments_per_day, DAY)
-    return CreatedOut(id=await service.add_comment(db, user.id, post_id, body))
+    cid = await service.add_comment(db, user.id, post_id, body)
+    await _post_changed(db, post_id)
+    return CreatedOut(id=cid)
 
 
 @router.get("/me/posts", response_model=list[MyPostOut])
@@ -106,5 +132,10 @@ async def set_private(
 
 @router.delete("/me/posts/{post_id}", status_code=204)
 async def remove(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    space = await db.scalar(
+        select(Post.space_id).where(Post.id == post_id, Post.author_id == user.id)
+    )
     await service.remove(db, user.id, post_id)
+    if space:
+        await live.nudge("feed", t="feed", space=None)  # the app refreshes whichever feed it shows
     return Response(status_code=204)

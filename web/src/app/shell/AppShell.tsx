@@ -18,6 +18,9 @@ import { PauseOverlay } from '@/features/create/PauseOverlay';
 import { CreateSpaceSheet, EditSpaceSheet, InviteSheet, JoinSpaceSheet } from '@/features/spaces/CreateSpaceSheet';
 import { affirmRepo } from '@/data/device/db';
 import { useReminders } from '@/features/journal/useReminders';
+import { useQueryClient } from '@tanstack/react-query';
+import { startLive, stopLive } from '@/data/live';
+import { env } from '@/lib/env';
 
 /**
  * Phone: one column with the top bar and the bottom island.
@@ -29,6 +32,13 @@ export function AppShell() {
     void affirmRepo.ensureSeed();
   }, []);
   useReminders();
+  // the live connection, while you're signed in and in the app (the demo has no server to connect to)
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (env.mockData) return;
+    startLive(qc);
+    return () => stopLive();
+  }, [qc]);
   return (
     <div className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <SideNav />

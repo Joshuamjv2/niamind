@@ -122,10 +122,13 @@ jobs:
             ""|auto|TODO*)
               detect_traefik
               # remember them, so later deploys and commands you run by hand use the same values
-              sed -i -e "s|^TRAEFIK_NETWORK=.*|TRAEFIK_NETWORK=$TRAEFIK_NETWORK|" \
-                     -e "s|^TRAEFIK_ENTRYPOINT=.*|TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-websecure}|" \
-                     -e "s|^TRAEFIK_CERTRESOLVER=.*|TRAEFIK_CERTRESOLVER=${TRAEFIK_CERTRESOLVER:-letsencrypt}|" .env
+              # only what was found replaces what .env says: a value you wrote there is never guessed over
+              sed -i -e "s|^TRAEFIK_NETWORK=.*|TRAEFIK_NETWORK=$TRAEFIK_NETWORK|" .env
+              [ -n "${TRAEFIK_ENTRYPOINT:-}" ] && sed -i "s|^TRAEFIK_ENTRYPOINT=.*|TRAEFIK_ENTRYPOINT=$TRAEFIK_ENTRYPOINT|" .env
+              [ -n "${TRAEFIK_CERTRESOLVER:-}" ] && sed -i "s|^TRAEFIK_CERTRESOLVER=.*|TRAEFIK_CERTRESOLVER=$TRAEFIK_CERTRESOLVER|" .env
               grep -q '^TRAEFIK_NETWORK=' .env || echo "TRAEFIK_NETWORK=$TRAEFIK_NETWORK" >> .env
+              grep -q '^TRAEFIK_ENTRYPOINT=' .env || echo "TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-websecure}" >> .env
+              grep -q '^TRAEFIK_CERTRESOLVER=' .env || echo "TRAEFIK_CERTRESOLVER=${TRAEFIK_CERTRESOLVER:-letsencrypt}" >> .env
               echo "Saved the Traefik settings in .env"
               ;;
           esac

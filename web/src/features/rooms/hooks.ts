@@ -1,11 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
+import { every, useLive } from '@/data/live';
 
-/** Rooms are live: these poll today, and become a websocket subscription when the backend has one. */
-export const useRooms = () => useQuery({ queryKey: qk.rooms, queryFn: api.rooms, refetchInterval: 10_000 });
-export const useCurrentRoom = () => useQuery({ queryKey: qk.currentRoom, queryFn: api.currentRoom, refetchInterval: 5_000 });
-export const useRoomView = (id: string | null | undefined, live = true) =>
-  useQuery({ queryKey: qk.room(id ?? ''), queryFn: () => api.roomView(id!), enabled: !!id, refetchInterval: live ? 2_500 : false });
+/**
+ * Rooms are live. With the live connection on, the server says when something changed and these barely
+ * ask; without it (a network that blocks it), they ask every few seconds, as before.
+ */
+export const useRooms = () => {
+  const on = useLive((s) => s.on);
+  return useQuery({ queryKey: qk.rooms, queryFn: api.rooms, refetchInterval: every(on, 10_000) });
+};
+export const useCurrentRoom = () => {
+  const on = useLive((s) => s.on);
+  return useQuery({ queryKey: qk.currentRoom, queryFn: api.currentRoom, refetchInterval: every(on, 5_000) });
+};
+export const useRoomView = (id: string | null | undefined, live = true) => {
+  const on = useLive((s) => s.on);
+  return useQuery({ queryKey: qk.room(id ?? ''), queryFn: () => api.roomView(id!), enabled: !!id, refetchInterval: live ? every(on, 2_500, 30_000) : false });
+};
 
 export function useRefreshRooms() {
   const qc = useQueryClient();

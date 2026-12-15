@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useAuth } from '@/features/auth/store';
-import { isWelcomed } from '@/features/onboarding/welcomed';
+import { useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { api, qk } from '@/data/api';
@@ -154,13 +152,7 @@ export function HomeScreen() {
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
   const pages = useLiveQuery(() => journalRepo.recent(1), [], [] as JournalPage[]);
   const shown = pickShown(affs, shownId);
-  const { data: spaces = [], isSuccess: spacesLoaded } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
-  const user = useAuth((s) => s.user);
-  const navigate = useNavigate();
-  // someone new (in no space yet) gets the welcome once, on this device
-  useEffect(() => {
-    if (spacesLoaded && spaces.length === 0 && !isWelcomed(user?.id)) void navigate({ to: '/welcome' });
-  }, [spacesLoaded, spaces.length, user?.id, navigate]);
+  const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const { data: myPosts = [] } = useMyPosts();
   const mineNew = myPosts.some((p) => p.newLikes + p.newComments > 0);
   const [open, setOpen] = useState({ aff: true, moment: false, today: true, mine: false, rooms: true, friends: true });

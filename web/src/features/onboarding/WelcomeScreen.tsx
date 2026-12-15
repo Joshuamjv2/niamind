@@ -9,6 +9,7 @@ import { HouseRules } from '@/features/spaces/HouseRules';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
+import { every, useLive } from '@/data/live';
 
 const short = (t: string) => t.split(',')[0];
 
@@ -32,7 +33,8 @@ export function WelcomeScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const { data: all = [], isPending } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
-  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: step === 'room', refetchInterval: 10_000 });
+  const liveOn = useLive((s) => s.on);
+  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: step === 'room', refetchInterval: every(liveOn, 10_000) });
   const open = all.filter((s) => s.status === 'open');
   const withRules = open.filter((s) => picked.includes(s.id) && s.rules?.length);
   const isOn = (r: Room) => !r.startsAt && !r.closing && r.here < r.cap;

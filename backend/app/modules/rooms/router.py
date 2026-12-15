@@ -2,6 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Query, Request, Response
 
+from app import live
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.accounts.deps import CurrentUser, Session
@@ -26,6 +27,17 @@ mine = APIRouter(prefix="/v1/me/room", tags=["rooms"])
 NO_CONTENT = Response(status_code=204)
 
 
+async def _inside(db: Session, user_id: uuid.UUID, *, list_too: bool = False) -> None:
+    """Live nudge for the room they are in: everyone there refreshes it."""
+    await live.room_changed(await service.room_of(db, user_id), list_too=list_too)
+
+
+async def _moved(db: Session, user_id: uuid.UUID, was: uuid.UUID | None) -> None:
+    """They joined, left or opened a room: both rooms, the list of rooms, and their own app (to follow it)."""
+    await live.room_changed(was, await service.room_of(db, user_id))
+    await live.user_changed(user_id, "room")
+
+
 @router.get("", response_model=list[RoomOut])
 async def list_rooms(db: Session, user: CurrentUser) -> list[RoomOut]:
     """The porch, plus rooms in the spaces you are in. Polled; a websocket later."""
@@ -38,7 +50,10 @@ async def open_room(body: OpenRoomIn, db: Session, user: CurrentUser, redis: Cac
     await ratelimit.enforce(
         redis, f"rl:room-open:{user.id}", get_settings().rooms_opened_per_day, 86_400
     )
-    return CreatedOut(id=await service.open_room(db, user.id, body))
+    was = await service.room_of(db, user.id)
+    rid = await service.open_room(db, user.id, body)
+    await _moved(db, user.id, was)
+    return CreatedOut(id=rid)
 
 
 @router.get("/{room_id}", response_model=RoomViewOut)
@@ -50,20 +65,26 @@ async def view(room_id: uuid.UUID, db: Session, user: CurrentUser) -> RoomViewOu
 @router.post("/{room_id}/join", status_code=204)
 async def join(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     """Come in listening. Moves you out of any other room. `full`, `not_started`."""
+    was = await service.room_of(db, user.id)
     await service.join(db, user.id, room_id)
+    await _moved(db, user.id, was)
     return NO_CONTENT
 
 
 @router.post("/{room_id}/line", response_model=ToggleOut)
 async def line(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
     """Wait for a place in a full room, or stop waiting."""
-    return ToggleOut(on=await service.toggle_line(db, user.id, room_id))
+    on = await service.toggle_line(db, user.id, room_id)
+    await live.room_changed(room_id)
+    return ToggleOut(on=on)
 
 
 @router.post("/{room_id}/going", response_model=ToggleOut)
 async def going(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
     """Say you will come to a room that has not started, or take it back."""
-    return ToggleOut(on=await service.toggle_going(db, user.id, room_id))
+    on = await service.toggle_going(db, user.id, room_id)
+    await live.room_changed(room_id)
+    return ToggleOut(on=on)
 
 
 @mine.get("", response_model=CurrentOut)
@@ -74,12 +95,16 @@ async def current(db: Session, user: CurrentUser) -> CurrentOut:
 @mine.patch("", response_model=CapOut)
 async def set_cap(body: CapIn, db: Session, user: CurrentUser) -> CapOut:
     """Hosts only. Never below the people already inside."""
-    return CapOut(cap=await service.set_cap(db, user.id, body.cap))
+    cap = await service.set_cap(db, user.id, body.cap)
+    await _inside(db, user.id, list_too=True)
+    return CapOut(cap=cap)
 
 
 @mine.post("/leave", status_code=204)
 async def leave(db: Session, user: CurrentUser) -> Response:
+    was = await service.room_of(db, user.id)
     await service.leave(db, user.id)
+    await _moved(db, user.id, was)
     return NO_CONTENT
 
 
@@ -87,6 +112,7 @@ async def leave(db: Session, user: CurrentUser) -> Response:
 async def speak(db: Session, user: CurrentUser) -> Response:
     """Step forward: people can see you now, and you can write."""
     await service.speak(db, user.id)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
@@ -95,7 +121,9 @@ async def send(body: MessageIn, db: Session, user: CurrentUser, redis: Cache) ->
     await ratelimit.enforce(
         redis, f"rl:room-msg:{user.id}", get_settings().room_messages_per_minute, 60
     )
-    return CreatedOut(id=await service.send(db, user.id, body))
+    mid = await service.send(db, user.id, body)
+    await _inside(db, user.id)
+    return CreatedOut(id=mid)
 
 
 @mine.post("/voice", response_model=CreatedOut, status_code=201)
@@ -118,12 +146,14 @@ async def send_voice(
             413 if data else 415,
         )
     msg = await service.send_voice(db, user.id, data, request.headers.get("content-type", ""), secs)
+    await _inside(db, user.id)
     return CreatedOut(id=msg)
 
 
 @mine.post("/messages/{msg_id}/suggest-pin", status_code=204)
 async def suggest_pin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.suggest_pin(db, user.id, msg_id)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
@@ -131,24 +161,28 @@ async def suggest_pin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Resp
 async def dismiss_pin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     """Hosts only: not now."""
     await service.dismiss_pin(db, user.id, msg_id)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
 @mine.put("/messages/{msg_id}/pin", status_code=204)
 async def pin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_pinned(db, user.id, msg_id, True)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
 @mine.delete("/messages/{msg_id}/pin", status_code=204)
 async def unpin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.set_pinned(db, user.id, msg_id, False)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
 @mine.post("/notes", status_code=204)
 async def share_note(body: NoteIn, db: Session, user: CurrentUser) -> Response:
     await service.share_note(db, user.id, body.text)
+    await _inside(db, user.id)
     return NO_CONTENT
 
 
@@ -156,4 +190,5 @@ async def share_note(body: NoteIn, db: Session, user: CurrentUser) -> Response:
 async def close(db: Session, user: CurrentUser) -> Response:
     """Hosts only. Everyone gets a heads-up; a minute later the room and its chat are gone."""
     await service.close(db, user.id)
+    await _inside(db, user.id, list_too=True)
     return NO_CONTENT

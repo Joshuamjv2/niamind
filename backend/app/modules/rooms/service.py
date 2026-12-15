@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, delete, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import live
 from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
 from app.ids import uuid7
@@ -190,6 +191,11 @@ async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
     now = _now()
     rooms.sort(key=lambda r: (not r.porch, not _started(r, now), r.starts_at or r.created_at))
     return await _out(db, rooms, user_id)
+
+
+async def room_of(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """Which room they are in, just reading (no check-in)."""
+    return await db.scalar(select(RoomMember.room_id).where(RoomMember.user_id == user_id))
 
 
 async def current(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
@@ -531,11 +537,11 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
             await db.execute(
                 delete(RoomMember)
                 .where(RoomMember.seen_at < now - timedelta(minutes=s.room_away_minutes))
-                .returning(RoomMember.room_id)
+                .returning(RoomMember.user_id, RoomMember.room_id)
             )
-        ).scalars()
+        ).all()
     )
-    left_rooms = set(gone)
+    left_rooms = {r for _, r in gone}
     if left_rooms:
         still = exists().where(RoomMember.room_id == Room.id)
         await db.execute(
@@ -560,7 +566,9 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
             < now - timedelta(minutes=s.room_quiet_minutes),
         )
         .values(closing_at=now)
+        .returning(Room.id)
     )
+    quiet_rooms = list(went_quiet.scalars())
     await db.flush()
 
     quiet = now - timedelta(minutes=s.room_empty_minutes)
@@ -587,7 +595,8 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
         )
     )
     keys = [k for k in sounds if k]
-    rooms = await db.execute(delete(Room).where(or_(closed, empty)))
+    rooms = await db.execute(delete(Room).where(or_(closed, empty)).returning(Room.id))
+    ended = list(rooms.scalars())
     chat = await db.execute(
         delete(RoomMessage).where(
             RoomMessage.room_id == porch,
@@ -600,10 +609,15 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
     )
     await db.commit()
     await _forget_sounds(keys)
+    # live: people's apps catch up at once (who left, which rooms are closing or gone)
+    for uid, _ in gone:
+        await live.user_changed(uid, "room")
+    if gone or quiet_rooms or ended:
+        await live.room_changed(*left_rooms, *quiet_rooms, *ended)
     return {
         "left": len(gone),  # people who had gone without pressing Leave
-        "went_quiet": went_quiet.rowcount or 0,  # type: ignore[attr-defined]
-        "rooms": rooms.rowcount or 0,  # type: ignore[attr-defined]
+        "went_quiet": len(quiet_rooms),
+        "rooms": len(ended),
         "porch_messages": chat.rowcount or 0,  # type: ignore[attr-defined]
         "porch_notes": notes.rowcount or 0,  # type: ignore[attr-defined]
     }

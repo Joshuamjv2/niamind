@@ -16,6 +16,30 @@ afterEach(async () => {
   localStorage.clear();
 });
 
+describe('someone new', () => {
+  it('goes straight to the welcome: Home never draws first', async () => {
+    const empty = vi.spyOn(api, 'spaces').mockResolvedValue([]);
+    const drawn: string[] = [];
+    const seen = new MutationObserver(() => {
+      if (document.querySelector('h1.sr-only')?.textContent === 'Home') drawn.push('home');
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    const { router } = renderApp('/');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    seen.disconnect();
+    expect(drawn).toEqual([]);
+    empty.mockRestore();
+  });
+
+  it('someone already in a space goes Home, and is not checked again', async () => {
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(Object.keys(localStorage).some((k) => k.startsWith('niamind.welcomed.'))).toBe(true);
+  });
+});
+
 describe('the welcome', () => {
   it('pick spaces, join them, then step into a room that is on', async () => {
     const { router } = renderApp('/welcome');

@@ -80,7 +80,7 @@ function Row({ s }: { s: Space }) {
 export function FindSpacesScreen() {
   const [q, setQ] = useState('');
   const startSpace = useCreate((x) => x.startSpace);
-  const { data: list = [], isPending } = useQuery({ queryKey: qk.findSpaces(q), queryFn: () => api.findSpaces(q), refetchInterval: 4000 });
+  const { data: list = [], isPending } = useQuery({ queryKey: qk.findSpaces(q), queryFn: () => api.findSpaces(q), refetchInterval: 15_000 });
   const mine = list.filter((s) => s.mine || (s.joined && s.status === 'forming'));
   const rest = list.filter((s) => !mine.includes(s));
 

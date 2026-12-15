@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import live
 from app.config import get_settings
 from app.db import engine
 from app.errors import install_error_handlers
@@ -31,6 +32,7 @@ from app.security.api_limit import Limited
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
+    await live.hub.close()
     await close_http()
     await close_redis()
     await engine.dispose()
@@ -73,6 +75,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health)
+    app.include_router(live.router)  # the app's live connection (WebSocket)
     app.include_router(auth, dependencies=Limited)
     app.include_router(oauth, dependencies=Limited)
     app.include_router(me, dependencies=Limited)

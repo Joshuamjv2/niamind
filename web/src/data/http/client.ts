@@ -13,7 +13,7 @@ type Options = {
   timeoutMs?: number;
 };
 
-async function ensureToken(): Promise<string | null> {
+export async function ensureToken(): Promise<string | null> {
   if (getAccessToken() && msUntilExpiry() > FRESH_ENOUGH_MS) return getAccessToken();
   const out = await refreshAccessToken(); // also covers "no token yet" (e.g. right after a reload)
   if (out.status === 'expired') {

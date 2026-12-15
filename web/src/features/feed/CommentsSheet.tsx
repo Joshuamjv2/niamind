@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Comment } from '@/data/api';
 import { Avatar, Button, Sheet, useToast } from '@/ui';
 import { CloseIcon, HeartIcon } from '@/app/shell/icons';
 import { usePostSheets } from './postSheets';
 import { snippetOf } from './snippet';
+import { every, useLive, watchPost } from '@/data/live';
 
 const thread = 'ml-[18px] border-l-2 border-ink/20 pl-3.5';
 const pill = 'rounded-full border-[1.5px] border-ink px-2 text-[11px] font-bold';
@@ -69,7 +70,13 @@ export function CommentsSheet() {
   const [openRoot, setOpenRoot] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [newText, setNewText] = useState('');
-  const { data } = useQuery({ queryKey: qk.comments(postId ?? ''), queryFn: () => api.comments(postId!), enabled: !!postId, refetchInterval: postId ? 3000 : false });
+  const on = useLive((s) => s.on);
+  useEffect(() => {
+    // while the comments are open, the server tells us when one is added
+    watchPost(postId ?? null);
+    return () => watchPost(null);
+  }, [postId]);
+  const { data } = useQuery({ queryKey: qk.comments(postId ?? ''), queryFn: () => api.comments(postId!), enabled: !!postId, refetchInterval: postId ? every(on, 3000) : false });
   const all = data?.comments ?? [];
   const roots = all.filter((c) => !c.parent);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.comments(postId!) }), qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
