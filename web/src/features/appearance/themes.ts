@@ -14,7 +14,7 @@ export type Theme = { id: ThemeId; name: string; blurb: string; dark: boolean; t
 export const THEMES: Theme[] = [
   {
     id: 'niamind', name: 'Niamind', blurb: 'Warm paper, ink and sunshine', dark: false,
-    tokens: { cream: '#FCF4E7', paper: '#FFFDF8', ink: '#1B2240', muted: '#4A5170', rust: '#C2410C', 'rust-deep': '#8A2D07', mustard: '#F5C242', teal: '#1C8174', link: '#0F766E', peach: '#FBD8C4', mint: '#CBEAE4', lavender: '#E4DDF5', sand: '#F3E6CF', butter: '#FFF1C7', line: '#D9CBB0', shadow: '#1B2240' },
+    tokens: { cream: '#FCF4E7', paper: '#FFFDF8', ink: '#1B2240', muted: '#4A5170', rust: '#C2410C', 'rust-deep': '#8A2D07', mustard: '#F5C242', teal: '#1C8174', link: '#0B6B63', peach: '#FBD8C4', mint: '#CBEAE4', lavender: '#E4DDF5', sand: '#F3E6CF', butter: '#FFF1C7', line: '#D9CBB0', shadow: '#1B2240' },
   },
   {
     id: 'sage', name: 'Sage morning', blurb: 'Soft greens, slow mornings', dark: false,
@@ -26,11 +26,11 @@ export const THEMES: Theme[] = [
   },
   {
     id: 'sea', name: 'Sea glass', blurb: 'Cool water, deep navy', dark: false,
-    tokens: { cream: '#EAF3F4', paper: '#F8FCFC', ink: '#102A3A', muted: '#45606E', rust: '#B9532F', 'rust-deep': '#923F22', mustard: '#F4CF6A', teal: '#17707F', link: '#136373', peach: '#F7D9C9', mint: '#C6E7E5', lavender: '#DCE2F4', sand: '#E2ECE8', butter: '#F8F1D2', line: '#C3D6D9', shadow: '#102A3A' },
+    tokens: { cream: '#EAF3F4', paper: '#F8FCFC', ink: '#102A3A', muted: '#45606E', rust: '#A9482A', 'rust-deep': '#923F22', mustard: '#F4CF6A', teal: '#17707F', link: '#136373', peach: '#F7D9C9', mint: '#C6E7E5', lavender: '#DCE2F4', sand: '#E2ECE8', butter: '#F8F1D2', line: '#C3D6D9', shadow: '#102A3A' },
   },
   {
     id: 'clay', name: 'Clay', blurb: 'Sand, terracotta and cocoa', dark: false,
-    tokens: { cream: '#F6ECE1', paper: '#FFF9F2', ink: '#3A2418', muted: '#6B5244', rust: '#A8432A', 'rust-deep': '#7E2F18', mustard: '#E9B35A', teal: '#3F6D5E', link: '#3D6A5B', peach: '#F1CDB5', mint: '#D6E3D3', lavender: '#E6DCE6', sand: '#EBDCC8', butter: '#F8EBCF', line: '#D9C4AE', shadow: '#3A2418' },
+    tokens: { cream: '#F6ECE1', paper: '#FFF9F2', ink: '#3A2418', muted: '#6B5244', rust: '#A8432A', 'rust-deep': '#7E2F18', mustard: '#E9B35A', teal: '#3F6D5E', link: '#335A4D', peach: '#F1CDB5', mint: '#D6E3D3', lavender: '#E6DCE6', sand: '#EBDCC8', butter: '#F8EBCF', line: '#D9C4AE', shadow: '#3A2418' },
   },
   {
     id: 'night', name: 'Night owl', blurb: 'Dark and gentle on tired eyes', dark: true,

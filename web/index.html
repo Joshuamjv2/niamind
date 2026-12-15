@@ -6,19 +6,14 @@
     <meta name="theme-color" content="#FCF4E7" />
     <title>Niamind</title>
     <meta name="description" content="Your journal, your spaces, your people. Pull up a chair." />
+    <!-- the app is behind sign-in: search engines should send people to niamind.com instead -->
+    <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <style>
-      /* shown before the app's code arrives; React replaces it on start */
-      html, body { margin: 0; background: #FCF4E7; }
-      .boot { position: fixed; inset: 0; display: grid; place-items: center; animation: boot-in .3s ease .15s both; }
-      .boot img { width: 72px; height: 72px; animation: boot-breathe 2.4s ease-in-out infinite; }
-      @keyframes boot-in { from { opacity: 0 } to { opacity: 1 } }
-      @keyframes boot-breathe { 0%, 100% { transform: scale(.9) } 50% { transform: scale(1) } }
-      @media (prefers-reduced-motion: reduce) { .boot, .boot img { animation: none; } }
-    </style>
+    <!-- the loading splash, shown before the app's code arrives (a file, so the content security policy can forbid inline styles) -->
+    <link rel="stylesheet" href="/boot.css" />
   </head>
   <body>
     <div id="root"><div class="boot" role="status" aria-label="Getting Niamind ready"><img src="/favicon.svg" alt="" /></div></div>

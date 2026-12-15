@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { Chip } from '@/ui';
 import { useSpaces } from './store';
+import { useCreate } from '@/features/create/createStore';
 
 const short = (s: Space) => s.title.split(',')[0];
 
@@ -29,6 +30,7 @@ type Props = { value: string | null; onChange: (id: string) => void; label?: str
 /** Pick from your spaces, or any open space (you join it when you post or open a room there). */
 export function SpaceChoice({ value, onChange, label = 'In which space' }: Props) {
   const favourites = useSpaces((s) => s.favourites);
+  const previewJoin = useCreate((s) => s.previewJoin);
   const { data: mine = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const [more, setMore] = useState(false);
   const [q, setQ] = useState('');
@@ -57,7 +59,12 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
                 <button
                   type="button"
                   aria-pressed={value === s.id}
-                  onClick={() => { onChange(s.id); setMore(false); }}
+                  onClick={() => {
+                    setMore(false);
+                    // a space with house rules is shown first; you join it there, then carry on
+                    if (s.rules?.length) previewJoin(s, () => onChange(s.id));
+                    else onChange(s.id);
+                  }}
                   className="flex min-h-11 w-full items-center justify-between gap-3 rounded-full bg-transparent px-3 text-left text-ink"
                 >
                   <span className="font-semibold">{short(s)}</span>

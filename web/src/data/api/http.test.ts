@@ -1,3 +1,4 @@
+import { START_FACE } from '@/ui/face';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
 import { API, USER, apiError, signedInHandlers } from '@/test/api';
@@ -5,7 +6,7 @@ import { useAuth } from '@/features/auth/store';
 import { ago, clock, httpApi } from './http';
 import { errorCode } from './index';
 
-const person = (id: string, name = 'Amara') => ({ id, name, handle: `@${name.toLowerCase()}`, avatar: { bg: '#fff', skin: '#000', hair: '#000', shirt: '#000', hairStyle: 'short' } });
+const person = (id: string, name = 'Amara') => ({ id, name, handle: `@${name.toLowerCase()}`, avatar: START_FACE });
 const postDto = (over: Record<string, unknown> = {}) => ({
   id: 'p1', space_id: 'night-owls', author: person('u-amara'), kind: 'words', text: 'Long night.', words: { bg: '#F5C242', fg: null, font: 'hand', size: 'small', align: 'left' },
   list: null, voice: null, mood: null, mine: false, private: false, liked: true, comment_count: 2, created_at: new Date(Date.now() - 5 * 60_000).toISOString(), ...over,

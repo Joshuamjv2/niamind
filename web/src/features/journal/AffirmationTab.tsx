@@ -55,7 +55,7 @@ export function AffirmationTab() {
     <div>
       <div className="flex items-center gap-2.5">
         <SparkIcon size={30} />
-        <p className="nm-label text-[25px]">notes to self</p>
+        <h2 className="m-0 font-display text-[22px] font-bold tracking-tight">Notes to self</h2>
       </div>
       <Hint id="notes-to-self" className="nm-muted mb-3 mt-1 text-[15px] leading-snug">Write as many as you like. The one marked Showing is on your Home.</Hint>
       <div>

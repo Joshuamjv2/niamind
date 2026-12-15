@@ -66,7 +66,7 @@ export function PostCard({ post, author, space }: { post: Post; author: Person; 
             disabled={likes === 0}
             aria-label={likes === 0 ? 'No likes yet' : `${likes === 1 ? '1 like' : `${likes} likes`}. See who`}
             onClick={() => openLikers(post.id)}
-            className={`${act} -ml-2 !px-1.5 disabled:opacity-100`}
+            className={`${act} -ml-2 min-w-7 !px-1.5 disabled:opacity-100`}
           >
             {likes > 0 ? <span>{likes}</span> : null}
           </button>

@@ -5,6 +5,7 @@ import { isApiError } from '../http/errors';
 import type { NiamindApi } from './contract';
 
 export * from './types';
+export { FEED_PAGE } from './feedPage';
 export type { NiamindApi } from './contract';
 /**
  * The one place the app talks to the server: the FastAPI backend (http.ts), or the in-memory mock for tests and

@@ -15,7 +15,7 @@ import { RoomBar } from '@/features/rooms/RoomBar';
 import { ComposeSheet } from '@/features/compose/ComposeSheet';
 import { StartSheet } from '@/features/create/StartSheet';
 import { PauseOverlay } from '@/features/create/PauseOverlay';
-import { CreateSpaceSheet, InviteSheet } from '@/features/spaces/CreateSpaceSheet';
+import { CreateSpaceSheet, EditSpaceSheet, InviteSheet, JoinSpaceSheet } from '@/features/spaces/CreateSpaceSheet';
 import { affirmRepo } from '@/data/device/db';
 import { useReminders } from '@/features/journal/useReminders';
 
@@ -52,6 +52,8 @@ export function AppShell() {
       <StartSheet />
       <CreateSpaceSheet />
       <InviteSheet />
+      <EditSpaceSheet />
+      <JoinSpaceSheet />
       <PauseOverlay />
     </div>
   );

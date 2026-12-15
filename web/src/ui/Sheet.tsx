@@ -22,13 +22,19 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
   const ref = useRef<HTMLDialogElement>(null);
   // The browser fires "close" a moment after we close the dialog ourselves. By then another sheet may have opened
   // (Start a space hands over to Invite friends), so only a close the person made (Escape) may call onClose.
+  // The same sheet can also close and reopen at once (one space's preview, then another's): the late "close" from
+  // our own closing must not shut the new one, so we remember that we closed it and ignore that echo.
   const openRef = useRef(open);
   openRef.current = open;
+  const closedByUs = useRef(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (!open && d.open) {
+      closedByUs.current = true;
+      d.close();
+    }
   }, [open]);
 
   return (
@@ -36,6 +42,10 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
       ref={ref}
       aria-label={title}
       onClose={() => {
+        if (closedByUs.current) {
+          closedByUs.current = false;
+          return;
+        }
         if (openRef.current) onClose();
       }}
       onClick={(e) => {

@@ -98,7 +98,7 @@ export function RoomScreen() {
 
       <div className="flex-none border-b-2 border-dashed border-line bg-paper">
         <div className="px-4 pb-1 pt-2.5">
-          <p className="nm-label text-xl" style={{ color: 'var(--color-rust-deep)' }}>on the table</p>
+          <p className="nm-heading">On the table</p>
           <p className="m-0 mt-px text-[15px] font-bold leading-snug">{room.topic || 'Whatever comes up'}</p>
         </div>
         <div className="nm-scroll flex gap-1.5 overflow-x-auto px-3 pb-2.5">
@@ -173,7 +173,7 @@ export function RoomScreen() {
 
         {tab === 'kept' ? (
           <div>
-            <p className="nm-label mb-1 text-2xl">pinned</p>
+            <h3 className="nm-heading mb-2">Pinned</h3>
             <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">The only chat that catches people up. Hosts choose what to pin. Pins go when the room closes.</p>
             {view.pins.length === 0 ? <p className="nm-muted rounded-[14px] border-2 border-dashed border-ink px-3.5 py-3 text-[15px]">Nothing pinned yet.</p> : null}
             {view.pins.map((p) => (
@@ -186,7 +186,7 @@ export function RoomScreen() {
                 </div>
               </div>
             ))}
-            <p className="nm-label mb-1 mt-6 text-2xl">notes shared here</p>
+            <h3 className="nm-heading mb-2 mt-7">Notes shared here</h3>
             <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">Writing people chose to share in this room. When it closes, everyone keeps only their own copy.</p>
             {view.notes.length === 0 ? <p className="nm-muted rounded-[14px] border-2 border-dashed border-ink px-3.5 py-3 text-[15px]">Nobody has shared a note yet.</p> : null}
             {view.notes.map((n) => (
@@ -201,7 +201,7 @@ export function RoomScreen() {
 
         {tab === 'host' && view.isHost ? (
           <div>
-            <p className="nm-label mb-1.5 text-2xl">pin suggestions</p>
+            <h3 className="nm-heading mb-2">Pin suggestions</h3>
             {view.pinRequests.length === 0 ? <p className="nm-muted mb-2.5 mt-0 text-[15px] leading-snug">None right now. Anyone in the room can suggest a message. You can also pin any line yourself.</p> : null}
             {view.pinRequests.map((r) => (
               <div key={r.id} className="mb-2.5 rounded-2xl border-[1.5px] border-ink bg-paper px-3.5 py-3">
@@ -213,13 +213,13 @@ export function RoomScreen() {
                 </div>
               </div>
             ))}
-            <p className="nm-label mb-1.5 mt-5 text-2xl">room size</p>
+            <h3 className="nm-heading mb-2 mt-6">Room size</h3>
             <div className="flex items-center gap-3">
               <button type="button" aria-label="Fewer people" disabled={room.cap <= Math.max(ROOM_CAP_MIN, room.here)} onClick={() => void act(() => api.setRoomCap(room.cap - 1))} className={ghost + ' !min-h-12 w-12 !px-0 text-[22px]'}>−</button>
               <p className="m-0 flex-1 text-center font-bold">Up to {room.cap} people</p>
               <button type="button" aria-label="More people" disabled={room.cap >= 30} onClick={() => void act(() => api.setRoomCap(room.cap + 1))} className={ghost + ' !min-h-12 w-12 !px-0 text-[22px]'}>+</button>
             </div>
-            <p className="nm-label mb-1.5 mt-5 text-2xl">closing</p>
+            <h3 className="nm-heading mb-2 mt-6">Closing</h3>
             <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">Everyone gets a heads-up first. Then the room and its chat are gone. Nothing is kept.</p>
             <Button variant="secondary" className="w-full" disabled={room.closing} onClick={() => void act(() => api.closeRoom(), 'Everyone has been told the room is closing.')}>{room.closing ? 'Closing soon' : 'Close the room'}</Button>
           </div>

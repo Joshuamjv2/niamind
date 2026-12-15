@@ -35,8 +35,9 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
           const here = r.id === current;
           const live = !r.startsAt && !r.closing;
           return (
-            <button key={r.id} type="button" aria-label={`${r.title}. ${roomSub(r, here)}`} onClick={() => go(r)} className="nm-press flex w-[84px] flex-none flex-col items-center gap-1.5 bg-transparent p-0 text-ink">
-              <span className="relative grid size-[72px] place-items-center rounded-full p-1" style={{ border: `3px ${live ? 'solid' : 'dashed'} ${here ? 'var(--color-mustard)' : live ? 'var(--color-teal)' : 'var(--color-ink)'}` }}>
+            // no aria-label: what it says aloud is what it shows (its name, then who's in), so the two never drift
+            <button key={r.id} type="button" onClick={() => go(r)} className="nm-press flex w-[84px] flex-none flex-col items-center gap-1.5 bg-transparent p-0 text-ink">
+              <span aria-hidden="true" className="relative grid size-[72px] place-items-center rounded-full p-1" style={{ border: `3px ${live ? 'solid' : 'dashed'} ${here ? 'var(--color-mustard)' : live ? 'var(--color-teal)' : 'var(--color-ink)'}` }}>
                 <span className="grid size-full place-items-center rounded-full border-[1.5px] border-ink bg-paper font-display text-lg font-bold text-ink">{r.startsAt ? r.startsAt.replace(' ', '') : r.here}</span>
                 {live ? <span aria-hidden="true" className="nm-livedot" style={{ top: 2, right: 2 }} /> : null}
               </span>
@@ -61,8 +62,8 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
         const live = !r.startsAt && !r.closing;
         const cta = here ? 'Open' : r.startsAt ? (r.going ? 'Going' : 'See') : r.here >= r.cap ? 'Full' : 'Join';
         return (
-          <button key={r.id} type="button" aria-label={`${r.title}. ${roomSub(r, here)}`} onClick={() => go(r)} className="nm-press flex w-full items-center gap-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5 text-left text-ink shadow-[2px_2px_0_var(--color-teal)]">
-            <span aria-hidden="true" className="relative grid size-[46px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-mint font-display text-[15px] font-bold text-[#1B2240]">
+          <button key={r.id} type="button" onClick={() => go(r)} className="nm-press flex w-full items-center gap-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5 text-left text-ink shadow-[2px_2px_0_var(--color-teal)]">
+            <span aria-hidden="true" className="relative grid size-[46px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-mint font-display text-[15px] font-bold text-ink">
               {r.startsAt ? r.startsAt.replace(' ', '') : r.here}
               {live ? <span className="nm-livedot" /> : null}
             </span>

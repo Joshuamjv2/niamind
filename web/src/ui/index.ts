@@ -6,6 +6,8 @@ export { FoldSection } from './FoldSection';
 export { Sheet } from './Sheet';
 export { Avatar } from './Avatar';
 export type { DrawnAvatar } from './Avatar';
+export { FACE_CHOICES, START_FACE, drawFace, shuffleFace, toFace } from './face';
+export type { Face } from './face';
 export { SpaceTile } from './SpaceTile';
 export { Toasts, useToast } from './Toast';
 export { TextArea } from './TextArea';

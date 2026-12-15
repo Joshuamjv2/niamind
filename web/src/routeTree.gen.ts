@@ -18,6 +18,7 @@ import { Route as AppJournalRouteImport } from './routes/_app/journal'
 import { Route as AppOutThereRouteImport } from './routes/_app/out-there'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSpacesRouteImport } from './routes/_app/spaces'
+import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthFinishRouteImport } from './routes/auth.finish'
 import { Route as AuthForgotRouteImport } from './routes/auth.forgot'
@@ -70,6 +71,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppSpacesRoute = AppSpacesRouteImport.update({
   id: '/spaces',
   path: '/spaces',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamRoute = AppTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/out-there': typeof AppOutThereRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
+  '/team': typeof AppTeamRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/out-there': typeof AppOutThereRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
+  '/team': typeof AppTeamRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/_app/out-there': typeof AppOutThereRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/spaces': typeof AppSpacesRoute
+  '/_app/team': typeof AppTeamRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/out-there'
     | '/settings'
     | '/spaces'
+    | '/team'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/out-there'
     | '/settings'
     | '/spaces'
+    | '/team'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/_app/out-there'
     | '/_app/settings'
     | '/_app/spaces'
+    | '/_app/team'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -317,6 +329,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSpacesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/team': {
+      id: '/_app/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof AppTeamRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -389,6 +408,7 @@ interface AppRouteChildren {
   AppOutThereRoute: typeof AppOutThereRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSpacesRoute: typeof AppSpacesRoute
+  AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
   AppRoomsIdRoute: typeof AppRoomsIdRoute
 }
@@ -399,6 +419,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOutThereRoute: AppOutThereRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSpacesRoute: AppSpacesRoute,
+  AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
   AppRoomsIdRoute: AppRoomsIdRoute,
 }

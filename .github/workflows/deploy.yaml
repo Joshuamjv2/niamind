@@ -1,0 +1,164 @@
+# Deploys the API (backend/) to the VPS after the backend checks pass on main. Can also be run by hand
+# (Actions → deploy → Run workflow).
+#
+# Needs these repository secrets:
+#   VPS_HOST      the server's address (IP or name)
+#   VPS_USER      the user to log in as (must be allowed to run docker)
+#   VPS_SSH_KEY   that user's private key (the whole file, including the BEGIN/END lines)
+# Optional:
+#   VPS_PORT         SSH port, if not 22
+#   VPS_KNOWN_HOSTS  output of `ssh-keyscan -H <host>`; recommended so the runner can verify the server
+#
+# The server keeps its own settings in <app dir>/.env (see backend/deploy/README.md): no secrets pass
+# through GitHub other than the SSH key. Nothing outside Niamind's own Docker project is touched.
+# With TRAEFIK_NETWORK=auto in .env, the Traefik settings are read from the app Traefik already serves.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [backend]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false # never stop a deploy halfway
+
+permissions:
+  contents: read
+
+env:
+  APP_DIR: niamind-api # on the server, relative to the user's home folder
+  PROJECT: niamind # Docker Compose project name: Niamind's containers, network and volumes
+
+jobs:
+  deploy:
+    # after a push: only when the backend checks passed
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # deploy exactly the commit that passed the checks
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          PORT: ${{ secrets.VPS_PORT || '22' }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          if [ -n "$KNOWN" ]; then printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          else ssh-keyscan -p "$PORT" -H "$HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          cat >> ~/.ssh/config <<EOF
+          Host vps
+            HostName $HOST
+            Port $PORT
+            User ${{ secrets.VPS_USER }}
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            ServerAliveInterval 30
+          EOF
+          ssh vps 'echo connected to $(hostname)'
+
+      - name: Copy the code
+        run: |
+          ssh vps "mkdir -p ~/$APP_DIR"
+          # .env and anything the server made stay as they are
+          rsync -az --delete \
+            --exclude '.env' --exclude '.env.*' --exclude '.media/' --exclude '.venv/' \
+            --exclude '__pycache__/' --exclude '.pytest_cache/' --exclude '.mypy_cache/' --exclude '.ruff_cache/' \
+            backend/ vps:$APP_DIR/
+
+      - name: Build and start
+        env:
+          TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ssh vps "APP_DIR=$APP_DIR PROJECT=$PROJECT TAG=${TAG::12} bash -s" <<'EOF'
+          set -euo pipefail
+          cd ~/"$APP_DIR"
+          if [ ! -f .env ]; then
+            echo "::error::~/$APP_DIR/.env is missing. Copy deploy/vps.env.example to .env on the server and fill it in."
+            exit 1
+          fi
+          # Finds Traefik's settings from the containers it already serves (your other app).
+          # Sets TRAEFIK_NETWORK, and TRAEFIK_ENTRYPOINT / TRAEFIK_CERTRESOLVER when it can tell.
+          detect_traefik() {
+            local tid tnets others c labels nets n
+            tid=$(docker ps --format '{{.ID}} {{.Image}}' | awk 'tolower($2) ~ /traefik/ {print $1; exit}')
+            if [ -z "$tid" ]; then echo "::error::No running Traefik container found on the server."; return 1; fi
+            tnets=" $(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$tid") "
+            local net="" ep="" cr=""
+            others=$(docker ps -q --filter label=traefik.enable=true)
+            for c in $others; do
+              [ "$(docker inspect -f '{{.Id}}' "$c" | cut -c1-12)" = "$(docker inspect -f '{{.Id}}' "$tid" | cut -c1-12)" ] && continue
+              [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$c")" = "$PROJECT" ] && continue
+              labels=$(docker inspect -f '{{range $k, $v := .Config.Labels}}{{$k}}={{$v}}{{"\n"}}{{end}}' "$c")
+              [ -z "$net" ] && net=$(printf '%s\n' "$labels" | sed -n 's/^traefik\.docker\.network=//p' | head -n1)
+              if [ -z "$net" ]; then
+                nets=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c")
+                for n in $nets; do case "$tnets" in *" $n "*) net=$n; break ;; esac; done
+              fi
+              [ -z "$cr" ] && cr=$(printf '%s\n' "$labels" | sed -n 's/^traefik\.http\.routers\.[^.]*\.tls\.certresolver=//p' | head -n1)
+              if [ -z "$ep" ]; then
+                ep=$(printf '%s\n' "$labels" | sed -n 's/^traefik\.http\.routers\.[^.]*\.entrypoints=//p' | tr ',' '\n' \
+                  | { grep -v -i -x -e web -e http || true; } | head -n1)
+              fi
+            done
+            if [ -z "$net" ]; then net=$(echo $tnets | awk '{print $1}'); fi
+            export TRAEFIK_NETWORK="$net"
+            [ -n "$ep" ] && export TRAEFIK_ENTRYPOINT="$ep"
+            [ -n "$cr" ] && export TRAEFIK_CERTRESOLVER="$cr"
+            echo "Traefik: network=$TRAEFIK_NETWORK entrypoint=${TRAEFIK_ENTRYPOINT:-from .env} certresolver=${TRAEFIK_CERTRESOLVER:-from .env}"
+          }
+          # TRAEFIK_NETWORK=auto (or left empty): use what your other app uses
+          case "$({ grep -E '^TRAEFIK_NETWORK=' .env || true; } | tail -n1 | cut -d= -f2-)" in
+            ""|auto|TODO*)
+              detect_traefik
+              # remember them, so later deploys and commands you run by hand use the same values
+              sed -i -e "s|^TRAEFIK_NETWORK=.*|TRAEFIK_NETWORK=$TRAEFIK_NETWORK|" \
+                     -e "s|^TRAEFIK_ENTRYPOINT=.*|TRAEFIK_ENTRYPOINT=${TRAEFIK_ENTRYPOINT:-websecure}|" \
+                     -e "s|^TRAEFIK_CERTRESOLVER=.*|TRAEFIK_CERTRESOLVER=${TRAEFIK_CERTRESOLVER:-letsencrypt}|" .env
+              grep -q '^TRAEFIK_NETWORK=' .env || echo "TRAEFIK_NETWORK=$TRAEFIK_NETWORK" >> .env
+              echo "Saved the Traefik settings in .env"
+              ;;
+          esac
+          compose() { docker compose -p "$PROJECT" -f docker-compose.yml -f deploy/docker-compose.vps.yml "$@"; }
+          export IMAGE_TAG="$TAG"
+          compose config --quiet
+          compose build --pull
+          # migrations run first (the migrate service); the api and worker wait for them
+          compose up -d --remove-orphans
+          echo "waiting for the API to be healthy…"
+          for i in $(seq 1 40); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q api)" 2>/dev/null || echo starting)
+            [ "$state" = healthy ] && break
+            sleep 3
+          done
+          compose ps
+          if [ "$state" != healthy ]; then
+            echo "::error::The API did not become healthy. Last logs:"
+            compose logs --tail 80 migrate api
+            exit 1
+          fi
+          # keep the last few images for a quick rollback, clear older ones
+          docker image ls niamind-api --format '{{.Tag}}' | grep -v -e '^local$' | tail -n +4 \
+            | xargs -r -I{} docker image rm niamind-api:{} >/dev/null 2>&1 || true
+          echo "deployed $TAG"
+          EOF
+
+      - name: Check it from outside
+        run: |
+          domain=$(ssh vps "grep -E '^API_DOMAIN=' ~/$APP_DIR/.env | cut -d= -f2" || true)
+          domain=${domain:-api.niamind.com}
+          for i in 1 2 3 4 5; do
+            if curl -fsS --max-time 10 "https://$domain/healthz"; then echo; exit 0; fi
+            sleep 6
+          done
+          echo "::warning::https://$domain/healthz did not answer yet (DNS or certificate may still be settling)."

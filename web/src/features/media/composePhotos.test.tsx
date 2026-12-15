@@ -16,6 +16,7 @@ vi.mock('@/data/api/media', () => ({
   mediaApi: {
     limits: async () => ({ kinds: ['photo'], content_types: ['image/jpeg', 'image/png'], max_bytes: 10_000_000, daily_uploads: 20, max_per_post: 2, sizes: [320, 800] }),
     remove: async (id: string) => void removed.push(id),
+    describe: async (id: string, alt: string | null) => ({ ...photo(id), alt_text: alt }),
   },
 }));
 let n = 0;
@@ -28,6 +29,7 @@ function Harness() {
     <>
       <ComposePhotos value={v} onChange={setV} onBusy={setBusy} />
       <output data-testid="ids">{v.map((m) => m.id).join(',')}</output>
+      <output data-testid="alts">{v.map((m) => m.alt_text ?? '-').join('|')}</output>
       <output data-testid="busy">{String(busy)}</output>
     </>
   );
@@ -49,6 +51,19 @@ describe('photos in the composer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove photo 1' }));
     expect(screen.getByTestId('ids')).toHaveTextContent(/^m2$/);
     expect(removed).toEqual(['m1']);
+  });
+});
+
+describe('describing a photo', () => {
+  it('each photo can be described for people who cannot see it', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Harness /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Photos' })).toBeEnabled());
+    await userEvent.upload(screen.getByLabelText('Choose photos'), [file('a.jpg')]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a description to photo 1, for people who can’t see it' }));
+    await userEvent.type(screen.getByLabelText('Describe photo 1 for people who can’t see it'), 'Tea on a windowsill');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByTestId('alts')).toHaveTextContent('Tea on a windowsill'));
+    expect(screen.getByRole('button', { name: /Photo 1 description: Tea on a windowsill/ })).toHaveTextContent('ALT ✓');
   });
 });
 

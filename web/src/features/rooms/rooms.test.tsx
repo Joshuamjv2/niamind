@@ -20,7 +20,7 @@ const room = () => screen.findByRole('region', { name: 'Late night, no talking r
 
 async function joinLateNight() {
   const out = renderApp('/out-there?space=night');
-  await userEvent.click(await screen.findByRole('button', { name: /Late night, no talking required\. 7 here/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /Late night, no talking required.*7 here/ }));
   const sheet = await screen.findByRole('dialog', { name: 'Join Late night, no talking required' });
   expect(within(sheet).getByText('Hosted by Kito')).toBeInTheDocument();
   expect(within(sheet).getByText('You’ll come in as a listener. Nobody sees you until you choose to speak.')).toBeInTheDocument();
@@ -109,13 +109,13 @@ describe('a room', () => {
 
   it('a full room offers the line; a later room offers a reminder', async () => {
     const { router } = renderApp('/out-there?space=scared');
-    await userEvent.click(await screen.findByRole('button', { name: /Pitch practice\. Full/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Pitch practice.*Full/ }));
     let sheet = await screen.findByRole('dialog', { name: 'Join Pitch practice' });
     await userEvent.click(within(sheet).getByRole('button', { name: 'Join the line' }));
     expect(await within(sheet).findByRole('button', { name: 'Leave the line' })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
     await router.navigate({ to: '/out-there', search: { space: 'night' } });
-    await userEvent.click(await screen.findByRole('button', { name: /Write-it-out hour\. Starts 9 pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Write-it-out hour.*Starts 9 pm/ }));
     sheet = await screen.findByRole('dialog', { name: 'Join Write-it-out hour' });
     await userEvent.click(within(sheet).getByRole('button', { name: 'You’re going. Tap to undo' }));
     expect(await within(sheet).findByRole('button', { name: 'I’ll be there at 9 pm' })).toBeInTheDocument();

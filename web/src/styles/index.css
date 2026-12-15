@@ -9,7 +9,7 @@
   --color-rust: #C2410C;
   --color-mustard: #F5C242;
   --color-teal: #1C8174;
-  --color-link: #0F766E;
+  --color-link: #0B6B63;
   --color-peach: #FBD8C4;
   --color-mint: #CBEAE4;
   --color-lavender: #E4DDF5;
@@ -38,6 +38,8 @@
 }
 
 html, body, #root { height: 100%; }
+/* the page behind a long screen takes the theme too (boot.css paints it cream before the app starts) */
+html { background: var(--color-cream); }
 body {
   margin: 0;
   background: var(--color-cream);
@@ -72,8 +74,13 @@ body {
   .nm-scroll.nm-scroll-y::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-ink) 30%, transparent); border-radius: 8px; }
 }
 
-/* Journal and Home sections (from the design) */
-.nm-label { margin: 0; font-family: var(--font-hand); font-size: 22px; line-height: 1; color: var(--color-rust); }
+/* In a layer, so spacing utilities (mt-6, mb-2) on the same element win over the margin reset. */
+@layer components {
+  /* The handwritten voice, kept for a few moments (the notebook, a room you step into), not for every heading. */
+  .nm-label { margin: 0; font-family: var(--font-hand); font-size: 22px; line-height: 1; color: var(--color-rust); }
+  /* A plain section heading: small, bold capitals. Used for most section names. */
+  .nm-heading { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
+}
 .nm-line { border: 0; border-bottom: 2px dashed rgba(27, 34, 64, .25); }
 .nm-pop { animation: nm-pop .25s ease both; }
 .nm-breathe { animation: nm-breathe 8s ease-in-out infinite; }

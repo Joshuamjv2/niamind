@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Avatar, Button, Dot, FoldSection, useToast, Hint } from '@/ui';
+import { useState } from 'react';
+import { Avatar, Button, Dot, FoldSection, Sheet, useToast, Hint } from '@/ui';
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 
@@ -11,6 +12,11 @@ export function CircleScreen() {
   const openPerson = usePersonSheet((s) => s.open);
   const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
   const { data: letters = [] } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
+  // letters to you live here; ones you sent only while they're on their way (or if one came back)
+  const received = letters.filter((l) => l.dir === 'in');
+  // the server already drops arrived ones; this also keeps an older server's answer honest
+  const onTheWay = letters.filter((l) => l.dir === 'out' && l.status !== 'delivered');
+  const [showWay, setShowWay] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: qk.circle });
   const accept = useMutation({ mutationFn: api.acceptRequest, onSuccess: () => { refresh(); say('Added to your circle.'); } });
   const decline = useMutation({ mutationFn: api.declineRequest, onSuccess: refresh });
@@ -42,15 +48,34 @@ export function CircleScreen() {
         </FoldSection>
       ) : null}
 
+      {onTheWay.length ? (
+        <button type="button" onClick={() => setShowWay(true)} className="mt-3 flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
+          {onTheWay.length === 1 ? '1 letter on its way' : `${onTheWay.length} letters on their way`}
+        </button>
+      ) : null}
+      <Sheet open={showWay} onClose={() => setShowWay(false)} title="On their way">
+        <p className="m-0 text-[15px] leading-snug text-muted">These haven’t arrived yet. When a letter arrives, it’s theirs, so it disappears from here.</p>
+        {onTheWay.map((l) => (
+          <Link key={l.id} to="/letters/$id" params={{ id: l.id }} onClick={() => setShowWay(false)} className="mt-2 flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
+            <Avatar a={l.person.avatar} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">To {l.person.name}</span>
+              <span className={['block text-sm', l.status === 'returned' ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}>{l.when}</span>
+            </span>
+          </Link>
+        ))}
+      </Sheet>
+
       <FoldSection title="Letters">
-        {letters.length === 0 ? <p className="m-0 text-muted">No letters yet.</p> : null}
-        {letters.map((l) => {
-          const unread = l.dir === 'in' && !l.opened;
+        {received.length === 0 ? <p className="m-0 text-muted">No letters yet.</p> : null}
+        {received.map((l) => {
+          const unread = !l.opened;
           return (
             <Link key={l.id} to="/letters/$id" params={{ id: l.id }} className="mt-2 flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3">
               <Avatar a={l.person.avatar} />
               <span className="min-w-0 flex-1">
-                <span className="block font-bold">{l.dir === 'in' ? `From ${l.person.name}` : `To ${l.person.name}`}</span>
+                <span className="block font-bold">From {l.person.name}</span>
                 <span className="block text-sm text-muted">{l.when}</span>
               </span>
               {unread ? <Dot label="Unread" /> : null}

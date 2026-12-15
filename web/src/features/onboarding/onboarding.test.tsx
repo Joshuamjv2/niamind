@@ -19,10 +19,12 @@ afterEach(async () => {
 describe('the welcome', () => {
   it('pick spaces, join them, then step into a room that is on', async () => {
     const { router } = renderApp('/welcome');
-    expect(await screen.findByText('Step 1 of 3')).toBeInTheDocument();
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
     expect(screen.getByText('Your circle')).toBeInTheDocument(); // the four ideas, once
-    await userEvent.click(screen.getByRole('button', { name: 'Pick my spaces' }));
-    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Make my face' }));
+    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Give me one' })); // keeps the plain face
+    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
     const go = screen.getByRole('button', { name: 'Pick at least one' });
     expect(go).toBeDisabled();
     // pretend the late-night room is on in Money worries, a space this account has not joined yet
@@ -43,7 +45,8 @@ describe('the welcome', () => {
 
   it('with nothing on in your spaces, you start in your own space', async () => {
     const { router } = renderApp('/welcome');
-    await userEvent.click(await screen.findByRole('button', { name: 'Pick my spaces' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Give me one' }));
     await userEvent.click(await screen.findByRole('button', { name: /Faith and doubt/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));

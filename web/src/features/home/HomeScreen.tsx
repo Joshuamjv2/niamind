@@ -70,7 +70,7 @@ function Moment({ aff, onDone }: { aff: string; onDone: () => void }) {
   const m = moments[i]!;
   return (
     <div className="rounded-[22px] border-[1.5px] border-ink bg-paper p-4 shadow-[3px_3px_0_var(--color-shadow)]">
-      <p className="nm-label text-[22px]" style={{ color: 'var(--color-rust-deep)' }}>{m.label}</p>
+      <p className="nm-heading first-letter:uppercase">{m.label}</p>
       <h2 className="mb-3 mt-1 font-display text-[23px] font-bold leading-[1.1] tracking-tight">{m.prompt}</h2>
       <textarea className="nm-field nm-lined" aria-label="Your answer" rows={3} placeholder={m.hint} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-3 flex flex-wrap gap-2">
@@ -169,6 +169,8 @@ export function HomeScreen() {
 
   return (
     <div>
+      {/* the page's name for screen readers; the logo above already says where you are */}
+      <h1 className="sr-only">Home</h1>
       <div className="mt-2 flex flex-col gap-4">
         <HomeSection label="on now: rooms and spaces" marker={<Marker colour="var(--color-lavender)" />} open={open.rooms} onToggle={() => toggle('rooms')}>
           <SpaceTiles />

@@ -1,6 +1,6 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
-import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto } from './types';
+import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput } from './types';
 import type { NiamindApi as Full } from './contract';
 import { postmarkOf } from './postmark';
 
@@ -10,7 +10,8 @@ import { postmarkOf } from './postmark';
  */
 
 type PersonDto = { id: string; name: string; handle: string; avatar: Person['avatar'] };
-type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean };
+type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean; rules?: { title: string; detail: string }[]; cover?: PostPhoto | null;
+  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean };
 type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
 type PostDto = {
   id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
@@ -51,13 +52,17 @@ export function ago(iso: string, now = Date.now()): string {
 const space = (s: SpaceDto): Space => ({
   id: s.id, title: s.title, initial: s.initial, colour: s.colour, about: s.about, status: s.status, joined: s.joined, mine: s.mine,
   ...(s.members !== null ? { members: s.members } : {}), live: s.live, fresh: s.fresh, activity: s.status === 'forming' ? 'Forming' : '',
+  rules: (s.rules ?? []).map((r) => (r.detail ? { title: r.title, detail: r.detail } : { title: r.title })), cover: s.cover ?? null,
+  photos: s.photos ?? [], keepers: s.keepers ?? [], canEdit: s.can_edit ?? s.mine, canDelete: s.can_delete ?? (s.mine && s.status === 'forming'),
 });
+export const spaceFromApi = space;
+export type { SpaceDto };
 
 const post = (p: PostDto): Post => ({
   id: p.id, spaceId: p.space_id, authorId: who(p.author.id), author: person(p.author), kind: p.kind, text: p.text,
   ...(p.words ? { words: { bg: p.words.bg, ...(p.words.fg ? { fg: p.words.fg } : {}), font: p.words.font, size: p.words.size, align: p.words.align } } : {}),
   ...(p.list ? { list: p.list } : {}), ...(p.voice ? { voice: p.voice } : {}), ...(p.photos?.length ? { photos: p.photos } : {}), ...(p.mood ? { mood: p.mood } : {}),
-  mine: p.mine, private: p.private, liked: p.liked, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at),
+  mine: p.mine, private: p.private, liked: p.liked, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at), createdAt: p.created_at,
 });
 
 const comment = (c: CommentDto): Comment => ({
@@ -102,18 +107,22 @@ const missing = async <T,>(p: Promise<T>): Promise<T | null> => {
 export const httpApi = {
   spaces: async () => (await call<SpaceDto[]>('/v1/spaces?joined=true')).map(space),
   findSpaces: async (q = '') => (await call<SpaceDto[]>(`/v1/spaces/discover?q=${enc(q)}`)).map(space),
-  joinSpace: async (id: string) => (await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, { method: 'POST' })).status,
+  joinSpace: async (id: string, agreeRules = false) =>
+    (await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, { method: 'POST', ...(agreeRules ? { body: { agree_rules: true } } : {}) })).status,
+  updateSpace: (id: string, input: UpdateSpaceInput) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
+  deleteSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'DELETE' }),
   leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),
-  createSpace: async (input: { title: string; about: string; colour: string }) => (await call<{ id: string }>('/v1/spaces', { method: 'POST', body: input })).id,
+  createSpace: async (input: CreateSpaceInput) => (await call<{ id: string }>('/v1/spaces', { method: 'POST', body: input })).id,
   inviteToSpace: async (): Promise<number> => {
     // Invites need the circle (friends), which comes with the next backend part.
     throw new Error('not_available');
   },
 
-  feed: async (spaceId: string | undefined, muted: string[]) => {
+  feed: async (spaceId: string | undefined, muted: string[], before?: string) => {
     const q = new URLSearchParams();
     if (spaceId) q.set('space', spaceId);
     else if (muted.length) q.set('muted', muted.join(','));
+    if (before) q.set('before', before);
     return (await call<PostDto[]>(`/v1/feed${q.size ? `?${q}` : ''}`)).map(post);
   },
   post: async (id: string) => {

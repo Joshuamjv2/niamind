@@ -3,8 +3,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Room } from '@/data/api';
 import { useAuth } from '@/features/auth/store';
-import { Button, SpaceTile, useToast } from '@/ui';
+import { Button, useToast } from '@/ui';
 import { markWelcomed } from './welcomed';
+import { HouseRules } from '@/features/spaces/HouseRules';
+import { SpaceBadge } from '@/features/spaces/SpaceBadge';
+import { FaceMaker } from '@/features/face/FaceMaker';
+import { myFace, useSaveFace } from '@/features/face/myFace';
 
 const short = (t: string) => t.split(',')[0];
 
@@ -16,23 +20,31 @@ const HOW = [
   { word: 'Your journal', mark: 'J', line: 'Notes, to-dos and voice notes that stay on your phone. Only you see them.', bg: 'var(--color-lavender)' },
 ];
 
-/** Two calm steps: where you would like to be, then who is around right now. Both can be skipped. */
+/** Calm steps: how it fits together, your face, where you would like to be, then who is around right now. All can be skipped. */
 export function WelcomeScreen() {
   const user = useAuth((s) => s.user);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const [step, setStep] = useState<'how' | 'spaces' | 'room'>('how');
+  const [step, setStep] = useState<'how' | 'face' | 'spaces' | 'room'>('how');
+  const [face, setFace] = useState(() => myFace(user));
+  const saveFace = useSaveFace();
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const { data: all = [], isPending } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
   const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: step === 'room', refetchInterval: 10_000 });
   const open = all.filter((s) => s.status === 'open');
+  const withRules = open.filter((s) => picked.includes(s.id) && s.rules?.length);
   const isOn = (r: Room) => !r.startsAt && !r.closing && r.here < r.cap;
   // rooms in the spaces you just picked first, and the porch, which is always open, last
   const live = [...rooms.filter((r) => isOn(r) && picked.includes(r.spaceId)), ...rooms.filter((r) => isOn(r) && r.spaceId === 'open')];
   const name = user?.display_name?.split(' ')[0];
 
+  const keepFace = () =>
+    saveFace.mutate(face, {
+      onSuccess: () => setStep('spaces'),
+      onError: () => say('Could not save your face just now. Try again.'),
+    });
   const home = () => {
     markWelcomed(user?.id);
     void navigate({ to: '/' });
@@ -40,7 +52,8 @@ export function WelcomeScreen() {
   const joinSpaces = async () => {
     setBusy(true);
     try {
-      for (const id of picked) await api.joinSpace(id);
+      // the house rules of the spaces you picked are shown above the button, so joining agrees to them
+      for (const id of picked) await api.joinSpace(id, !!open.find((s) => s.id === id)?.rules?.length);
       await qc.invalidateQueries({ queryKey: ['spaces'] });
       const now = await qc.fetchQuery({ queryKey: qk.rooms, queryFn: api.rooms, staleTime: 0 });
       // Your own space works without anyone else, so that is where you start. A room is offered only
@@ -73,7 +86,7 @@ export function WelcomeScreen() {
 
   return (
     <main className="mx-auto min-h-dvh max-w-[560px] px-4 pb-16 pt-8">
-      <p className="m-0 text-sm font-bold text-muted">Step {step === 'how' ? 1 : step === 'spaces' ? 2 : 3} of 3</p>
+      <p className="m-0 text-sm font-bold text-muted">Step {{ how: 1, face: 2, spaces: 3, room: 4 }[step]} of 4</p>
       {step === 'how' ? (
         <section aria-labelledby="welcome-how">
           <h1 id="welcome-how" className="mb-2 mt-1 font-display text-[26px] font-bold leading-tight tracking-tight">Welcome{name ? `, ${name}` : ''}. Here’s how Niamind fits together.</h1>
@@ -90,8 +103,20 @@ export function WelcomeScreen() {
             ))}
           </ul>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button className="flex-1" onClick={() => setStep('spaces')}>Pick my spaces</Button>
+            <Button className="flex-1" onClick={() => setStep('face')}>Make my face</Button>
             <Button variant="quiet" onClick={home}>Skip for now</Button>
+          </div>
+        </section>
+      ) : step === 'face' ? (
+        <section aria-labelledby="welcome-face">
+          <h1 id="welcome-face" className="mb-2 mt-1 font-display text-[26px] font-bold leading-tight tracking-tight">Now, your face.</h1>
+          <p className="mb-4 mt-0 text-muted">A drawing that looks like you. It sits next to everything you share.</p>
+          <FaceMaker value={face} onChange={setFace} />
+          <div className="sticky bottom-0 -mx-4 mt-5 flex flex-wrap items-center gap-3 bg-cream/95 px-4 py-3">
+            <Button className="flex-1" disabled={saveFace.isPending} onClick={keepFace}>
+              {saveFace.isPending ? 'Saving…' : 'This is me'}
+            </Button>
+            <Button variant="quiet" onClick={() => setStep('spaces')}>Give me one</Button>
           </div>
         </section>
       ) : step === 'spaces' ? (
@@ -110,10 +135,11 @@ export function WelcomeScreen() {
                     onClick={() => setPicked((p) => (on ? p.filter((x) => x !== s.id) : [...p, s.id]))}
                     className={['flex min-h-16 w-full items-start gap-3 rounded-2xl border-[1.5px] p-3 text-left text-ink', on ? 'border-ink bg-mustard/40' : 'border-ink/25 bg-paper'].join(' ')}
                   >
-                    <SpaceTile initial={s.initial} colour={s.colour} size={36} />
+                    <SpaceBadge space={s} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">{short(s.title)}</span>
                       {s.about ? <span className="block text-sm leading-snug text-muted">{s.about}</span> : null}
+                      {s.rules?.length ? <span className="mt-1 block text-[12px] font-bold text-muted">{s.rules.length} house {s.rules.length === 1 ? 'rule' : 'rules'}</span> : null}
                     </span>
                     <span aria-hidden="true" className={['mt-1 grid size-6 flex-none place-items-center rounded-full border-[1.5px] border-ink text-sm font-bold', on ? 'bg-teal text-white' : 'bg-paper'].join(' ')}>{on ? '✓' : ''}</span>
                   </button>
@@ -121,9 +147,10 @@ export function WelcomeScreen() {
               );
             })}
           </ul>
+          {withRules.map((s) => <HouseRules key={s.id} rules={s.rules!} title={`${short(s.title)} house rules`} className="mt-4" />)}
           <div className="sticky bottom-0 -mx-4 mt-5 flex flex-wrap items-center gap-3 bg-cream/95 px-4 py-3">
             <Button className="flex-1" disabled={picked.length === 0 || busy} onClick={() => void joinSpaces()}>
-              {picked.length === 0 ? 'Pick at least one' : picked.length === 1 ? 'Join 1 space' : `Join ${picked.length} spaces`}
+              {picked.length === 0 ? 'Pick at least one' : `${withRules.length ? 'Agree and join' : 'Join'} ${picked.length === 1 ? '1 space' : `${picked.length} spaces`}`}
             </Button>
             <Button variant="quiet" onClick={home}>Skip for now</Button>
           </div>

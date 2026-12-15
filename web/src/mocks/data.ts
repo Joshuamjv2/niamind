@@ -1,3 +1,4 @@
+import { toFace } from '@/ui/face';
 import type { Circle, Letter, Person, Post, PostPhoto, Space } from '@/data/api/types';
 
 /** A sample photo from /public/sample, shaped like one the server prepared. */
@@ -5,17 +6,20 @@ const sample = (name: string, width = 1200, height = 900, placeholder = '#c9b48f
   id: name, width, height, placeholder, alt_text: null, variants: [{ width, height, url: `/sample/${name}.jpg` }],
 });
 
-export const ME: Person = { id: 'me', name: 'You', handle: '@you', avatar: { bg: '#CBEAE4', skin: '#D9A06F', hair: '#2B1B12', shirt: '#C2410C' } };
+/** A face from just the parts that matter; the rest are plain. */
+const face = (parts: Record<string, string>) => toFace({ brows: 'soft', ...parts });
+
+export const ME: Person = { id: 'me', name: 'You', handle: '@you', avatar: face({ bg: '#CBEAE4', skin: '#D9A06F', hair: 'short', hair_colour: '#3B2416', top: '#C2410C' }) };
 
 export const PEOPLE: Person[] = [
-  { id: 'sam', name: 'Sam', handle: '@sam', avatar: { bg: '#F5C242', skin: '#B9774A', hair: '#1B1B1B', shirt: '#E5533D' } },
-  { id: 'amara', name: 'Amara', handle: '@amara', avatar: { bg: '#FBD8C4', skin: '#8D5524', hair: '#1B1B1B', shirt: '#1F8A7D', hairStyle: 'curly' } },
-  { id: 'ruth', name: 'Ruth', handle: '@ruth', avatar: { bg: '#E4DDF5', skin: '#B9774A', hair: '#4A2F1C', shirt: '#7A5FC4', hairStyle: 'bun' } },
-  { id: 'amber', name: 'Amber', handle: '@amber', avatar: { bg: '#9AD7FF', skin: '#F2C9A5', hair: '#C2410C', shirt: '#1B2240', hairStyle: 'long' } },
-  { id: 'amina', name: 'Amina', handle: '@amina', avatar: { bg: '#CBEAE4', skin: '#5C3A1E', hair: '#1B2240', shirt: '#F5C242', hairStyle: 'long' } },
-  { id: 'kito', name: 'Kito', handle: '@kito', avatar: { bg: '#FFF1C7', skin: '#5C3A1E', hair: '#1B1B1B', shirt: '#1F8A7D' } },
-  { id: 'team', name: 'Niamind team', handle: '@niamind', avatar: { bg: '#F5C242', skin: '#B9774A', hair: '#1B2240', shirt: '#1B2240' } },
-  { id: 'wanjiru', name: 'Wanjiru', handle: '@wanjiru', avatar: { bg: '#F3E6CF', skin: '#8D5524', hair: '#1B1B1B', shirt: '#C2410C', hairStyle: 'bun' } },
+  { id: 'sam', name: 'Sam', handle: '@sam', avatar: face({ bg: '#F5C242', skin: '#C17E4E', hair: 'locs_short', top: '#E5533D', beard: 'stubble', face: 'square' }) },
+  { id: 'amara', name: 'Amara', handle: '@amara', avatar: face({ bg: '#FBD8C4', skin: '#7E4A2A', hair: 'curly', top: '#1C8174', earrings: 'hoops', eyes: 'happy' }) },
+  { id: 'ruth', name: 'Ruth', handle: '@ruth', avatar: face({ bg: '#E4DDF5', skin: '#C17E4E', hair: 'bun', hair_colour: '#6B4226', top: '#7A5FC4', glasses: 'round' }) },
+  { id: 'amber', name: 'Amber', handle: '@amber', avatar: face({ bg: '#D8ECF7', skin: '#F6D7C0', hair: 'long', hair_colour: '#A0461F', top: '#1B2240', cheeks: 'freckles', face: 'oval' }) },
+  { id: 'amina', name: 'Amina', handle: '@amina', avatar: face({ bg: '#CBEAE4', skin: '#5E3620', hair: 'hijab', wrap: '#7A5FC4', top: '#F5C242', face: 'oval' }) },
+  { id: 'kito', name: 'Kito', handle: '@kito', avatar: face({ bg: '#FFF1C7', skin: '#5E3620', hair: 'locs', top: '#1C8174', beard: 'beard' }) },
+  { id: 'team', name: 'Niamind team', handle: '@niamind', avatar: face({ bg: '#F5C242', skin: '#A0623A', hair: 'afro', top: '#1B2240', mouth: 'grin' }) },
+  { id: 'wanjiru', name: 'Wanjiru', handle: '@wanjiru', avatar: face({ bg: '#F3E6CF', skin: '#7E4A2A', hair: 'wrap', wrap: '#C2410C', top: '#1C8174', earrings: 'studs' }) },
 ];
 
 const ABOUT: Record<string, string> = {

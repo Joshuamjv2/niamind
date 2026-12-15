@@ -6,6 +6,8 @@ import { Button, useToast, Hint } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
+import { SpaceBadge } from './SpaceBadge';
+import { textOn } from '@/ui/contrast';
 
 function Progress({ n }: { n: number }) {
   const pct = Math.min(100, (n / SPACE_MIN_MEMBERS) * 100);
@@ -22,7 +24,7 @@ function Progress({ n }: { n: number }) {
 function Row({ s }: { s: Space }) {
   const qc = useQueryClient();
   const say = useToast((x) => x.say);
-  const invite = useCreate((x) => x.invite);
+  const { invite, editSpace, previewJoin } = useCreate();
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -37,30 +39,37 @@ function Row({ s }: { s: Space }) {
     }
   };
   const forming = s.status === 'forming';
+  const on = textOn(s.colour);
+  // on a deep colour (teal, say) the teal main button would melt into the card: use the outlined one
+  const main = on.dark ? 'secondary' : 'primary';
   return (
-    <article className="rounded-[20px] border-[1.5px] border-ink p-3.5 shadow-[2px_2px_0_var(--color-shadow)]" style={{ background: s.colour, color: '#1B2240' }}>
+    <article className="rounded-[20px] border-[1.5px] border-ink p-3.5 shadow-[2px_2px_0_var(--color-shadow)]" style={{ background: s.colour, color: on.ink }}>
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid size-[38px] flex-none place-items-center rounded-xl border-2 font-display text-lg font-bold" style={{ borderColor: '#1B2240', background: '#FFFDF8' }}>{s.initial}</span>
+        <SpaceBadge space={{ ...s, colour: '#FFFDF8' }} size={44} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="m-0 text-[17px] font-bold leading-tight">{s.title}</h2>
-            <span className="rounded-full border-2 px-2 text-[11px] font-bold" style={{ borderColor: '#1B2240', background: forming ? '#FFF1C7' : '#CBEAE4' }}>{s.mine ? 'Yours · forming' : forming ? 'Forming' : 'Open'}</span>
+            <span className="rounded-full border-2 px-2 text-[11px] font-bold" style={{ borderColor: '#1B2240', color: '#1B2240', background: forming ? '#FFF1C7' : '#CBEAE4' }}>{s.mine ? 'Yours · forming' : forming ? 'Forming' : 'Open'}</span>
           </div>
-          <p className="m-0 mt-1 text-[15px] leading-snug" style={{ color: '#4A5170' }}>{s.about}</p>
+          <p className="m-0 mt-1 text-[15px] leading-snug" style={{ color: on.muted }}>{s.about}</p>
+          {s.rules?.length ? <p className="m-0 mt-1.5 text-[13px] font-bold" style={{ color: on.muted }}>{s.rules.length} house {s.rules.length === 1 ? 'rule' : 'rules'}</p> : null}
         </div>
       </div>
       {forming ? <Progress n={s.members ?? 0} /> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {s.mine ? (
-          <Button onClick={() => invite(s.id)}>Invite friends</Button>
+          <>
+            {forming ? <Button variant={main} onClick={() => invite(s.id)}>Invite friends</Button> : null}
+            <Button variant="secondary" onClick={() => editSpace(s)}>Edit</Button>
+          </>
         ) : forming ? (
           s.joined ? (
             <Button variant="secondary" disabled={busy} onClick={() => void run(() => api.leaveSpace(s.id), `You left the waiting list for ${s.title}.`)}>On the waiting list · Leave</Button>
           ) : (
-            <Button disabled={busy} onClick={() => void run(() => api.joinSpace(s.id), `You’re on the waiting list. ${s.title} opens at ${SPACE_MIN_MEMBERS} people.`)}>Join the waiting list</Button>
+            <Button variant={main} disabled={busy} onClick={() => previewJoin(s)}>Join the waiting list</Button>
           )
         ) : (
-          <Button disabled={busy} onClick={() => void run(() => api.joinSpace(s.id), `You joined ${s.title}.`)}>Join</Button>
+          <Button variant={main} disabled={busy} onClick={() => previewJoin(s)}>Have a look</Button>
         )}
       </div>
     </article>
@@ -90,11 +99,11 @@ export function FindSpacesScreen() {
       </div>
       {mine.length ? (
         <>
-          <p className="nm-label mb-2 mt-6 text-[21px]">waiting to open</p>
+          <h2 className="nm-heading mb-3 mt-8">Waiting to open</h2>
           <div className="flex flex-col gap-3">{mine.map((s) => <Row key={s.id} s={s} />)}</div>
         </>
       ) : null}
-      <p className="nm-label mb-2 mt-6 text-[21px]">{q ? 'what we found' : 'you might like'}</p>
+      <h2 className="nm-heading mb-3 mt-8">{q ? 'What we found' : 'You might like'}</h2>
       {isPending ? <p className="text-muted">Looking…</p> : null}
       {!isPending && rest.length === 0 ? <p className="text-muted">Nothing matches that yet. You could start it.</p> : null}
       <div className="flex flex-col gap-3">{rest.map((s) => <Row key={s.id} s={s} />)}</div>

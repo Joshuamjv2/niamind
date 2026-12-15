@@ -5,7 +5,8 @@ type Tone = 'brand' | 'onDark' | 'mono';
 const TONES: Record<Tone, { nia: string; mind: string }> = {
   // follows the theme: in a dark theme ink becomes light, so the logo stays readable
   brand: { nia: 'var(--color-rust)', mind: 'var(--color-ink)' },
-  onDark: { nia: 'var(--color-mustard)', mind: 'var(--color-paper)' },
+  // for the fixed navy panels (sign-in), whatever the theme: the brand's own sunshine and paper
+  onDark: { nia: '#F5C242', mind: '#FFFDF8' },
   mono: { nia: 'currentColor', mind: 'currentColor' },
 };
 
@@ -21,15 +22,15 @@ export function Wordmark({ height = 28, tone = 'brand', title = 'Niamind', class
   );
 }
 
-/** The icon: the handwritten n on mustard. A circle by default, a rounded tile where a square fits better. */
+/** The icon: the handwritten n on mustard, always the brand's own colours (a theme's mustard can be dark). A circle by default, a rounded tile where a square fits better. */
 export function LogoIcon({ size = 32, shape = 'circle', title = null, className }: { size?: number; shape?: 'circle' | 'tile'; title?: string | null; className?: string }) {
   const label = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true };
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} {...label}>
       {shape === 'circle' ? (
-        <circle cx="32" cy="32" r="30" fill="var(--color-mustard)" stroke="#1B2240" strokeWidth="3" />
+        <circle cx="32" cy="32" r="30" fill="#F5C242" stroke="#1B2240" strokeWidth="3" />
       ) : (
-        <rect width="64" height="64" rx="14" fill="var(--color-mustard)" />
+        <rect width="64" height="64" rx="14" fill="#F5C242" />
       )}
       <path d={HAND_N.d} fill="#1B2240" transform={HAND_N.centred(shape === 'circle' ? 0.56 : 0.6)} />
     </svg>
@@ -40,10 +41,8 @@ export function LogoIcon({ size = 32, shape = 'circle', title = null, className 
 export function Splash({ label = 'Getting Niamind ready' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} className="fixed inset-0 z-50 grid place-items-center bg-cream">
-      <div className="flex flex-col items-center gap-5">
-        <LogoIcon size={72} className="nm-splash" />
-        <Wordmark height={30} title={null} />
-      </div>
+      {/* just the icon, the same size and place as the first splash in index.html, so nothing jumps */}
+      <LogoIcon size={72} className="nm-splash" />
     </div>
   );
 }

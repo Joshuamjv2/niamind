@@ -50,10 +50,12 @@ describe('the + button', () => {
   });
 });
 
+const ABOUT = 'Books, slowly, with tea and no pressure to finish anything.';
+
 describe('spaces on the pretend server', () => {
   it('a forming space opens when enough people are in', async () => {
     mockTiming.inviteMs = 1;
-    const id = await api.createSpace({ title: 'Quiet readers', about: 'Books, slowly.', colour: '#FFF1C7' });
+    const id = await api.createSpace({ title: 'Quiet readers', about: ABOUT, colour: '#FFF1C7' });
     let s = (await api.findSpaces('quiet readers'))[0]!;
     expect(s).toMatchObject({ status: 'forming', members: 1, mine: true, joined: true });
     expect(await api.inviteToSpace(id, ['sam', 'amara', 'ruth', 'amber', 'stranger'])).toBe(4);
@@ -64,8 +66,9 @@ describe('spaces on the pretend server', () => {
   });
 
   it('refuses names that are too short or taken, and keeps a soft cap', async () => {
-    await expect(api.createSpace({ title: 'ab', about: '', colour: '#fff' })).rejects.toThrow('title_short');
-    await expect(api.createSpace({ title: 'night owls', about: '', colour: '#fff' })).rejects.toThrow('title_taken');
+    await expect(api.createSpace({ title: 'ab', about: ABOUT, colour: '#fff' })).rejects.toThrow('title_short');
+    await expect(api.createSpace({ title: 'night owls', about: ABOUT, colour: '#fff' })).rejects.toThrow('title_taken');
+    await expect(api.createSpace({ title: 'Fine name', about: 'Too short.', colour: '#fff' })).rejects.toThrow('about_short');
     await api.joinSpace('money');
     await api.joinSpace('faith');
     expect((await api.spaces()).length).toBe(SPACE_CAP);
@@ -86,7 +89,12 @@ describe('Find a space and Start a space', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start a space' }));
     const sheet = await screen.findByRole('dialog', { name: 'Start a space' });
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Night shift nurses');
-    await userEvent.type(within(sheet).getByLabelText('Who is it for?'), 'Working while the city sleeps.');
+    const about = within(sheet).getByLabelText('What’s it about?');
+    await userEvent.type(about, 'Working while the city sleeps.');
+    // too short to start yet: the counter says how much more
+    expect(within(sheet).getByRole('button', { name: 'Start it' })).toBeDisabled();
+    expect(within(sheet).getByText(/more characters, so people know what they’re joining/)).toBeInTheDocument();
+    await userEvent.type(about, ' Nurses, guards, bakers: say hello on your break.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Start it' }));
     const invite = await screen.findByRole('dialog', { name: 'Invite friends' });
     await userEvent.click(await within(invite).findByRole('checkbox', { name: /Sam/ }));
@@ -101,6 +109,7 @@ describe('Find a space and Start a space', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start a space' }));
     const sheet = await screen.findByRole('dialog', { name: 'Start a space' });
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Night owls');
+    await userEvent.type(within(sheet).getByLabelText('What’s it about?'), ABOUT);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Start it' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('already a space with that name');
   });
@@ -108,11 +117,15 @@ describe('Find a space and Start a space', () => {
   it('joins an open space and a waiting list', async () => {
     renderApp('/spaces');
     const money = (await screen.findByRole('heading', { name: 'Money worries' })).closest('article') as HTMLElement;
-    await userEvent.click(within(money).getByRole('button', { name: 'Join' }));
+    await userEvent.click(within(money).getByRole('button', { name: 'Have a look' }));
+    // you see what it's about first, then join
+    const preview = await screen.findByRole('dialog', { name: 'Money worries' });
+    await userEvent.click(within(preview).getByRole('button', { name: 'Join' }));
     await waitFor(async () => expect((await api.spaces()).some((s) => s.id === 'money')).toBe(true));
     const morning = screen.getByRole('heading', { name: 'Slow mornings' }).closest('article') as HTMLElement;
     await userEvent.click(within(morning).getByRole('button', { name: 'Join the waiting list' }));
-    expect(await screen.findByText('waiting to open')).toBeInTheDocument();
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Slow mornings' })).getByRole('button', { name: 'Join the waiting list' }));
+    expect(await screen.findByText('Waiting to open')).toBeInTheDocument();
   });
 });
 
@@ -121,7 +134,7 @@ describe('Home shows spaces and rooms by how many there are', () => {
     renderApp('/');
     const region = await screen.findByRole('region', { name: 'on now: rooms and spaces' });
     expect(await within(region).findByText('All 10 spaces')).toBeInTheDocument();
-    expect(await within(region).findByRole('button', { name: /The porch\. 6 here/ })).toBeInTheDocument();
+    expect(await within(region).findByRole('button', { name: /The porch.*6 here/ })).toBeInTheDocument();
   });
 
   it('just two spaces: both tiles and a Find a space tile', async () => {
@@ -135,7 +148,7 @@ describe('Home shows spaces and rooms by how many there are', () => {
 
   it('a space with one room lists it as a row; with none, a calm line', async () => {
     const { router } = renderApp('/out-there?space=scared');
-    expect(await screen.findByRole('button', { name: /Pitch practice\. Full/ })).toHaveTextContent('Full');
+    expect(await screen.findByRole('button', { name: /Pitch practice.*Full/ })).toHaveTextContent('Full');
     await router.navigate({ to: '/out-there', search: { space: 'garden' } });
     expect(await screen.findByText('No rooms on right now. That’s fine too.')).toBeInTheDocument();
   });

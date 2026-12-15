@@ -1,3 +1,4 @@
+import { START_FACE } from '@/ui/face';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
@@ -36,10 +37,10 @@ describe('the pretend server keeps likes private', () => {
   });
 
   it('words the activity line like the design', () => {
-    const base = { id: 'x', spaceId: 'night', authorId: 'me', author: { id: 'me', name: 'You', handle: '@you', avatar: { bg: '', skin: '', hair: '', shirt: '' } }, kind: 'words' as const, ago: 'now', commentCount: 0, likers: [], newLikes: 0, newComments: 0 };
+    const base = { id: 'x', spaceId: 'night', authorId: 'me', author: { id: 'me', name: 'You', handle: '@you', avatar: START_FACE }, kind: 'words' as const, ago: 'now', commentCount: 0, likers: [], newLikes: 0, newComments: 0 };
     expect(activityText(base)).toBe('Posted. No activity yet.');
     expect(activityText({ ...base, newLikes: 1, newComments: 2 })).toBe('1 new like · 2 new comments. Tap when you’ve seen it.');
-    expect(activityText({ ...base, commentCount: 1, likers: [{ id: 'a', name: 'A', handle: '@a', avatar: { bg: '', skin: '', hair: '', shirt: '' } }] })).toBe('1 like · 1 comment. Only you see likes.');
+    expect(activityText({ ...base, commentCount: 1, likers: [{ id: 'a', name: 'A', handle: '@a', avatar: START_FACE }] })).toBe('1 like · 1 comment. Only you see likes.');
   });
 });
 

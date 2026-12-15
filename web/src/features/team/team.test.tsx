@@ -1,0 +1,113 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/server';
+import { API, signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+
+const SPACE = {
+  id: 'quiet-readers', title: 'Quiet readers', initial: 'Q', colour: '#FFF1C7', about: 'Books, slowly, with tea and no pressure to finish anything.',
+  status: 'open', joined: false, mine: true, members: null, live: false, fresh: false, rules: [], cover: null,
+  photos: [], keepers: [{ name: 'Amara', handle: '@amara' }], can_edit: true, can_delete: true, member_count: 12, post_count: 40,
+};
+
+function teamHandlers(calls: string[]) {
+  let keepers = [...SPACE.keepers];
+  let gone = false;
+  let team = [{ name: 'Quiet Fox', handle: '@quiet_fox', you: true }];
+  return [
+    ...signedInHandlers({ is_staff: true }),
+    http.get(`${API}/v1/admin/team`, () => HttpResponse.json(team)),
+    http.post(`${API}/v1/admin/team`, async ({ request }) => {
+      const { handle } = (await request.json()) as { handle: string };
+      calls.push(`team add ${handle}`);
+      team = [...team, { name: 'Kito', handle: `@${handle}`, you: false }];
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete(`${API}/v1/admin/team/:handle`, ({ params }) => {
+      calls.push(`team remove ${String(params.handle)}`);
+      team = team.filter((m) => m.handle !== `@${String(params.handle)}`);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get(`${API}/v1/admin/spaces`, () => HttpResponse.json(gone ? [] : [{ ...SPACE, keepers }])),
+    http.post(`${API}/v1/admin/spaces/:slug/keepers`, async ({ request }) => {
+      const { handle } = (await request.json()) as { handle: string };
+      calls.push(`add ${handle}`);
+      if (handle === 'nobody') return HttpResponse.json({ error: { code: 'not_found', message: 'Nobody has that handle.', details: {} } }, { status: 404 });
+      keepers = [...keepers, { name: 'Kito', handle: `@${handle}` }];
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete(`${API}/v1/admin/spaces/:slug/keepers/:handle`, ({ params }) => {
+      calls.push(`remove ${String(params.handle)}`);
+      keepers = keepers.filter((k) => k.handle !== `@${String(params.handle)}`);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete(`${API}/v1/spaces/:slug`, ({ params }) => {
+      calls.push(`delete ${String(params.slug)}`);
+      gone = true;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
+
+describe('the team page', () => {
+  it('adds people to the team and takes them off', async () => {
+    const calls: string[] = [];
+    server.use(...teamHandlers(calls));
+    renderApp('/team');
+    const people = await screen.findByRole('region', { name: 'On the team' });
+    expect(await within(people).findByText('@quiet_fox')).toBeInTheDocument();
+    // alone on the team: no way to leave it
+    expect(within(people).queryByRole('button', { name: 'Leave the team' })).not.toBeInTheDocument();
+    await userEvent.type(within(people).getByRole('textbox', { name: 'Handle of someone to add to the team' }), '@kito');
+    await userEvent.click(within(people).getByRole('button', { name: 'Add' }));
+    expect(await within(people).findByText('@kito')).toBeInTheDocument();
+    await userEvent.click(within(people).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(within(within(people).getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(people).queryByText('@kito')).not.toBeInTheDocument());
+    expect(calls).toEqual(['team add kito', 'team remove kito']);
+  });
+
+  it('is linked from Settings for the team only', async () => {
+    server.use(...teamHandlers([]));
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('link', { name: 'Open the team page' }));
+    expect(await screen.findByRole('heading', { name: 'Niamind team' })).toBeInTheDocument();
+  });
+
+  it('is not there for anyone else', async () => {
+    server.use(...signedInHandlers());
+    const { router } = renderApp('/team');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    renderApp('/settings');
+    await screen.findAllByRole('heading', { name: 'Settings' });
+    expect(screen.queryByRole('link', { name: 'Open the team page' })).not.toBeInTheDocument();
+  });
+
+  it('puts people in charge, takes them off, and deletes a space', async () => {
+    const calls: string[] = [];
+    server.use(...teamHandlers(calls));
+    renderApp('/team');
+    const row = (await screen.findByText('Quiet readers')).closest('li')!;
+    expect(within(row).getByText('12 people · 40 posts')).toBeInTheDocument();
+
+    await userEvent.type(within(row).getByRole('textbox', { name: /Handle of someone/ }), '@nobody');
+    await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
+    expect(await within(row).findByRole('alert')).toHaveTextContent('Nobody has that handle.');
+
+    const box = within(row).getByRole('textbox', { name: /Handle of someone/ });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'kito');
+    await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
+    expect(await within(row).findByText('@kito')).toBeInTheDocument();
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Take Amara off Quiet readers' }));
+    await waitFor(() => expect(within(row).queryByText('@amara')).not.toBeInTheDocument());
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    expect(within(row).getByText(/Its 40 posts, photos and rooms go too/)).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText('No spaces yet. Start the first one.')).toBeInTheDocument();
+    expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
+  });
+});

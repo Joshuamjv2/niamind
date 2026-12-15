@@ -1,7 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { Button, Field, PasswordField, resetHints, useToast } from '@/ui';
+import { Link, useRouter } from '@tanstack/react-router';
+import { Avatar, Button, Field, PasswordField, Sheet, resetHints, useToast } from '@/ui';
+import { FaceMaker } from '@/features/face/FaceMaker';
+import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { OAuthProviderId } from '@/data/api/dto';
 import { describeError, fieldErrors } from '@/features/auth/messages';
@@ -26,12 +28,26 @@ export function SettingsScreen() {
     <div className="pb-6">
       <h1 className="m-0 mt-2 font-display md:flex md:min-h-12 md:items-center text-[25px] font-bold tracking-tight">Settings</h1>
       <Card title="You">
-        <p className="m-0 mt-1 font-bold">{user.display_name}</p>
-        <p className="m-0 text-muted">
-          @{user.handle} · {user.email}
-        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <Avatar a={myFace(user)} size={64} label="Your face" />
+          <div className="min-w-0">
+            <p className="m-0 font-bold">{user.display_name}</p>
+            <p className="m-0 break-all text-muted">
+              @{user.handle} · {user.email}
+            </p>
+          </div>
+        </div>
+        <ChangeFace />
         {user.email_verified ? <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p> : <ConfirmEmail />}
       </Card>
+      {user.is_staff ? (
+        <Card title="The Niamind team">
+          <p className="m-0 mt-1 text-[15px] leading-snug text-muted">Who’s on the team, and every space: start them, add photos, put people in charge.</p>
+          <Link to="/team" className="nm-press mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">
+            Open the team page
+          </Link>
+        </Card>
+      ) : null}
       <AppearanceCard />
       <TipsCard />
       <LetterTestingCard />
@@ -39,6 +55,52 @@ export function SettingsScreen() {
       <ChangePassword />
       <SessionCard />
     </div>
+  );
+}
+
+function ChangeFace() {
+  const user = useAuth((s) => s.user);
+  const say = useToast((s) => s.say);
+  const save = useSaveFace();
+  const [open, setOpen] = useState(false);
+  const [face, setFace] = useState(() => myFace(user));
+  const done = () =>
+    save.mutate(face, {
+      onSuccess: () => {
+        setOpen(false);
+        say('Saved. That’s you, everywhere on Niamind.');
+      },
+      onError: () => say('Could not save your face just now. Try again.'),
+    });
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className="mt-3"
+        onClick={() => {
+          setFace(myFace(user));
+          setOpen(true);
+        }}
+      >
+        Change your face
+      </Button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Make your face"
+        size="full"
+        footer={
+          <div className="flex gap-3">
+            <Button variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button className="flex-1" disabled={save.isPending} onClick={done}>
+              {save.isPending ? 'Saving…' : 'Done'}
+            </Button>
+          </div>
+        }
+      >
+        <FaceMaker value={face} onChange={setFace} />
+      </Sheet>
+    </>
   );
 }
 

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { useSpaces } from './store';
 import { spaceStatus } from './status';
+import { textOn } from '@/ui/contrast';
 
 const STATUS = { live: 'A room is on now', new: 'New posts', 'caught-up': 'All caught up' } as const;
 const tile = 'nm-press block min-h-[108px] rounded-[18px] border-[1.5px] border-ink p-3 text-left text-ink shadow-[2px_2px_0_var(--color-shadow)]';
@@ -31,14 +32,15 @@ export function SpaceTiles() {
     <div className="mt-1 grid grid-cols-2 gap-2.5">
       {shown.map((s) => {
         const st = status(s);
+        const on = textOn(s.colour);
         return (
-          <Link key={s.id} to="/out-there" search={{ space: s.id }} aria-label={`${s.title}. ${muted.includes(s.id) ? 'Muted' : STATUS[st]}`} className={tile} style={{ background: s.colour, color: '#1B2240' }}>
+          <Link key={s.id} to="/out-there" search={{ space: s.id }} className={tile} style={{ background: s.colour, color: on.ink }}>
             <span className="flex items-center justify-between gap-2">
-              <span aria-hidden="true" className={glyph} style={{ borderColor: '#1B2240', background: '#FFFDF8' }}>{s.initial}</span>
-              {st !== 'caught-up' ? <span aria-hidden="true" className={'size-2.5 rounded-full border-2 bg-rust'} style={{ borderColor: '#1B2240' }} /> : null}
+              <span aria-hidden="true" className={glyph} style={{ borderColor: '#1B2240', background: '#FFFDF8', color: '#1B2240' }}>{s.initial}</span>
+              {st !== 'caught-up' ? <span aria-hidden="true" className={'size-2.5 rounded-full border-2 bg-rust'} style={{ borderColor: on.ink }} /> : null}
             </span>
             <span className="mt-2.5 line-clamp-2 block text-base font-bold leading-tight">{s.title.split(',')[0]}</span>
-            <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: '#4A5170' }}>{muted.includes(s.id) ? 'Muted' : STATUS[st]}</span>
+            <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: on.muted }}>{muted.includes(s.id) ? 'Muted' : STATUS[st]}</span>
           </Link>
         );
       })}

@@ -77,7 +77,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
       <aside className="relative hidden overflow-hidden bg-[#1B2240] text-[#FFFDF8] md:flex md:flex-col md:justify-between md:p-10 lg:p-14">
         <Wordmark tone="onDark" height={34} />
         <div className="max-w-[460px] py-10">
-          <p className="m-0 font-hand text-[28px] leading-tight text-mustard">different communities, different vibes</p>
+          <p className="m-0 font-hand text-[28px] leading-tight text-[#F5C242]">different communities, different vibes</p>
           <p className="m-0 mt-2 font-display text-[44px] font-extrabold leading-[1.04] tracking-tight lg:text-[52px]">Pull up a chair.</p>
           <ul className="m-0 mt-9 flex list-none flex-col gap-4 p-0">
             {PARTS.map((p) => (

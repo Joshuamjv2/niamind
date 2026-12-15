@@ -110,3 +110,22 @@ describe('someone’s card', () => {
     expect(await within(sheet).findByRole('link', { name: 'Write a letter' })).toHaveAttribute('href', '/letters/new?to=amara');
   });
 });
+
+describe('letters you sent', () => {
+  it('your letters list holds letters to you; ones you sent wait under "on their way"', async () => {
+    await api.sendLetter({ to: 'sam', body: 'Thinking of you today.', paper: 'sky', style: 'hand', signature: 'M1 2 C3 4 5 6 7 8' });
+    renderApp('/circle');
+    expect(await screen.findByText('From Sam')).toBeInTheDocument();
+    expect(screen.queryByText('To Sam')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '1 letter on its way' }));
+    const sheet = await screen.findByRole('dialog', { name: 'On their way' });
+    expect(within(sheet).getByText('To Sam')).toBeInTheDocument();
+    expect(within(sheet).getByText(/When a letter arrives, it’s theirs/)).toBeInTheDocument();
+  });
+
+  it('nothing on its way, no button', async () => {
+    renderApp('/circle');
+    await screen.findByText('From Sam');
+    expect(screen.queryByRole('button', { name: /on (its|their) way/ })).not.toBeInTheDocument();
+  });
+});

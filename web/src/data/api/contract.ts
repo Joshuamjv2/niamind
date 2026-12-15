@@ -1,5 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef,
+  Circle, CreateSpaceInput, Letter, MyPost, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput,
 } from './types';
 
 /**
@@ -13,13 +13,19 @@ export interface NiamindApi {
   // spaces
   spaces(): Promise<Space[]>;
   findSpaces(q?: string): Promise<Space[]>;
-  joinSpace(id: string): Promise<Space['status']>;
+  /** A space with house rules needs agreeRules: true (after showing them). */
+  joinSpace(id: string, agreeRules?: boolean): Promise<Space['status']>;
+  /** The starter edits their space. */
+  updateSpace(id: string, input: UpdateSpaceInput): Promise<unknown>;
+  /** The starter deletes their space, only while it forms. */
+  deleteSpace(id: string): Promise<unknown>;
   leaveSpace(id: string): Promise<unknown>;
   createSpace(input: CreateSpaceInput): Promise<string>;
   inviteToSpace(id: string, people: string[]): Promise<number>;
 
   // posts, hearts, comments
-  feed(spaceId: string | undefined, muted: string[]): Promise<Post[]>;
+  /** Newest first, a page at a time (FEED_PAGE). Pass the last post's id as `before` for the next, older page. */
+  feed(spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]>;
   post(id: string): Promise<Post | null>;
   createPost(input: NewPostInput): Promise<string>;
   likePost(id: string, on: boolean): Promise<unknown>;

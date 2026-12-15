@@ -16,6 +16,8 @@ export const authApi = {
   sendVerifyCode: () => api<{ message: string }>('/v1/auth/email/send-code', { method: 'POST' }),
   verifyEmail: (code: string) => api<ApiUser>('/v1/auth/email/verify', { method: 'POST', body: { code } }),
   me: () => api<ApiUser>('/v1/me'),
+  updateProfile: (body: { display_name?: string; bio?: string; about?: string; avatar_drawn?: Record<string, string> | null }) =>
+    api<ApiUser>('/v1/me/profile', { method: 'PATCH', body }),
   checkHandle: (h: string, signal?: AbortSignal) => api<HandleCheck>(`/v1/handles/check?h=${encodeURIComponent(h)}`, { ...none, signal }),
 
   providers: () => api<OAuthProvider[]>('/v1/auth/oauth/providers', none),

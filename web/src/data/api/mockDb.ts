@@ -1,6 +1,10 @@
 import { COMMENTS, DISCOVER, FRIENDS, LETTERS, LIKES_ON, ME, PEOPLE, POSTS, REQUESTS, ROOMS, ROOM_CHATTER, ROOM_NOTES, ROOM_PINS, SEEN, SPACES } from '@/mocks/data';
-import { SPACE_CAP, SPACE_MIN_MEMBERS, STAMPS_PER_WEEK, type CreateSpaceInput } from './types';
+import { SPACE_ABOUT_MIN, SPACE_CAP, SPACE_MIN_MEMBERS, STAMPS_PER_WEEK, type CreateSpaceInput, type UpdateSpaceInput } from './types';
 import { postmarkOf } from './postmark';
+import { FEED_PAGE } from './feedPage';
+
+/** Sample posts are an hour apart, counting back from when the app loaded. */
+const SAMPLE_START = Date.now();
 import type { Circle, Comment, Letter, PersonCard, Relation, Stamps, MyPost, NewPostInput, OpenRoomInput, Person, Post, Room, RoomMessage, RoomView, SendLetterInput, Space, Thread, VoiceRef } from './types';
 
 /** In-memory stand-in for the FastAPI backend. Swap the functions in ./index.ts for real calls later. */
@@ -120,10 +124,11 @@ export const mockApi = {
     );
   },
   /** Open: you are in. Forming: you are on the waiting list, and it opens when enough people want it. */
-  joinSpace: async (id: string) => {
+  joinSpace: async (id: string, agreeRules = false) => {
     const s = db.spaces.find((x) => x.id === id);
     if (!s) throw new Error('not_found');
     if (s.joined) return wait(s.status, 20);
+    if (s.rules?.length && !agreeRules) throw new Error('rules_unagreed');
     if (s.status === 'open' && db.spaces.filter((x) => x.joined && x.status === 'open').length >= SPACE_CAP) throw new Error('space_cap');
     s.joined = true;
     if (s.status === 'forming') bumpMembers(s, 1);
@@ -144,8 +149,31 @@ export const mockApi = {
     if (db.spaces.some((s) => s.title.toLowerCase() === title.toLowerCase())) throw new Error('title_taken');
     db.nextId += 1;
     const id = 's' + db.nextId;
-    db.spaces.push({ id, title, initial: title[0]!.toUpperCase(), colour: input.colour, about: input.about.trim(), status: 'forming', joined: true, mine: true, members: 1, live: false, activity: 'Forming' });
+    if (input.about.trim().length < SPACE_ABOUT_MIN) throw new Error('about_short');
+    db.spaces.push({ id, title, initial: input.mark ?? title[0]!.toUpperCase(), colour: input.colour, about: input.about.trim(), status: 'forming', joined: true, mine: true, members: 1, live: false, activity: 'Forming', rules: input.rules ?? [], cover: null, photos: [], canEdit: true, canDelete: true });
     return wait(id, 80);
+  },
+  updateSpace: async (id: string, input: UpdateSpaceInput) => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (!s) throw new Error('not_found');
+    if (!(s.canEdit ?? s.mine)) throw new Error('not_yours');
+    if (input.about !== undefined && input.about.trim().length < SPACE_ABOUT_MIN) throw new Error('about_short');
+    if (input.title !== undefined) s.title = input.title.trim();
+    if (input.about !== undefined) s.about = input.about.trim();
+    if (input.colour !== undefined) s.colour = input.colour;
+    if (input.mark !== undefined) s.initial = input.mark;
+    if (input.rules !== undefined) s.rules = input.rules;
+    if (input.cover === null) s.cover = null; // offline there is nowhere to fetch an uploaded photo from
+    if (input.photos) s.photos = (s.photos ?? []).filter((p) => input.photos!.includes(p.id));
+    return wait(true, 60);
+  },
+  deleteSpace: async (id: string) => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (!s) throw new Error('not_found');
+    if (!s.mine) throw new Error('not_yours');
+    if (s.status !== 'forming') throw new Error('space_open');
+    db.spaces = db.spaces.filter((x) => x.id !== id);
+    return wait(true, 60);
   },
   /** Invite people from your circle. (Here they say yes a few seconds later, so the opening can be seen.) */
   inviteToSpace: async (id: string, people: string[]) => {
@@ -155,8 +183,13 @@ export const mockApi = {
     fresh.forEach((_, i) => setTimeout(() => bumpMembers(s, 1), mockTiming.inviteMs * (i + 1)));
     return wait(fresh.length, 60);
   },
-  feed: (spaceId: string | undefined, muted: string[]): Promise<Post[]> =>
-    wait(db.posts.filter((p) => !p.private && (spaceId ? p.spaceId === spaceId : !muted.includes(p.spaceId))).map(withState)),
+  feed: (spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]> => {
+    const all = db.posts
+      .map((p, i) => ({ ...p, createdAt: p.createdAt ?? new Date(SAMPLE_START - i * 3_600_000).toISOString() }))
+      .filter((p) => !p.private && (spaceId ? p.spaceId === spaceId : !muted.includes(p.spaceId)));
+    const from = before ? all.findIndex((p) => p.id === before) + 1 : 0;
+    return wait((before && from === 0 ? [] : all.slice(from, from + FEED_PAGE)).map(withState));
+  },
 
   post: (id: string): Promise<Post | null> => {
     const p = db.posts.find((x) => x.id === id && (!x.private || x.mine));
@@ -211,7 +244,7 @@ export const mockApi = {
     db.nextId += 1;
     const id = 'p' + db.nextId;
     const { photos: _ids, ...rest } = input; // offline there is nowhere to fetch uploaded photos from
-    db.posts.unshift({ id, authorId: 'me', mine: true, ago: 'just now', ...rest });
+    db.posts.unshift({ id, authorId: 'me', mine: true, ago: 'just now', createdAt: new Date().toISOString(), ...rest });
     return wait(id, 80);
   },
 
@@ -400,7 +433,8 @@ export const mockApi = {
     }
     return wait(true);
   },
-  letters: (): Promise<Letter[]> => wait(db.letters.map(letterOut)),
+  // like the server: a letter you sent leaves your side once it has arrived (unless it came back)
+  letters: (): Promise<Letter[]> => wait(db.letters.filter((l) => !(l.dir === 'out' && l.status === 'delivered')).map(letterOut)),
   letter: (id: string): Promise<Letter | null> => {
     const l = db.letters.find((x) => x.id === id);
     return wait(l ? letterOut(l) : null);

@@ -29,8 +29,43 @@ export type Space = {
   activity: string;
   /** posts you have not seen yet (a yes/no, never a number) */
   fresh?: boolean;
+  /** house rules, shown before anyone joins */
+  rules?: Rule[];
+  /** a cover photo the starter chose */
+  cover?: PostPhoto | null;
+  /** up to SPACE_PHOTOS_MAX pictures of what it's about */
+  photos?: PostPhoto[];
+  /** the people the Niamind team put in charge of it */
+  keepers?: Keeper[];
+  /** you may change it: its starter, a keeper, or the team */
+  canEdit?: boolean;
+  /** you may delete it: its starter while it forms, or the team */
+  canDelete?: boolean;
 };
-export type CreateSpaceInput = { title: string; about: string; colour: string };
+export type Keeper = { name: string; handle: string };
+/** A house rule: a short title, and a line on what it means here if that helps. */
+export type Rule = { title: string; detail?: string };
+
+/** At least this many characters about a space, so people know what they are joining. */
+export const SPACE_ABOUT_MIN = 40;
+export const SPACE_ABOUT_MAX = 280;
+export const SPACE_RULES_MAX = 8;
+export const SPACE_PHOTOS_MAX = 6;
+
+export type CreateSpaceInput = {
+  title: string;
+  about: string;
+  colour: string;
+  /** one letter or one emoji; the first letter of the name if left out */
+  mark?: string;
+  /** a photo uploaded through the media API, as the space's cover */
+  cover?: string;
+  rules?: Rule[];
+  /** photos uploaded through the media API, in order; when editing, the whole set (left out = removed) */
+  photos?: string[];
+};
+/** Only the fields given change. cover: null removes the photo. */
+export type UpdateSpaceInput = Partial<Omit<CreateSpaceInput, 'cover'>> & { cover?: string | null };
 
 export type PostKind = 'words' | 'photo' | 'list' | 'voice';
 export type Post = {
@@ -49,6 +84,8 @@ export type Post = {
   /** kind voice: your own recording */
   voice?: VoiceRef;
   ago: string;
+  /** when it was posted (ISO time); used to tell new posts from ones you have seen */
+  createdAt?: string;
   /** yours: only you see who liked it */
   mine?: boolean;
   /** yours, pulled out of the space: only you can see it */

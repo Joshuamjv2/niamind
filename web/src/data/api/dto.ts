@@ -1,6 +1,9 @@
 /** Shapes the API sends and expects (mirrors the backend's schemas.py files). */
 
-export type ApiProfile = { bio: string; about: string; avatar_drawn: Record<string, unknown> | null };
+import type { Face } from '@/ui/face';
+
+/** avatar: the face everyone sees (what you made, or your plain face until then). */
+export type ApiProfile = { bio: string; about: string; avatar_drawn: Record<string, unknown> | null; avatar?: Face };
 
 export type ApiUser = {
   id: string;
@@ -11,6 +14,8 @@ export type ApiUser = {
   timezone: string;
   created_at: string;
   profile: ApiProfile;
+  /** the Niamind team: sets up spaces and puts people in charge of them */
+  is_staff?: boolean;
 };
 
 export type AuthResponse = { access_token: string; token_type: string; expires_in: number; user: ApiUser };
