@@ -3,6 +3,7 @@
 The schema is built with the real Alembic migrations, so every test run also checks that they work.
 """
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -62,17 +63,32 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLES = "users, profiles, consents, auth_challenges, refresh_tokens, media, spaces, space_members, posts, post_hearts, comments, comment_hearts, rooms, room_hosts, room_members, room_messages, room_notes, room_line, room_going, friend_requests, friendships, letters"
 
 
+async def _empty_schema() -> None:
+    """Start from nothing, whatever the database held before (seeded rows, an older schema). Going down
+    the migrations instead would stop at any that refuse to drop data, by design."""
+    from sqlalchemy import text as sql
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    eng = create_async_engine(TEST_DATABASE_URL)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(sql("DROP SCHEMA public CASCADE"))
+            await conn.execute(sql("CREATE SCHEMA public"))
+    finally:
+        await eng.dispose()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _migrated_database() -> Iterator[None]:
+    asyncio.run(_empty_schema())
     env = {**os.environ, "DATABASE_URL": TEST_DATABASE_URL}
-    for args in (["downgrade", "base"], ["upgrade", "head"]):
-        subprocess.run(  # noqa: S603
-            [sys.executable, "-m", "alembic", *args],
-            cwd=ROOT,
-            env=env,
-            check=True,
-            capture_output=True,
-        )
+    subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
     yield
 
 
