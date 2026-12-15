@@ -1,4 +1,4 @@
-"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | staff EMAIL [--remove]
+"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | backup | staff EMAIL [--remove]
 
 seed adds the 16 starter spaces and the porch (and puts back any starter space that was deleted).
 porch adds only the porch, the always-open room: use it when you make your own spaces instead."""
@@ -18,7 +18,8 @@ async def _seed() -> None:
         porch = await seed_porch(db)
     await engine.dispose()
     print(
-        f"seed: {added} spaces added or filled in; porch {'opened' if porch else 'already there'}"
+        # CI checks that a second run says "seed: 0 new" (seeding twice changes nothing)
+        f"seed: {added} new or filled-in spaces; porch {'opened' if porch else 'already there'}"
     )
 
 
@@ -73,7 +74,9 @@ async def _sweep() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
-    parser.add_argument("command", choices=["seed", "porch", "demo", "sweep", "worker", "staff"])
+    parser.add_argument(
+        "command", choices=["seed", "porch", "demo", "sweep", "worker", "backup", "staff"]
+    )
     parser.add_argument("email", nargs="?", help="staff: the account's email")
     parser.add_argument("--remove", action="store_true", help="staff: take team access away")
     parser.add_argument(
@@ -91,6 +94,12 @@ def main() -> None:
                 "demo people are for trying things locally; refusing in production (use --force if you mean it)"
             )
         asyncio.run(_demo(args.with_handle))
+    elif (
+        args.command == "backup"
+    ):  # one now, whatever the day (the worker makes one daily by itself)
+        from app import backup
+
+        print(f"backup: {backup.run(force=True)}")
     elif args.command == "staff":
         if not args.email:
             parser.error("staff needs the account's email: python -m app.cli staff you@example.com")

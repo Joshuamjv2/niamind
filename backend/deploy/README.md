@@ -104,6 +104,34 @@ location and camera data, makes three sizes in WebP and publishes only those.
 
 Photos that are uploaded but never posted are deleted after a day, and a deleted post takes its photos with it.
 
+## 6. Database backups to R2
+
+The worker copies the whole database to a private R2 bucket once a day and keeps the last 30 days.
+Photos are already in R2, so this covers everything people have written.
+
+1. Cloudflare → R2 → **Create bucket**, name it `niamind-backups`. Leave public access **off** and don't
+   turn on the r2.dev address: this bucket must never be public.
+2. R2 → **Manage API tokens** → edit the token Niamind uses, and add `niamind-backups` to its buckets
+   (Object Read & Write). If it was made for "all buckets", nothing to change.
+3. On the server, add to `~/niamind-api/.env`: `BACKUP_BUCKET=niamind-backups`, then deploy again (or
+   `docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml up -d worker`).
+4. Make the first one now and check it worked:
+   ```bash
+   docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml run --rm worker python -m app.cli backup
+   ```
+   It prints the file name and size, and the file shows up in the bucket under `daily/`.
+
+**Restoring** (only if something went wrong): download the day you want from the bucket (Cloudflare →
+R2 → `niamind-backups` → `daily/` → the file → Download), copy it to the server, then:
+```bash
+cd ~/niamind-api
+docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml stop api worker
+docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml exec -T postgres \
+  pg_restore -U niamind -d niamind --clean --if-exists --no-owner < niamind-2026-12-15.dump
+docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml start api worker
+```
+Everything written after that backup is lost, so pick the latest good day.
+
 ## Everyday commands
 
 ```bash

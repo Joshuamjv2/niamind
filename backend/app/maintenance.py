@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import backup
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.modules.accounts.models import AuthChallenge, RefreshToken
@@ -40,6 +41,12 @@ async def run_once() -> dict[str, Any]:
         result["media"] = await media.sweep(db)
     async with SessionLocal() as db:
         result["rooms"] = await rooms.sweep(db)
+    if backup.enabled():
+        try:  # once a day; a failed backup is logged and tried again next round
+            result["backup"] = await asyncio.to_thread(backup.run)
+        except Exception:
+            log.exception("database backup failed; trying again next round")
+            result["backup"] = "failed"
     return result
 
 
