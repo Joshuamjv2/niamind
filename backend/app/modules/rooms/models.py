@@ -68,6 +68,9 @@ class RoomMember(Base):
     # listeners are invisible; speakers show as faces and can write
     speaking: Mapped[bool] = mapped_column(Boolean, server_default="false")
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # the last time their app checked in. Someone who closes the tab without pressing Leave stops
+    # checking in, and the worker takes them out, so their room can empty and end.
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_room_members_room", "room_id"),)
 

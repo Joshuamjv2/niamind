@@ -1,6 +1,7 @@
 import importlib.util
 import uuid
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -31,7 +32,7 @@ def test_check_refuses_unknowns() -> None:
         check({"style": "short"})
 
 
-def _migration():  # type: ignore[no-untyped-def]
+def _migration() -> ModuleType:
     path = next(Path("alembic/versions").glob("*_c41f8e2d6a07_avatar_faces.py"))
     spec = importlib.util.spec_from_file_location("avatar_faces", path)
     assert spec and spec.loader

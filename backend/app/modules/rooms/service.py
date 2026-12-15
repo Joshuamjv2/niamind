@@ -193,8 +193,16 @@ async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
 
 
 async def current(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """Which room you are in. The app asks every few seconds while it is open, so this is also how a
+    room knows you are still there."""
     m = await _membership(db, user_id)
-    return m.room_id if m else None
+    if m is None:
+        return None
+    now = _now()
+    if m.seen_at < now - timedelta(seconds=30):  # at most one write a half minute
+        m.seen_at = now
+        await db.commit()
+    return m.room_id
 
 
 def _voice(v: dict[str, Any] | None) -> RoomVoiceOut | None:
@@ -512,9 +520,49 @@ async def _forget_sounds(keys: list[str]) -> None:
 
 
 async def sweep(db: AsyncSession) -> dict[str, int]:
-    """Delete rooms that were closed (after the heads-up) or sat empty, and age out the porch's chat."""
+    """Rooms end. People whose app stopped checking in have left; a room that has gone quiet closes
+    (with the usual heads-up); closed and empty rooms are deleted; the porch's chat ages out."""
     s = get_settings()
     now = _now()
+
+    # who left without pressing Leave (closed the tab, phone asleep)
+    gone = list(
+        (
+            await db.execute(
+                delete(RoomMember)
+                .where(RoomMember.seen_at < now - timedelta(minutes=s.room_away_minutes))
+                .returning(RoomMember.room_id)
+            )
+        ).scalars()
+    )
+    left_rooms = set(gone)
+    if left_rooms:
+        still = exists().where(RoomMember.room_id == Room.id)
+        await db.execute(
+            update(Room)
+            .where(Room.id.in_(left_rooms), ~still, Room.emptied_at.is_(None))
+            .values(emptied_at=now)
+        )
+
+    # a room nobody has spoken in for a while closes, even with people still sitting in it
+    last_said = (
+        select(func.max(RoomMessage.created_at))
+        .where(RoomMessage.room_id == Room.id)
+        .scalar_subquery()
+    )
+    went_quiet = await db.execute(
+        update(Room)
+        .where(
+            Room.porch == false(),
+            Room.closing_at.is_(None),
+            or_(Room.starts_at.is_(None), Room.starts_at <= now),
+            func.coalesce(last_said, Room.starts_at, Room.created_at)
+            < now - timedelta(minutes=s.room_quiet_minutes),
+        )
+        .values(closing_at=now)
+    )
+    await db.flush()
+
     quiet = now - timedelta(minutes=s.room_empty_minutes)
     nobody = ~exists().where(RoomMember.room_id == Room.id)
     closed = Room.closing_at < now - timedelta(seconds=s.room_close_grace_seconds)
@@ -553,6 +601,8 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
     await db.commit()
     await _forget_sounds(keys)
     return {
+        "left": len(gone),  # people who had gone without pressing Leave
+        "went_quiet": went_quiet.rowcount or 0,  # type: ignore[attr-defined]
         "rooms": rooms.rowcount or 0,  # type: ignore[attr-defined]
         "porch_messages": chat.rowcount or 0,  # type: ignore[attr-defined]
         "porch_notes": notes.rowcount or 0,  # type: ignore[attr-defined]

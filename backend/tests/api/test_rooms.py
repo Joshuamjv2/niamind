@@ -290,7 +290,13 @@ async def test_empty_rooms_go_away_and_the_porch_forgets_slowly(client: httpx.As
     await client.post("/v1/me/room/notes", headers=a, json={"text": "a note"})
 
     async with SessionLocal() as db:
-        assert await service.sweep(db) == {"rooms": 0, "porch_messages": 0, "porch_notes": 0}
+        assert await service.sweep(db) == {
+            "left": 0,
+            "went_quiet": 0,
+            "rooms": 0,
+            "porch_messages": 0,
+            "porch_notes": 0,
+        }
         old = datetime.now(UTC) - timedelta(hours=7)
         await db.execute(update(Room).where(Room.porch.is_(False)).values(emptied_at=old))
         await db.execute(update(RoomMessage).values(created_at=old))
@@ -298,11 +304,67 @@ async def test_empty_rooms_go_away_and_the_porch_forgets_slowly(client: httpx.As
 
         await db.execute(update(RoomNote).values(created_at=old))
         await db.commit()
-        assert await service.sweep(db) == {"rooms": 1, "porch_messages": 1, "porch_notes": 1}
+        assert await service.sweep(db) == {
+            "left": 0,
+            "went_quiet": 0,
+            "rooms": 1,
+            "porch_messages": 1,
+            "porch_notes": 1,
+        }
         assert (
             await db.scalar(select(Room.id).where(Room.porch)) is not None
         )  # the porch never closes
     assert (await client.get(f"/v1/rooms/{rid}", headers=a)).status_code == 404
+
+
+async def test_people_who_left_without_saying_so_are_taken_out_and_the_room_ends(
+    client: httpx.AsyncClient,
+) -> None:
+    from app.modules.rooms.models import RoomMember
+
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a)
+    await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    long_ago = datetime.now(UTC) - timedelta(minutes=30)
+    async with SessionLocal() as db:
+        await db.execute(update(RoomMember).values(seen_at=long_ago))
+        await db.commit()
+    # b's app is still open and checks in; a closed the tab days ago
+    assert (await client.get("/v1/me/room", headers=b)).json() == {"id": rid}
+    async with SessionLocal() as db:
+        out = await service.sweep(db)
+        assert out["left"] == 1 and out["rooms"] == 0
+    assert (await client.get("/v1/me/room", headers=a)).json() == {"id": None}
+
+    # then b goes too: the room is empty, and after the usual wait it is gone
+    async with SessionLocal() as db:
+        await db.execute(update(RoomMember).values(seen_at=long_ago))
+        await db.commit()
+        assert (await service.sweep(db))["left"] == 1
+        await db.execute(update(Room).where(Room.porch.is_(False)).values(emptied_at=long_ago))
+        await db.commit()
+        assert (await service.sweep(db))["rooms"] == 1
+    assert (await client.get(f"/v1/rooms/{rid}", headers=a)).status_code == 404
+
+
+async def test_a_room_that_went_quiet_closes_even_with_people_in_it(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    rid = await open_room(client, a)
+    await client.post("/v1/me/room/messages", headers=a, json={"text": "anyone?"})
+    porch = await porch_id(client, a)
+    two_hours = datetime.now(UTC) - timedelta(hours=2)
+    async with SessionLocal() as db:
+        assert (await service.sweep(db))["went_quiet"] == 0  # someone spoke just now
+        await db.execute(update(Room).values(created_at=two_hours))
+        await db.execute(update(RoomMessage).values(created_at=two_hours))
+        await db.commit()
+        assert (await service.sweep(db))["went_quiet"] == 1  # only this room; never the porch
+    view = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()
+    assert view["room"]["closing"] is True  # people inside get the heads-up first
+    assert (await client.get(f"/v1/rooms/{porch}", headers=a)).json()["room"]["closing"] is False
 
 
 async def test_the_team_can_not_close_the_porch(client: httpx.AsyncClient) -> None:

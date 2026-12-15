@@ -116,6 +116,8 @@ class Settings(BaseSettings):
     room_messages_per_minute: int = 20
     room_close_grace_seconds: int = 60  # the heads-up before a closed room is deleted
     room_empty_minutes: int = 10  # an empty room is deleted after this
+    room_away_minutes: int = 5  # someone whose app has not checked in for this long has left
+    room_quiet_minutes: int = 60  # a room nobody has said anything in for this long closes
     porch_chat_hours: int = 6  # the porch never closes, so its chat is cleared as it ages
     stamps_per_week: int = 10  # a fresh set every Monday, in each person's own time zone
     letter_post_times: str = "08:00,17:00"  # when the post goes out, in the reader's time zone

@@ -233,9 +233,12 @@ async def test_a_space_can_be_deleted_only_while_it_forms(
 ) -> None:
     monkeypatch.setattr(get_settings(), "space_min_members", 2)
     starter = bearer(await signup(client, 1))
-    make = lambda t: client.post(  # noqa: E731
-        "/v1/spaces", headers=starter, json={"title": t, "about": ABOUT, "colour": "#FFF1C7"}
-    )
+
+    async def make(t: str) -> httpx.Response:
+        return await client.post(
+            "/v1/spaces", headers=starter, json={"title": t, "about": ABOUT, "colour": "#FFF1C7"}
+        )
+
     first = (await make("Changed my mind")).json()["id"]
     other = bearer(await signup(client, 2))
     assert (await client.delete(f"/v1/spaces/{first}", headers=other)).status_code == 403

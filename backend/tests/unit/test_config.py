@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -25,7 +27,11 @@ def test_production_requires_real_secret_and_secure_cookie() -> None:
 
 
 def test_production_refuses_placeholder_keys_and_plain_http_origins() -> None:
-    base = {"app_env": "production", "cookie_secure": True, "media_storage": "disabled"}
+    base: dict[str, Any] = {
+        "app_env": "production",
+        "cookie_secure": True,
+        "media_storage": "disabled",
+    }
     for placeholder in ("your_secret_key_here_" + "x" * 20, "an-example-key-" + "x" * 30):
         with pytest.raises(ValidationError):
             Settings(**base, secret_key=placeholder, cors_origins="https://app.niamind.com")
