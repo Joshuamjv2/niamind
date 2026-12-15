@@ -30,7 +30,8 @@ class CompleteIn(BaseModel):
 class VariantOut(BaseModel):
     width: int
     height: int
-    url: str
+    url: str  # WebP
+    avif: str | None = None  # the same picture, smaller, as AVIF (photos from before it have none)
 
 
 class MediaOut(BaseModel):

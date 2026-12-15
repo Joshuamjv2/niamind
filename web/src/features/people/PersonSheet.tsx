@@ -51,7 +51,13 @@ export function PersonSheet() {
             {card.relation === 'none' ? <Button disabled={ask.isPending} onClick={() => ask.mutate()}>Ask to be friends</Button> : null}
             {card.relation === 'asking' ? <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Accept</Button> : null}
             {card.relation === 'friends' ? (
-              <Link to="/letters/new" search={{ to: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Write a letter</Link>
+              <>
+                <Link to="/letters/new" search={{ to: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Write a letter</Link>
+                <Link to="/album/$id" params={{ id: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">See their album</Link>
+              </>
+            ) : null}
+            {card.relation === 'me' ? (
+              <Link to="/album" onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Your album</Link>
             ) : null}
           </div>
         </div>

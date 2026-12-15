@@ -14,6 +14,7 @@ from app.http import close_http
 from app.modules.accounts.oauth_router import oauth
 from app.modules.accounts.router import auth, me
 from app.modules.accounts.team import team
+from app.modules.album.router import router as album
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
 from app.modules.health.router import router as health
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
     app.include_router(rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
+    app.include_router(album, dependencies=Limited)
     app.include_router(dev, dependencies=Limited)
     app.include_router(media_local, dependencies=Limited)  # specific path first: /local-upload
     app.include_router(media, dependencies=Limited)

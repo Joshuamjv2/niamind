@@ -54,7 +54,7 @@ async def test_limits_are_published(client: httpx.AsyncClient, auth: dict[str, s
     body = r.json()
     assert body["kinds"] == ["photo"]
     assert "image/heic" in body["content_types"]
-    assert body["max_per_post"] == 4 and body["sizes"] == [320, 800, 1600]
+    assert body["max_per_post"] == 4 and body["sizes"] == [320, 800, 1200, 1600]
 
 
 async def test_photo_goes_from_upload_to_ready(
@@ -76,7 +76,8 @@ async def test_photo_goes_from_upload_to_ready(
     got = (await client.get(f"/v1/media/{started['id']}", headers=auth)).json()
     assert got["status"] == "ready" and got["failure_code"] is None
     assert got["alt_text"] == "a red wall"
-    assert [v["width"] for v in got["variants"]] == [320, 800, 1600]
+    assert [v["width"] for v in got["variants"]] == [320, 800, 1200, 1600]
+    assert all(v["avif"].endswith(f"/{v['width']}.avif") for v in got["variants"])
     assert got["placeholder"].startswith("#")
     assert (got["width"], got["height"]) == (1600, 1200)
     url = got["variants"][0]["url"]
@@ -85,11 +86,13 @@ async def test_photo_goes_from_upload_to_ready(
     served = await client.get(url.removeprefix("https://api.test"))
     assert served.status_code == 200 and served.headers["content-type"] == "image/webp"
     assert "immutable" in served.headers["cache-control"] and served.content[:4] == b"RIFF"
+    avif = await client.get(got["variants"][0]["avif"].removeprefix("https://api.test"))
+    assert avif.status_code == 200 and avif.headers["content-type"] == "image/avif"
     assert (await client.get("/media/photos/nope/320.webp")).status_code == 404
     assert (await client.get("/media/..%2F..%2Fetc%2Fpasswd")).status_code in {404, 422}
     # published copies exist, the raw upload is gone
     published = list((storage.root / "public").rglob("*.webp"))
-    assert len(published) == 3 and all(p.read_bytes()[:4] == b"RIFF" for p in published)
+    assert len(published) == 4 and all(p.read_bytes()[:4] == b"RIFF" for p in published)
     assert not list((storage.root / "incoming").rglob("*.jpg"))
 
 

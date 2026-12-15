@@ -70,6 +70,8 @@ class Media(Base):
         UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="SET NULL")
     )
     space_gallery: Mapped[bool] = mapped_column(server_default=text("false"))
+    # or it is in its owner's album (album_photos points here)
+    in_album: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

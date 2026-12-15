@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     media_pending_ttl_minutes: int = 60  # an upload never completed is removed after this
     media_unattached_ttl_hours: int = 24  # a ready photo never used in a post is removed after this
     media_webp_quality: int = 80
+    # 0 switches the AVIF copies off
+    media_avif_quality: int = 60
+    album_max_photos: int = 500
 
     # --- network ---
     # Direct neighbours we believe about X-Forwarded-For (your reverse proxy). Default: loopback and

@@ -12,11 +12,15 @@ import io
 from dataclasses import dataclass
 
 import pillow_heif
-from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError, features
 
 pillow_heif.register_heif_opener()
 
-SIZES = (320, 800, 1600)
+# 1200 covers a phone's full screen (about 400 points wide at 3x) without loading the 1600 copy
+SIZES = (320, 800, 1200, 1600)
+# AVIF at this quality measured a little sharper than WebP at 80, and about a quarter smaller
+AVIF_QUALITY = 60
+HAS_AVIF = features.check("avif") is True
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "HEIF"}
 
 
@@ -32,7 +36,10 @@ class ImageRejected(Exception):
 class Variant:
     width: int
     height: int
-    data: bytes
+    data: bytes  # WebP: every browser we support shows it
+    avif: bytes | None = (
+        None  # smaller still, for browsers that take it; None if it could not be made
+    )
 
 
 @dataclass(frozen=True)
@@ -65,7 +72,20 @@ def _average_colour(im: Image.Image) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def process_image(data: bytes, *, max_pixels: int, quality: int) -> Processed:
+def _avif(im: Image.Image, quality: int) -> bytes | None:
+    if not HAS_AVIF:
+        return None
+    try:
+        buf = io.BytesIO()
+        im.save(buf, "AVIF", quality=quality, speed=6)  # no exif/icc passed, as with WebP
+        return buf.getvalue()
+    except (OSError, ValueError):
+        return None  # the WebP copy is enough on its own
+
+
+def process_image(
+    data: bytes, *, max_pixels: int, quality: int, avif_quality: int | None = AVIF_QUALITY
+) -> Processed:
     Image.MAX_IMAGE_PIXELS = max_pixels  # Pillow warns at this size, errors at twice as much
     try:
         probe = Image.open(io.BytesIO(data))
@@ -106,6 +126,7 @@ def process_image(data: bytes, *, max_pixels: int, quality: int) -> Processed:
         copy.save(
             buf, "WEBP", quality=quality, method=4
         )  # no exif/icc passed: nothing is carried over
-        variants.append(Variant(w, copy.height, buf.getvalue()))
+        avif = _avif(copy, avif_quality) if avif_quality else None
+        variants.append(Variant(w, copy.height, buf.getvalue(), avif))
     biggest = variants[-1]
     return Processed(biggest.width, biggest.height, _average_colour(im), variants)

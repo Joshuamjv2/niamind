@@ -56,7 +56,9 @@ def _require_storage() -> Storage:
 
 
 def _public_keys(m: Media) -> list[str]:
-    return [f"photos/{m.public_token}/{v['width']}.webp" for v in m.variants]
+    keys = [f"photos/{m.public_token}/{v['width']}.webp" for v in m.variants]
+    keys += [f"photos/{m.public_token}/{v['width']}.avif" for v in m.variants if v.get("avif")]
+    return keys
 
 
 def to_out(m: Media, storage: Storage | None = None) -> MediaOut:
@@ -68,6 +70,9 @@ def to_out(m: Media, storage: Storage | None = None) -> MediaOut:
                 width=v["width"],
                 height=v["height"],
                 url=storage.public_url(f"photos/{m.public_token}/{v['width']}.webp"),
+                avif=storage.public_url(f"photos/{m.public_token}/{v['width']}.avif")
+                if v.get("avif")
+                else None,
             )
             for v in m.variants
         ]
@@ -223,11 +228,16 @@ async def process_media(media_id: uuid.UUID, storage: Storage | None = None) -> 
                     raw,
                     max_pixels=s.media_max_pixels,
                     quality=s.media_webp_quality,
+                    avif_quality=s.media_avif_quality,
                 )
             for v in result.variants:
                 await storage.write_public(
                     f"photos/{m.public_token}/{v.width}.webp", v.data, "image/webp"
                 )
+                if v.avif is not None:
+                    await storage.write_public(
+                        f"photos/{m.public_token}/{v.width}.avif", v.avif, "image/avif"
+                    )
         except processing.ImageRejected as e:
             await _fail(db, storage, m, e.code)
             return
@@ -239,7 +249,13 @@ async def process_media(media_id: uuid.UUID, storage: Storage | None = None) -> 
         m.status = MediaStatus.READY.value
         m.width, m.height, m.placeholder = result.width, result.height, result.placeholder
         m.variants = [
-            {"width": v.width, "height": v.height, "bytes": len(v.data)} for v in result.variants
+            {
+                "width": v.width,
+                "height": v.height,
+                "bytes": len(v.data),
+                **({"avif": len(v.avif)} if v.avif is not None else {}),
+            }
+            for v in result.variants
         ]
         m.ready_at = m.updated_at = datetime.now(UTC)
         await db.commit()
@@ -307,6 +323,7 @@ async def attach(
     space_id: uuid.UUID | None = None,
     *,
     gallery: bool = False,
+    album: bool = False,
     limit: int | None = None,
 ) -> list[Media]:
     """For the posts module: check the photos are the author's, ready and unused, then mark them used.
@@ -338,6 +355,7 @@ async def attach(
         m.post_id = post_id
         m.space_id = space_id
         m.space_gallery = gallery
+        m.in_album = album
         m.position = order[m.id]
     return sorted(rows, key=lambda m: order[m.id])
 
@@ -485,7 +503,10 @@ async def sweep(db: AsyncSession, storage: Storage | None = None) -> dict[str, A
 
     # used in a post or as a space's cover, and that post or space has since gone
     orphaned = await rows(
-        Media.attached_at.is_not(None) & Media.post_id.is_(None) & Media.space_id.is_(None)
+        Media.attached_at.is_not(None)
+        & Media.post_id.is_(None)
+        & Media.space_id.is_(None)
+        & Media.in_album.is_(False)
     )
     await purge(db, storage, orphaned)
     out["orphaned"] = len(orphaned)

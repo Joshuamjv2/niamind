@@ -20,6 +20,7 @@ type Props = {
 /**
  * One photo, shown the kind way:
  * - the browser picks the smallest copy that is sharp enough (srcset), which saves mobile data;
+ * - AVIF first (about a quarter smaller), WebP for browsers that can't show it;
  * - the space is reserved from the real width and height, so nothing jumps while it loads;
  * - a soft colour (the photo's average) fills the space first, then the picture fades in;
  * - below the fold it loads lazily.
@@ -35,8 +36,12 @@ export function Photo({ media, sizes = '100vw', alt, eager = false, className, r
   const h = media.height ?? biggest.height;
   const frame: CSSProperties = { aspectRatio: ratio ?? `${w} / ${h}`, backgroundColor: media.placeholder ?? '#e8dfce' };
 
+  const avif = variants.every((v) => v.avif) ? variants.map((v) => `${v.avif} ${v.width}w`).join(', ') : null;
+
   return (
     <div className={['overflow-hidden', frameless ? '' : 'border-[1.5px] border-ink', rounded, className].filter(Boolean).join(' ')} style={frame}>
+      <picture>
+      {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
       <img
         src={fallback.url}
         srcSet={variants.map((v) => `${v.url} ${v.width}w`).join(', ')}
@@ -50,6 +55,7 @@ export function Photo({ media, sizes = '100vw', alt, eager = false, className, r
         className="block h-full w-full object-cover"
         style={{ opacity: loaded ? 1 : 0, transition: 'opacity .25s' }}
       />
+      </picture>
     </div>
   );
 }

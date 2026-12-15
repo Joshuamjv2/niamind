@@ -63,7 +63,18 @@ describe('Photo', () => {
     expect(img).toHaveAttribute('src', 'https://img.test/photos/t/800.webp');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('width', '1600');
-    expect(img.parentElement).toHaveStyle({ aspectRatio: '1600 / 1067', backgroundColor: '#aa3322' });
+    expect(img.closest('picture')!.parentElement).toHaveStyle({ aspectRatio: '1600 / 1067', backgroundColor: '#aa3322' });
+    expect(document.querySelector('source')).toBeNull(); // photos from before AVIF: WebP only
+  });
+
+  it('offers the smaller AVIF copies first when every size has one', () => {
+    const avif = { ...READY, variants: READY.variants.map((v) => ({ ...v, avif: v.url.replace('.webp', '.avif') })) };
+    render(<Photo media={avif} sizes="50vw" />);
+    const source = document.querySelector('source')!;
+    expect(source).toHaveAttribute('type', 'image/avif');
+    expect(source).toHaveAttribute('srcset', 'https://img.test/photos/t/320.avif 320w, https://img.test/photos/t/800.avif 800w, https://img.test/photos/t/1600.avif 1600w');
+    expect(source).toHaveAttribute('sizes', '50vw');
+    expect(screen.getByRole('img')).toHaveAttribute('src', 'https://img.test/photos/t/800.webp'); // and WebP for the rest
   });
 
   it('loads at once when asked, and lets the caller change or silence the description', () => {

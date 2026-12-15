@@ -1,0 +1,210 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/server';
+import { API, apiError, signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+import { albumRepo } from '@/data/device/db';
+import { dayOf, monthLabel } from './dates';
+
+vi.mock('@/features/media/upload', () => ({
+  uploadPhoto: vi.fn(async () => ({ id: 'm-new', status: 'ready' })),
+}));
+
+const ME = { id: 'u1', name: 'Quiet Fox', handle: '@quiet_fox', avatar: { kind: 'plain', bg: '#FFF1C7', top: '#1C8174', skin: '#C68B5E', hair: 'short', hair_colour: '#2B1D14' } };
+const KITO = { ...ME, id: 'u2', name: 'Kito', handle: '@kito' };
+
+const media = (id: string, w = 1600, h = 1200) => ({
+  id, kind: 'photo', status: 'ready', alt_text: null, width: w, height: h, placeholder: '#a3b18a', failure_code: null,
+  variants: [
+    { width: 320, height: Math.round((h * 320) / w), url: `https://img.test/${id}/320.webp`, avif: `https://img.test/${id}/320.avif` },
+    { width: 1600, height: h, url: `https://img.test/${id}/1600.webp`, avif: `https://img.test/${id}/1600.avif` },
+  ],
+});
+
+type PhotoDto = {
+  id: string; photo: ReturnType<typeof media>; words: string; private: boolean; taken_on: string; collections: string[]; hearted: boolean;
+  hearts: number | null; new_hearts: number | null;
+};
+
+const yearAgo = () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 1);
+  return dayOf(d);
+};
+
+function photo(id: string, over: Partial<PhotoDto> = {}): PhotoDto {
+  return { id, photo: media(`m-${id}`), words: '', private: false, taken_on: dayOf(), collections: [], hearted: false, hearts: 0, new_hearts: 0, ...over };
+}
+
+function mine(calls: string[]) {
+  let photos: PhotoDto[] = [
+    photo('p1', { words: 'First cup before anyone is up' }),
+    photo('p2', { hearts: 2, new_hearts: 1 }),
+    photo('p3', { taken_on: yearAgo(), words: 'Kampala from the hill', collections: ['c1'] }),
+  ];
+  let collections = [{ id: 'c1', name: 'Kampala walks' }];
+  const body = () => ({ owner: ME, mine: true, photos, collections, new_hearts: photos.reduce((n, p) => n + (p.new_hearts ?? 0), 0) });
+  return [
+    ...signedInHandlers(),
+    http.get(`${API}/v1/media/limits`, () => HttpResponse.json({ kinds: ['photo'], content_types: ['image/jpeg'], max_bytes: 15_000_000, daily_uploads: 60, max_per_post: 4, sizes: [320, 800, 1200, 1600] })),
+    http.get(`${API}/v1/album`, () => HttpResponse.json(body())),
+    http.post(`${API}/v1/album`, async ({ request }) => {
+      const b = (await request.json()) as { media_id: string; private?: boolean; taken_on?: string };
+      calls.push(`add ${b.media_id} ${b.private ? 'just me' : 'friends'} ${b.taken_on ?? ''}`);
+      const p = photo(`n${photos.length}`, { private: !!b.private, taken_on: b.taken_on ?? dayOf() });
+      photos = [p, ...photos];
+      return HttpResponse.json(p, { status: 201 });
+    }),
+    http.patch(`${API}/v1/album/:id`, async ({ params, request }) => {
+      const b = (await request.json()) as Partial<PhotoDto>;
+      calls.push(`edit ${String(params.id)} ${JSON.stringify(b)}`);
+      photos = photos.map((p) => (p.id === params.id ? { ...p, ...b } : p));
+      return HttpResponse.json(photos.find((p) => p.id === params.id));
+    }),
+    http.delete(`${API}/v1/album/:id`, ({ params }) => {
+      calls.push(`delete ${String(params.id)}`);
+      photos = photos.filter((p) => p.id !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get(`${API}/v1/album/:id/hearts`, ({ params }) => {
+      calls.push(`hearts ${String(params.id)}`);
+      photos = photos.map((p) => (p.id === params.id ? { ...p, new_hearts: 0 } : p));
+      return HttpResponse.json({ people: [KITO] });
+    }),
+    http.post(`${API}/v1/album/collections`, async ({ request }) => {
+      const { name } = (await request.json()) as { name: string };
+      calls.push(`collection ${name}`);
+      const c = { id: `c${collections.length + 1}`, name };
+      collections = [...collections, c];
+      return HttpResponse.json(c, { status: 201 });
+    }),
+  ];
+}
+
+describe('your album', () => {
+  afterEach(async () => {
+    for (const p of await albumRepo.list()) await albumRepo.remove(p.id);
+  });
+
+  it('shows even squares by month, remembers a year ago, and opens the whole photo', async () => {
+    const calls: string[] = [];
+    server.use(...mine(calls));
+    const user = userEvent.setup();
+    renderApp('/album');
+    expect(await screen.findByRole('heading', { name: 'Your album' })).toBeInTheDocument();
+    expect(screen.getByText(/Only your friends see it · 3 photos/)).toBeInTheDocument();
+    // a year ago today
+    const memory = screen.getByRole('region', { name: 'On this day' });
+    expect(within(memory).getByText('a year ago today')).toBeInTheDocument();
+    // months, newest first; squares carry the AVIF copy first
+    const month = screen.getByRole('region', { name: monthLabel(dayOf()) });
+    const squares = within(month).getAllByRole('button', { name: /^Photo from/ });
+    expect(squares).toHaveLength(2);
+    expect(squares[0]!.querySelector('source[type="image/avif"]')?.getAttribute('srcset')).toContain('320.avif 320w');
+    expect(within(squares[1]!).getByRole('img', { name: 'New hearts' })).toBeInTheDocument();
+
+    // open: the whole photo, its date, its words
+    await user.click(squares[0]!);
+    const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 3/ });
+    expect(within(viewer).getByRole('img')).toHaveClass('object-contain');
+    expect(within(viewer).getByText('First cup before anyone is up')).toBeInTheDocument();
+
+    // who hearted the second one
+    await user.click(within(viewer).getByRole('button', { name: 'Next photo' }));
+    await user.click(within(viewer).getByRole('button', { name: /2 hearts, 1 new\. See who/ }));
+    const hearts = await screen.findByRole('dialog', { name: 'Hearts on this photo' });
+    expect(await within(hearts).findByText('Kito')).toBeInTheDocument();
+    expect(calls).toContain('hearts p2');
+  });
+
+  it('adds words, keeps a photo just for you, collects it and deletes it after asking', async () => {
+    const calls: string[] = [];
+    server.use(...mine(calls));
+    const user = userEvent.setup();
+    renderApp('/album');
+    const month = await screen.findByRole('region', { name: monthLabel(dayOf()) });
+    await user.click(within(month).getAllByRole('button', { name: /^Photo from/ })[1]!);
+    const viewer = await screen.findByRole('dialog', { name: /Photo 2 of 3/ });
+
+    await user.click(within(viewer).getByRole('button', { name: '+ Add a few words' }));
+    await user.type(within(viewer).getByRole('textbox', { name: 'A few words about this photo' }), 'Rain on the roof');
+    await user.click(within(viewer).getByRole('button', { name: 'Keep' }));
+    expect(await within(viewer).findByText('Rain on the roof')).toBeInTheDocument();
+
+    await user.click(within(viewer).getByRole('button', { name: 'Friends see it' }));
+    expect(await within(viewer).findByRole('button', { name: 'Just me', pressed: true })).toBeInTheDocument();
+
+    await user.click(within(viewer).getByRole('button', { name: 'Collect' }));
+    const collect = await screen.findByRole('dialog', { name: 'Put it in a collection' });
+    await user.type(within(collect).getByRole('textbox', { name: 'Name a new collection' }), 'Rainy days');
+    await user.click(within(collect).getByRole('button', { name: 'Make it' }));
+    expect(await within(collect).findByRole('button', { name: /Rainy days/, pressed: true })).toBeInTheDocument();
+    await user.click(within(collect).getByRole('button', { name: /Kampala walks/ }));
+    await waitFor(() => expect(calls.at(-1)).toBe('edit p2 {"collections":["c2","c1"]}'));
+    await user.keyboard('{Escape}');
+
+    await user.click(within(viewer).getByRole('button', { name: 'Delete' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete this photo?' });
+    await user.click(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(calls).toContain('delete p2'));
+    expect(calls).toEqual(
+      expect.arrayContaining(['edit p2 {"words":"Rain on the roof"}', 'edit p2 {"private":true}', 'collection Rainy days']),
+    );
+    expect(await screen.findByText(/Only your friends see it · 2 photos/)).toBeInTheDocument();
+  });
+
+  it('puts pictures kept on this phone in the album as just me, only when asked', async () => {
+    const calls: string[] = [];
+    server.use(...mine(calls));
+    await albumRepo.add(new Blob(['x'], { type: 'image/jpeg' }), 10, 10);
+    const user = userEvent.setup();
+    renderApp('/album');
+    const card = await screen.findByRole('region', { name: 'Pictures still only on this phone' });
+    expect(calls.filter((c) => c.startsWith('add'))).toEqual([]); // nothing leaves until you say so
+    await user.click(within(card).getByRole('button', { name: 'Put it in my album' }));
+    await waitFor(() => expect(calls.filter((c) => c.startsWith('add'))).toEqual([`add m-new just me ${dayOf()}`]));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Pictures still only on this phone' })).not.toBeInTheDocument());
+    expect(await albumRepo.list()).toEqual([]);
+  });
+
+  it('the journal album tab now leads here', async () => {
+    server.use(...mine([]));
+    const { router } = renderApp('/journal?tab=album');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/album'));
+    expect(await screen.findByRole('heading', { name: 'Your album' })).toBeInTheDocument();
+  });
+});
+
+describe('a friend’s album', () => {
+  it('shows what they share and takes a private heart', async () => {
+    const calls: string[] = [];
+    server.use(
+      ...signedInHandlers(),
+      http.get(`${API}/v1/people/u2/album`, () =>
+        HttpResponse.json({ owner: KITO, mine: false, photos: [photo('k1', { hearts: null, new_hearts: null, words: 'Lake day' })], collections: [], new_hearts: null }),
+      ),
+      http.put(`${API}/v1/album/k1/heart`, () => {
+        calls.push('heart');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/album/u2');
+    expect(await screen.findByRole('heading', { name: 'Kito’s album' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add photos' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Photo from .*Lake day/ }));
+    const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
+    expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await user.click(within(viewer).getByRole('button', { name: 'Leave a heart' }));
+    expect(await within(viewer).findByRole('button', { name: 'You left a heart', pressed: true })).toBeInTheDocument();
+    expect(calls).toEqual(['heart']);
+    expect(within(viewer).getByText(/Only Kito sees who left a heart/)).toBeInTheDocument();
+  });
+
+  it('is closed to people who are not friends', async () => {
+    server.use(...signedInHandlers(), http.get(`${API}/v1/people/u3/album`, () => apiError(403, 'not_friends')));
+    renderApp('/album/u3');
+    expect(await screen.findByText('Only friends see each other’s albums.')).toBeInTheDocument();
+  });
+});

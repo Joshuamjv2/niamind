@@ -112,6 +112,7 @@ async def serve_public(key: str) -> FileResponse:
         ".m4a": "audio/mp4",
         ".mp3": "audio/mpeg",
         ".aac": "audio/aac",
+        ".avif": "image/avif",
     }
     return FileResponse(
         path, media_type=kind.get(path.suffix, "image/webp"), headers={"Cache-Control": IMMUTABLE}

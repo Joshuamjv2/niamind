@@ -18,7 +18,7 @@ export const every = (live: boolean, offlineMs: number, liveMs: number | false =
 type Nudge =
   | { t: 'ready' | 'ping' | 'rooms' }
   | { t: 'room'; id: string }
-  | { t: 'me'; what: 'room' | 'circle' | 'posts' | 'letters' }
+  | { t: 'me'; what: 'room' | 'circle' | 'posts' | 'letters' | 'album' }
   | { t: 'feed'; space?: string | null }
   | { t: 'post'; id: string };
 
@@ -50,7 +50,7 @@ function handle(n: Nudge) {
       useLive.setState({ on: true });
       if (watching) socket?.send(JSON.stringify({ t: 'watch', post: watching }));
       // things may have changed while we were away
-      refresh(qk.rooms, qk.currentRoom, ['room'], qk.circle, qk.myPosts, ['feed'], qk.letters);
+      refresh(qk.rooms, qk.currentRoom, ['room'], qk.circle, qk.myPosts, ['feed'], qk.letters, ['album', 'me']);
       break;
     case 'rooms':
       refresh(qk.rooms);
@@ -63,6 +63,7 @@ function handle(n: Nudge) {
       if (n.what === 'circle') refresh(qk.circle);
       if (n.what === 'posts') refresh(qk.myPosts);
       if (n.what === 'letters') refresh(qk.letters, qk.stamps);
+      if (n.what === 'album') refresh(['album', 'me']);
       break;
     case 'feed':
       refresh(['feed']);

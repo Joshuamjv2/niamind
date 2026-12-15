@@ -72,12 +72,12 @@ describe('photos in a post', () => {
     render(<Photos photos={[photo('one', 1000, 2000)]} />);
     const img = document.querySelector('img')!;
     expect(img).toHaveAttribute('srcset', 'https://media.test/one/320.webp 320w, https://media.test/one/800.webp 800w');
-    expect(img.parentElement).toHaveStyle({ aspectRatio: '4 / 5' }); // very tall photos are trimmed
+    expect(img.closest('picture')!.parentElement).toHaveStyle({ aspectRatio: '4 / 5' }); // very tall photos are trimmed
   });
 
   it('three photos put the first across the top', () => {
     render(<Photos photos={[photo('a'), photo('b'), photo('c')]} />);
-    const frames = [...document.querySelectorAll('img')].map((i) => i.parentElement!);
+    const frames = [...document.querySelectorAll('img')].map((i) => i.closest('picture')!.parentElement!);
     expect(frames[0]).toHaveClass('col-span-2');
     expect(frames[1]).toHaveStyle({ aspectRatio: '1 / 1' });
   });

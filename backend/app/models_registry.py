@@ -2,6 +2,7 @@
 
 from app.db import Base
 from app.modules.accounts import models as accounts_models
+from app.modules.album import models as album_models
 from app.modules.circle import models as circle_models
 from app.modules.media import models as media_models
 from app.modules.posts import models as posts_models
@@ -11,6 +12,7 @@ from app.modules.spaces import models as spaces_models
 __all__ = [
     "Base",
     "accounts_models",
+    "album_models",
     "circle_models",
     "media_models",
     "posts_models",

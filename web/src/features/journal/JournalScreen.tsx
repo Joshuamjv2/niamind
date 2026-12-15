@@ -8,19 +8,17 @@ import { keepLook } from './look';
 import { NotebookTab } from './NotebookTab';
 import { NotesTab } from './NotesTab';
 import { TodoTab } from './TodoTab';
-import { AlbumTab } from './AlbumTab';
 import { AffirmationTab } from './AffirmationTab';
 
 export const JOURNAL_TABS = [
   { k: 'notebook', label: 'Notebook' },
   { k: 'notes', label: 'Notes' },
   { k: 'todo', label: 'To-do' },
-  { k: 'album', label: 'Album' },
   { k: 'line', label: 'Note to self' },
 ] as const;
 export type JournalTab = (typeof JOURNAL_TABS)[number]['k'];
 
-/** "Just for you": your notebook, notes, to-dos, album and affirmations. All of it stays on this device. */
+/** "Just for you": your notebook, notes, to-dos and affirmations. All of it stays on this device. (Your album is on your profile now.) */
 export function JournalScreen() {
   const { tab = 'notebook' } = useSearch({ from: '/_app/journal' });
   const navigate = useNavigate();
@@ -55,7 +53,6 @@ export function JournalScreen() {
       {tab === 'notebook' ? <NotebookTab /> : null}
       {tab === 'notes' ? <NotesTab /> : null}
       {tab === 'todo' ? <TodoTab /> : null}
-      {tab === 'album' ? <AlbumTab /> : null}
       {tab === 'line' ? <AffirmationTab /> : null}
     </div>
   );

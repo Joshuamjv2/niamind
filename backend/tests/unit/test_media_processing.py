@@ -1,4 +1,5 @@
 import io
+from typing import Any
 
 import pytest
 from PIL import Image
@@ -13,14 +14,17 @@ def run(data: bytes, **kw: int) -> object:
     return process_image(data, max_pixels=kw.get("max_pixels", LIMIT), quality=80)
 
 
-def test_makes_three_webp_sizes_for_a_big_photo() -> None:
+def test_makes_four_sizes_in_webp_and_avif_for_a_big_photo() -> None:
     out = process_image(make_image(size=(2400, 1600)), max_pixels=LIMIT, quality=80)
-    assert [v.width for v in out.variants] == [320, 800, 1600]
-    assert [v.height for v in out.variants] == [213, 533, 1067]
+    assert [v.width for v in out.variants] == [320, 800, 1200, 1600]
+    assert [v.height for v in out.variants] == [213, 533, 800, 1067]
     for v in out.variants:
         im = Image.open(io.BytesIO(v.data))
         assert im.format == "WEBP"
         assert im.width == v.width
+        assert v.avif is not None
+        av = Image.open(io.BytesIO(v.avif))
+        assert av.format == "AVIF" and av.size == (v.width, v.height)
     assert (out.width, out.height) == (1600, 1067)
 
 
@@ -32,6 +36,24 @@ def test_small_photo_is_never_enlarged() -> None:
 def test_tiny_photo_gets_one_copy() -> None:
     out = process_image(make_image(size=(120, 90)), max_pixels=LIMIT, quality=80)
     assert [v.width for v in out.variants] == [120]
+
+
+def test_avif_can_be_switched_off() -> None:
+    out = process_image(make_image(size=(900, 600)), max_pixels=LIMIT, quality=80, avif_quality=0)
+    assert all(v.avif is None for v in out.variants)
+
+
+def test_a_failed_avif_leaves_the_webp(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = Image.Image.save
+
+    def save(self: Image.Image, fp: Any, format: str | None = None, **kw: Any) -> None:  # noqa: A002
+        if format == "AVIF":
+            raise OSError("encoder")
+        real(self, fp, format, **kw)
+
+    monkeypatch.setattr(Image.Image, "save", save)
+    out = process_image(make_image(size=(900, 600)), max_pixels=LIMIT, quality=80)
+    assert out.variants and all(v.avif is None and v.data for v in out.variants)
 
 
 def test_location_and_camera_data_is_removed_and_rotation_applied() -> None:
@@ -51,6 +73,9 @@ def test_location_and_camera_data_is_removed_and_rotation_applied() -> None:
         assert b"SecretCameraMaker" not in v.data
         assert b"Exif" not in v.data
         assert not Image.open(io.BytesIO(v.data)).getexif()
+        assert v.avif is not None
+        assert b"SecretCameraMaker" not in v.avif and b"Exif" not in v.avif
+        assert not Image.open(io.BytesIO(v.avif)).getexif()
     assert out.width < out.height  # 900x600 turned upright: 600x900, so portrait
 
 

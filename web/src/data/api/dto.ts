@@ -38,7 +38,8 @@ export type OAuthCompleteInput = { handle: string; display_name?: string; adult_
 export type ApiIdentities = { has_password: boolean; identities: { provider: string; email: string | null; linked_at: string }[] };
 export type HandleCheck = { handle: string; available: boolean; reason: string | null };
 
-export type MediaVariant = { width: number; height: number; url: string };
+/** url is WebP; avif is the same picture, smaller, when the server made one */
+export type MediaVariant = { width: number; height: number; url: string; avif?: string | null };
 export type MediaStatus = 'pending' | 'processing' | 'ready' | 'failed';
 export type Media = {
   id: string;

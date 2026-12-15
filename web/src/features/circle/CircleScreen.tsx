@@ -29,6 +29,14 @@ export function CircleScreen() {
       </div>
       <Hint id="circle" className="mt-2 text-muted">Letters travel only between friends. No messages, no counts.</Hint>
       <div className="mt-4"><StampRow /></div>
+      <Link to="/album" className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-butter p-3 text-ink no-underline">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Your album</span>
+          <span className="block text-sm text-muted">Photos your friends can see</span>
+        </span>
+        <span aria-hidden="true" className="text-xl">›</span>
+      </Link>
 
       {circle && circle.requests.length > 0 ? (
         <FoldSection title="Asking to be friends">
@@ -95,6 +103,7 @@ export function CircleScreen() {
                 <Avatar a={f.avatar} label={f.name} />
                 <span className="font-bold">{f.name}</span>
               </button>
+              <Link to="/album/$id" params={{ id: f.id }} aria-label={`${f.name}’s album`} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Album</Link>
               <Link to="/letters/new" search={{ to: f.id }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Write</Link>
             </li>
           ))}
