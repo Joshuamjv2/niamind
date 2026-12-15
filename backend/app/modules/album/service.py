@@ -10,7 +10,6 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.errors import AppError, not_found
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.album.models import (
@@ -28,6 +27,7 @@ from app.modules.album.schemas import (
     EditIn,
 )
 from app.modules.circle.service import are_friends
+from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.media.models import Media, MediaStatus
 
@@ -162,16 +162,16 @@ async def album(db: AsyncSession, viewer: uuid.UUID, owner: uuid.UUID) -> AlbumO
 
 
 async def add(db: AsyncSession, owner: uuid.UUID, body: AddIn) -> AlbumPhotoOut:
-    s = get_settings()
+    most = await limits_service.get(db, "album_photos")
     have = await db.scalar(
         select(func.count()).select_from(AlbumPhoto).where(AlbumPhoto.owner_id == owner)
     )
-    if (have or 0) >= s.album_max_photos:
+    if (have or 0) >= most:
         raise AppError(
             "album_full",
-            f"Your album holds up to {s.album_max_photos} photos. Remove some to add more.",
+            f"Your album holds up to {most} photos. Remove some to add more.",
             422,
-            {"limit": s.album_max_photos},
+            {"limit": most},
         )
     if body.taken_on is not None:
         _check_day(body.taken_on)

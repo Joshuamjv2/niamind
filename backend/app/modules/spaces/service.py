@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, conflict, not_found
 from app.modules.accounts.models import User
+from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
-    PHOTOS_MAX,
     AdminSpaceOut,
     CreateSpaceIn,
     Keeper,
@@ -257,7 +257,9 @@ async def create(
     if body.cover:
         await media.attach(db, user_id, [body.cover], space_id=space.id)
     if body.photos:
-        await media.set_gallery(db, user_id, space.id, body.photos, PHOTOS_MAX)
+        await media.set_gallery(
+            db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
+        )
     await db.commit()
     return slug
 
@@ -306,7 +308,9 @@ async def update(
         await media.attach(db, user_id, [body.cover], space_id=space.id)
     dropped = []
     if body.photos is not None:
-        dropped = await media.set_gallery(db, user_id, space.id, body.photos, PHOTOS_MAX)
+        dropped = await media.set_gallery(
+            db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
+        )
     await db.commit()
     if "cover" in sent:
         # the old cover goes (or the only one, if the cover was removed)

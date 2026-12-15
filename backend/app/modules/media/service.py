@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.errors import AppError, conflict, not_found
 from app.modules.accounts.deps import ClientInfo
+from app.modules.limits import service as limits_service
 from app.modules.media import processing
 from app.modules.media.models import Media, MediaKind, MediaStatus
 from app.modules.media.schemas import (
@@ -89,14 +90,17 @@ def to_out(m: Media, storage: Storage | None = None) -> MediaOut:
     )
 
 
-def limits() -> LimitsOut:
+async def limits(db: AsyncSession) -> LimitsOut:
     s = get_settings()
+    values = await limits_service.all_values(db)
     return LimitsOut(
         kinds=["photo"],  # "video" joins this list when it is supported
         content_types=sorted(CONTENT_TYPES),
         max_bytes=s.media_max_bytes,
-        daily_uploads=s.media_daily_uploads,
-        max_per_post=s.media_max_per_post,
+        daily_uploads=values["daily_uploads"],
+        max_per_post=values["per_post"],
+        space_photos=values["space_photos"],
+        album_photos=values["album_photos"],
         sizes=list(processing.SIZES),
     )
 
@@ -138,12 +142,13 @@ async def request_upload(
         .select_from(Media)
         .where(Media.owner_id == owner_id, Media.created_at > day_ago)
     )
-    if (today or 0) >= s.media_daily_uploads:
+    daily = await limits_service.get(db, "daily_uploads")
+    if (today or 0) >= daily:
         raise AppError(
             "daily_upload_limit",
             "That is plenty of photos for today. Please try again tomorrow.",
             429,
-            {"limit": s.media_daily_uploads},
+            {"limit": daily},
         )
     pending = await db.scalar(
         select(func.count())
@@ -330,8 +335,7 @@ async def attach(
 
     The caller commits together with the post.
     """
-    s = get_settings()
-    most = limit if limit is not None else s.media_max_per_post
+    most = limit if limit is not None else await limits_service.get(db, "per_post")
     if len(set(ids)) != len(ids) or len(ids) > most:
         raise AppError("too_many_photos", f"Up to {most} photos, please.", 422)
     rows = list(

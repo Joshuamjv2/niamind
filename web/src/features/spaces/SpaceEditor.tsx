@@ -61,6 +61,8 @@ type Props = {
 
 /** Name, what it's about, how it looks and its house rules. Used to start a space and to edit one. */
 export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, footer }: Props) {
+  // how many photos a space may have: the team sets it in the app
+  const photosMax = useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 }).data?.space_photos ?? SPACE_PHOTOS_MAX;
   const uid = useId();
   const [d, setD] = useState<SpaceDraft>(initial);
   const [look, setLook] = useState<Look>(initial.cover ? 'photo' : initial.mark ? 'emoji' : 'letter');
@@ -164,9 +166,9 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
       </fieldset>
 
       <fieldset className="m-0 mt-6 border-0 p-0">
-        <legend className="p-0 text-[13px] font-bold text-muted">Photos <span className="font-semibold">(optional, up to {SPACE_PHOTOS_MAX})</span></legend>
+        <legend className="p-0 text-[13px] font-bold text-muted">Photos <span className="font-semibold">(optional, up to {photosMax})</span></legend>
         <p className="m-0 mt-1 text-[14px] leading-snug text-muted">A few pictures of what happens here. People see them before they join.</p>
-        <ComposePhotos what="space" max={SPACE_PHOTOS_MAX} kept={kept} value={d.photos} onChange={(photos) => set({ photos })} onBusy={setSendingPhotos} />
+        <ComposePhotos what="space" max={photosMax} kept={kept} value={d.photos} onChange={(photos) => set({ photos })} onBusy={setSendingPhotos} />
       </fieldset>
 
       <RulesEditor rules={d.rules} onChange={(rules) => set({ rules })} />

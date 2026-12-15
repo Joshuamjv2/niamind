@@ -52,5 +52,6 @@ export type Media = {
   variants: MediaVariant[];
   failure_code: string | null;
 };
-export type MediaLimits = { kinds: string[]; content_types: string[]; max_bytes: number; daily_uploads: number; max_per_post: number; sizes: number[] };
+/** The numbers in use; the team can change daily_uploads, max_per_post, space_photos and album_photos from the app. */
+export type MediaLimits = { kinds: string[]; content_types: string[]; max_bytes: number; daily_uploads: number; max_per_post: number; space_photos?: number; album_photos?: number; sizes: number[] };
 export type UploadTicket = { id: string; upload: { url: string; method: 'PUT'; headers: Record<string, string>; expires_in: number }; max_bytes: number };

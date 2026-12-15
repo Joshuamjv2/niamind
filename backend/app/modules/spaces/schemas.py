@@ -9,7 +9,7 @@ from app.modules.media.schemas import MediaOut
 ABOUT_MIN = 40  # enough to tell someone what they would be joining
 ABOUT_MAX = 280
 RULES_MAX = 8
-PHOTOS_MAX = 6  # a few pictures of what the space is about
+PHOTOS_MAX = 12  # the most the team can allow; the number in use is the space_photos limit
 
 
 def _one_line(v: str) -> str:

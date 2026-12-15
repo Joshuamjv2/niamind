@@ -17,8 +17,8 @@ router = APIRouter(prefix="/v1/media", tags=["media"])
 
 
 @router.get("/limits", response_model=LimitsOut)
-async def limits(_: CurrentUser) -> LimitsOut:
-    return service.limits()
+async def limits(_: CurrentUser, db: Session) -> LimitsOut:
+    return await service.limits(db)
 
 
 @router.post("/uploads", response_model=UploadOut, status_code=201)

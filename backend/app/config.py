@@ -141,6 +141,8 @@ class Settings(BaseSettings):
     # 0 switches the AVIF copies off
     media_avif_quality: int = 60
     album_max_photos: int = 500
+    space_photos_max: int = 6
+    # the four numbers above are defaults: the team can change them in the app (Team page)
 
     # --- network ---
     # Direct neighbours we believe about X-Forwarded-For (your reverse proxy). Default: loopback and

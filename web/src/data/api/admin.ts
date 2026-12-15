@@ -4,6 +4,8 @@ import type { Space } from './types';
 
 /** A space as the Niamind team sees it: with how many people and posts are in it. */
 export type AdminSpace = Space & { memberCount: number; postCount: number };
+/** A number the team can change (photos a day, say), with its safe range. */
+export type AppLimit = { key: string; label: string; hint: string; value: number; default: number; min: number; max: number };
 /** Someone on the Niamind team. */
 export type TeamMember = { name: string; handle: string; you: boolean };
 
@@ -23,5 +25,8 @@ export const adminApi = {
   addKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers`, { method: 'POST', body: { handle } }),
   /** Any space, with everything in it. */
   deleteSpace: (space: string) => call<void>(`/v1/spaces/${enc(space)}`, { method: 'DELETE' }),
+  limits: () => call<AppLimit[]>('/v1/admin/limits'),
+  /** Change some limits; they apply at once. Answers with all of them. */
+  setLimits: (values: Record<string, number>) => call<AppLimit[]>('/v1/admin/limits', { method: 'PUT', body: { values } }),
   removeKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
 };

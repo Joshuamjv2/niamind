@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type AdminSpace, type TeamMember } from '@/data/api/admin';
+import { adminApi, type AdminSpace, type AppLimit, type TeamMember } from '@/data/api/admin';
 import { authApi } from '@/data/api/auth';
 import { BackIcon } from '@/app/shell/icons';
 import { useAuth } from '@/features/auth/store';
@@ -36,6 +36,7 @@ export function TeamScreen() {
       <p className="m-0 text-[15px] leading-snug text-muted">Who runs Niamind, and every space on it. Only the team sees this page.</p>
 
       <TeamMembers />
+      <TeamLimits />
 
       <h2 className="nm-heading mb-2 mt-9">Spaces</h2>
       <p className="m-0 text-[15px] leading-snug text-muted">Spaces you start open straight away. Put someone in charge of a space and they can edit it too.</p>
@@ -60,6 +61,83 @@ export function TeamScreen() {
       ) : null}
       {spaces.isSuccess && !list.length ? <p className="mt-6 text-muted">No spaces yet. Start the first one.</p> : null}
     </div>
+  );
+}
+
+/** Photo limits: how many a day, per post, per space and per album. They apply as soon as they are saved. */
+function TeamLimits() {
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const limits = useQuery({ queryKey: ['admin', 'limits'], queryFn: adminApi.limits });
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list = limits.data ?? [];
+  const valueOf = (l: AppLimit) => draft[l.key] ?? String(l.value);
+  const changed = list.filter((l) => valueOf(l) !== String(l.value));
+  const bad = list.find((l) => {
+    const n = Number(valueOf(l));
+    return !Number.isInteger(n) || n < l.min || n > l.max;
+  });
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (bad) return setError(`${bad.label}: pick a number from ${bad.min} to ${bad.max}.`);
+    setBusy(true);
+    setError(null);
+    try {
+      const fresh = await adminApi.setLimits(Object.fromEntries(changed.map((l) => [l.key, Number(valueOf(l))])));
+      qc.setQueryData(['admin', 'limits'], fresh);
+      void qc.invalidateQueries({ queryKey: ['media', 'limits'] });
+      setDraft({});
+      say('Saved. It applies straight away.');
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="team-limits" className="mt-5 rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
+      <h2 id="team-limits" className="nm-heading">Photo limits</h2>
+      <p className="m-0 mt-1 text-[14px] leading-snug text-muted">For everyone, as soon as you save. Lowering one never deletes photos people already have.</p>
+      {limits.isPending ? <p className="m-0 mt-3 text-muted">Loading…</p> : null}
+      {limits.isError ? <p role="alert" className="m-0 mt-3 font-bold text-rust-deep">{describeError(limits.error)}</p> : null}
+      <form noValidate onSubmit={(e) => void save(e)}>
+        <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0">
+          {list.map((l) => (
+            <li key={l.key}>
+              <label className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold">{l.label}</span>
+                  <span className="block text-[13px] text-muted">
+                    {l.hint ? `${l.hint} ` : ''}From {l.min} to {l.max}{l.value !== l.default ? `. Usually ${l.default}.` : '.'}
+                  </span>
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={l.min}
+                  max={l.max}
+                  step={1}
+                  value={valueOf(l)}
+                  onChange={(e) => setDraft((d) => ({ ...d, [l.key]: e.target.value }))}
+                  className="nm-field !min-h-11 !w-24 flex-none !py-2 text-right"
+                />
+              </label>
+            </li>
+          ))}
+        </ul>
+        {list.length ? (
+          <div className="mt-3 flex gap-2">
+            <Button type="submit" disabled={busy || !changed.length}>Save limits</Button>
+            {changed.length ? <Button type="button" variant="secondary" onClick={() => { setDraft({}); setError(null); }}>Undo</Button> : null}
+          </div>
+        ) : null}
+      </form>
+      {error ? <p role="alert" className="m-0 mt-2 text-sm font-bold text-rust-deep">{error}</p> : null}
+    </section>
   );
 }
 

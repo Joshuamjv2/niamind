@@ -18,6 +18,7 @@ from app.modules.album.router import router as album
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
 from app.modules.health.router import router as health
+from app.modules.limits.router import router as limits
 from app.modules.media.router import local as media_local
 from app.modules.media.router import public_files as media_public_files
 from app.modules.media.router import router as media
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(spaces, dependencies=Limited)
     app.include_router(space_admin, dependencies=Limited)
     app.include_router(team, dependencies=Limited)
+    app.include_router(limits, dependencies=Limited)
     app.include_router(posts, dependencies=Limited)
     app.include_router(rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)

@@ -55,4 +55,6 @@ class LimitsOut(BaseModel):
     max_bytes: int
     daily_uploads: int
     max_per_post: int
+    space_photos: int
+    album_photos: int
     sizes: list[int]

@@ -110,4 +110,40 @@ describe('the team page', () => {
     expect(await screen.findByText('No spaces yet. Start the first one.')).toBeInTheDocument();
     expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
   });
+
+  it('changes the photo limits, within their ranges', async () => {
+    const sent: Record<string, number>[] = [];
+    let limits = [
+      { key: 'daily_uploads', label: 'Photos one person can upload in a day', hint: '', value: 20, default: 20, min: 1, max: 500 },
+      { key: 'per_post', label: 'Photos in one post', hint: '', value: 4, default: 4, min: 1, max: 10 },
+    ];
+    server.use(
+      ...teamHandlers([]),
+      http.get(`${API}/v1/admin/limits`, () => HttpResponse.json(limits)),
+      http.put(`${API}/v1/admin/limits`, async ({ request }) => {
+        const { values } = (await request.json()) as { values: Record<string, number> };
+        sent.push(values);
+        limits = limits.map((l) => (l.key in values ? { ...l, value: values[l.key]! } : l));
+        return HttpResponse.json(limits);
+      }),
+    );
+    renderApp('/team');
+    const box = await screen.findByRole('region', { name: 'Photo limits' });
+    const daily = await within(box).findByRole('spinbutton', { name: /Photos one person can upload in a day/ });
+    expect(daily).toHaveValue(20);
+    expect(within(box).getByRole('button', { name: 'Save limits' })).toBeDisabled();
+
+    await userEvent.clear(daily);
+    await userEvent.type(daily, '900');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save limits' }));
+    expect(await within(box).findByRole('alert')).toHaveTextContent('pick a number from 1 to 500');
+    expect(sent).toEqual([]);
+
+    await userEvent.clear(daily);
+    await userEvent.type(daily, '60');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save limits' }));
+    await waitFor(() => expect(sent).toEqual([{ daily_uploads: 60 }])); // only what changed
+    expect(await within(box).findByText(/Usually 20\./)).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'Save limits' })).toBeDisabled();
+  });
 });
