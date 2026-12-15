@@ -7,10 +7,10 @@ It shares the app's colours, fonts and feature marks, but none of its code.
 ## Run it
 
 ```bash
-pnpm install
-pnpm dev        # http://localhost:5174
-pnpm build      # writes the site to dist/
-pnpm preview    # serves dist/ at http://localhost:4174
+npm install
+npm run dev      # http://localhost:5174
+npm run build    # writes the site to dist/
+npm run preview  # serves dist/ at http://localhost:4174
 ```
 
 ## Where the buttons go

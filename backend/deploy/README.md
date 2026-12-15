@@ -28,6 +28,10 @@ If the server's SSH isn't on port 22, add `VPS_PORT`.
 
 ## 2. Find your Traefik settings (once)
 
+You can usually skip this: with `TRAEFIK_NETWORK=auto` in `.env` (the default), each deploy reads the
+network, entrypoint and certificate resolver from the app Traefik already serves, prints them in the deploy
+log, and saves them in `.env` in place of `auto`. Set them by hand only if that guess is wrong.
+
 ```bash
 docker ps --format '{{.Names}}\t{{.Image}}'          # find Traefik and your current API
 docker network ls                                     # Traefik's network: often "web", "proxy" or "traefik"
@@ -62,13 +66,11 @@ Also run `docker compose ls`. If something is already called `niamind`, change `
 
 `.env` stays on the server and is never overwritten by a deploy.
 
-## 4. DNS on Cloudflare
+## 4. DNS
 
-Add an `A` record `api` pointing to the VPS's IP address.
-
-- **DNS only (grey cloud)** is the simplest. Traefik gets the certificate as it does for your other app.
-- **Proxied (orange cloud):** set SSL/TLS mode to **Full (strict)**, and set `BEHIND_CLOUDFLARE=true` in `.env`
-  so rate limits see each visitor's real address.
+At whoever manages `niamind.com`'s DNS, add an `A` record: `api` → the VPS's IP address. Traefik gets the
+certificate as it does for your other app. Leave `BEHIND_CLOUDFLARE=false`; it's only for domains proxied
+through Cloudflare (orange cloud).
 
 ## 5. Photos on Cloudflare R2
 
@@ -76,12 +78,15 @@ Photos are uploaded straight from the person's browser to R2. The API then check
 location and camera data, makes three sizes in WebP and publishes only those.
 
 1. **R2 → Create bucket** twice: `niamind-incoming` (private, leave public access off) and `niamind-media`.
-2. **niamind-media → Settings → Custom Domains → Connect domain:** `media.niamind.com`.
+2. **Give `niamind-media` a public address:** go to Settings → Public Development URL → Enable. That gives you
+   `https://pub-….r2.dev`, which goes in `MEDIA_PUBLIC_BASE_URL`. (A custom domain like `media.niamind.com`
+   needs the domain's DNS on Cloudflare. You can switch later by changing that one setting: photo addresses
+   aren't stored, so old photos follow.)
 3. **niamind-incoming → Settings → CORS policy → Add:** paste `deploy/r2-cors.json`. Without this,
    browsers can't upload.
 4. **R2 → Manage API tokens → Create API token:** Object Read & Write, limited to those two buckets.
    Copy the Access Key ID and Secret Access Key.
-5. In `.env`, fill in these settings, then set `MEDIA_STORAGE=s3`:
+5. In `.env`, fill in these settings, plus the bucket names and `MEDIA_PUBLIC_BASE_URL`, then set `MEDIA_STORAGE=s3`:
    - `S3_ENDPOINT_URL`: your account ID, which is on the R2 overview page.
    - `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
 6. Restart:

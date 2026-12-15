@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Niamind: less audience, more people. Meet people, talk in rooms, send letters.</title>
-  <meta name="description" content="Niamind gives you small spaces, rooms and letters. Find people who get your everyday in small spaces, talk in rooms that end, and keep in touch with letters that arrive with the post. Your likes stay private.">
+  <title>Niamind: your journal, your spaces, your people</title>
+  <meta name="description" content="Niamind is your journal and your social life in one app. Write for yourself, join spaces full of people who love what you love, jump into live conversations, and send letters to your people. Free.">
   <link rel="canonical" href="https://niamind.com/">
   <script type="application/ld+json">
   [
@@ -14,8 +14,8 @@
   </script>
   <!-- @head -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Niamind: less audience, more people">
-  <meta property="og:description" content="Find people who get your everyday, talk in rooms that end, and keep in touch with letters that arrive with the post.">
+  <meta property="og:title" content="Niamind: pull up a chair">
+  <meta property="og:description" content="Write for yourself. Find your people. Talk it out. Send them letters. It’s all in Niamind.">
   <meta property="og:url" content="https://niamind.com/">
   <script type="module" src="/src/main.ts"></script>
 </head>
@@ -34,191 +34,148 @@
   <section class="hero">
     <div class="wrap split">
       <div class="text">
-        <p class="kicker">spaces, rooms and letters</p>
-        <h1>Less audience. More people.</h1>
-        <p class="lead">Most social apps are built around an audience. Niamind is built around people: finding the ones who get your everyday, talking for a while, and keeping in touch like you mean it.</p>
+        <p class="kicker">different communities, different vibes</p>
+        <h1>Pull up a chair.</h1>
+        <p class="lead">Write for yourself. Find your people. Talk it out. Send them letters. It’s all in Niamind.</p>
         <div class="btns">
-          <a class="btn btn-primary" href="%APP_URL%/auth/signup">Join Niamind</a>
-          <a class="btn" href="#how">See how it works</a>
+          <a class="btn btn-primary" href="%APP_URL%/auth/signup">Get started</a>
         </div>
-        <p class="small">Your likes stay private to you. There is no audience to play to.</p>
+        <p class="small">Free. Takes a minute.</p>
       </div>
-
       <div class="art" aria-hidden="true">
         <div class="card room-card">
           <div class="room-head">
             <span class="mark" style="width:40px;height:40px"><svg><use href="#m-rooms"/></svg></span>
-            <div>
-              <p class="on-now">on now</p>
-              <p class="room-name">Night owls</p>
-            </div>
+            <div><p class="on-now">on now</p><p class="room-name">Night owls</p></div>
             <span class="live"></span>
           </div>
-          <p style="margin:10px 0 0;font-size:15px">A few people are up. Come sit for a while.</p>
+          <p style="margin:10px 0 0;font-size:15px">Who else is still up? Come sit for a while.</p>
           <div class="room-foot">
             <span class="faces"><span class="face spaces">A</span><span class="face letters">K</span><span class="face journal">J</span></span>
-            <span>3 here</span>
-            <span class="pill go">Join</span>
+            <span>3 here</span><span class="pill go">Pull up a chair</span>
           </div>
         </div>
-        <div class="letter tilt">
+        <div class="letter tilt hero-letter">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
             <p class="to">To Jackson,</p>
             <span class="stamp"><svg><use href="#m-letters"/></svg></span>
           </div>
-          <p class="body">I thought of you on the walk home today. The rain finally stopped…</p>
-          <p class="postmark">Arrives with the 17:00 post</p>
+          <p class="body">I thought of you on the walk home today. Dinner at mine on Friday?</p>
+          <p class="sig" style="margin-top:6px">Amara</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- How it works -->
-  <section id="how" class="section band">
-    <div class="wrap">
-      <p class="kicker">how Niamind works</p>
-      <h2 style="max-width:18em">Find your people. Talk. Keep in touch.</h2>
-      <p class="lead">The way friendships actually happen: you meet somewhere, you talk, and the ones you click with stay.</p>
-      <div class="grid">
-        <article class="card feature spaces">
-          <div class="tag"><span class="mark"><svg><use href="#m-spaces"/></svg></span><span>Spaces</span></div>
-          <h3>Find people who get your everyday</h3>
-          <p>Night owls, first-time cooks, new in the city. Small groups around ordinary life, where what you share reaches people who care about it.</p>
-        </article>
-        <article class="card feature rooms">
-          <div class="tag"><span class="mark"><svg><use href="#m-rooms"/></svg></span><span>Rooms</span></div>
-          <h3>Actually talk, then log off</h3>
-          <p>Drop into a room with one person or a whole group. The conversation has a start and an end, so it never becomes another endless scroll.</p>
-        </article>
-        <article class="card feature letters">
-          <div class="tag"><span class="mark"><svg><use href="#m-letters"/></svg></span><span>Circle &amp; letters</span></div>
-          <h3>Keep the ones you click with</h3>
-          <p>Add the people you like to your circle. Friends send each other letters, not quick replies, so there is always something worth opening.</p>
-        </article>
-        <article class="card feature journal">
-          <div class="tag"><span class="mark"><svg><use href="#m-journal"/></svg></span><span>Journal</span></div>
-          <h3>Keep some things just for you</h3>
-          <p>Notes, voice notes and to-dos that nobody else ever sees. Not everything has to be posted.</p>
-        </article>
+  <!-- Journal -->
+  <section id="journal" class="section band" style="background:var(--journal)">
+    <div class="wrap split">
+      <div class="text">
+        <div class="label-row"><span class="mark" style="background:var(--paper)"><svg><use href="#m-journal"/></svg></span><p class="kicker">your journal</p></div>
+        <h2>Start with you.</h2>
+        <p class="lead" style="color:var(--ink)">Your journal is ready the moment you join. Write what’s on your mind, record a voice note, keep the photos that matter. It’s just for you, and it stays on your phone.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Start your journal</a></div>
+      </div>
+      <div class="art card journal-art" aria-hidden="true" style="padding:28px;transform:rotate(-1deg)">
+        <p style="margin:0;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Monday · just for me</p>
+        <p class="hand journal-line" style="margin:10px 0 0;font-size:30px;line-height:1.2">Slow morning. Finally finished the book. I think I’m ready to start running again.</p>
+        <div style="margin-top:18px;display:flex;flex-direction:column;gap:10px;font-size:16px">
+          <span style="display:flex;gap:10px;align-items:center"><span style="width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink);background:var(--mustard)"></span><s>Call mum</s></span>
+          <span style="display:flex;gap:10px;align-items:center"><span style="width:20px;height:20px;border-radius:6px;border:1.5px solid var(--ink)"></span>Buy running shoes</span>
+        </div>
+        <div class="bubble voice" style="margin-top:18px;max-width:none;border:1.5px solid var(--ink)">
+          <span class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="#FFFDF8"/></svg></span>
+          <span class="wave"><b style="height:10px"></b><b style="height:18px"></b><b style="height:12px"></b><b style="height:20px"></b><b style="height:8px"></b><b style="height:15px"></b><b style="height:11px"></b></span>
+          <span>Voice note · 0:42</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Spaces -->
+  <section id="spaces" class="section">
+    <div class="wrap split reverse">
+      <div class="art spaces-art" aria-hidden="true" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card spaces" style="padding:18px"><p class="room-name" style="font-size:20px">Night owls</p><p class="small" style="margin:4px 0 0">for when you’re still up</p></div>
+        <div class="card" style="padding:18px;background:var(--rooms)"><p class="room-name" style="font-size:20px">Sunday cooks</p><p class="small" style="margin:4px 0 0">what’s cooking this week</p></div>
+        <div class="card" style="padding:18px;background:var(--letters)"><p class="room-name" style="font-size:20px">New in the city</p><p class="small" style="margin:4px 0 0">finding your feet</p></div>
+        <div class="card" style="padding:18px;background:var(--journal)"><p class="room-name" style="font-size:20px">Football at 2am</p><p class="small" style="margin:4px 0 0">every match, any hour</p></div>
+        <div class="card start-own" style="grid-column:span 2;margin-top:18px;padding:18px;border-style:dashed;box-shadow:none;background:transparent;text-align:center"><p class="room-name" style="font-size:20px">+ Start your own</p><p class="small" style="margin:4px 0 0">for your friends, your class, your street</p></div>
+      </div>
+      <div class="text">
+        <div class="label-row"><span class="mark spaces-bg"><svg><use href="#m-spaces"/></svg></span><p class="kicker">spaces</p></div>
+        <h2>There’s a space for that.</h2>
+        <p class="lead">Night owls. Sunday cooks. New in the city. Whatever you’re into, there’s a space full of people who are into it too. Can’t find yours? Start it and bring your people.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Explore spaces</a></div>
       </div>
     </div>
   </section>
 
   <!-- Rooms -->
-  <section id="rooms" class="section band-rooms">
-    <div class="wrap split reverse">
-      <div class="art card chat" aria-hidden="true">
+  <section id="rooms" class="section band-rooms" style="border-top:1.5px solid var(--ink)">
+    <div class="wrap split">
+      <div class="text">
+        <div class="label-row"><span class="mark"><svg><use href="#m-rooms"/></svg></span><p class="kicker" style="color:var(--rust-dark)">rooms</p></div>
+        <h2>Something’s happening. Get in there.</h2>
+        <p class="lead" style="color:var(--ink)">Rooms are live conversations inside a space. Pull up a chair, talk, laugh, meet someone new. When it’s over, it’s over, so catch it while it’s on.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">See what’s on</a></div>
+      </div>
+      <div class="art card chat chat-art" aria-hidden="true">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-          <p class="room-name" style="font-size:22px">Sunday reset</p>
-          <span class="small" style="font-size:14px;font-weight:600">4 here</span>
+          <p class="room-name" style="font-size:22px">Best chapati in town?</p>
+          <span class="small" style="font-size:14px;font-weight:600">5 here · live</span>
         </div>
-        <div style="display:flex;gap:8px"><span class="pill on">Chat</span><span class="pill">Kept 2</span><span class="pill">Host tools</span></div>
-        <div class="bubble letters"><strong>Amara</strong> · I made tea and actually sat down for once.</div>
+        <div class="bubble letters"><strong>Amara</strong> · Okay hear me out: the stall behind the taxi park.</div>
         <div class="bubble voice">
           <span class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="#FFFDF8"/></svg></span>
           <span class="wave"><b style="height:10px"></b><b style="height:18px"></b><b style="height:12px"></b><b style="height:20px"></b><b style="height:8px"></b><b style="height:15px"></b><b style="height:11px"></b></span>
           <span><strong>Kito</strong> · 0:14</span>
         </div>
-        <div class="bubble me">Same. Phone's in the other room.</div>
-      </div>
-      <div class="text">
-        <div class="label-row"><span class="mark"><svg><use href="#m-rooms"/></svg></span><p class="kicker" style="color:var(--rust-dark)">rooms</p></div>
-        <h2>Meet up, talk, then get on with your day.</h2>
-        <p class="lead" style="color:var(--ink)">Group chats never end, and that is the problem. A room is somewhere you arrive and leave: a chat with one other person or a few people from your space, and anyone can pull up a chair.</p>
-        <ul class="ticks">
-          <li><span><strong>Type or send a voice note</strong>, whichever feels easier right now.</span></li>
-          <li><span><strong>Keep the good bits.</strong> The recipe, the link, the line that made everyone laugh.</span></li>
-          <li><span><strong>When a room closes, the chat goes with it.</strong> No old threads living on your phone.</span></li>
-        </ul>
+        <div class="bubble me">Going there tomorrow. Who’s coming?</div>
       </div>
     </div>
   </section>
 
   <!-- Letters -->
   <section id="letters" class="section">
-    <div class="wrap split">
-      <div class="text" style="--tick:var(--letters)">
-        <div class="label-row"><span class="mark letters-bg"><svg><use href="#m-letters"/></svg></span><p class="kicker">letters</p></div>
-        <h2>Letters that arrive like letters.</h2>
-        <p class="lead">There is something good about waiting for a letter. On Niamind one takes a few hours to arrive, so you end up saying more than “lol same”. You read it back, sign it in your own hand, and your friend gets it with the next post.</p>
-        <ul class="ticks">
-          <li><span><strong>10 stamps a week,</strong> so every letter feels like it counts.</span></li>
-          <li><span><strong>Something to look forward to.</strong> Post comes twice a day, morning and evening.</span></li>
-          <li><span><strong>Signed by you,</strong> in your own handwriting, every time.</span></li>
-        </ul>
-      </div>
-      <div class="art card letters" aria-hidden="true" style="padding:28px">
+    <div class="wrap split reverse">
+      <div class="art card letters letters-art" aria-hidden="true" style="padding:28px">
         <p style="margin:0;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Stamps this week</p>
         <div class="stamps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="used"></i><i class="used"></i><i class="used"></i></div>
         <div class="letter" style="margin-top:22px">
-          <p class="to">To Amara,</p>
-          <p class="body">Thanks for the playlist last night. I have had the third song on repeat all morning. Write back when you have a slow Sunday.</p>
-          <p class="sig">Kito</p>
-        </div>
-        <div class="btns" style="margin-top:18px;gap:12px">
-          <span class="btn btn-small" style="box-shadow:none">Keep writing</span>
-          <span class="btn btn-small btn-primary">Seal and send</span>
+          <p class="to">To Kito,</p>
+          <p class="body">Happy birthday! Thank you for the laughs this year, and for always picking up. Let’s do the lake trip soon.</p>
+          <p class="sig">Amara</p>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- How it should feel -->
-  <section class="section band">
-    <div class="wrap">
-      <p class="kicker">how it should feel</p>
-      <h2 style="max-width:16em">Social media without the scoreboard.</h2>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
-        <article class="card" style="background:var(--cream);box-shadow:none">
-          <h3 style="font-size:22px;margin-bottom:6px">Post without the pressure</h3>
-          <p class="small" style="font-size:17px">Only you see how many people liked your post. Nobody else sees a number, so nobody is keeping score.</p>
-        </article>
-        <article class="card" style="background:var(--cream);box-shadow:none">
-          <h3 style="font-size:22px;margin-bottom:6px">Close it and get on with life</h3>
-          <p class="small" style="font-size:17px">Rooms end, letters wait for the post, and there is no feed to fall into. Coming back later is the whole idea.</p>
-        </article>
-        <article class="card" style="background:var(--cream);box-shadow:none">
-          <h3 style="font-size:22px;margin-bottom:6px">Yours stays yours</h3>
-          <p class="small" style="font-size:17px">Your journal is for your eyes only. Letters only go to people in your circle.</p>
-        </article>
+      <div class="text">
+        <div class="label-row"><span class="mark letters-bg"><svg><use href="#m-letters"/></svg></span><p class="kicker">letters</p></div>
+        <h2>Write to your people.</h2>
+        <p class="lead">Some things deserve more than a text. Write a letter, sign it with your own hand, and send it to a friend. It lands like a gift. You get 10 stamps a week, so make them count.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Write a letter</a></div>
       </div>
     </div>
   </section>
 
   <!-- Questions -->
-  <section id="questions" class="section">
+  <section id="questions" class="section band">
     <div class="wrap">
       <p class="kicker">questions</p>
-      <h2>Good to know</h2>
+      <h2>Quick answers</h2>
       <div class="faq">
-        <details>
-          <summary>Is Niamind free?</summary>
-          <div class="answer"><p>Yes. Niamind is free to use, and no money ever moves between members.</p></div>
-        </details>
-        <details>
-          <summary>Can strangers message me?</summary>
-          <div class="answer"><p>No. There are no direct messages. You talk to people in rooms, and letters only travel between people in each other’s circle.</p></div>
-        </details>
-        <details>
-          <summary>What happens to a room's chat?</summary>
-          <div class="answer"><p>When the host closes a room, its messages and voice notes are deleted for everyone. Keep the bits that matter while you are there.</p></div>
-        </details>
-        <details>
-          <summary>Who can see my journal?</summary>
-          <div class="answer"><p>Only you. Your journal stays on your own device and is never sent to us.</p></div>
-        </details>
+        <details open><summary>What does it cost?</summary><div class="answer"><p>Nothing. Niamind is free.</p></div></details>
+        <details open><summary>Do I have to join a space?</summary><div class="answer"><p>No. Your journal works from day one. Join spaces whenever you like.</p></div></details>
+        <details open><summary>Do I need to know anyone?</summary><div class="answer"><p>Not a soul. Join a space and you’re among people who get it.</p></div></details>
       </div>
-      <p style="margin:24px 0 0"><a href="/faq.html">All questions</a></p>
     </div>
   </section>
 
   <!-- Join -->
-  <section class="wrap" style="padding-bottom:96px">
+  <section class="wrap join-sec" style="padding-top:96px;padding-bottom:96px">
     <div class="join">
       <div class="text">
         <p class="kicker">come on in</p>
-        <h2>Pick a space. Meet people. Send a letter.</h2>
-        <p>Signing up takes a minute, and you can start in your own space straight away.</p>
+        <h2>Your chair’s waiting.</h2>
       </div>
       <a class="btn btn-sun" href="%APP_URL%/auth/signup">Join Niamind</a>
     </div>

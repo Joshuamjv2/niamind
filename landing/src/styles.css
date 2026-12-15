@@ -245,3 +245,40 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 
   .site-footer .wrap { padding-top: 24px; padding-bottom: 24px; }
 }
+
+/* ---------- phones: keep the big screen's calm, one idea per screen ---------- */
+@media (max-width: 640px) {
+  .section { padding: 64px 0; }
+  .hero { padding: 16px 0 64px; }
+  .split { gap: 32px; }
+  .btns .btn, .join .btn { width: 100%; }
+  .label-row + h2 { margin-top: 8px; }
+  h1 { font-size: 46px; }
+  h2 { font-size: 32px; }
+  .lead, .hero .lead { font-size: 17px; margin-top: 14px; }
+  .hero .btns, .section .btns { margin-top: 26px !important; }
+
+  /* pictures: smaller, so text and picture fit together */
+  .hero .art { max-width: 100%; }
+  .hero-letter { display: none; } /* the letters section shows one */
+  .journal-art { padding: 20px !important; transform: rotate(-0.6deg) !important; }
+  .journal-line { font-size: 23px !important; }
+  .spaces-art { gap: 10px !important; }
+  .spaces-art .card { padding: 14px !important; border-radius: 16px; }
+  .spaces-art .room-name { font-size: 16px !important; }
+  .spaces-art .small { font-size: 13px; }
+  .spaces-art .start-own { margin-top: 22px !important; }
+  .chat-art { padding: 18px; gap: 10px; }
+  .chat-art > div:first-child { flex-direction: column; align-items: flex-start !important; gap: 2px !important; }
+  .chat-art .room-name { font-size: 19px !important; }
+  .chat-art .bubble { font-size: 14px; }
+  .letters-art { padding: 20px !important; }
+  .letters-art .letter { padding: 16px 18px; margin-top: 16px !important; }
+  .letters-art .body { font-size: 20px; }
+  .letters-art .stamps i { width: 22px; height: 27px; }
+  .letters-art .stamps { gap: 5px; flex-wrap: nowrap; }
+
+  .faq summary { font-size: 17px; }
+  .join-sec { padding-top: 56px !important; padding-bottom: 56px !important; }
+  .join { padding: 28px 22px; gap: 22px; }
+}

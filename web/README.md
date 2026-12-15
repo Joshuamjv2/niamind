@@ -10,10 +10,9 @@ Feed, circle and letters still use sample data (`src/data/api/mockDb.ts`) until 
     uvicorn app.main:app --reload          # http://localhost:8000
 
     # 2. frontend
-    corepack enable                        # or: npm i -g pnpm
-    pnpm install
+    npm install
     cp .env.example .env.local             # VITE_API_URL=http://localhost:8000
-    pnpm dev                               # http://localhost:5173
+    npm run dev                            # http://localhost:5173
 
 The backend's `CORS_ORIGINS` must include `http://localhost:5173` (it does in its `.env.example`).
 Sign up, check `/kit` for the photo upload demo, and open Settings (the person icon, top right).
@@ -22,9 +21,9 @@ No backend? Set `VITE_USE_MOCKS=true`: sign-in is skipped and everything uses sa
 
 ## Commands
 
-    pnpm test          # 82 tests: API client, token refresh, sign-in state, screens, photos
-    pnpm typecheck
-    pnpm build         # route tree + typecheck + production build
+    npm test           # 204 tests: API client, token refresh, sign-in state, screens, photos
+    npm run typecheck
+    npm run build      # route tree + typecheck + production build
 
 ## How sign-in works here
 
@@ -57,12 +56,13 @@ Video is not supported yet (the API answers `video_not_supported`).
 
 ## Security practice
 
-- `pnpm-workspace.yaml`: new releases must be 3 days old (`minimumReleaseAge`), no downgrade of publisher trust,
-  install scripts only for listed packages (`strictDepBuilds`, `onlyBuiltDependencies`). Commit `pnpm-lock.yaml`
-  and install with `--frozen-lockfile` in CI.
+- Commit `package-lock.json`, and install with `npm ci` in CI and on Vercel, so every build gets exactly the tested
+  versions. When updating packages, skip releases younger than 3 days (most poisoned releases are pulled within hours):
+  `npm install --before=$(date -d '3 days ago' +%F)`. On Windows PowerShell, use
+  `--before=$((Get-Date).AddDays(-3).ToString('yyyy-MM-dd'))`.
 - `deploy/security-headers.md`: Content-Security-Policy and friends, with a Traefik example. Tested: the whole app
   (sign-up, reload, photo upload, sign-out) runs under that policy.
-- CI (`.github/workflows/ci.yml`): typecheck, tests, build, `pnpm audit`. Later: pin Actions to commit hashes.
+- CI (`.github/workflows/ci.yml`): typecheck, tests, build, `npm audit`. Later: pin Actions to commit hashes.
 
 ## Routes
 

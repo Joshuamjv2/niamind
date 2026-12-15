@@ -5,9 +5,21 @@ import { env } from '@/lib/env';
 /** The four parts of Niamind, with the same marks and colours as the website. */
 const PARTS: { colour: string; title: string; line: string; icon: ReactNode }[] = [
   {
+    colour: 'var(--color-butter)',
+    title: 'Journal',
+    line: 'Start with you. It stays on your phone.',
+    icon: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2" />
+        <path d="M9 3v18" />
+        <path d="M12 8h4M12 12h4" />
+      </>
+    ),
+  },
+  {
     colour: 'var(--color-mint)',
     title: 'Spaces',
-    line: 'Find people who get your everyday.',
+    line: 'There’s a space for that.',
     icon: (
       <>
         <circle cx="8" cy="9" r="3.5" />
@@ -19,7 +31,7 @@ const PARTS: { colour: string; title: string; line: string; icon: ReactNode }[] 
   {
     colour: 'var(--color-peach)',
     title: 'Rooms',
-    line: 'Actually talk, then log off.',
+    line: 'Live conversations. Catch them while they’re on.',
     icon: (
       <>
         <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
@@ -30,24 +42,12 @@ const PARTS: { colour: string; title: string; line: string; icon: ReactNode }[] 
   },
   {
     colour: 'var(--color-lavender)',
-    title: 'Circle and letters',
-    line: 'Keep in touch with the ones you click with.',
+    title: 'Letters',
+    line: 'Write to your people.',
     icon: (
       <>
         <rect x="3" y="5.5" width="18" height="13" rx="2" />
         <path d="M3.5 7l8.5 6 8.5-6" />
-      </>
-    ),
-  },
-  {
-    colour: 'var(--color-butter)',
-    title: 'Journal',
-    line: 'Keep some things just for you.',
-    icon: (
-      <>
-        <rect x="5" y="3" width="14" height="18" rx="2" />
-        <path d="M9 3v18" />
-        <path d="M12 8h4M12 12h4" />
       </>
     ),
   },
@@ -77,8 +77,8 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
       <aside className="relative hidden overflow-hidden bg-[#1B2240] text-[#FFFDF8] md:flex md:flex-col md:justify-between md:p-10 lg:p-14">
         <Wordmark tone="onDark" height={34} />
         <div className="max-w-[460px] py-10">
-          <p className="m-0 font-hand text-[28px] leading-tight text-mustard">spaces, rooms and letters</p>
-          <p className="m-0 mt-2 font-display text-[44px] font-extrabold leading-[1.04] tracking-tight lg:text-[52px]">Less audience. More people.</p>
+          <p className="m-0 font-hand text-[28px] leading-tight text-mustard">different communities, different vibes</p>
+          <p className="m-0 mt-2 font-display text-[44px] font-extrabold leading-[1.04] tracking-tight lg:text-[52px]">Pull up a chair.</p>
           <ul className="m-0 mt-9 flex list-none flex-col gap-4 p-0">
             {PARTS.map((p) => (
               <li key={p.title} className="flex items-center gap-4">
