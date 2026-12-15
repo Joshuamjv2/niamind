@@ -41,7 +41,22 @@ async def test_post_words_and_see_it_in_the_feed(client: httpx.AsyncClient) -> N
     p = feed[0]
     assert p["space_id"] == "night-owls"
     assert p["author"]["handle"] == "@quiet_fox1"
-    assert set(p["author"]["avatar"]) == {"bg", "skin", "hair", "shirt", "hairStyle"}
+    assert set(p["author"]["avatar"]) == {
+        "bg",
+        "top",
+        "skin",
+        "face",
+        "eyes",
+        "brows",
+        "mouth",
+        "cheeks",
+        "hair",
+        "hair_colour",
+        "wrap",
+        "glasses",
+        "beard",
+        "earrings",
+    }
     assert (p["mine"], p["liked"], p["comment_count"], p["mood"]) == (False, False, 0, "Tired")
     assert p["words"] == {
         "bg": "#F5C242",
@@ -282,3 +297,27 @@ async def test_photos_go_with_words_posts_only(client: httpx.AsyncClient) -> Non
         },
     )
     assert r.status_code == 422
+
+
+async def test_the_feed_pages_back_through_older_posts(client: httpx.AsyncClient) -> None:
+    from app.modules.posts import service as posts_service
+
+    a = await person(client, 1, "night-owls")
+    made = [await post(client, a, text=f"post {i}") for i in range(7)]  # oldest first
+    old_limit = posts_service.FEED_LIMIT
+    posts_service.FEED_LIMIT = 3
+    try:
+        seen: list[str] = []
+        before: str | None = None
+        while True:
+            url = "/v1/feed" + (f"?before={before}" if before else "")
+            page = [p["id"] for p in (await client.get(url, headers=a)).json()]
+            seen += page
+            if len(page) < 3:
+                break
+            before = page[-1]
+    finally:
+        posts_service.FEED_LIMIT = old_limit
+    assert seen == list(reversed(made))  # every post once, newest first
+    gone = (await client.get(f"/v1/feed?before={uuid.uuid4()}", headers=a)).json()
+    assert gone == []

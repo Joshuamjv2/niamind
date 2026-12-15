@@ -59,3 +59,13 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_staff_user(user: CurrentUser) -> User:
+    """The Niamind team only. Everyone else gets a plain 404, so the admin pages don't show they exist."""
+    if not user.is_staff:
+        raise AppError("not_found", "Not found.", 404)
+    return user
+
+
+StaffUser = Annotated[User, Depends(get_staff_user)]

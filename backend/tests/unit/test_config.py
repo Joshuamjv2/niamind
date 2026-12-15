@@ -15,9 +15,22 @@ def test_production_requires_real_secret_and_secure_cookie() -> None:
     with pytest.raises(ValidationError):
         Settings(app_env="production", secret_key="x" * 40, cookie_secure=False)
     ok = Settings(
-        app_env="production", secret_key="x" * 40, cookie_secure=True, media_storage="disabled"
+        app_env="production",
+        secret_key="x" * 40,
+        cookie_secure=True,
+        media_storage="disabled",
+        cors_origins="https://app.niamind.com",
     )
     assert ok.docs_enabled is False
+
+
+def test_production_refuses_placeholder_keys_and_plain_http_origins() -> None:
+    base = {"app_env": "production", "cookie_secure": True, "media_storage": "disabled"}
+    for placeholder in ("your_secret_key_here_" + "x" * 20, "an-example-key-" + "x" * 30):
+        with pytest.raises(ValidationError):
+            Settings(**base, secret_key=placeholder, cors_origins="https://app.niamind.com")
+    with pytest.raises(ValidationError):
+        Settings(**base, secret_key="x" * 40, cors_origins="http://app.niamind.com")
 
 
 def test_secret_key_must_be_long() -> None:

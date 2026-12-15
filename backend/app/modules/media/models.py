@@ -65,6 +65,11 @@ class Media(Base):
         UUID(as_uuid=True), ForeignKey("posts.id", ondelete="SET NULL")
     )
     position: Mapped[int] = mapped_column(Integer, server_default="0")
+    # or the space it belongs to: its cover, or (space_gallery) one of its photos, in `position` order
+    space_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="SET NULL")
+    )
+    space_gallery: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -77,4 +82,5 @@ class Media(Base):
         Index("ix_media_status_updated", "status", "updated_at"),
         Index("uq_media_public_token", "public_token", unique=True),
         Index("ix_media_post", "post_id"),
+        Index("ix_media_space", "space_id"),
     )

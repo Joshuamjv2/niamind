@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -20,6 +21,8 @@ class Space(Base):
     initial: Mapped[str] = mapped_column(Text)
     colour: Mapped[str] = mapped_column(Text)
     about: Mapped[str] = mapped_column(Text, server_default="")
+    # house rules: [{"title": "Be kind", "detail": "..."}], shown before anyone joins
+    rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     status: Mapped[str] = mapped_column(Text, server_default="open")
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
@@ -32,7 +35,7 @@ class Space(Base):
         CheckConstraint("slug ~ '^[a-z0-9-]{2,40}$'", name="slug_format"),
         CheckConstraint("colour ~ '^#[0-9A-Fa-f]{6}$'", name="colour_format"),
         CheckConstraint("status in ('open', 'forming')", name="status_known"),
-        CheckConstraint("char_length(about) <= 140", name="about_length"),
+        CheckConstraint("char_length(about) <= 280", name="about_length"),
         Index("uq_spaces_slug", "slug", unique=True),
         Index("ix_spaces_created_by", "created_by"),
     )
@@ -52,3 +55,20 @@ class SpaceMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_space_members_user", "user_id"),)
+
+
+class SpaceKeeper(Base):
+    """Someone put in charge of a space by the Niamind team: they can edit it like its starter."""
+
+    __tablename__ = "space_keepers"
+
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    added_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_space_keepers_user", "user_id"),)

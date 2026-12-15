@@ -1,9 +1,18 @@
 from fastapi import APIRouter, Query, Response
 
 from app.config import get_settings
-from app.modules.accounts.deps import CurrentUser, Session
+from app.modules.accounts.deps import CurrentUser, Session, StaffUser
 from app.modules.spaces import service
-from app.modules.spaces.schemas import CreatedOut, CreateSpaceIn, JoinOut, SpaceOut
+from app.modules.spaces.schemas import (
+    AdminSpaceOut,
+    CreatedOut,
+    CreateSpaceIn,
+    JoinIn,
+    JoinOut,
+    KeeperIn,
+    SpaceOut,
+    UpdateSpaceIn,
+)
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -15,7 +24,7 @@ async def list_spaces(
     db: Session, user: CurrentUser, joined: bool = Query(default=False)
 ) -> list[SpaceOut]:
     """Open spaces: all of them, or (joined=true) the ones you are in. No member counts, by design."""
-    return await service.list_spaces(db, user.id, joined=joined)
+    return await service.list_spaces(db, user.id, joined=joined, staff=user.is_staff)
 
 
 @router.get("/discover", response_model=list[SpaceOut])
@@ -23,27 +32,65 @@ async def discover(
     db: Session, user: CurrentUser, q: str = Query(default="", max_length=60)
 ) -> list[SpaceOut]:
     """Spaces you could join, plus forming ones you are waiting on."""
-    return await service.discover(db, user.id, q)
+    return await service.discover(db, user.id, q, staff=user.is_staff)
 
 
 @router.post("", response_model=CreatedOut, status_code=201)
 async def create_space(
     body: CreateSpaceIn, db: Session, user: CurrentUser, redis: Cache
 ) -> CreatedOut:
-    """Start a space. It forms until enough people are in, then opens by itself."""
-    await ratelimit.enforce(
-        redis, f"rl:space-create:{user.id}", get_settings().spaces_created_per_day, 86_400
-    )
-    return CreatedOut(id=await service.create(db, user.id, body))
+    """Start a space. It forms until enough people are in, then opens by itself. The team's opens now."""
+    if not user.is_staff:
+        await ratelimit.enforce(
+            redis, f"rl:space-create:{user.id}", get_settings().spaces_created_per_day, 86_400
+        )
+    return CreatedOut(id=await service.create(db, user.id, body, staff=user.is_staff))
 
 
 @router.post("/{slug}/join", response_model=JoinOut)
-async def join(slug: str, db: Session, user: CurrentUser) -> JoinOut:
-    """Open: you are in. Forming: you are on the waiting list."""
-    return JoinOut(status="open" if await service.join(db, user.id, slug) == "open" else "forming")
+async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = None) -> JoinOut:
+    """Open: you are in. Forming: you are on the waiting list. A space with house rules needs agree_rules."""
+    status = await service.join(db, user.id, slug, body.agree_rules if body else False)
+    return JoinOut(status="open" if status == "open" else "forming")
+
+
+@router.patch("/{slug}", status_code=204)
+async def update_space(slug: str, body: UpdateSpaceIn, db: Session, user: CurrentUser) -> Response:
+    """Its starter, a keeper or the team changes the name, about, look, photos or house rules."""
+    await service.update(db, user.id, slug, body, staff=user.is_staff)
+    return Response(status_code=204)
+
+
+@router.delete("/{slug}", status_code=204)
+async def delete_space(slug: str, db: Session, user: CurrentUser) -> Response:
+    """The starter deletes it while it is still forming; the team can delete any space."""
+    await service.remove(db, user.id, slug, staff=user.is_staff)
+    return Response(status_code=204)
 
 
 @router.post("/{slug}/leave", status_code=204)
 async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
     await service.leave(db, user.id, slug)
+    return Response(status_code=204)
+
+
+admin = APIRouter(prefix="/v1/admin", tags=["admin"])
+
+
+@admin.get("/spaces", response_model=list[AdminSpaceOut])
+async def admin_spaces(db: Session, user: StaffUser) -> list[AdminSpaceOut]:
+    """The team: every space, open and forming, with its numbers and keepers."""
+    return await service.admin_list(db, user.id)
+
+
+@admin.post("/spaces/{slug}/keepers", status_code=204)
+async def add_keeper(slug: str, body: KeeperIn, db: Session, user: StaffUser) -> Response:
+    """Put someone in charge of a space, by their handle."""
+    await service.add_keeper(db, user.id, slug, body.handle)
+    return Response(status_code=204)
+
+
+@admin.delete("/spaces/{slug}/keepers/{handle}", status_code=204)
+async def remove_keeper(slug: str, handle: str, db: Session, user: StaffUser) -> Response:
+    await service.remove_keeper(db, slug, handle)
     return Response(status_code=204)

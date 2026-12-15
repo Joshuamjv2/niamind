@@ -48,3 +48,7 @@ def test_profile_patch_limits() -> None:
         ProfilePatch(avatar_drawn={"evil": "x"})
     with pytest.raises(ValidationError):
         ProfilePatch(avatar_drawn={"bg": "x" * 33})
+    with pytest.raises(ValidationError):
+        ProfilePatch(avatar_drawn={"hair": "#1B1B1B"})  # the old shape, where hair was a colour
+    face = ProfilePatch(avatar_drawn={"hair": "locs", "hair_colour": "#1b1b1b"}).avatar_drawn
+    assert face == {"hair": "locs", "hair_colour": "#1B1B1B"}

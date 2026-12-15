@@ -261,6 +261,16 @@ async def get_media(db: AsyncSession, owner_id: uuid.UUID, media_id: uuid.UUID) 
     return to_out(await _owned(db, owner_id, media_id))
 
 
+async def describe(
+    db: AsyncSession, owner_id: uuid.UUID, media_id: uuid.UUID, alt_text: str | None
+) -> MediaOut:
+    """Set or clear what a photo shows, read aloud to people who can't see it. Its owner only."""
+    m = await _owned(db, owner_id, media_id)
+    m.alt_text = alt_text.strip() if alt_text and alt_text.strip() else None
+    await db.commit()
+    return to_out(m)
+
+
 async def purge(db: AsyncSession, storage: Storage, media: list[Media]) -> None:
     """Delete the files, then the rows. Posts and account deletion call this (never just delete rows)."""
     keys: list[str] = []
@@ -290,17 +300,23 @@ async def delete_media(db: AsyncSession, owner_id: uuid.UUID, media_id: uuid.UUI
 
 
 async def attach(
-    db: AsyncSession, owner_id: uuid.UUID, ids: list[uuid.UUID], post_id: uuid.UUID | None = None
+    db: AsyncSession,
+    owner_id: uuid.UUID,
+    ids: list[uuid.UUID],
+    post_id: uuid.UUID | None = None,
+    space_id: uuid.UUID | None = None,
+    *,
+    gallery: bool = False,
+    limit: int | None = None,
 ) -> list[Media]:
     """For the posts module: check the photos are the author's, ready and unused, then mark them used.
 
     The caller commits together with the post.
     """
     s = get_settings()
-    if len(set(ids)) != len(ids) or len(ids) > s.media_max_per_post:
-        raise AppError(
-            "too_many_photos", f"A post can have up to {s.media_max_per_post} photos.", 422
-        )
+    most = limit if limit is not None else s.media_max_per_post
+    if len(set(ids)) != len(ids) or len(ids) > most:
+        raise AppError("too_many_photos", f"Up to {most} photos, please.", 422)
     rows = list(
         (
             await db.scalars(
@@ -320,6 +336,8 @@ async def attach(
     for m in rows:
         m.attached_at = now
         m.post_id = post_id
+        m.space_id = space_id
+        m.space_gallery = gallery
         m.position = order[m.id]
     return sorted(rows, key=lambda m: order[m.id])
 
@@ -339,6 +357,95 @@ async def for_posts(db: AsyncSession, post_ids: list[uuid.UUID]) -> dict[uuid.UU
         assert m.post_id is not None
         out.setdefault(m.post_id, []).append(to_out(m, storage))
     return out
+
+
+async def covers(db: AsyncSession, space_ids: list[uuid.UUID]) -> dict[uuid.UUID, MediaOut]:
+    """Each space's cover photo, if it has one."""
+    if not space_ids:
+        return {}
+    storage = get_storage()
+    rows = await db.scalars(
+        select(Media).where(
+            Media.space_id.in_(space_ids),
+            Media.space_gallery.is_(False),
+            Media.status == MediaStatus.READY,
+        )
+    )
+    return {m.space_id: to_out(m, storage) for m in rows if m.space_id is not None}
+
+
+async def galleries(
+    db: AsyncSession, space_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[MediaOut]]:
+    """Each space's photos, in the order chosen."""
+    if not space_ids:
+        return {}
+    storage = get_storage()
+    rows = await db.scalars(
+        select(Media)
+        .where(
+            Media.space_id.in_(space_ids),
+            Media.space_gallery.is_(True),
+            Media.status == MediaStatus.READY,
+        )
+        .order_by(Media.space_id, Media.position)
+    )
+    out: dict[uuid.UUID, list[MediaOut]] = {}
+    for m in rows:
+        assert m.space_id is not None
+        out.setdefault(m.space_id, []).append(to_out(m, storage))
+    return out
+
+
+async def set_gallery(
+    db: AsyncSession, user_id: uuid.UUID, space_id: uuid.UUID, ids: list[uuid.UUID], most: int
+) -> list[Media]:
+    """Make a space's photos exactly `ids`, in that order. Photos already in the gallery stay (whoever
+    added them); new ones must be this person's own uploads. Returns the photos that were dropped, for
+    purging after the commit."""
+    if len(set(ids)) != len(ids) or len(ids) > most:
+        raise AppError("too_many_photos", f"A space can have up to {most} photos.", 422)
+    current = list(
+        (
+            await db.scalars(
+                select(Media).where(Media.space_id == space_id, Media.space_gallery.is_(True))
+            )
+        ).all()
+    )
+    have = {m.id: m for m in current}
+    new = [i for i in ids if i not in have]
+    added = (
+        await attach(db, user_id, new, space_id=space_id, gallery=True, limit=most) if new else []
+    )
+    by_id = {**have, **{m.id: m for m in added}}
+    for n, i in enumerate(ids):
+        by_id[i].position = n
+    keep = set(ids)
+    return [m for m in current if m.id not in keep]
+
+
+async def purge_space_media(
+    db: AsyncSession,
+    space_id: uuid.UUID,
+    keep: uuid.UUID | None = None,
+    *,
+    covers_only: bool = False,
+) -> None:
+    """Delete a space's photos (files and rows), except `keep`; with covers_only, just its cover."""
+    q = select(Media).where(Media.space_id == space_id)
+    if covers_only:
+        q = q.where(Media.space_gallery.is_(False))
+    if keep is not None:
+        q = q.where(Media.id != keep)
+    rows = list((await db.scalars(q)).all())
+    await purge_rows(db, rows)
+
+
+async def purge_rows(db: AsyncSession, rows: list[Media]) -> None:
+    """Delete these photos' files and rows (after the change that dropped them is committed)."""
+    storage = get_storage()
+    if rows and storage is not None:
+        await purge(db, storage, rows)
 
 
 async def purge_post_media(db: AsyncSession, post_id: uuid.UUID) -> None:
@@ -376,8 +483,10 @@ async def sweep(db: AsyncSession, storage: Storage | None = None) -> dict[str, A
     await purge(db, storage, unused)
     out["unused"] = len(unused)
 
-    # used in a post that has since gone (its space was removed, say)
-    orphaned = await rows(Media.attached_at.is_not(None) & Media.post_id.is_(None))
+    # used in a post or as a space's cover, and that post or space has since gone
+    orphaned = await rows(
+        Media.attached_at.is_not(None) & Media.post_id.is_(None) & Media.space_id.is_(None)
+    )
     await purge(db, storage, orphaned)
     out["orphaned"] = len(orphaned)
 

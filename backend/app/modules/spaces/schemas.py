@@ -1,7 +1,131 @@
 import re
+import uuid
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.modules.media.schemas import MediaOut
+
+ABOUT_MIN = 40  # enough to tell someone what they would be joining
+ABOUT_MAX = 280
+RULES_MAX = 8
+PHOTOS_MAX = 6  # a few pictures of what the space is about
+
+
+def _one_line(v: str) -> str:
+    return re.sub(r"\s+", " ", v).strip()
+
+
+class Rule(BaseModel):
+    """One house rule: a short title, and a line on what it means here if that helps."""
+
+    title: str = Field(min_length=3, max_length=60)
+    detail: str = Field(default="", max_length=160)
+
+    @field_validator("title", "detail")
+    @classmethod
+    def _tidy(cls, v: str) -> str:
+        return _one_line(v)
+
+
+def _about(v: str) -> str:
+    v = _one_line(v)
+    if len(v) < ABOUT_MIN:
+        raise ValueError(
+            f"Tell people a bit more: at least {ABOUT_MIN} characters, so they know what they're joining."
+        )
+    return v
+
+
+def _mark(v: str | None) -> str | None:
+    """A single letter or digit, or one emoji (a few code points at most, no spaces)."""
+    if v is None:
+        return None
+    v = v.strip()
+    if not v or len(v) > 8 or any(c.isspace() for c in v):
+        raise ValueError("Use one letter, or one emoji.")
+    if any(c.isalnum() for c in v):
+        if len(v) != 1:
+            raise ValueError("Use one letter, or one emoji.")
+        return v.upper()
+    return v
+
+
+class SpaceFields(BaseModel):
+    """What a space's starter writes about it. Shared by creating and editing."""
+
+    about: str = Field(default="", max_length=ABOUT_MAX)
+    colour: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    mark: str | None = Field(default=None, max_length=8)
+    cover: uuid.UUID | None = None
+    rules: list[Rule] = Field(default_factory=list, max_length=RULES_MAX)
+    photos: list[uuid.UUID] = Field(default_factory=list, max_length=PHOTOS_MAX)
+
+    @field_validator("about")
+    @classmethod
+    def _about_ok(cls, v: str) -> str:
+        return _about(v)
+
+    @field_validator("mark")
+    @classmethod
+    def _mark_ok(cls, v: str | None) -> str | None:
+        return _mark(v)
+
+
+class CreateSpaceIn(SpaceFields):
+    title: str = Field(min_length=1, max_length=40)
+
+    @field_validator("title")
+    @classmethod
+    def _tidy(cls, v: str) -> str:
+        return _one_line(v)
+
+
+class UpdateSpaceIn(BaseModel):
+    """Only the fields you send change. Send cover: null to remove the photo."""
+
+    title: str | None = Field(default=None, min_length=3, max_length=40)
+    about: str | None = Field(default=None, max_length=ABOUT_MAX)
+    colour: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    mark: str | None = Field(default=None, max_length=8)
+    cover: uuid.UUID | None = None
+    rules: list[Rule] | None = Field(default=None, max_length=RULES_MAX)
+    # the whole set, in order: photos left out are removed
+    photos: list[uuid.UUID] | None = Field(default=None, max_length=PHOTOS_MAX)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str | None) -> str | None:
+        return None if v is None else _one_line(v)
+
+    @field_validator("about")
+    @classmethod
+    def _about_ok(cls, v: str | None) -> str | None:
+        return None if v is None else _about(v)
+
+    @field_validator("mark")
+    @classmethod
+    def _mark_ok(cls, v: str | None) -> str | None:
+        return _mark(v)
+
+
+class JoinIn(BaseModel):
+    """A space with house rules asks you to agree to them as you join."""
+
+    agree_rules: bool = False
+
+
+class JoinOut(BaseModel):
+    status: Literal["open", "forming"]
+
+
+class CreatedOut(BaseModel):
+    id: str
+
+
+class Keeper(BaseModel):
+    name: str
+    handle: str
 
 
 class SpaceOut(BaseModel):
@@ -19,22 +143,20 @@ class SpaceOut(BaseModel):
     min_members: int | None = None
     live: bool = False
     fresh: bool = False
+    rules: list[Rule] = []
+    cover: MediaOut | None = None
+    photos: list[MediaOut] = []
+    keepers: list[Keeper] = []  # the people in charge, shown so everyone knows who looks after it
+    can_edit: bool = False  # its starter, a keeper, or the Niamind team
+    can_delete: bool = False
 
 
-class CreateSpaceIn(BaseModel):
-    title: str = Field(min_length=1, max_length=40)
-    about: str = Field(default="", max_length=140)
-    colour: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
-
-    @field_validator("title", "about")
-    @classmethod
-    def _tidy(cls, v: str) -> str:
-        return re.sub(r"\s+", " ", v).strip()
+class KeeperIn(BaseModel):
+    handle: str = Field(min_length=1, max_length=40)
 
 
-class JoinOut(BaseModel):
-    status: Literal["open", "forming"]
+class AdminSpaceOut(SpaceOut):
+    """What the team sees: every space, with how many people are in it."""
 
-
-class CreatedOut(BaseModel):
-    id: str
+    member_count: int = 0
+    post_count: int = 0

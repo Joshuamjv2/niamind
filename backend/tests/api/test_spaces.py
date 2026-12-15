@@ -4,6 +4,8 @@ import pytest
 from app.config import get_settings
 from tests.helpers import bearer, signup
 
+ABOUT = "Books, slowly, with tea and no pressure to finish anything."
+
 pytestmark = pytest.mark.usefixtures("seeded")
 
 
@@ -74,7 +76,7 @@ async def test_a_started_space_forms_then_opens_at_enough_people(
     r = await client.post(
         "/v1/spaces",
         headers=starter,
-        json={"title": "  Quiet   readers ", "about": "Books, slowly.", "colour": "#FFF1C7"},
+        json={"title": "  Quiet   readers ", "about": ABOUT, "colour": "#FFF1C7"},
     )
     assert r.status_code == 201
     assert r.json() == {"id": "quiet-readers"}
@@ -108,15 +110,17 @@ async def test_a_started_space_forms_then_opens_at_enough_people(
 
 async def test_create_space_validates(client: httpx.AsyncClient) -> None:
     h = bearer(await signup(client))
-    bad = await client.post("/v1/spaces", headers=h, json={"title": "ab", "colour": "#FFFFFF"})
+    bad = await client.post(
+        "/v1/spaces", headers=h, json={"title": "ab", "about": ABOUT, "colour": "#FFFFFF"}
+    )
     assert bad.json()["error"]["code"] == "title_short"
     taken = await client.post(
-        "/v1/spaces", headers=h, json={"title": "Night Owls", "colour": "#FFFFFF"}
+        "/v1/spaces", headers=h, json={"title": "Night Owls", "about": ABOUT, "colour": "#FFFFFF"}
     )
     assert taken.status_code == 409
     assert taken.json()["error"]["code"] == "title_taken"
     colour = await client.post(
-        "/v1/spaces", headers=h, json={"title": "Fine name", "colour": "red"}
+        "/v1/spaces", headers=h, json={"title": "Fine name", "about": ABOUT, "colour": "red"}
     )
     assert colour.status_code == 422
 
@@ -127,9 +131,119 @@ async def test_one_person_cannot_start_endless_forming_spaces(
     monkeypatch.setattr(get_settings(), "space_forming_per_person", 1)
     h = bearer(await signup(client))
     assert (
-        await client.post("/v1/spaces", headers=h, json={"title": "First one", "colour": "#FFFFFF"})
+        await client.post(
+            "/v1/spaces",
+            headers=h,
+            json={"title": "First one", "about": ABOUT, "colour": "#FFFFFF"},
+        )
     ).status_code == 201
     r = await client.post(
-        "/v1/spaces", headers=h, json={"title": "Second one", "colour": "#FFFFFF"}
+        "/v1/spaces", headers=h, json={"title": "Second one", "about": ABOUT, "colour": "#FFFFFF"}
     )
     assert r.json()["error"]["code"] == "too_many_forming"
+
+
+async def test_a_space_needs_a_real_description(client: httpx.AsyncClient) -> None:
+    h = bearer(await signup(client))
+    r = await client.post(
+        "/v1/spaces", headers=h, json={"title": "Tiny", "about": "Too short.", "colour": "#FFFFFF"}
+    )
+    assert r.status_code == 422
+
+
+async def test_the_starter_shapes_their_space(client: httpx.AsyncClient) -> None:
+    starter = bearer(await signup(client, 1))
+    other = bearer(await signup(client, 2))
+    r = await client.post(
+        "/v1/spaces",
+        headers=starter,
+        json={
+            "title": "Early coffee",
+            "about": ABOUT,
+            "colour": "#FFF1C7",
+            "mark": "☕",
+            "rules": [{"title": "Be kind", "detail": "Mornings are hard for some of us."}],
+        },
+    )
+    slug = r.json()["id"]
+    space = (await client.get("/v1/spaces/discover?q=early", headers=starter)).json()[0]
+    assert (space["initial"], space["rules"]) == (
+        "☕",
+        [{"title": "Be kind", "detail": "Mornings are hard for some of us."}],
+    )
+
+    # only the starter can change it
+    assert (
+        await client.patch(f"/v1/spaces/{slug}", headers=other, json={"mark": "S"})
+    ).status_code == 403
+    longer = "Coffee, quiet and starting the day gently, together, before the world wakes up."
+    r = await client.patch(
+        f"/v1/spaces/{slug}",
+        headers=starter,
+        json={
+            "title": "Gentle mornings",
+            "about": longer,
+            "mark": "s",
+            "rules": [{"title": "No selling"}, {"title": "Be kind"}],
+        },
+    )
+    assert r.status_code == 204
+    space = (await client.get("/v1/spaces/discover?q=gentle", headers=starter)).json()[0]
+    assert (space["id"], space["title"], space["about"], space["initial"]) == (
+        slug,  # its address stays the same
+        "Gentle mornings",
+        longer,
+        "S",
+    )
+    assert [x["title"] for x in space["rules"]] == ["No selling", "Be kind"]
+    short = await client.patch(f"/v1/spaces/{slug}", headers=starter, json={"about": "Short."})
+    assert short.status_code == 422
+    taken = await client.patch(f"/v1/spaces/{slug}", headers=starter, json={"title": "Night owls"})
+    assert taken.json()["error"]["code"] == "title_taken"
+
+
+async def test_house_rules_are_agreed_to_when_joining(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "space_min_members", 2)
+    starter = bearer(await signup(client, 1))
+    slug = (
+        await client.post(
+            "/v1/spaces",
+            headers=starter,
+            json={
+                "title": "Quiet readers",
+                "about": ABOUT,
+                "colour": "#FFF1C7",
+                "rules": [{"title": "No spoilers"}],
+            },
+        )
+    ).json()["id"]
+    reader = bearer(await signup(client, 2))
+    refused = await client.post(f"/v1/spaces/{slug}/join", headers=reader)
+    assert refused.json()["error"]["code"] == "rules_unagreed"
+    ok = await client.post(f"/v1/spaces/{slug}/join", headers=reader, json={"agree_rules": True})
+    assert ok.json() == {"status": "open"}
+    # a space without rules joins as before, no body needed
+    assert (await client.post("/v1/spaces/night-owls/join", headers=reader)).status_code == 200
+
+
+async def test_a_space_can_be_deleted_only_while_it_forms(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "space_min_members", 2)
+    starter = bearer(await signup(client, 1))
+    make = lambda t: client.post(  # noqa: E731
+        "/v1/spaces", headers=starter, json={"title": t, "about": ABOUT, "colour": "#FFF1C7"}
+    )
+    first = (await make("Changed my mind")).json()["id"]
+    other = bearer(await signup(client, 2))
+    assert (await client.delete(f"/v1/spaces/{first}", headers=other)).status_code == 403
+    assert (await client.delete(f"/v1/spaces/{first}", headers=starter)).status_code == 204
+    assert (await client.get("/v1/spaces/discover?q=changed", headers=starter)).json() == []
+
+    monkeypatch.setattr(get_settings(), "space_forming_per_person", 5)
+    second = (await make("Here to stay")).json()["id"]
+    await client.post(f"/v1/spaces/{second}/join", headers=other)  # it opens
+    r = await client.delete(f"/v1/spaces/{second}", headers=starter)
+    assert r.json()["error"]["code"] == "space_open"

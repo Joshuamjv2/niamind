@@ -288,9 +288,10 @@ async def _outs(db: AsyncSession, me: uuid.UUID, letters: list[Letter]) -> list[
 
 
 def _visible(me: uuid.UUID, now: datetime) -> ColumnElement[bool]:
-    """Yours, or to you once it has arrived (and you did not send it back)."""
+    """To you once it has arrived (and you did not send it back). From you only while it is on its way,
+    or if it came back: once a letter arrives it is the other person's, and leaves your side."""
     return or_(
-        Letter.from_id == me,
+        and_(Letter.from_id == me, or_(Letter.deliver_at > now, Letter.returned_at.is_not(None))),
         and_(Letter.to_id == me, Letter.deliver_at <= now, Letter.returned_at.is_(None)),
     )
 

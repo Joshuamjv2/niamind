@@ -435,3 +435,59 @@ async def test_sweep_removes_photos_whose_post_is_gone(
         out = await service.sweep(db, storage)
     assert out["orphaned"] == 1
     assert not list((storage.root / "public").rglob("*.webp"))
+
+
+async def test_a_space_cover_photo(
+    client: httpx.AsyncClient, auth: dict[str, str], storage: LocalStorage
+) -> None:
+    about = "Books, slowly, with tea and no pressure to finish anything."
+    first = await upload(client, auth, make_image())
+    r = await client.post(
+        "/v1/spaces",
+        headers=auth,
+        json={"title": "Quiet readers", "about": about, "colour": "#FFF1C7", "cover": first["id"]},
+    )
+    slug = r.json()["id"]
+    space = (await client.get("/v1/spaces/discover?q=quiet", headers=auth)).json()[0]
+    assert space["cover"]["id"] == first["id"] and space["cover"]["variants"]
+
+    # the clean-up leaves a cover that is in use alone
+    async with SessionLocal() as db:
+        assert (await service.sweep(db, storage))["orphaned"] == 0
+
+    # a new cover replaces the old one, whose files go
+    second = await upload(client, auth, make_image(size=(900, 600)))
+    assert (
+        await client.patch(f"/v1/spaces/{slug}", headers=auth, json={"cover": second["id"]})
+    ).status_code == 204
+    space = (await client.get("/v1/spaces/discover?q=quiet", headers=auth)).json()[0]
+    assert space["cover"]["id"] == second["id"]
+    assert (await client.get(f"/v1/media/{first['id']}", headers=auth)).status_code == 404
+
+    # removing it leaves the space with its colour and mark
+    assert (
+        await client.patch(f"/v1/spaces/{slug}", headers=auth, json={"cover": None})
+    ).status_code == 204
+    assert (await client.get("/v1/spaces/discover?q=quiet", headers=auth)).json()[0][
+        "cover"
+    ] is None
+    assert not list((storage.root / "public").rglob("*.webp"))
+
+
+async def test_describing_a_photo_for_people_who_cannot_see_it(
+    client: httpx.AsyncClient, auth: dict[str, str]
+) -> None:
+    a = await upload(client, auth, make_image())
+    r = await client.patch(
+        f"/v1/media/{a['id']}", headers=auth, json={"alt_text": "  Tea on a windowsill  "}
+    )
+    assert r.status_code == 200 and r.json()["alt_text"] == "Tea on a windowsill"
+    assert (
+        await client.patch(f"/v1/media/{a['id']}", headers=auth, json={"alt_text": "x" * 501})
+    ).status_code == 422
+    other = bearer(await signup(client, 2))
+    assert (
+        await client.patch(f"/v1/media/{a['id']}", headers=other, json={"alt_text": "mine now"})
+    ).status_code == 404
+    r = await client.patch(f"/v1/media/{a['id']}", headers=auth, json={"alt_text": None})
+    assert r.json()["alt_text"] is None

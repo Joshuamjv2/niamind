@@ -63,6 +63,14 @@ Also run `docker compose ls`. If something is already called `niamind`, change `
    cd ~/niamind-api
    docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml run --rm api python -m app.cli seed
    ```
+5. Put yourself on the Niamind team (after signing up in the app with that email). Settings then shows
+   **Open the team page**, where you add or remove other team members, start spaces that open at once,
+   add photos, put people in charge and delete any space. This command is only needed for the first
+   team member, or to get back in if nobody on the team can sign in.
+   ```bash
+   docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml run --rm api python -m app.cli staff you@example.com
+   ```
+   Add `--remove` to take it away again.
 
 `.env` stays on the server and is never overwritten by a deploy.
 

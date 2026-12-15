@@ -12,6 +12,7 @@ from app.errors import install_error_handlers
 from app.http import close_http
 from app.modules.accounts.oauth_router import oauth
 from app.modules.accounts.router import auth, me
+from app.modules.accounts.team import team
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
 from app.modules.health.router import router as health
@@ -21,6 +22,7 @@ from app.modules.media.router import router as media
 from app.modules.posts.router import router as posts
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
+from app.modules.spaces.router import admin as space_admin
 from app.modules.spaces.router import router as spaces
 from app.redis import close_redis
 from app.security.api_limit import Limited
@@ -75,6 +77,8 @@ def create_app() -> FastAPI:
     app.include_router(oauth, dependencies=Limited)
     app.include_router(me, dependencies=Limited)
     app.include_router(spaces, dependencies=Limited)
+    app.include_router(space_admin, dependencies=Limited)
+    app.include_router(team, dependencies=Limited)
     app.include_router(posts, dependencies=Limited)
     app.include_router(rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)

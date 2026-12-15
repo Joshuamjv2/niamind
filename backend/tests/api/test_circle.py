@@ -161,10 +161,10 @@ async def test_letters_go_to_friends_arrive_at_the_post_and_cost_a_stamp(
         and got[0]["opened"] is False
         and got[0]["body"] == "Dear you, the rain stopped."
     )
-    assert (await client.get("/v1/letters", headers=a[0])).json()[0]["status"] == "delivered"
-    assert (
-        await client.post(f"/v1/letters/{lid}/opened", headers=a[0])
-    ).status_code == 403  # only the reader
+    # once it arrives it is theirs: it leaves the sender's side
+    assert (await client.get("/v1/letters", headers=a[0])).json() == []
+    assert (await client.get(f"/v1/letters/{lid}", headers=a[0])).status_code == 404
+    assert (await client.post(f"/v1/letters/{lid}/opened", headers=a[0])).status_code == 404
     assert (await client.post(f"/v1/letters/{lid}/opened", headers=b[0])).status_code == 204
     assert (await client.get(f"/v1/letters/{lid}", headers=b[0])).json()["opened"] is True
     r = await client.post(f"/v1/letters/{lid}/return", headers=b[0])

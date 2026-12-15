@@ -1,4 +1,7 @@
-"""Small admin commands:  python -m app.cli seed | demo [--with HANDLE] | sweep | worker"""
+"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | staff EMAIL [--remove]
+
+seed adds the 16 starter spaces and the porch (and puts back any starter space that was deleted).
+porch adds only the porch, the always-open room: use it when you make your own spaces instead."""
 
 import argparse
 import asyncio
@@ -19,6 +22,13 @@ async def _seed() -> None:
     )
 
 
+async def _porch() -> None:
+    async with SessionLocal() as db:
+        made = await seed_porch(db)
+    await engine.dispose()
+    print(f"porch: {'opened' if made else 'already there'}")
+
+
 async def _demo(with_handle: str | None) -> None:
     from app.demo import DEMO_PASSWORD, PEOPLE, seed_demo
 
@@ -34,6 +44,26 @@ async def _demo(with_handle: str | None) -> None:
     print("  " + ", ".join(f"{h}@demo.niamind.app" for h, _, _ in PEOPLE[:4]) + ", …")
 
 
+async def _staff(email: str, remove: bool) -> None:
+    """Put an account on the Niamind team (or take it off). Day to day, the team page in the app does this;
+    use the command for the first team member, or to get back in if nobody on the team can sign in."""
+    from sqlalchemy import func, select
+
+    from app.modules.accounts.models import User
+
+    async with SessionLocal() as db:
+        user = await db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
+        if user is None:
+            print(f"staff: no account with the email {email}")
+        else:
+            user.is_staff = not remove
+            await db.commit()
+            print(
+                f"staff: @{user.handle} is {'no longer' if remove else 'now'} on the Niamind team"
+            )
+    await engine.dispose()
+
+
 async def _sweep() -> None:
     from app.maintenance import run_once
 
@@ -43,7 +73,9 @@ async def _sweep() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
-    parser.add_argument("command", choices=["seed", "demo", "sweep", "worker"])
+    parser.add_argument("command", choices=["seed", "porch", "demo", "sweep", "worker", "staff"])
+    parser.add_argument("email", nargs="?", help="staff: the account's email")
+    parser.add_argument("--remove", action="store_true", help="staff: take team access away")
     parser.add_argument(
         "--with", dest="with_handle", help="demo: also give this account friends and a letter"
     )
@@ -51,12 +83,18 @@ def main() -> None:
     args = parser.parse_args()
     if args.command == "seed":
         asyncio.run(_seed())
+    elif args.command == "porch":
+        asyncio.run(_porch())
     elif args.command == "demo":
         if get_settings().app_env == "production" and not args.force:
             parser.error(
                 "demo people are for trying things locally; refusing in production (use --force if you mean it)"
             )
         asyncio.run(_demo(args.with_handle))
+    elif args.command == "staff":
+        if not args.email:
+            parser.error("staff needs the account's email: python -m app.cli staff you@example.com")
+        asyncio.run(_staff(args.email, args.remove))
     elif args.command == "sweep":  # one round, e.g. from cron
         asyncio.run(_sweep())
     else:  # the worker container: housekeeping every few minutes until stopped

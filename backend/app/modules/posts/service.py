@@ -8,7 +8,7 @@ Every heart keeps who and when, which is what a later recommendation ranking (ac
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import Select, delete, exists, func, select
+from sqlalchemy import Select, delete, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,9 +99,19 @@ async def _outs(
 
 
 async def feed(
-    db: AsyncSession, user_id: uuid.UUID, space: str | None, muted: list[str]
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    space: str | None,
+    muted: list[str],
+    before: uuid.UUID | None = None,
 ) -> list[PostOut]:
     q = _visible(user_id).where(~Post.private)
+    if before is not None:
+        # older than that post: by time, then id for posts made in the same instant
+        at = await db.scalar(select(Post.created_at).where(Post.id == before))
+        if at is None:
+            return []
+        q = q.where(tuple_(Post.created_at, Post.id) < tuple_(at, before))
     if space:
         q = q.where(Space.slug == space)
     elif muted:

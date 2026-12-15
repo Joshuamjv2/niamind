@@ -44,6 +44,14 @@ async def read(media_id: uuid.UUID, user: CurrentUser, db: Session) -> MediaOut:
     return await service.get_media(db, user.id, media_id)
 
 
+@router.patch("/{media_id}", response_model=MediaOut)
+async def describe(
+    media_id: uuid.UUID, body: CompleteIn, user: CurrentUser, db: Session
+) -> MediaOut:
+    """Describe a photo for people who can't see it (send alt_text: null to clear it)."""
+    return await service.describe(db, user.id, media_id, body.alt_text)
+
+
 @router.delete("/{media_id}", status_code=204)
 async def remove(media_id: uuid.UUID, user: CurrentUser, db: Session) -> Response:
     await service.delete_media(db, user.id, media_id)

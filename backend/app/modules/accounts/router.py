@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Query, Response
 from app.config import get_settings
 from app.mailer import Mailer, get_mailer, send_quietly
 from app.modules.accounts import cookies, oauth_service, service
+from app.modules.accounts.avatar import resolve as resolve_face
 from app.modules.accounts.deps import Client, CurrentUser, Session
 from app.modules.accounts.models import User
 from app.modules.accounts.schemas import (
@@ -42,7 +43,13 @@ def user_out(user: User) -> UserOut:
         display_name=user.display_name,
         timezone=user.timezone,
         created_at=user.created_at,
-        profile=ProfileOut(bio=p.bio, about=p.about, avatar_drawn=p.avatar_drawn),
+        is_staff=user.is_staff,
+        profile=ProfileOut(
+            bio=p.bio,
+            about=p.about,
+            avatar_drawn=p.avatar_drawn,
+            avatar=resolve_face(user.id, p.avatar_drawn),
+        ),
     )
 
 

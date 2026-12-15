@@ -179,12 +179,19 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
         if self.app_env == "production":
-            if self.secret_key.startswith(_INSECURE_SECRET_PREFIX):
+            key = self.secret_key.lower()
+            # the built-in development key, or a placeholder copied from a template unchanged
+            if self.secret_key.startswith(_INSECURE_SECRET_PREFIX) or any(
+                w in key
+                for w in ("change-me", "changeme", "your_secret", "secret_key_here", "example")
+            ):
                 raise ValueError("SECRET_KEY must be set to a long random value in production")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production")
             if self.media_storage == "local":
                 raise ValueError("MEDIA_STORAGE must be s3 (or disabled) in production")
+            if any(o.startswith("http://") for o in self.cors_origins):
+                raise ValueError("CORS_ORIGINS must all be https:// in production")
         if self.media_storage == "s3":
             missing = [
                 name

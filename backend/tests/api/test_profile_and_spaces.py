@@ -14,14 +14,21 @@ async def test_patch_profile(client: httpx.AsyncClient) -> None:
             "display_name": "Quiet fox",
             "bio": "Here quietly.",
             "about": "Slow walks and tea.",
-            "avatar_drawn": {"bg": "#CBEAE4", "hair": "curly"},
+            "avatar_drawn": {"bg": "#cbeae4", "hair": "locs_short", "beard": "beard"},
         },
     )
     assert r.status_code == 200
     body = r.json()
     assert body["display_name"] == "Quiet fox"
     assert body["profile"]["bio"] == "Here quietly."
-    assert body["profile"]["avatar_drawn"] == {"bg": "#CBEAE4", "hair": "curly"}
+    assert body["profile"]["avatar_drawn"] == {
+        "bg": "#CBEAE4",
+        "hair": "locs_short",
+        "beard": "beard",
+    }
+    face = body["profile"]["avatar"]
+    assert (face["bg"], face["hair"], face["beard"]) == ("#CBEAE4", "locs_short", "beard")
+    assert len(face) == 14  # the parts they did not choose come from their plain face
     again = (await client.get("/v1/me", headers=bearer(data))).json()
     assert again["profile"]["about"] == "Slow walks and tea."
 
@@ -30,7 +37,8 @@ async def test_patch_only_changes_what_is_sent(client: httpx.AsyncClient) -> Non
     data = await signup(client)
     await client.patch("/v1/me/profile", headers=bearer(data), json={"bio": "First"})
     r = await client.patch("/v1/me/profile", headers=bearer(data), json={"about": "Second"})
-    assert r.json()["profile"] == {"bio": "First", "about": "Second", "avatar_drawn": None}
+    profile = r.json()["profile"]
+    assert (profile["bio"], profile["about"], profile["avatar_drawn"]) == ("First", "Second", None)
 
 
 async def test_cannot_patch_protected_fields(client: httpx.AsyncClient) -> None:
@@ -81,3 +89,26 @@ async def test_seed_twice_changes_nothing() -> None:
         second = await seed_spaces(db)
     assert first >= 0
     assert second == 0
+
+
+async def test_face_only_takes_real_choices(client: httpx.AsyncClient) -> None:
+    data = await signup(client)
+    for bad in (
+        {"hair": "mohawk"},
+        {"bg": "red"},
+        {"bg": "#12345"},
+        {"skin": "#FFFFFF;background:url(x)"},
+        {"top": "url(javascript:alert(1))"},
+        {"look": "photo"},
+        {"beard": "<b>"},
+    ):
+        r = await client.patch("/v1/me/profile", headers=bearer(data), json={"avatar_drawn": bad})
+        assert r.status_code == 422, bad
+
+
+async def test_plain_face_is_steady_and_shows_to_others(client: httpx.AsyncClient) -> None:
+    a = await signup(client)
+    first = (await client.get("/v1/me", headers=bearer(a))).json()["profile"]["avatar"]
+    again = (await client.get("/v1/me", headers=bearer(a))).json()["profile"]["avatar"]
+    assert first == again
+    assert (first["beard"], first["glasses"], first["earrings"]) == ("none", "none", "none")

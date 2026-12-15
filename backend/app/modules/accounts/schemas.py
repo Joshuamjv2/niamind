@@ -5,6 +5,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
+from app.modules.accounts.avatar import AvatarOut
+from app.modules.accounts.avatar import check as check_face
 from app.security.passwords import HANDLE_RE
 
 
@@ -95,9 +97,6 @@ class VerifyEmailIn(Strict):
     code: Code
 
 
-AVATAR_KEYS = {"look", "bg", "shirt", "skin", "hair", "style", "extra"}
-
-
 class ProfilePatch(Strict):
     display_name: (
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
@@ -118,17 +117,14 @@ class ProfilePatch(Strict):
     def _avatar(cls, v: dict[str, str] | None) -> dict[str, str] | None:
         if v is None:
             return v
-        if set(v) - AVATAR_KEYS:
-            raise ValueError("Unknown avatar option.")
-        if any(len(x) > 32 for x in v.values()):
-            raise ValueError("Avatar options are short.")
-        return v
+        return check_face(v)
 
 
 class ProfileOut(BaseModel):
     bio: str
     about: str
     avatar_drawn: dict[str, Any] | None
+    avatar: AvatarOut  # the face shown to everyone: what they made, or their plain face until then
 
 
 class UserOut(BaseModel):
@@ -140,6 +136,7 @@ class UserOut(BaseModel):
     timezone: str
     created_at: datetime
     profile: ProfileOut
+    is_staff: bool = False  # the Niamind team: can set up spaces and put people in charge of them
 
 
 class AuthOut(BaseModel):

@@ -27,9 +27,13 @@ async def feed(
     user: CurrentUser,
     space: str | None = Query(default=None, max_length=40),
     muted: str = Query(default="", max_length=600),
+    before: uuid.UUID | None = Query(default=None),
 ) -> list[PostOut]:
-    """Newest first, from the open spaces you are in (or one of them). Muted spaces drop out of the mixed feed."""
-    return await service.feed(db, user.id, space, [m for m in muted.split(",") if m][:20])
+    """Newest first, from the open spaces you are in (or one of them). Muted spaces drop out of the mixed feed.
+
+    Pages of 50: pass the last post's id as `before` to get the next, older page.
+    """
+    return await service.feed(db, user.id, space, [m for m in muted.split(",") if m][:20], before)
 
 
 @router.post("/posts", response_model=CreatedOut, status_code=201)
