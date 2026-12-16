@@ -361,3 +361,19 @@ async def test_testing_knobs_for_letters(
 
     monkeypatch.setattr(s, "app_env", "production")
     assert (await client.get("/v1/dev/letters", headers=a[0])).status_code == 404
+
+
+async def test_a_few_words_and_a_link_show_on_your_card(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    r = await client.patch(
+        "/v1/me/profile", headers=b[0], json={"bio": "Slow walks.", "link": "example.com/me"}
+    )
+    assert r.json()["profile"]["link"] == "https://example.com/me"
+    card = (await client.get(f"/v1/people/{b[1]}", headers=a[0])).json()
+    assert (card["bio"], card["link"]) == ("Slow walks.", "https://example.com/me")
+    for bad in ("javascript:alert(1)", "not a link", "ftp://example.com", "x" * 201):
+        r = await client.patch("/v1/me/profile", headers=b[0], json={"link": bad})
+        assert r.status_code == 422, bad
+    r = await client.patch("/v1/me/profile", headers=b[0], json={"link": ""})
+    assert r.json()["profile"]["link"] == ""

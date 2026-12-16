@@ -195,8 +195,8 @@ export const httpApi = {
     };
   },
   personCard: async (id: string): Promise<PersonCard | null> => {
-    const c = await missing(call<{ person: PersonDto; relation: Relation; request_id: string | null; shared: string[] }>(`/v1/people/${enc(id === 'me' ? meId() ?? id : id)}`));
-    return c && { person: person(c.person), relation: c.relation, ...(c.request_id ? { requestId: c.request_id } : {}), shared: c.shared };
+    const c = await missing(call<{ person: PersonDto; relation: Relation; request_id: string | null; shared: string[]; bio?: string; link?: string }>(`/v1/people/${enc(id === 'me' ? meId() ?? id : id)}`));
+    return c && { person: person(c.person), relation: c.relation, ...(c.request_id ? { requestId: c.request_id } : {}), shared: c.shared, bio: c.bio ?? '', link: c.link ?? '' };
   },
   askFriend: async (id: string) => (await call<{ relation: Relation }>('/v1/circle/requests', { method: 'POST', body: { to: id } })).relation,
   acceptRequest: (id: string) => call<void>(`/v1/circle/requests/${enc(id)}/accept`, { method: 'POST' }),

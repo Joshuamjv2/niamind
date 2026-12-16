@@ -86,6 +86,9 @@ class Profile(Base):
     )
     bio: Mapped[str] = mapped_column(Text, server_default="")
     about: Mapped[str] = mapped_column(Text, server_default="")
+    link: Mapped[str] = mapped_column(
+        Text, server_default=""
+    )  # one web address, shown on your profile
     avatar_drawn: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -95,6 +98,7 @@ class Profile(Base):
 
     __table_args__ = (
         CheckConstraint("char_length(bio) <= 80", name="bio_len"),
+        CheckConstraint("char_length(link) <= 200", name="link_len"),
         CheckConstraint("char_length(about) <= 300", name="about_len"),
     )
 

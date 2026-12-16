@@ -276,7 +276,7 @@ export function HomeScreen() {
     <div>
       {/* the page's name for screen readers; the logo above already says where you are */}
       <h1 className="sr-only">Home</h1>
-      <div className="mt-2 flex flex-col gap-4">
+      <div className="mt-0.5 flex flex-col gap-2.5">
         <HomeSection label="note to self" marker={<SparkIcon />} {...fold('note')}>
           {note ? <AffirmationCard n={note} /> : <div aria-hidden="true" className="min-h-[148px]" />}
         </HomeSection>

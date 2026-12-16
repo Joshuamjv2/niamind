@@ -47,6 +47,7 @@ def user_out(user: User) -> UserOut:
         profile=ProfileOut(
             bio=p.bio,
             about=p.about,
+            link=p.link,
             avatar_drawn=p.avatar_drawn,
             avatar=resolve_face(user.id, p.avatar_drawn),
         ),

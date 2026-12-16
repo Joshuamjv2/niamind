@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
@@ -135,7 +135,7 @@ describe('your album', () => {
     await user.click(within(viewer).getByRole('button', { name: 'Make it just me' }));
     expect(await within(viewer).findByRole('button', { name: 'Share with friends' })).toBeInTheDocument();
 
-    await user.click(within(viewer).getByRole('button', { name: 'Collect' }));
+    await user.click(within(viewer).getByRole('button', { name: 'Put it in a collection' }));
     const collect = await screen.findByRole('dialog', { name: 'Put it in a collection' });
     await user.type(within(collect).getByRole('textbox', { name: 'Name a new collection' }), 'Rainy days');
     await user.click(within(collect).getByRole('button', { name: 'Make it' }));
@@ -168,7 +168,7 @@ describe('your album', () => {
     expect(await albumRepo.list()).toEqual([]);
   });
 
-  it('shows your profile as your friends see it: only what you shared', async () => {
+  it('shows your profile as your friends see it, and you can still change your photos there', async () => {
     server.use(
       http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: true, photos: [photo('p1', { private: true, words: 'Kept to myself' }), photo('p2', { words: 'Shared one' })], collections: [], new_hearts: 0 })),
       ...mine([]),
@@ -184,8 +184,42 @@ describe('your album', () => {
     expect(squares[0]).toHaveAccessibleName(/Shared one/);
     await user.click(squares[0]!);
     const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
-    expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(within(viewer).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add photos' })).not.toBeInTheDocument();
+  });
+
+  it('press and hold a photo for quick options, and delete a collection', async () => {
+    const calls: string[] = [];
+    server.use(
+      http.delete(`${API}/v1/album/p2`, () => {
+        calls.push('remove p2');
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete(`${API}/v1/album/collections/c1`, () => {
+        calls.push('remove c1');
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: true, photos: [photo('p1', { collections: ['c1'] }), photo('p2', { words: 'Hold me' })], collections: [{ id: 'c1', name: 'Kampala walks', shared: false }], new_hearts: 0 })),
+      ...mine([]),
+    );
+    const user = userEvent.setup();
+    renderApp('/journal?tab=album');
+    const square = await screen.findByRole('button', { name: /Hold me/ });
+    fireEvent.contextMenu(square);
+    const menu = await screen.findByRole('dialog', { name: /Photo from|\d/ });
+    expect(within(menu).getByRole('button', { name: 'Put it in a collection' })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('button', { name: 'Delete' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete this photo?' });
+    await user.click(within(ask).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(calls).toEqual(['remove p2']));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Hold me/ })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: /^Kampala walks/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete collection' }));
+    const sure = await screen.findByRole('dialog', { name: 'Delete Kampala walks?' });
+    await user.click(within(sure).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(calls).toEqual(['remove p2', 'remove c1']));
+    expect(screen.queryByRole('button', { name: /^Kampala walks/ })).not.toBeInTheDocument();
   });
 
   it('lives in your journal: the old address leads there, and the journal remembers it', async () => {
@@ -222,7 +256,7 @@ describe('a profile', () => {
     const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
     expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     await user.click(within(viewer).getByRole('button', { name: 'Leave a heart' }));
-    expect(await within(viewer).findByRole('button', { name: 'You left a heart', pressed: true })).toBeInTheDocument();
+    expect(await within(viewer).findByRole('button', { name: 'Leave a heart', pressed: true })).toBeInTheDocument();
     expect(calls).toEqual(['heart']);
   });
 

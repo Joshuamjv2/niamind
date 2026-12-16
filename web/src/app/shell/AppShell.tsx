@@ -23,7 +23,7 @@ import { startLive, stopLive } from '@/data/live';
 import { env } from '@/lib/env';
 
 /**
- * Phone: one column with the top bar and the bottom island.
+ * Phone: one column with the top bar and the bottom bar.
  * 768px+: navigation moves to a left rail and the column keeps a readable width.
  * 1280px+: a right rail shows what is live and what is waiting.
  */
@@ -44,7 +44,7 @@ export function AppShell() {
       <SideNav />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-[660px]">
         <TopBar />
-        <main className="nm-scroll nm-main min-h-0 flex-1 px-4 pb-32 pt-3 md:px-2 md:pb-12 md:pt-5">
+        <main className="nm-scroll nm-main min-h-0 flex-1 px-4 pb-24 pt-2 md:px-2 md:pb-12 md:pt-5">
           <Outlet />
         </main>
       </div>

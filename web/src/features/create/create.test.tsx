@@ -39,6 +39,11 @@ describe('the + button', () => {
     menu = await openMenu();
     await userEvent.click(within(menu).getByRole('button', { name: /Letter/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/letters/new'));
+
+    await router.navigate({ to: '/' });
+    menu = await openMenu();
+    await userEvent.click(within(menu).getByRole('button', { name: /Your journal/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/journal'));
   });
 
   it('pause opens one quiet minute with your affirmation, and I’m done ends it', async () => {

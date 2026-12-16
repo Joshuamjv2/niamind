@@ -34,6 +34,8 @@ class PersonCardOut(BaseModel):
     relation: Relation
     request_id: uuid.UUID | None  # set when they are asking you
     shared: list[str]  # names of spaces you are both in
+    bio: str = ""  # their few words about themselves
+    link: str = ""
 
 
 class LetterIn(BaseModel):

@@ -8,6 +8,7 @@ import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
 import { Avatar, Chip } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
+import { AboutLine, MyAbout } from './AboutMe';
 
 type Tab = 'album' | 'posts';
 
@@ -38,7 +39,8 @@ export function ProfileScreen({ who }: { who: string }) {
           {person ? <p className="nm-muted m-0 truncate text-sm">{me ? `${person.name} · ${person.handle}` : person.handle}</p> : null}
         </div>
       </header>
-      <div role="group" aria-label="Profile" className="mt-4 flex gap-2">
+      {me ? <MyAbout /> : <AboutLine bio={card.data?.bio} link={card.data?.link} />}
+      <div role="group" aria-label="Profile" className="mt-3 flex gap-2">
         <Chip pressed={tab === 'album'} onClick={() => setTab('album')}>Album</Chip>
         <Chip pressed={tab === 'posts'} onClick={() => setTab('posts')}>Posts</Chip>
       </div>

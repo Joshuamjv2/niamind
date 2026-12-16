@@ -172,7 +172,7 @@ export const ROOM_CAP_MIN = 2;
 export const ROOM_CAP_MAX = 30;
 export type Relation = 'me' | 'friends' | 'asked' | 'asking' | 'none';
 /** Someone you share a space with, as they are to you. */
-export type PersonCard = { person: Person; relation: Relation; requestId?: string; shared: string[] };
+export type PersonCard = { person: Person; relation: Relation; requestId?: string; shared: string[]; bio?: string; link?: string };
 
 export type FriendRequest = { id: string; personId: string; via: string };
 export type Circle = { friends: Person[]; requests: (FriendRequest & { person: Person })[]; /** people you asked, still waiting */ asked: Person[] };

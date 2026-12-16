@@ -8,7 +8,7 @@ export const StarIcon = ({ filled }: { filled: boolean }) => (<svg {...p} fill={
 export const HeartIcon = ({ filled }: { filled: boolean }) => (<svg {...p} fill={filled ? '#C2410C' : 'none'}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>);
 export const BookmarkIcon = ({ filled }: { filled: boolean }) => (<svg {...p} fill={filled ? '#F5C242' : 'none'}><path d="M6 4h12v16l-6-4-6 4z" /></svg>);
 export const ChevronDown = () => (<svg {...p} width={16} height={16}><path d="M6 9l6 6 6-6" /></svg>);
-export const SearchIcon = () => (<svg {...p} width={18} height={18}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></svg>);
+export const SearchIcon = ({ size = 18 }: { size?: number }) => (<svg {...p} width={size} height={size}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></svg>);
 export const CheckIcon = () => (<svg {...p} width={18} height={18}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>);
 export const UserIcon = () => (<svg {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20c.6-4 3.8-6 7.5-6s6.9 2 7.5 6" /></svg>);
 export const BellIcon = ({ filled = false }: { filled?: boolean }) => (<svg {...p} width={20} height={20} strokeWidth={2.2} fill={filled ? '#F5C242' : 'none'}><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7.5 2 7.5H4S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>);

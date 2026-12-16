@@ -17,6 +17,7 @@ import { Route as AppCircleRouteImport } from './routes/_app/circle'
 import { Route as AppJournalRouteImport } from './routes/_app/journal'
 import { Route as AppOutThereRouteImport } from './routes/_app/out-there'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
+import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSpacesRouteImport } from './routes/_app/spaces'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
@@ -70,6 +71,11 @@ const AppOutThereRoute = AppOutThereRouteImport.update({
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/journal': typeof AppJournalRoute
   '/out-there': typeof AppOutThereRoute
   '/profile': typeof AppProfileRoute
+  '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
   '/team': typeof AppTeamRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/journal': typeof AppJournalRoute
   '/out-there': typeof AppOutThereRoute
   '/profile': typeof AppProfileRoute
+  '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
   '/team': typeof AppTeamRoute
@@ -205,6 +213,7 @@ export interface FileRoutesById {
   '/_app/journal': typeof AppJournalRoute
   '/_app/out-there': typeof AppOutThereRoute
   '/_app/profile': typeof AppProfileRoute
+  '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/spaces': typeof AppSpacesRoute
   '/_app/team': typeof AppTeamRoute
@@ -232,6 +241,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/out-there'
     | '/profile'
+    | '/search'
     | '/settings'
     | '/spaces'
     | '/team'
@@ -255,6 +265,7 @@ export interface FileRouteTypes {
     | '/journal'
     | '/out-there'
     | '/profile'
+    | '/search'
     | '/settings'
     | '/spaces'
     | '/team'
@@ -280,6 +291,7 @@ export interface FileRouteTypes {
     | '/_app/journal'
     | '/_app/out-there'
     | '/_app/profile'
+    | '/_app/search'
     | '/_app/settings'
     | '/_app/spaces'
     | '/_app/team'
@@ -368,6 +380,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -483,6 +502,7 @@ interface AppRouteChildren {
   AppJournalRoute: typeof AppJournalRoute
   AppOutThereRoute: typeof AppOutThereRoute
   AppProfileRoute: typeof AppProfileRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSpacesRoute: typeof AppSpacesRoute
   AppTeamRoute: typeof AppTeamRoute
@@ -498,6 +518,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppJournalRoute: AppJournalRoute,
   AppOutThereRoute: AppOutThereRoute,
   AppProfileRoute: AppProfileRoute,
+  AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSpacesRoute: AppSpacesRoute,
   AppTeamRoute: AppTeamRoute,

@@ -15,7 +15,7 @@ type Props = {
   hideTitle?: boolean;
 };
 
-const heights = { peek: 'max-h-[85dvh]', tall: 'h-[80dvh]', full: 'h-[100dvh]' } as const;
+const heights = { peek: 'max-h-[calc(100dvh-env(safe-area-inset-top)-16px)]', tall: 'h-[80dvh]', full: 'h-[100dvh]' } as const;
 
 /** Bottom sheet on the native <dialog>: focus trap, Escape, and focus return come for free. */
 export function Sheet({ open, onClose, title, size = 'peek', children, footer, tone = 'cream', hideTitle = false }: Props) {
@@ -60,7 +60,7 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
-      <div className={['nm-scroll min-h-0 flex-1 overflow-y-auto px-5', footer ? 'pb-3' : 'pb-6'].join(' ')}>{open ? children : null}</div>
+      <div className={['nm-scroll min-h-0 flex-1 overflow-y-auto px-5', footer ? 'pb-3' : 'pb-[max(24px,env(safe-area-inset-bottom))]'].join(' ')}>{open ? children : null}</div>
       {open && footer ? <div className="flex-none border-t-2 border-ink bg-paper px-4 pb-5 pt-2.5">{footer}</div> : null}
     </dialog>
   );

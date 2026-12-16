@@ -14,3 +14,5 @@ export { TextArea } from './TextArea';
 export { Field, PasswordField, Check } from './Field';
 export { Hint, resetHints } from './Hint';
 export { LogoIcon, Splash, Wordmark } from './Logo';
+export { QuickMenu, type QuickAction } from './QuickMenu';
+export { useLongPress } from './useLongPress';

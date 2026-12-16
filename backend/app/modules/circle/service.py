@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
-from app.modules.accounts.models import User
+from app.modules.accounts.models import Profile, User
 from app.modules.accounts.people import people_by_id
 from app.modules.circle.models import FriendRequest, Friendship, Letter
 from app.modules.circle.schemas import (
@@ -138,8 +138,14 @@ async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCar
     shared = await shared_spaces(db, me, other) if relation != "me" else []
     if relation == "none" and not shared:
         raise not_found("We could not find that person.")
+    prof = await db.get(Profile, other)
     return PersonCardOut(
-        person=people[other], relation=relation, request_id=req.id if req else None, shared=shared
+        person=people[other],
+        relation=relation,
+        request_id=req.id if req else None,
+        shared=shared,
+        bio=prof.bio if prof else "",
+        link=prof.link if prof else "",
     )
 
 

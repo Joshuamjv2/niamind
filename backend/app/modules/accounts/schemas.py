@@ -102,6 +102,7 @@ class ProfilePatch(Strict):
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
     ) = None
     bio: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    link: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
     about: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     avatar_drawn: dict[str, str] | None = None
 
@@ -112,6 +113,11 @@ class ProfilePatch(Strict):
             raise ValueError("Please use plain text only.")
         return v
 
+    @field_validator("link")
+    @classmethod
+    def _link(cls, v: str | None) -> str | None:
+        return None if v is None else clean_link(v)
+
     @field_validator("avatar_drawn")
     @classmethod
     def _avatar(cls, v: dict[str, str] | None) -> dict[str, str] | None:
@@ -120,9 +126,21 @@ class ProfilePatch(Strict):
         return check_face(v)
 
 
+def clean_link(v: str) -> str:
+    """One plain web address. "example.com" becomes "https://example.com"; nothing but http(s)."""
+    if not v:
+        return ""
+    if not re.match(r"^https?://", v, re.I):
+        v = "https://" + v
+    if not re.match(r"^https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(:\d+)?([/?#][^\s<>\"]*)?$", v):
+        raise ValueError("That doesn't look like a web address.")
+    return v
+
+
 class ProfileOut(BaseModel):
     bio: str
     about: str
+    link: str = ""
     avatar_drawn: dict[str, Any] | None
     avatar: AvatarOut  # the face shown to everyone: what they made, or their plain face until then
 
