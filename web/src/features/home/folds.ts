@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useAuth } from '@/features/auth/store';
 
 /** The Home cards you can fold away, and how they start. */
-export const FOLD_DEFAULTS = { note: true, journal: true, todo: true, posts: true, friends: true, live: true, spaces: true };
+export const FOLD_DEFAULTS = { note: true, journal: true, todo: true, posts: false, friends: true, live: true };
 export type Fold = keyof typeof FOLD_DEFAULTS;
 
 export type FoldProps = { open: boolean; onToggle: () => void };

@@ -102,9 +102,8 @@ describe('Notebook tab', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     // Home opens your journal with that page, where you left off
-    const journal = await screen.findByRole('region', { name: 'Your journal' });
-    expect(await within(journal).findByText('Picking up where you left off.')).toBeInTheDocument();
-    expect(within(journal).getByRole('textbox', { name: 'Write in your notebook' })).toHaveValue('Leaving soon');
+    expect(await screen.findByText('where you left off')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your page' })).toHaveValue('Leaving soon');
   });
 
   it('styles a page: paper, handwriting and a mood', async () => {
@@ -216,83 +215,62 @@ describe('Affirmation tab', () => {
 });
 
 describe('Home', () => {
-  it('starts with you: Niamind’s note for today, your journal, then what’s to do', async () => {
+  it('starts with you: Niamind’s note for today, your journal, then your to-dos', async () => {
     await todoRepo.add('Book the clinic');
     await todoRepo.add('Call mum', { kind: 'daily', date: '2026-01-01', time: '08:00' });
     await journalRepo.add('First page of many');
     renderApp('/');
-    const you = await screen.findByRole('region', { name: 'You' });
-    const note = await within(you).findByRole('region', { name: 'Note to self' });
-    expect(within(note).getByText('A note for today')).toBeInTheDocument();
-    expect(within(note).getByText(noteOfTheDay(useAuth.getState().user?.id ?? 'me'))).toBeInTheDocument();
-    const todo = within(you).getByRole('region', { name: 'To do' });
-    const items = await within(todo).findAllByRole('button', { name: /^Mark done/ });
-    expect(items.map((b) => b.getAttribute('aria-label'))).toEqual(['Mark done: Call mum', 'Mark done: Book the clinic']); // today's first
-    expect(within(you).getByText('First page of many')).toBeInTheDocument();
-    // the order of the page: you, then your people, then out there
-    const groups = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(groups.filter((g) => ['You', 'Your people', 'Out there'].includes(g ?? ''))).toEqual(['You', 'Your people', 'Out there']);
+    expect(await screen.findByText('A note for today')).toBeInTheDocument();
+    expect(screen.getByText(noteOfTheDay(useAuth.getState().user?.id ?? 'me'))).toBeInTheDocument();
+    expect(await screen.findByText('First page of many')).toBeInTheDocument();
+    expect(screen.getByText('0 of 2 done')).toBeInTheDocument();
+    const todo = screen.getByRole('region', { name: 'your to-dos' });
+    expect(within(todo).getAllByRole('button', { name: /^Mark done/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Mark done: Call mum', 'Mark done: Book the clinic']); // today's first
+    expect(screen.getByRole('link', { name: 'Open your journal' })).toHaveAttribute('href', '/journal?tab=notebook');
+    // the order: you, then your people, then out there
+    const order = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => ['note to self', 'your journal', 'your to-dos', 'from friends', 'on now: rooms and spaces'].includes(n ?? ''));
+    expect(order).toEqual(['note to self', 'your journal', 'your to-dos', 'from friends', 'on now: rooms and spaces']);
   });
 
-  it('folds any card away to calm the screen, and keeps it folded next time', async () => {
+  it('folds a section away to calm the screen, and keeps it folded next time', async () => {
     await todoRepo.add('Book the clinic');
     await todoRepo.add('Water the plants');
     const { router } = renderApp('/');
-    const todo = await screen.findByRole('region', { name: 'To do' });
-    const head = within(todo).getByRole('button', { name: /^To do/ });
+    const head = await screen.findByRole('button', { name: /your to-dos/ });
     expect(head).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(head);
     expect(head).toHaveAttribute('aria-expanded', 'false');
-    expect(within(todo).queryByRole('textbox', { name: 'Add a to-do' })).not.toBeInTheDocument();
     expect(within(head).getByText('2')).toBeInTheDocument(); // a small count while folded
-    const journal = screen.getByRole('region', { name: 'Your journal' });
-    expect(within(journal).getByRole('link', { name: 'Open' })).toBeInTheDocument(); // its shortcut stays in reach folded too
-    await userEvent.click(within(journal).getByRole('button', { name: /^Your journal/ }));
-    expect(within(journal).getByRole('link', { name: 'Open' })).toBeInTheDocument();
-
+    expect(screen.queryByText('Book the clinic')).not.toBeInTheDocument();
     await router.navigate({ to: '/circle' });
     await router.navigate({ to: '/' });
-    const again = await screen.findByRole('region', { name: 'To do' });
-    expect(within(again).getByRole('button', { name: /^To do/ })).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(within(again).getByRole('button', { name: /^To do/ }));
-    expect(await within(again).findByRole('textbox', { name: 'Add a to-do' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /your to-dos/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('pins today’s note, or keeps yours', async () => {
+  it('pins today’s note to keep it', async () => {
     renderApp('/');
-    const note = await screen.findByRole('region', { name: 'Note to self' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Pin it' }));
     const text = noteOfTheDay(useAuth.getState().user?.id ?? 'me');
-    await userEvent.click(within(note).getByRole('button', { name: 'Pin it' }));
-    expect(await within(note).findByText('Your note to self')).toBeInTheDocument();
-    expect(within(note).getByText(text)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/journal?tab=line');
+    expect(screen.queryByText('A note for today')).not.toBeInTheDocument();
     expect((await affirmRepo.list()).map((a) => a.text)).toEqual([text]);
-    expect(within(note).getByRole('link', { name: 'Change' })).toHaveAttribute('href', '/journal?tab=line');
   });
 
-  it('writes in your notebook right on Home, with a prompt if you like', async () => {
-    renderApp('/');
-    const journal = await screen.findByRole('region', { name: 'Your journal' });
-    await userEvent.click(within(journal).getByRole('button', { name: 'Give me a prompt' }));
-    await userEvent.type(within(journal).getByRole('textbox', { name: 'Write in your notebook' }), 'Tea helped.');
-    await userEvent.click(within(journal).getByRole('button', { name: 'Save page' }));
-    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.text).toMatch(/\?\nTea helped\.$/));
-    expect(await screen.findByText('Saved to your notebook. Private to you.')).toBeInTheDocument();
-  });
-
-  it('picks up where you left off: the page you walked away from, and the tab', async () => {
+  it('keeps an answer from your journal on Home in the notebook', async () => {
     const { router } = renderApp('/');
-    const journal = await screen.findByRole('region', { name: 'Your journal' });
-    await userEvent.type(within(journal).getByRole('textbox', { name: 'Write in your notebook' }), 'Half a thought');
-    await userEvent.click(within(journal).getByRole('button', { name: 'Notes' }));
-    await userEvent.type(within(journal).getByRole('textbox', { name: 'Jot a note' }), 'Look up that song{Enter}');
-    expect(await within(journal).findByText('Look up that song')).toBeInTheDocument();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Tea helped.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to notebook' }));
+    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.text).toMatch(/\nTea helped\.$/));
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('picks up the page you walked away from', async () => {
+    const { router } = renderApp('/');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Half a thought');
     await router.navigate({ to: '/circle' });
     await router.navigate({ to: '/' });
-    const again = await screen.findByRole('region', { name: 'Your journal' });
-    expect(within(again).getByRole('button', { name: 'Notes', pressed: true })).toBeInTheDocument();
-    await userEvent.click(within(again).getByRole('button', { name: 'Notebook' }));
-    expect(await within(again).findByText('Picking up where you left off.')).toBeInTheDocument();
-    expect(within(again).getByRole('textbox', { name: 'Write in your notebook' })).toHaveValue('Half a thought');
+    expect(await screen.findByText('where you left off')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your page' })).toHaveValue('Half a thought');
     expect(await deviceDb.drafts.count()).toBe(0);
   });
 });

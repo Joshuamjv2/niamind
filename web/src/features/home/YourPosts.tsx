@@ -92,6 +92,7 @@ export function YourPosts({ posts, spaces }: { posts: MyPost[]; spaces: Space[] 
     );
   return (
     <div className="mt-1.5 flex flex-col gap-5">
+      <button type="button" onClick={() => compose()} className="inline-flex min-h-11 items-center self-start rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">+ New post</button>
       {posts.map((p) => <Row key={p.id} p={p} space={spaces.find((s) => s.id === p.spaceId)} />)}
     </div>
   );

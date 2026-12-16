@@ -21,7 +21,7 @@ export function liveLine(r: Room, here: boolean, now: number): string {
  * Rooms on right now, by name, with their space, how many are in and when they end; then the ones coming up.
  * A short list: the rest are a tap away.
  */
-export function LiveRooms({ heading = 'Live now', className = '', fold }: { heading?: string; className?: string; fold?: FoldProps }) {
+export function LiveRooms({ heading = 'Live now', className = '', fold, bare = false }: { heading?: string; className?: string; fold?: FoldProps; bare?: boolean }) {
   const navigate = useNavigate();
   const now = useNow();
   const { data: rooms = [], isPending } = useRooms();
@@ -44,6 +44,17 @@ export function LiveRooms({ heading = 'Live now', className = '', fold }: { head
       ) : null}
     </>
   );
+  if (bare) {
+    return (
+      <div className={className}>
+        <div className="flex items-center justify-between">
+          <p className="m-0 text-sm font-bold text-muted">{heading}</p>
+          {openOne}
+        </div>
+        {body}
+      </div>
+    );
+  }
   if (fold) {
     return (
       <div className={className}>

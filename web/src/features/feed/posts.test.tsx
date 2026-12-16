@@ -132,25 +132,23 @@ describe('comments', () => {
 describe('your posts on Home', () => {
   it('shows new activity, marks it seen, makes a post private and removes one', async () => {
     renderApp('/');
-    // something new on your posts: they move up, into the "You" part of Home
-    const you = await screen.findByRole('region', { name: 'You' });
-    const section = await within(you).findByRole('region', { name: 'Your posts' });
-    const news = await within(section).findByRole('button', { name: /New activity.*Could not sleep/ });
+    const head = await screen.findByRole('button', { name: /your posts.*New activity/ });
+    // something new: your posts move up, before what comes from friends
+    const order = () => screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => n === 'your posts' || n === 'from friends');
+    expect(order()).toEqual(['your posts', 'from friends']);
+    await userEvent.click(head);
+    const section = screen.getByRole('region', { name: 'your posts' });
     expect(within(section).getByRole('button', { name: '+ New post' })).toBeInTheDocument();
-    await userEvent.click(news);
-    await userEvent.click(await within(section).findByRole('button', { name: /^New activity: 1 new like · 1 new comment/ }));
-    // seen: nothing new any more, so your posts go back down to "Out there"
-    const out = screen.getByRole('region', { name: 'Out there' });
-    const moved = await within(out).findByRole('region', { name: 'Your posts' });
-    expect(within(screen.getByRole('region', { name: 'You' })).queryByRole('region', { name: 'Your posts' })).not.toBeInTheDocument();
+    const activity = await within(section).findByRole('button', { name: /New activity: 1 new like · 1 new comment/ });
+    await userEvent.click(activity);
+    await waitFor(() => expect(order()).toEqual(['from friends', 'your posts'])); // seen: back down
 
-    await userEvent.click(within(moved).getByRole('button', { name: /Could not sleep/ }));
-    const post = within(moved).getByRole('article');
-    await userEvent.click(within(post).getByRole('button', { name: 'Make private' }));
-    expect(await within(post).findByText('Only me')).toBeInTheDocument();
+    const moved = screen.getByRole('region', { name: 'your posts' });
+    const first = (await within(moved).findByText(/Could not sleep/)).closest('article') as HTMLElement;
+    await userEvent.click(within(first).getByRole('button', { name: 'Make private' }));
+    expect(await within(first).findByText('Only me')).toBeInTheDocument();
 
-    await userEvent.click(within(moved).getByRole('button', { name: /Before the interview/ }));
-    const second = within(moved).getByRole('article');
+    const second = within(moved).getByText('Before the interview').closest('article') as HTMLElement;
     await userEvent.click(within(second).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(within(moved).queryByText('Before the interview')).not.toBeInTheDocument());
   });
