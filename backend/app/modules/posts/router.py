@@ -52,6 +52,18 @@ async def feed(
     return await service.feed(db, user.id, space, [m for m in muted.split(",") if m][:20], before)
 
 
+@router.get("/people/{person_id}/posts", response_model=list[PostOut])
+async def person_posts(
+    person_id: uuid.UUID,
+    db: Session,
+    user: CurrentUser,
+    before: uuid.UUID | None = Query(default=None),
+) -> list[PostOut]:
+    """Someone's posts for their profile: only from spaces you are in too, never ones they keep private, so
+    a profile never shows a post to anyone who couldn't already see it. Newest first, pages of 50."""
+    return await service.feed(db, user.id, None, [], before, author=person_id)
+
+
 @router.post("/posts", response_model=CreatedOut, status_code=201)
 async def create_post(body: NewPostIn, db: Session, user: CurrentUser, redis: Cache) -> CreatedOut:
     await ratelimit.enforce(redis, f"rl:posts:{user.id}", get_settings().posts_per_day, DAY)

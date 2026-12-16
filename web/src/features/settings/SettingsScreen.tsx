@@ -84,7 +84,7 @@ function ChangeFace() {
       >
         Change your face
       </Button>
-      <Link to="/profile" className="ml-4 mt-3 inline-flex min-h-11 items-center text-[15px] font-bold text-link">See your profile as friends do</Link>
+      <Link to="/profile" className="ml-4 mt-3 inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}

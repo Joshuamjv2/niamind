@@ -194,6 +194,9 @@ export const mockApi = {
     return wait((before && from === 0 ? [] : all.slice(from, from + FEED_PAGE)).map(withState));
   },
 
+  personPosts: (personId: string): Promise<Post[]> =>
+    wait(db.posts.filter((p) => !p.private && p.authorId === personId).map(withState)),
+
   post: (id: string): Promise<Post | null> => {
     const p = db.posts.find((x) => x.id === id && (!x.private || x.mine));
     return wait(p ? withState(p) : null, 40);

@@ -103,7 +103,7 @@ export function CircleScreen() {
                 <Avatar a={f.avatar} label={f.name} />
                 <span className="font-bold">{f.name}</span>
               </button>
-              <Link to="/album/$id" params={{ id: f.id }} aria-label={`${f.name}’s album`} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Album</Link>
+              <Link to="/people/$id" params={{ id: f.id }} aria-label={`${f.name}’s profile`} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Profile</Link>
               <Link to="/letters/new" search={{ to: f.id }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Write</Link>
             </li>
           ))}

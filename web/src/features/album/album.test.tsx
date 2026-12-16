@@ -93,8 +93,7 @@ describe('your album', () => {
     const user = userEvent.setup();
     renderApp('/journal?tab=album');
     expect(await screen.findByRole('heading', { name: 'Your journal' })).toBeInTheDocument();
-    expect(screen.getByText('Your album is the one part your friends can see.')).toBeInTheDocument();
-    expect(await screen.findByText(/just for you until you share them · 3 photos/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile');
     // a year ago today
     const memory = screen.getByRole('region', { name: 'On this day' });
     expect(within(memory).getByText('a year ago today')).toBeInTheDocument();
@@ -133,10 +132,8 @@ describe('your album', () => {
     await user.click(within(viewer).getByRole('button', { name: 'Keep' }));
     expect(await within(viewer).findByText('Rain on the roof')).toBeInTheDocument();
 
-    expect(within(viewer).getByText('Your friends can see this one.')).toBeInTheDocument();
     await user.click(within(viewer).getByRole('button', { name: 'Make it just me' }));
     expect(await within(viewer).findByRole('button', { name: 'Share with friends' })).toBeInTheDocument();
-    expect(within(viewer).getByText('Just for you. Your friends can’t see it.')).toBeInTheDocument();
 
     await user.click(within(viewer).getByRole('button', { name: 'Collect' }));
     const collect = await screen.findByRole('dialog', { name: 'Put it in a collection' });
@@ -154,7 +151,7 @@ describe('your album', () => {
     expect(calls).toEqual(
       expect.arrayContaining(['edit p2 {"words":"Rain on the roof"}', 'edit p2 {"private":true}', 'collection Rainy days']),
     );
-    expect(await screen.findByText(/just for you until you share them · 2 photos/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Photo from/ })).toHaveLength(2));
   });
 
   it('puts pictures kept on this phone in the album as just me, only when asked', async () => {
@@ -178,16 +175,15 @@ describe('your album', () => {
     );
     const user = userEvent.setup();
     renderApp('/journal?tab=album');
-    await user.click(await screen.findByRole('link', { name: 'See it as your friends do' }));
+    await user.click(await screen.findByRole('link', { name: 'Your profile' }));
     expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('This is how your friends see you.');
-    expect(await screen.findByText('Quiet Fox')).toBeInTheDocument();
+    expect(await screen.findByText('Quiet Fox · @quiet_fox')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Album', pressed: true })).toBeInTheDocument();
     const squares = await screen.findAllByRole('button', { name: /^Photo from/ });
     expect(squares).toHaveLength(1);
     expect(squares[0]).toHaveAccessibleName(/Shared one/);
     await user.click(squares[0]!);
     const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
-    expect(within(viewer).getByText(/Your friends see this photo/)).toBeInTheDocument();
     expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add photos' })).not.toBeInTheDocument();
   });
@@ -203,12 +199,13 @@ describe('your album', () => {
   });
 });
 
-describe('a friend’s album', () => {
-  it('shows what they share and takes a private heart', async () => {
+describe('a profile', () => {
+
+  it('shows a friend’s album and takes a private heart', async () => {
     const calls: string[] = [];
     server.use(
       ...signedInHandlers(),
-      http.get(`${API}/v1/people/u2/album`, () =>
+      http.get(`${API}/v1/people/kito/album`, () =>
         HttpResponse.json({ owner: KITO, mine: false, photos: [photo('k1', { hearts: null, new_hearts: null, words: 'Lake day' })], collections: [], new_hearts: null }),
       ),
       http.put(`${API}/v1/album/k1/heart`, () => {
@@ -217,21 +214,43 @@ describe('a friend’s album', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/album/u2');
-    expect(await screen.findByRole('heading', { name: 'Kito’s album' })).toBeInTheDocument();
+    const { router } = renderApp('/album/kito'); // the old address
+    await waitFor(() => expect(router.state.location.pathname).toBe('/people/kito'));
+    expect(await screen.findByRole('heading', { name: 'Kito' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Add photos' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Photo from .*Lake day/ }));
+    await user.click(await screen.findByRole('button', { name: /^Photo from .*Lake day/ }));
     const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
     expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     await user.click(within(viewer).getByRole('button', { name: 'Leave a heart' }));
     expect(await within(viewer).findByRole('button', { name: 'You left a heart', pressed: true })).toBeInTheDocument();
     expect(calls).toEqual(['heart']);
-    expect(within(viewer).getByText(/Only Kito sees who left a heart/)).toBeInTheDocument();
   });
 
-  it('is closed to people who are not friends', async () => {
-    server.use(...signedInHandlers(), http.get(`${API}/v1/people/u3/album`, () => apiError(403, 'not_friends')));
-    renderApp('/album/u3');
+  it('shows their posts from the spaces you share', async () => {
+    server.use(...signedInHandlers(), http.get(`${API}/v1/people/ruth/album`, () => apiError(403, 'not_friends')));
+    const user = userEvent.setup();
+    renderApp('/people/ruth');
+    expect(await screen.findByRole('heading', { name: 'Ruth' })).toBeInTheDocument();
     expect(await screen.findByText('Only friends see each other’s albums.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Posts' }));
+    expect(await screen.findByText(/The first flower on the plant/)).toBeInTheDocument();
+  });
+
+  it('shares a whole collection at once', async () => {
+    const calls: string[] = [];
+    server.use(
+      http.patch(`${API}/v1/album/collections/c1`, async ({ request }) => {
+        calls.push(JSON.stringify(await request.json()));
+        return HttpResponse.json({ id: 'c1', name: 'Kampala walks', shared: true });
+      }),
+      ...mine(calls),
+    );
+    const user = userEvent.setup();
+    renderApp('/journal?tab=album');
+    await user.click(await screen.findByRole('button', { name: /^Kampala walks/ }));
+    await user.click(screen.getByRole('button', { name: 'Share with friends' }));
+    expect(await screen.findByText('Kampala walks is shared with your friends.')).toBeInTheDocument();
+    expect(calls).toContain('{"shared":true}');
+    expect(screen.getByRole('button', { name: 'Make it just me' })).toBeInTheDocument();
   });
 });

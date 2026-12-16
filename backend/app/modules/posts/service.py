@@ -104,8 +104,11 @@ async def feed(
     space: str | None,
     muted: list[str],
     before: uuid.UUID | None = None,
+    author: uuid.UUID | None = None,
 ) -> list[PostOut]:
     q = _visible(user_id).where(~Post.private)
+    if author is not None:  # one person's posts, from the spaces you are in too
+        q = q.where(Post.author_id == author)
     if before is not None:
         # older than that post: by time, then id for posts made in the same instant
         at = await db.scalar(select(Post.created_at).where(Post.id == before))

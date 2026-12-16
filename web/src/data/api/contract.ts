@@ -26,6 +26,8 @@ export interface NiamindApi {
   // posts, hearts, comments
   /** Newest first, a page at a time (FEED_PAGE). Pass the last post's id as `before` for the next, older page. */
   feed(spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]>;
+  /** someone's posts for their profile: only from spaces you're in too, never private ones */
+  personPosts(personId: string, before?: string): Promise<Post[]>;
   post(id: string): Promise<Post | null>;
   createPost(input: NewPostInput): Promise<string>;
   likePost(id: string, on: boolean): Promise<unknown>;

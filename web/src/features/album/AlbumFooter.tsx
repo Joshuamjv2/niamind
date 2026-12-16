@@ -79,7 +79,6 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
     return (
       <div className="flex flex-col gap-2">
         <div className="flex min-h-12 items-center justify-center">{photo.words ? <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">{photo.words}</p> : null}</div>
-        <p className="m-0 text-center text-[13px] text-white/75">Your friends see this photo and can leave a quiet heart.</p>
       </div>
     );
   }
@@ -105,7 +104,6 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
             {photo.hearted ? 'You left a heart' : 'Leave a heart'}
           </button>
         </div>
-        <p className="m-0 text-center text-xs text-white/60">Only {album.owner.name} sees who left a heart. Nobody sees a total.</p>
       </div>
     );
   }
@@ -114,7 +112,6 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-h-12 items-center justify-center">{words}</div>
-      <p className="m-0 text-center text-[13px] font-bold text-white/80">{photo.private ? 'Just for you. Your friends can’t see it.' : 'Your friends can see this one.'}</p>
       <div className="mx-auto grid w-full max-w-xl grid-cols-4 gap-2">
         <button type="button" onClick={() => setSheet('hearts')} disabled={!hearts} className={`${action} relative disabled:opacity-60`} aria-label={hearts ? `${hearts} ${hearts === 1 ? 'heart' : 'hearts'}${photo.newHearts ? `, ${photo.newHearts} new` : ''}. See who` : 'No hearts yet'}>
           <HeartIcon filled={hearts > 0} />
@@ -187,7 +184,6 @@ function HeartsSheet({ open, onClose, photo, onSeen }: { open: boolean; onClose:
   });
   return (
     <Sheet open={open} onClose={onClose} title="Hearts on this photo">
-      <p className="m-0 text-sm text-muted">Only you see this. Your friends never see a total.</p>
       {isPending ? <p className="nm-muted mt-3">One moment…</p> : null}
       <ul className="m-0 mt-3 grid list-none gap-2 p-0">
         {(data ?? []).map((p) => (
@@ -237,7 +233,6 @@ function CollectSheet({
   };
   return (
     <Sheet open={open} onClose={onClose} title="Put it in a collection">
-      {album.collections.length === 0 ? <p className="m-0 text-[15px] text-muted">No collections yet. Name your first one below.</p> : null}
       <ul className="m-0 grid list-none gap-2 p-0">
         {album.collections.map((c) => {
           const on = photo.collections.includes(c.id);

@@ -126,6 +126,8 @@ export const httpApi = {
     if (before) q.set('before', before);
     return (await call<PostDto[]>(`/v1/feed${q.size ? `?${q}` : ''}`)).map(post);
   },
+  personPosts: async (personId: string, before?: string) =>
+    (await call<PostDto[]>(`/v1/people/${enc(personId)}/posts${before ? `?before=${enc(before)}` : ''}`)).map(post),
   post: async (id: string) => {
     try {
       return post(await call<PostDto>(`/v1/posts/${enc(id)}`));

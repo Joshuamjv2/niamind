@@ -19,7 +19,8 @@ export type AlbumPhoto = {
   hearts?: number;
   newHearts?: number;
 };
-export type AlbumCollection = { id: string; name: string };
+/** `shared`: every photo in it is shared with friends, including ones added later. */
+export type AlbumCollection = { id: string; name: string; shared?: boolean };
 export type Album = { owner: Person; mine: boolean; photos: AlbumPhoto[]; collections: AlbumCollection[]; newHearts: number };
 export type AlbumEdit = { words?: string; private?: boolean; takenOn?: string; collections?: string[] };
 
@@ -64,6 +65,7 @@ export const albumApi = {
   /** who hearted one of your photos, newest first; looking marks them seen */
   hearters: async (id: string): Promise<Person[]> => (await call<{ people: Person[] }>(`/v1/album/${enc(id)}/hearts`)).people,
   addCollection: (name: string) => call<AlbumCollection>('/v1/album/collections', { method: 'POST', body: { name } }),
-  renameCollection: (id: string, name: string) => call<AlbumCollection>(`/v1/album/collections/${enc(id)}`, { method: 'PATCH', body: { name } }),
+  /** rename it, or share it with friends (every photo in it) / keep it just for you (every photo in it) */
+  editCollection: (id: string, e: { name?: string; shared?: boolean }) => call<AlbumCollection>(`/v1/album/collections/${enc(id)}`, { method: 'PATCH', body: e }),
   removeCollection: (id: string) => call<void>(`/v1/album/collections/${enc(id)}`, { method: 'DELETE' }),
 };

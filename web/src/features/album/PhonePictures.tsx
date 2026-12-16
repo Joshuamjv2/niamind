@@ -48,9 +48,6 @@ export function PhonePictures() {
       <p className="m-0 font-bold">
         {pics.length === 1 ? '1 picture is still only on this phone.' : `${pics.length} pictures are still only on this phone.`}
       </p>
-      <p className="m-0 mt-1 text-[15px] text-muted">
-        Put them in your album to keep them safe and see them anywhere. They go in as “just me”: nobody sees one until you share it.
-      </p>
       <button
         type="button"
         disabled={done !== null}

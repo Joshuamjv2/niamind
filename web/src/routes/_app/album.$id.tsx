@@ -1,9 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { AlbumScreen } from '@/features/album/AlbumScreen';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-function FriendAlbum() {
-  const { id } = Route.useParams();
-  return <AlbumScreen key={id} who={id} />;
-}
-
-export const Route = createFileRoute('/_app/album/$id')({ component: FriendAlbum });
+// a friend's album is on their profile now
+export const Route = createFileRoute('/_app/album/$id')({
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/people/$id', params: { id: params.id }, replace: true });
+  },
+});

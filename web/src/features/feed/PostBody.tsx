@@ -9,6 +9,8 @@ export function PostBody({ post }: { post: Post }) {
   return (
     <>
       {post.kind === 'words' && post.words ? <Words post={post} /> : null}
+      {/* words posted without a style (the server allows it): plain text */}
+      {post.kind === 'words' && !post.words && post.text ? <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">{post.text}</p> : null}
       {post.kind === 'voice' && post.voice ? (
         <div className="mt-3">
           <VoicePlayer voice={post.voice} />

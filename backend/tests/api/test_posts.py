@@ -321,3 +321,20 @@ async def test_the_feed_pages_back_through_older_posts(client: httpx.AsyncClient
     assert seen == list(reversed(made))  # every post once, newest first
     gone = (await client.get(f"/v1/feed?before={uuid.uuid4()}", headers=a)).json()
     assert gone == []
+
+
+async def test_a_profile_shows_only_posts_you_could_already_see(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls", "animals")
+    b = await person(client, 2, "night-owls")
+    me = (await client.get("/v1/me", headers=a)).json()["id"]
+    shared = await post(client, a, space_id="night-owls", text="In the space we share")
+    await post(client, a, space_id="animals", text="In a space you are not in")
+    hidden = await post(client, a, space_id="night-owls", text="Kept to myself")
+    await client.patch(f"/v1/me/posts/{hidden}", headers=a, json={"private": True})
+
+    got = (await client.get(f"/v1/people/{me}/posts", headers=b)).json()
+    assert [p["id"] for p in got] == [shared]
+    assert got[0]["author"]["id"] == me and got[0]["like_count"] is None
+    # your own: everything you haven't made private, from all your spaces
+    own = (await client.get(f"/v1/people/{me}/posts", headers=a)).json()
+    assert len(own) == 2

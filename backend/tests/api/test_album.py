@@ -230,3 +230,51 @@ async def test_a_new_photo_is_just_for_you_until_you_share_it(
     assert (await album(client, b, of=a)).json()["photos"] == []
     await client.patch(f"/v1/album/{r.json()['id']}", json={"private": False}, headers=a[0])
     assert len((await album(client, b, of=a)).json()["photos"]) == 1
+
+
+async def test_sharing_a_collection_shares_every_photo_in_it_and_new_ones_too(
+    client: httpx.AsyncClient, trio: tuple[Who, Who, Who]
+) -> None:
+    a, b, _ = trio
+    walks = (
+        await client.post("/v1/album/collections", json={"name": "Walks"}, headers=a[0])
+    ).json()
+    assert walks["shared"] is False
+    one = await photo(client, a, private=True, collections=[walks["id"]])
+    two = await photo(client, a, private=True, collections=[walks["id"]])
+    alone = await photo(client, a, private=True)
+    assert (await album(client, b, of=a)).json()["photos"] == []
+
+    r = await client.patch(
+        f"/v1/album/collections/{walks['id']}", json={"shared": True}, headers=a[0]
+    )
+    assert r.status_code == 200 and r.json() == {"id": walks["id"], "name": "Walks", "shared": True}
+    seen = (await album(client, b, of=a)).json()
+    assert {p["id"] for p in seen["photos"]} == {one["id"], two["id"]}
+    assert seen["collections"] == [{"id": walks["id"], "name": "Walks", "shared": True}]
+
+    # a photo added to it later is shared with it, whether new or moved in
+    pic = await upload(client, a[0], make_image(size=(300, 300)))
+    new = await client.post(
+        "/v1/album", json={"media_id": pic["id"], "collections": [walks["id"]]}, headers=a[0]
+    )
+    assert new.json()["private"] is False
+    moved = await client.patch(
+        f"/v1/album/{alone['id']}", json={"collections": [walks["id"]]}, headers=a[0]
+    )
+    assert moved.json()["private"] is False
+    # one photo can still be kept back on its own
+    await client.patch(f"/v1/album/{one['id']}", json={"private": True}, headers=a[0])
+    assert len((await album(client, b, of=a)).json()["photos"]) == 3
+
+    # and keeping the collection just for you takes them all back
+    r = await client.patch(
+        f"/v1/album/collections/{walks['id']}", json={"shared": False}, headers=a[0]
+    )
+    assert r.json()["shared"] is False
+    assert (await album(client, b, of=a)).json()["photos"] == []
+    # someone else's collection can't be shared
+    r = await client.patch(
+        f"/v1/album/collections/{walks['id']}", json={"shared": True}, headers=b[0]
+    )
+    assert r.status_code == 404

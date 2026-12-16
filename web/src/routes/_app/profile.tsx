@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ProfilePreview } from '@/features/album/ProfilePreview';
+import { ProfileScreen } from '@/features/profile/ProfileScreen';
 
-export const Route = createFileRoute('/_app/profile')({ component: ProfilePreview });
+// your own profile, as your friends see it
+export const Route = createFileRoute('/_app/profile')({ component: () => <ProfileScreen who="me" /> });

@@ -7,7 +7,7 @@ who. No comments, no feed of album photos, nothing pushed to anyone.
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
@@ -22,6 +22,7 @@ from app.modules.album.schemas import (
     AddIn,
     AlbumOut,
     AlbumPhotoOut,
+    CollectionEditIn,
     CollectionIn,
     CollectionOut,
     EditIn,
@@ -48,21 +49,33 @@ async def _photo(db: AsyncSession, owner: uuid.UUID, photo_id: uuid.UUID) -> Alb
 
 
 async def _set_collections(
-    db: AsyncSession, owner: uuid.UUID, photo_id: uuid.UUID, ids: list[uuid.UUID]
+    db: AsyncSession, owner: uuid.UUID, photo: AlbumPhoto, ids: list[uuid.UUID]
 ) -> None:
+    """Put the photo in these collections; one going into a shared collection is shared with it."""
+    photo_id = photo.id
     ids = list(dict.fromkeys(ids))
     if ids:
-        found = set(
+        found = {
+            c.id: c
+            for c in await db.scalars(
+                select(AlbumCollection).where(
+                    AlbumCollection.id.in_(ids), AlbumCollection.owner_id == owner
+                )
+            )
+        }
+        if len(found) != len(ids):
+            raise not_found("We could not find that collection.")
+        before = set(
             (
                 await db.scalars(
-                    select(AlbumCollection.id).where(
-                        AlbumCollection.id.in_(ids), AlbumCollection.owner_id == owner
+                    select(AlbumCollectionPhoto.collection_id).where(
+                        AlbumCollectionPhoto.photo_id == photo_id
                     )
                 )
             ).all()
         )
-        if len(found) != len(ids):
-            raise not_found("We could not find that collection.")
+        if any(found[c].shared for c in ids if c not in before):
+            photo.private = False
     await db.execute(delete(AlbumCollectionPhoto).where(AlbumCollectionPhoto.photo_id == photo_id))
     for cid in ids:
         db.add(AlbumCollectionPhoto(collection_id=cid, photo_id=photo_id))
@@ -156,7 +169,7 @@ async def album(db: AsyncSession, viewer: uuid.UUID, owner: uuid.UUID) -> AlbumO
         owner=people[owner],
         mine=mine,
         photos=photos,
-        collections=[CollectionOut(id=c.id, name=c.name) for c in sets],
+        collections=[CollectionOut(id=c.id, name=c.name, shared=c.shared) for c in sets],
         new_hearts=sum(p.new_hearts or 0 for p in photos) if mine else None,
     )
 
@@ -181,7 +194,7 @@ async def add(db: AsyncSession, owner: uuid.UUID, body: AddIn) -> AlbumPhotoOut:
         p.taken_on = body.taken_on
     db.add(p)
     await db.flush()
-    await _set_collections(db, owner, p.id, body.collections)
+    await _set_collections(db, owner, p, body.collections)
     await db.commit()
     await db.refresh(p)
     return (await _outs(db, owner, owner, [p]))[0]
@@ -199,7 +212,7 @@ async def edit(
         _check_day(body.taken_on)
         p.taken_on = body.taken_on
     if body.collections is not None:
-        await _set_collections(db, owner, p.id, body.collections)
+        await _set_collections(db, owner, p, body.collections)
     await db.commit()
     return (await _outs(db, owner, owner, [p]))[0]
 
@@ -269,13 +282,25 @@ async def _collection(db: AsyncSession, owner: uuid.UUID, cid: uuid.UUID) -> Alb
     return c
 
 
-async def rename_collection(
-    db: AsyncSession, owner: uuid.UUID, cid: uuid.UUID, body: CollectionIn
+async def edit_collection(
+    db: AsyncSession, owner: uuid.UUID, cid: uuid.UUID, body: CollectionEditIn
 ) -> CollectionOut:
+    """Rename it, or share it with friends (all its photos) or keep it just for you (all its photos)."""
     c = await _collection(db, owner, cid)
-    c.name = body.name
+    if body.name is not None:
+        c.name = body.name
+    if body.shared is not None:
+        c.shared = body.shared
+        inside = select(AlbumCollectionPhoto.photo_id).where(
+            AlbumCollectionPhoto.collection_id == cid
+        )
+        await db.execute(
+            update(AlbumPhoto)
+            .where(AlbumPhoto.id.in_(inside), AlbumPhoto.owner_id == owner)
+            .values(private=not body.shared)
+        )
     await db.commit()
-    return CollectionOut(id=c.id, name=c.name)
+    return CollectionOut(id=c.id, name=c.name, shared=c.shared)
 
 
 async def remove_collection(db: AsyncSession, owner: uuid.UUID, cid: uuid.UUID) -> None:

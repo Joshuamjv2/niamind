@@ -53,12 +53,12 @@ export function PersonSheet() {
             {card.relation === 'friends' ? (
               <>
                 <Link to="/letters/new" search={{ to: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Write a letter</Link>
-                <Link to="/album/$id" params={{ id: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">See their album</Link>
+                <Link to="/people/$id" params={{ id: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Profile</Link>
               </>
             ) : null}
             {card.relation === 'me' ? (
               <>
-                <Link to="/profile" onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">See it as friends do</Link>
+                <Link to="/profile" onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Your profile</Link>
                 <Link to="/journal" search={{ tab: 'album' }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Your album</Link>
               </>
             ) : null}

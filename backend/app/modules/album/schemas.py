@@ -28,6 +28,7 @@ class AlbumPhotoOut(BaseModel):
 class CollectionOut(BaseModel):
     id: uuid.UUID
     name: str
+    shared: bool = False
 
 
 class AlbumOut(BaseModel):
@@ -69,6 +70,22 @@ class CollectionIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
+        v = _tidy(v)
+        if not v:
+            raise ValueError("Give it a name.")
+        return v
+
+
+class CollectionEditIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    # on: every photo in it is shared with friends (and ones added later); off: they are all just for you
+    shared: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         v = _tidy(v)
         if not v:
             raise ValueError("Give it a name.")

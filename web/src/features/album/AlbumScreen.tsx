@@ -69,6 +69,26 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   const justMe = all.filter((p) => p.private);
 
   const put = (fn: (a: Album) => Album) => qc.setQueryData<Album>(albumKey(who), (a) => (a ? fn(a) : a));
+  const picked = data?.collections.find((c) => c.id === filter);
+  const [sharing, setSharing] = useState(false);
+  // a whole collection at once: every photo in it, and any added later
+  const shareCollection = async (on: boolean) => {
+    if (!picked) return;
+    setSharing(true);
+    try {
+      const c = await albumApi.editCollection(picked.id, { shared: on });
+      put((a) => ({
+        ...a,
+        collections: a.collections.map((x) => (x.id === c.id ? c : x)),
+        photos: a.photos.map((p) => (p.collections.includes(c.id) ? { ...p, private: !on } : p)),
+      }));
+      say(on ? `${c.name} is shared with your friends.` : `${c.name} is just for you now.`);
+    } catch (e) {
+      say(describeError(e));
+    } finally {
+      setSharing(false);
+    }
+  };
   const openPhoto = (id: string, label = '') => {
     const i = shown.findIndex((p) => p.id === id);
     if (i < 0) return;
@@ -129,12 +149,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {embedded ? null : <Header who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-muted">
-              <LockIcon /> New photos are just for you until you share them{all.length ? ` · ${all.length} ${all.length === 1 ? 'photo' : 'photos'}` : ''}
-            </p>
-            <Link to="/profile" className="inline-flex min-h-11 items-center text-sm font-bold text-link">See it as your friends do</Link>
-          </div>
+          <Link to="/profile" className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
           <button
             type="button"
             onClick={() => pick.current?.click()}
@@ -155,9 +170,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
             }}
           />
         </div>
-      ) : (
-        <p className="m-0 mt-1 text-sm font-bold text-muted">Shared with friends</p>
-      )}
+      ) : null}
 
       {mine ? <PhonePictures /> : null}
 
@@ -208,6 +221,19 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
               );
             })}
           </ul>
+          {picked && mine ? (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-bold">{picked.name}</span>
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={() => void shareCollection(!picked.shared)}
+                className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink disabled:opacity-60"
+              >
+                {picked.shared ? 'Make it just me' : 'Share with friends'}
+              </button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -226,14 +252,13 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
 
       {all.length === 0 && !pending.length ? (
         <div className="mt-6 rounded-3xl border-[1.5px] border-dashed border-line p-6 text-center">
-          <p className="nm-label text-[26px]">{mine ? 'your album starts here' : 'nothing here yet'}</p>
           <p className="m-0 mt-2 text-[15px] text-muted">
-            {mine ? 'Add the photos you love. They stay just for you until you share them; friends can leave a quiet heart. No counts, no feed.' : preview ? 'You haven’t shared any photos with friends yet, so this is all they see.' : `${data.owner.name} has not shared any photos yet.`}
+            {mine ? 'No photos yet.' : 'No shared photos yet.'}
           </p>
         </div>
       ) : null}
       {all.length > 0 && shown.length === 0 ? (
-        <p className="mt-4 text-center text-[15px] text-muted">Nothing in here yet. Open a photo and tap Collect to put it here.</p>
+        <p className="mt-4 text-center text-[15px] text-muted">Nothing in here yet.</p>
       ) : null}
 
       {months.map((m) => (

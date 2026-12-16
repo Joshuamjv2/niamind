@@ -50,11 +50,7 @@ export function JournalScreen() {
         <Link to="/" aria-label="Back to Home" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Your journal</h1>
       </header>
-      {tab === 'album' ? (
-        <p className="nm-muted m-0 mb-3 text-[15px]">Your album is the one part your friends can see.</p>
-      ) : (
-        <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you. Never shown to anyone else.</Hint>
-      )}
+      {tab === 'album' ? null : <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you. Never shown to anyone else.</Hint>}
       <nav aria-label="Journal sections" className="mb-5 flex flex-wrap gap-2">
         {JOURNAL_TABS.map((t) => (
           <Chip key={t.k} pressed={tab === t.k} className="min-h-11 text-[15px]" onClick={() => navigate({ to: '/journal', search: { tab: t.k }, replace: true })}>

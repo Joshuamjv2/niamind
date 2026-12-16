@@ -9,6 +9,7 @@ from app.modules.album.schemas import (
     AddIn,
     AlbumOut,
     AlbumPhotoOut,
+    CollectionEditIn,
     CollectionIn,
     CollectionOut,
     EditIn,
@@ -83,10 +84,12 @@ async def add_collection(body: CollectionIn, db: Session, user: CurrentUser) -> 
 
 
 @router.patch("/album/collections/{collection_id}", response_model=CollectionOut)
-async def rename_collection(
-    collection_id: uuid.UUID, body: CollectionIn, db: Session, user: CurrentUser
+async def edit_collection(
+    collection_id: uuid.UUID, body: CollectionEditIn, db: Session, user: CurrentUser
 ) -> CollectionOut:
-    out = await service.rename_collection(db, user.id, collection_id, body)
+    """Rename it, and/or share it: `shared` true shares every photo in it with friends (and any added
+    later); false keeps every photo in it just for you."""
+    out = await service.edit_collection(db, user.id, collection_id, body)
     await _changed(user.id)
     return out
 
