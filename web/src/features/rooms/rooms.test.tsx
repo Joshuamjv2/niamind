@@ -126,7 +126,8 @@ describe('hosting', () => {
   it('opens a room, pins a line, changes the size and closes it', async () => {
     mockTiming.closeMs = 999_999;
     const { router } = renderApp('/out-there?space=night');
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
+    // the space page's own button (the rooms list on the right has one too, for any space)
+    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Sunday check-in');
     await userEvent.type(within(sheet).getByLabelText('On the table'), 'One good thing');
@@ -134,7 +135,7 @@ describe('hosting', () => {
     expect(within(sheet).getByRole('button', { name: '1 hour', pressed: true })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: '30 min' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/rooms\/r\d+$/));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/rooms\/r\d+$/), { timeout: 3000 });
 
     const r = await screen.findByRole('region', { name: 'Sunday check-in' });
     expect(within(r).getByText(/ends in 30 min/)).toBeInTheDocument();

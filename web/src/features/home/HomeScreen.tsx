@@ -19,7 +19,8 @@ import { YourPosts, useMyPosts } from './YourPosts';
 import { useFolds, type Fold } from './folds';
 
 /**
- * Home, in the order of a day: you first (your note to self, your journal, your to-dos), then your people
+ * Home, in the order of a day: you first (your note to self, then your journal: your to-dos if you have any,
+ * else your notebook), then your people
  * (from friends), then everything out there (rooms and spaces). Your posts move up to you when something new
  * happened on them. Every section folds (tap its name) to calm the screen, and stays folded next time.
  * On wide screens the rooms on now also sit on the right.
@@ -94,13 +95,47 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
   );
 }
 
-/** Your journal, open: the page you walked away from, or a gentle prompt; and the way into the rest of it. */
-function Journal({ aff }: { aff: string }) {
+/**
+ * Your journal on Home. Your to-dos when you have some; otherwise your notebook (with a line saying there are no
+ * to-dos, and a way to add one). A page you walked away from always comes back first.
+ */
+function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
+  const pending = todos.filter((t) => !t.done).length;
+  const [pick, setPick] = useState<'todos' | 'notebook' | null>(null);
+  const [resumed, setResumed] = useState(false);
+  // a page you walked away from comes back first, even when you have to-dos
+  const left = useLiveQuery(() => draftRepo.hasLeft(Date.now() - IDLE_MS), [], false);
+  const writing = useWriting((s) => s.writing && !!s.text.trim());
+  const view = pick ?? (resumed || left || writing || pending === 0 ? 'notebook' : 'todos');
+  const place = lastPlace() ?? 'notebook';
+  return (
+    <div className="flex flex-col gap-2">
+      {view === 'todos' ? <Today todos={todos} /> : <Notebook aff={aff} resumed={resumed} onResumed={setResumed} />}
+      <div className="flex flex-wrap items-center gap-x-4 px-1">
+        {view === 'notebook' ? (
+          pending ? (
+            <button type="button" className={linkBtn} onClick={() => setPick('todos')}>Your to-dos ({pending})</button>
+          ) : (
+            <>
+              <span className="text-[15px] text-muted">No to-dos.</span>
+              <Link to="/journal" search={{ tab: 'todo' }} className={`${linkBtn} inline-flex items-center`}>+ Add a to-do</Link>
+            </>
+          )
+        ) : (
+          <button type="button" className={linkBtn} onClick={() => setPick('notebook')}>Write in your notebook</button>
+        )}
+        <Link to="/journal" search={{ tab: place }} className={`${linkBtn} inline-flex items-center`}>Open your journal</Link>
+      </div>
+    </div>
+  );
+}
+
+/** A page to write on: the one you walked away from, or a gentle prompt. */
+function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; onResumed: (on: boolean) => void }) {
   const say = useToast((s) => s.say);
   const moments = useMemo(() => momentsFor(aff), [aff]);
   const [i, setI] = useState(() => Math.floor(Math.random() * moments.length));
   const { text, look, voice, set } = useWriting();
-  const [resumed, setResumed] = useState(false);
   const pages = useLiveQuery(() => journalRepo.recent(1), [], [] as JournalPage[]);
   const m = moments[i]!;
 
@@ -111,7 +146,7 @@ function Journal({ aff }: { aff: string }) {
       void draftRepo.takeLeft(Date.now() - IDLE_MS).then((d) => {
         if (!live || !d) return;
         set({ writing: true, text: d.text, ...(d.look ? { look: d.look } : {}), voice: d.voice });
-        setResumed(true);
+        onResumed(true);
       });
     }
     return () => {
@@ -120,13 +155,12 @@ function Journal({ aff }: { aff: string }) {
       if (w.writing && (w.text.trim() || w.voice)) void draftRepo.add(w.text, keepLook(w.look), w.voice, true);
       w.set(FRESH);
     };
-  }, [set]);
+  }, [set, onResumed]);
 
   const done = () => {
     set(FRESH);
-    setResumed(false);
+    onResumed(false);
   };
-  const place = lastPlace() ?? 'notebook';
 
   return (
     <div className="rounded-[22px] border-[1.5px] border-ink bg-paper p-4 shadow-[3px_3px_0_var(--color-shadow)]">
@@ -166,7 +200,6 @@ function Journal({ aff }: { aff: string }) {
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-4">
         {resumed ? null : <button type="button" className={linkBtn} onClick={() => { setI((n) => (n + 1) % moments.length); set(FRESH); }}>Another one</button>}
-        <Link to="/journal" search={{ tab: place }} className={`${linkBtn} inline-flex items-center`}>Open your journal</Link>
         <Link to="/journal" search={{ tab: 'album' }} className={`${linkBtn} inline-flex items-center`}>Your album</Link>
       </div>
       {pages[0] ? (
@@ -247,11 +280,8 @@ export function HomeScreen() {
         <HomeSection label="note to self" marker={<SparkIcon />} {...fold('note')}>
           {note ? <AffirmationCard n={note} /> : <div aria-hidden="true" className="min-h-[148px]" />}
         </HomeSection>
-        <HomeSection label="your journal" marker={<Marker colour="var(--color-mint)" />} {...fold('journal')}>
-          <Journal aff={note?.note.text ?? 'your note to self'} />
-        </HomeSection>
-        <HomeSection label="your to-dos" marker={<Marker colour="var(--color-peach)" />} {...fold('todo')} badge={openTodos || undefined}>
-          <Today todos={todos} />
+        <HomeSection label="your journal" marker={<Marker colour="var(--color-mint)" />} {...fold('journal')} badge={openTodos ? `${openTodos} to do` : undefined}>
+          <Journal aff={note?.note.text ?? 'your note to self'} todos={todos} />
         </HomeSection>
         {mineNew ? posts : null}
         <HomeSection label="from friends" marker={<Marker colour="var(--color-mustard)" />} {...fold('friends')} badge={waiting.length + asking.length || undefined} dot={waiting.length > 0}>

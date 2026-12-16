@@ -222,29 +222,42 @@ describe('Home', () => {
     renderApp('/');
     expect(await screen.findByText('A note for today')).toBeInTheDocument();
     expect(screen.getByText(noteOfTheDay(useAuth.getState().user?.id ?? 'me'))).toBeInTheDocument();
-    expect(await screen.findByText('First page of many')).toBeInTheDocument();
-    expect(screen.getByText('0 of 2 done')).toBeInTheDocument();
-    const todo = screen.getByRole('region', { name: 'your to-dos' });
-    expect(within(todo).getAllByRole('button', { name: /^Mark done/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Mark done: Call mum', 'Mark done: Book the clinic']); // today's first
-    expect(screen.getByRole('link', { name: 'Open your journal' })).toHaveAttribute('href', '/journal?tab=notebook');
+    expect(await screen.findByText('0 of 2 done')).toBeInTheDocument();
+    // you have to-dos, so your journal shows them (today's first); the notebook is a tap away
+    const journal = screen.getByRole('region', { name: 'your journal' });
+    expect(within(journal).getAllByRole('button', { name: /^Mark done/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Mark done: Call mum', 'Mark done: Book the clinic']);
+    expect(within(journal).getByRole('link', { name: 'Open your journal' })).toHaveAttribute('href', '/journal?tab=notebook');
+    await userEvent.click(within(journal).getByRole('button', { name: 'Write in your notebook' }));
+    expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
+    expect(within(journal).getByRole('button', { name: 'Your to-dos (2)' })).toBeInTheDocument();
+    expect(await within(journal).findByText('First page of many')).toBeInTheDocument();
     // the order: you, then your people, then out there
-    const order = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => ['note to self', 'your journal', 'your to-dos', 'from friends', 'on now: rooms and spaces'].includes(n ?? ''));
-    expect(order).toEqual(['note to self', 'your journal', 'your to-dos', 'from friends', 'on now: rooms and spaces']);
+    const order = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => ['note to self', 'your journal', 'from friends', 'on now: rooms and spaces'].includes(n ?? ''));
+    expect(order).toEqual(['note to self', 'your journal', 'from friends', 'on now: rooms and spaces']);
+  });
+
+  it('with no to-dos, your journal opens on the notebook and says so, with a way to add one', async () => {
+    renderApp('/');
+    const journal = await screen.findByRole('region', { name: 'your journal' });
+    expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
+    expect(within(journal).getByText('No to-dos.')).toBeInTheDocument();
+    expect(within(journal).getByRole('link', { name: '+ Add a to-do' })).toHaveAttribute('href', '/journal?tab=todo');
   });
 
   it('folds a section away to calm the screen, and keeps it folded next time', async () => {
     await todoRepo.add('Book the clinic');
     await todoRepo.add('Water the plants');
     const { router } = renderApp('/');
-    const head = await screen.findByRole('button', { name: /your to-dos/ });
+    const head = await screen.findByRole('button', { name: /your journal/ });
     expect(head).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText('Book the clinic')).toBeInTheDocument();
     await userEvent.click(head);
     expect(head).toHaveAttribute('aria-expanded', 'false');
-    expect(within(head).getByText('2')).toBeInTheDocument(); // a small count while folded
+    expect(within(head).getByText('2 to do')).toBeInTheDocument(); // a small count while folded
     expect(screen.queryByText('Book the clinic')).not.toBeInTheDocument();
     await router.navigate({ to: '/circle' });
     await router.navigate({ to: '/' });
-    expect(await screen.findByRole('button', { name: /your to-dos/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByRole('button', { name: /your journal/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('pins today’s note to keep it', async () => {

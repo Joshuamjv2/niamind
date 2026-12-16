@@ -69,6 +69,10 @@ export const draftRepo = {
     const t = text.trim();
     if (t || voice) await deviceDb.drafts.add({ id: newId(), date: Date.now(), text: t, ...(look ? { look } : {}), ...(voice ? { voice } : {}), ...(left ? { left } : {}) });
   },
+  /** Is there a page you walked away from since then? (Without taking it.) */
+  async hasLeft(since: number): Promise<boolean> {
+    return (await deviceDb.drafts.where('date').above(since).toArray()).some((d) => d.left);
+  },
   /** The page you walked away from, if it was recent enough; it leaves the drafts as it goes back to you. */
   async takeLeft(since: number): Promise<Draft | undefined> {
     return deviceDb.transaction('rw', deviceDb.drafts, async () => {
