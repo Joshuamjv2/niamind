@@ -5,6 +5,8 @@ import { todoRepo, type Todo } from '@/data/device/db';
 import { isoDay, remText } from '@/features/journal/dates';
 import { CheckIcon } from '@/app/shell/icons';
 import { Button } from '@/ui';
+import { HomeCard } from './HomeSection';
+import type { FoldProps } from './folds';
 
 const MOST = 5;
 
@@ -16,7 +18,7 @@ export function todayFirst(todos: Todo[], now = new Date()): Todo[] {
 }
 
 /** Your open to-dos and today's reminders. A few at most, so Home never turns into a long list. */
-export function TodayWidget() {
+export function TodayWidget({ fold }: { fold: FoldProps }) {
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
   const [text, setText] = useState('');
   const open = todayFirst(todos);
@@ -24,12 +26,8 @@ export function TodayWidget() {
   const doneToday = todos.filter((t) => t.done).length;
 
   return (
-    <section aria-labelledby="home-today" className="rounded-[22px] border-[1.5px] border-ink bg-peach p-3.5 shadow-[3px_3px_0_var(--color-shadow)]">
-      <div className="flex items-baseline gap-2">
-        <h2 id="home-today" className="m-0 flex-1 font-display text-[19px] font-bold tracking-tight">To do</h2>
-        <span className="text-[13px] font-bold text-muted">{open.length ? `${open.length} open` : doneToday ? 'All done' : ''}</span>
-      </div>
-      {open.length === 0 ? <p className="nm-muted m-0 mt-1 text-[15px]">Nothing on your list. A fresh page.</p> : null}
+    <HomeCard label="To do" {...fold} className="bg-peach" badge={open.length || undefined}>
+      {open.length === 0 ? <p className="nm-muted m-0 text-[15px]">{doneToday ? 'All done. Nicely.' : 'Nothing on your list. A fresh page.'}</p> : <p className="m-0 text-[13px] font-bold text-muted">{open.length} open</p>}
       <ul className="m-0 mt-1 list-none p-0">
         {shown.map((t) => (
           <li key={t.id} className="flex items-center gap-1 border-b-[1.5px] border-dashed border-ink/20">
@@ -62,6 +60,6 @@ export function TodayWidget() {
         <input className="nm-field min-w-0 flex-1 !bg-paper" aria-label="Add a to-do" placeholder="Add a to-do" value={text} onChange={(e) => setText(e.target.value)} />
         <Button type="submit" variant="secondary" disabled={!text.trim()} className="px-5">Add</Button>
       </form>
-    </section>
+    </HomeCard>
   );
 }

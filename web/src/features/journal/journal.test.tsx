@@ -234,6 +234,30 @@ describe('Home', () => {
     expect(groups.filter((g) => ['You', 'Your people', 'Out there'].includes(g ?? ''))).toEqual(['You', 'Your people', 'Out there']);
   });
 
+  it('folds any card away to calm the screen, and keeps it folded next time', async () => {
+    await todoRepo.add('Book the clinic');
+    await todoRepo.add('Water the plants');
+    const { router } = renderApp('/');
+    const todo = await screen.findByRole('region', { name: 'To do' });
+    const head = within(todo).getByRole('button', { name: /^To do/ });
+    expect(head).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(head);
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+    expect(within(todo).queryByRole('textbox', { name: 'Add a to-do' })).not.toBeInTheDocument();
+    expect(within(head).getByText('2')).toBeInTheDocument(); // a small count while folded
+    const journal = screen.getByRole('region', { name: 'Your journal' });
+    expect(within(journal).getByRole('link', { name: 'Open' })).toBeInTheDocument(); // its shortcut stays in reach folded too
+    await userEvent.click(within(journal).getByRole('button', { name: /^Your journal/ }));
+    expect(within(journal).getByRole('link', { name: 'Open' })).toBeInTheDocument();
+
+    await router.navigate({ to: '/circle' });
+    await router.navigate({ to: '/' });
+    const again = await screen.findByRole('region', { name: 'To do' });
+    expect(within(again).getByRole('button', { name: /^To do/ })).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(within(again).getByRole('button', { name: /^To do/ }));
+    expect(await within(again).findByRole('textbox', { name: 'Add a to-do' })).toBeInTheDocument();
+  });
+
   it('pins today’s note, or keeps yours', async () => {
     renderApp('/');
     const note = await screen.findByRole('region', { name: 'Note to self' });

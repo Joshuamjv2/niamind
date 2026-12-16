@@ -4,6 +4,8 @@ import { api, qk, type MyPost } from '@/data/api';
 import { clip } from '@/features/journal/dates';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { Row, activityText, useMyPosts } from './YourPosts';
+import { HomeCard } from './HomeSection';
+import type { FoldProps } from './folds';
 
 const MOST = 3;
 
@@ -11,7 +13,7 @@ const gist = (p: MyPost) => (p.kind === 'list' ? p.list?.title : p.kind === 'voi
 export const hasNews = (posts: MyPost[]) => posts.some((p) => p.newLikes + p.newComments > 0);
 
 /** Your posts, short: newest first, news on top; tap one to see it whole. A new post is one tap away. */
-export function PostsWidget() {
+export function PostsWidget({ fold }: { fold: FoldProps }) {
   const compose = useRoomUi((s) => s.compose);
   const { data: posts = [] } = useMyPosts();
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
@@ -21,15 +23,19 @@ export function PostsWidget() {
   const shown = all ? sorted : sorted.slice(0, MOST);
 
   return (
-    <section aria-labelledby="home-posts" className="rounded-[22px] border-[1.5px] border-ink bg-paper p-3.5 shadow-[3px_3px_0_var(--color-shadow)]">
-      <div className="flex items-center gap-2">
-        <h2 id="home-posts" className="m-0 flex-1 font-display text-[19px] font-bold tracking-tight">Your posts</h2>
-        <button type="button" onClick={() => compose()} className="nm-press inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-4 text-sm font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">
+    <HomeCard
+      label="Your posts"
+      {...fold}
+      badge={posts.length || undefined}
+      dot={hasNews(posts)}
+      action={
+        <button type="button" onClick={() => compose()} className="nm-press my-1.5 inline-flex min-h-11 flex-none items-center rounded-full border-[1.5px] border-ink bg-teal px-4 text-sm font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">
           + New post
         </button>
-      </div>
-      {posts.length === 0 ? <p className="nm-muted m-0 mt-1 text-[15px]">What you post in a space shows up here, and you can pull it back any time.</p> : null}
-      <ul className="m-0 mt-1 list-none p-0">
+      }
+    >
+      {posts.length === 0 ? <p className="nm-muted m-0 text-[15px]">What you post in a space shows up here, and you can pull it back any time.</p> : null}
+      <ul className="m-0 list-none p-0">
         {shown.map((p) => {
           const news = p.newLikes + p.newComments > 0;
           const space = spaces.find((s) => s.id === p.spaceId);
@@ -52,6 +58,6 @@ export function PostsWidget() {
           {all ? 'Show fewer' : `Show all ${posts.length}`}
         </button>
       ) : null}
-    </section>
+    </HomeCard>
   );
 }

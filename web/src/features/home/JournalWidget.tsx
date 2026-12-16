@@ -10,6 +10,8 @@ import { clip, pageDate } from '@/features/journal/dates';
 import { keepLook } from '@/features/journal/look';
 import { IDLE_MS, lastPlace, rememberPlace } from '@/features/journal/lastPlace';
 import { Button, Chip, useToast } from '@/ui';
+import { HomeCard } from './HomeSection';
+import type { FoldProps } from './folds';
 
 type Pane = 'notebook' | 'notes' | 'album';
 const PANES: [Pane, string][] = [['notebook', 'Notebook'], ['notes', 'Notes'], ['album', 'Album']];
@@ -26,7 +28,7 @@ const PROMPTS = [
 ];
 
 /** Home's open journal: it opens where you left off (the tab, and a page you walked away from). */
-export function JournalWidget() {
+export function JournalWidget({ fold }: { fold: FoldProps }) {
   const navigate = useNavigate();
   const [pane, setPane] = useState<Pane>(() => {
     const p = lastPlace();
@@ -37,12 +39,8 @@ export function JournalWidget() {
     rememberPlace(p);
   };
   return (
-    <section aria-labelledby="home-journal" className="rounded-[22px] border-[1.5px] border-ink bg-paper p-3.5 shadow-[3px_3px_0_var(--color-shadow)]">
-      <div className="flex items-center gap-2">
-        <h2 id="home-journal" className="m-0 flex-1 font-display text-[19px] font-bold tracking-tight">Your journal</h2>
-        <Link to="/journal" search={{ tab: pane }} className="inline-flex min-h-11 items-center px-1 text-[15px] font-bold text-link">Open</Link>
-      </div>
-      <div role="group" aria-label="Journal sections" className="mb-3 mt-1 flex flex-wrap gap-2">
+    <HomeCard label="Your journal" {...fold} action={<Link to="/journal" search={{ tab: pane }} className="inline-flex min-h-11 items-center px-1 text-[15px] font-bold text-link">Open</Link>}>
+      <div role="group" aria-label="Journal sections" className="mb-3 flex flex-wrap gap-2">
         {PANES.map(([k, label]) => (
           <Chip key={k} pressed={pane === k} className="!min-h-10 text-sm" onClick={() => pick(k)}>{label}</Chip>
         ))}
@@ -50,7 +48,7 @@ export function JournalWidget() {
       {pane === 'notebook' ? <NotebookPane /> : null}
       {pane === 'notes' ? <NotesPane /> : null}
       {pane === 'album' ? <AlbumPane onOpen={() => void navigate({ to: '/journal', search: { tab: 'album' } })} /> : null}
-    </section>
+    </HomeCard>
   );
 }
 

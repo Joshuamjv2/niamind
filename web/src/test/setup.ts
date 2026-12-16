@@ -23,7 +23,7 @@ afterEach(() => {
   closeChannel();
   sessionStorage.clear();
   // where you left off in your journal: each test starts fresh
-  for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.journal.place')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.journal.place') || k.startsWith('niamind.home.folds')) localStorage.removeItem(k);
   resetMockDb();
   Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 });
   useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, seen: {} });

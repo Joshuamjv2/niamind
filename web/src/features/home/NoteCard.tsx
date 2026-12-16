@@ -4,6 +4,8 @@ import { SparkIcon, PauseIcon, PlayIcon } from '@/app/shell/icons';
 import { toggleAffirmation, usePlayer } from '@/features/journal/affirmationAudio';
 import { useNoteToSelf } from '@/features/journal/noteToSelf';
 import { useToast } from '@/ui';
+import { HomeCard } from './HomeSection';
+import type { FoldProps } from './folds';
 
 const small = 'inline-flex min-h-11 items-center bg-transparent px-1 text-[15px] font-bold underline';
 
@@ -11,7 +13,7 @@ const small = 'inline-flex min-h-11 items-center bg-transparent px-1 text-[15px]
  * The first thing on Home: your note to self. The one you pinned, or Niamind's note for today (a new one each day,
  * never twice in a month). Pin today's to keep it, or write your own.
  */
-export function NoteCard() {
+export function NoteCard({ fold }: { fold: FoldProps }) {
   const say = useToast((s) => s.say);
   const n = useNoteToSelf();
   const playing = usePlayer((s) => s.playingId === n?.note.id);
@@ -24,7 +26,7 @@ export function NoteCard() {
   };
 
   return (
-    <section aria-label="Note to self" className="rounded-[22px] border-[1.5px] border-ink bg-mustard p-3.5 shadow-[3px_3px_0_var(--color-shadow)]">
+    <HomeCard label="Note to self" {...fold} className="bg-mustard">
       <p className="m-0 text-[13px] font-bold">{pinned ? 'Your note to self' : 'A note for today'}</p>
       <div className="mt-1.5 flex items-start gap-3">
         <span aria-hidden="true" className="grid size-12 flex-none place-items-center rounded-[14px] border-[1.5px] border-ink bg-paper"><SparkIcon size={30} /></span>
@@ -62,6 +64,6 @@ export function NoteCard() {
           </>
         )}
       </div>
-    </section>
+    </HomeCard>
   );
 }
