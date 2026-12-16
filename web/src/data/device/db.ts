@@ -11,7 +11,8 @@ import type { VoiceRef } from '@/data/api/types';
 export type { VoiceRef };
 export type VoiceNote = { id: string; date: number; blob: Blob; secs: number };
 export type JournalPage = { id: string; date: number; text: string; ctx: { roomId: string; title: string } | null; shared?: boolean; look?: Look; voice?: VoiceRef };
-export type Draft = { id: string; date: number; text: string; look?: Look; voice?: VoiceRef };
+/** `left`: saved because you walked away mid-page (not with Save draft): Home picks it up where you left off. */
+export type Draft = { id: string; date: number; text: string; look?: Look; voice?: VoiceRef; left?: boolean };
 export type QuickNote = { id: string; date: number; text: string };
 /** once: on `date` (YYYY-MM-DD, local) at `time` (HH:MM). daily: every day at `time`. */
 export type Reminder = { kind: 'once' | 'daily'; date: string; time: string } | null;
@@ -64,9 +65,18 @@ export const journalRepo = {
 };
 
 export const draftRepo = {
-  async add(text: string, look?: Look, voice?: VoiceRef) {
+  async add(text: string, look?: Look, voice?: VoiceRef, left = false) {
     const t = text.trim();
-    if (t || voice) await deviceDb.drafts.add({ id: newId(), date: Date.now(), text: t, ...(look ? { look } : {}), ...(voice ? { voice } : {}) });
+    if (t || voice) await deviceDb.drafts.add({ id: newId(), date: Date.now(), text: t, ...(look ? { look } : {}), ...(voice ? { voice } : {}), ...(left ? { left } : {}) });
+  },
+  /** The page you walked away from, if it was recent enough; it leaves the drafts as it goes back to you. */
+  async takeLeft(since: number): Promise<Draft | undefined> {
+    return deviceDb.transaction('rw', deviceDb.drafts, async () => {
+      const d = (await deviceDb.drafts.orderBy('date').reverse().toArray()).find((x) => x.left);
+      if (!d || d.date < since) return undefined;
+      await deviceDb.drafts.delete(d.id);
+      return d;
+    });
   },
   remove: (id: string) => deviceDb.drafts.delete(id),
   list: () => deviceDb.drafts.orderBy('date').reverse().toArray(),
@@ -110,41 +120,50 @@ export const albumRepo = {
   list: () => deviceDb.album.orderBy('date').reverse().toArray(),
 };
 
-const SEED_AFFIRMATIONS = ['Small start, still a start.', 'Phone in the other room tonight.', 'Say yes to the walk.'];
+// The three starters older versions put in everyone's list. Niamind's own notes rotate daily now (see
+// features/journal/houseNotes.ts), so these go, unless someone recorded their voice on one.
+const OLD_STARTERS = ['Small start, still a start.', 'Phone in the other room tonight.', 'Say yes to the walk.'];
 const SHOWN = 'affirmation.shown';
+const TIDIED = 'affirmation.starters-tidied';
 
 export const affirmRepo = {
-  /** First run: three gentle ones to start with. Safe to call many times. */
-  async ensureSeed() {
+  /** Once per device: take out the old starter notes nobody made their own. Safe to call many times. */
+  async tidyStarters() {
     await deviceDb.transaction('rw', deviceDb.affirmations, deviceDb.kv, async () => {
-      if ((await deviceDb.affirmations.count()) > 0) return;
-      const now = Date.now();
-      const rows = SEED_AFFIRMATIONS.map((text, i) => ({ id: newId(), date: now + i, text }));
-      await deviceDb.affirmations.bulkAdd(rows);
-      await deviceDb.kv.put({ key: SHOWN, value: rows[0]!.id });
+      if (await deviceDb.kv.get(TIDIED)) return;
+      const shown = (await deviceDb.kv.get(SHOWN))?.value;
+      const old = (await deviceDb.affirmations.toArray()).filter((a) => OLD_STARTERS.includes(a.text) && !a.voice);
+      await deviceDb.affirmations.bulkDelete(old.map((a) => a.id));
+      if (old.some((a) => a.id === shown)) await deviceDb.kv.delete(SHOWN);
+      await deviceDb.kv.put({ key: TIDIED, value: true });
     });
   },
   list: () => deviceDb.affirmations.orderBy('date').toArray(),
   async shownId(): Promise<string | undefined> {
     return (await deviceDb.kv.get(SHOWN))?.value as string | undefined;
   },
-  async setShown(id: string) {
-    await deviceDb.kv.put({ key: SHOWN, value: id });
+  /** Pin one of yours to Home; null goes back to a new one from Niamind each day. */
+  async setShown(id: string | null) {
+    if (id === null) await deviceDb.kv.delete(SHOWN);
+    else await deviceDb.kv.put({ key: SHOWN, value: id });
   },
-  async add(text: string) {
+  /** Your first one is pinned to Home straight away: you wrote it to see it. Returns its id. */
+  async add(text: string): Promise<string | undefined> {
     const t = text.trim();
-    if (t) await deviceDb.affirmations.add({ id: newId(), date: Date.now(), text: t });
+    if (!t) return undefined;
+    const id = newId();
+    await deviceDb.transaction('rw', deviceDb.affirmations, deviceDb.kv, async () => {
+      const first = (await deviceDb.affirmations.count()) === 0;
+      await deviceDb.affirmations.add({ id, date: Date.now(), text: t });
+      if (first) await deviceDb.kv.put({ key: SHOWN, value: id });
+    });
+    return id;
   },
-  /** Keeps at least one. Returns false when this was the last one. */
-  async remove(id: string): Promise<boolean> {
-    return deviceDb.transaction('rw', deviceDb.affirmations, deviceDb.kv, async () => {
-      if ((await deviceDb.affirmations.count()) < 2) return false;
+  /** Removing the pinned one goes back to Niamind's note of the day. */
+  async remove(id: string): Promise<void> {
+    await deviceDb.transaction('rw', deviceDb.affirmations, deviceDb.kv, async () => {
       await deviceDb.affirmations.delete(id);
-      if ((await deviceDb.kv.get(SHOWN))?.value === id) {
-        const first = await deviceDb.affirmations.orderBy('date').first();
-        if (first) await deviceDb.kv.put({ key: SHOWN, value: first.id });
-      }
-      return true;
+      if ((await deviceDb.kv.get(SHOWN))?.value === id) await deviceDb.kv.delete(SHOWN);
     });
   },
   async setVoice(id: string, voice: Blob | undefined, secs?: number) {
@@ -152,9 +171,9 @@ export const affirmRepo = {
   },
 };
 
-/** The affirmation on Home: the one chosen, else the first. */
+/** The note to self you pinned to Home, if any (otherwise Home shows Niamind's note of the day). */
 export function pickShown(list: Affirmation[], shownId: string | undefined): Affirmation | undefined {
-  return list.find((a) => a.id === shownId) ?? list[0];
+  return list.find((a) => a.id === shownId);
 }
 
 const KEPT = 'kept.posts';

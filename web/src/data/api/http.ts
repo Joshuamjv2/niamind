@@ -20,7 +20,7 @@ type PostDto = {
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
   id: string; space_id: string; title: string; topic: string; hosts: PersonDto[]; cap: number; here: number; faces: PersonDto[];
-  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean;
+  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean; space_name?: string; ends_at?: string | null;
 };
 type MessageDto = { id: string; author: PersonDto; text: string; voice: { ref: string; secs: number; url: string | null } | null; pinned: boolean; suggested: boolean; at: string };
 type RoomViewDto = {
@@ -81,6 +81,7 @@ export function clock(iso: string, now = new Date()): string {
 const room = (r: RoomDto): Room => ({
   id: r.id, spaceId: r.space_id, title: r.title, topic: r.topic, hosts: r.hosts.map(person), cap: r.cap, here: r.here, faces: r.faces.map(person),
   ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}), going: r.going, inLine: r.in_line, closing: r.closing,
+  ...(r.space_name ? { spaceName: r.space_name } : {}), ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
 });
 const message = (m: MessageDto): RoomMessage => ({
   id: m.id, author: person(m.author), text: m.text, at: Date.parse(m.at), pinned: m.pinned, suggested: m.suggested,
@@ -177,9 +178,11 @@ export const httpApi = {
   toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
   toggleGoing: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/going`, { method: 'POST' })).on,
   openRoom: async (input: OpenRoomInput) =>
-    (await call<{ id: string }>('/v1/rooms', { method: 'POST', body: { space_id: input.spaceId, title: input.title, topic: input.topic, cap: input.cap } })).id,
+    (await call<{ id: string }>('/v1/rooms', { method: 'POST', body: { space_id: input.spaceId, title: input.title, topic: input.topic, cap: input.cap, minutes: input.minutes ?? 60 } })).id,
   setRoomCap: async (cap: number) => (await call<{ cap: number }>('/v1/me/room', { method: 'PATCH', body: { cap } })).cap,
   closeRoom: () => call<void>('/v1/me/room/close', { method: 'POST' }),
+  /** in a room's last 10 minutes, anyone inside: never past two hours from now. Answers the new end (ms). */
+  moreRoomTime: async (minutes: number) => Date.parse((await call<{ ends_at: string }>('/v1/me/room/more-time', { method: 'POST', body: { minutes } })).ends_at),
 
   // the circle and letters
   circle: async (): Promise<Circle> => {

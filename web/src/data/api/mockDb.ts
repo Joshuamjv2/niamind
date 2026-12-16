@@ -22,7 +22,9 @@ const fresh = () => ({
   likedComments: new Set<string>(),
   seen: structuredClone(SEEN),
   comments: COMMENTS.map((c) => ({ ...c })),
-  rooms: ROOMS.map((r) => ({ ...r, hosts: [...r.hosts], faces: [...r.faces], going: !!r.going, inLine: false, closing: false })),
+  rooms: ROOMS.map(({ endsIn, ...r }) => ({ ...r, hosts: [...r.hosts], faces: [...r.faces], going: !!r.going, inLine: false, closing: false, ...(endsIn ? { endsAt: Date.now() + endsIn * 60_000 } : {}) })) as {
+    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; startsAt?: string; endsAt?: number;
+  }[],
   roomMsgs: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_PINS[r.id] ?? []).map((m, i) => ({ id: `${r.id}-pin${i}`, author: m.author, text: m.text, at: i, pinned: true, suggested: false }))])) as Record<string, { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }[]>,
   roomNotes: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))])) as Record<string, { id: string; author: string; text: string }[]>,
   inRoom: null as string | null,
@@ -76,7 +78,8 @@ function nextMonday(now = new Date()) {
 }
 const roomOut = (r: (typeof db.rooms)[number]): Room => {
   const { hosts, faces, startsAt, ...rest } = r as typeof r & { startsAt?: string };
-  return { ...rest, ...(startsAt ? { startsAt } : {}), hosts: hosts.map(person), faces: faces.map(person) };
+  const spaceName = rest.spaceId === 'open' ? 'The porch' : (SPACES.find((s) => s.id === rest.spaceId)?.title ?? '');
+  return { ...rest, spaceName, ...(startsAt ? { startsAt } : {}), hosts: hosts.map(person), faces: faces.map(person) };
 };
 const msgOut = (m: { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }): RoomMessage => ({ ...m, author: person(m.author) });
 const inRoom = () => {
@@ -350,7 +353,7 @@ export const mockApi = {
     if (input.cap < 2 || input.cap > 30) throw new Error('cap');
     db.nextId += 1;
     const id = 'r' + db.nextId;
-    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false });
+    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false, endsAt: Date.now() + (input.minutes ?? 60) * 60_000 });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];
     await mockApi.joinRoom(id);
@@ -362,6 +365,12 @@ export const mockApi = {
     if (!r.hosts.includes('me')) throw new Error('not_host');
     r.cap = Math.max(2, Math.min(30, Math.max(cap, r.here)));
     return wait(r.cap, 40);
+  },
+  moreRoomTime: async (minutes: number) => {
+    const r = inRoom();
+    if (!r.endsAt || r.endsAt - Date.now() > 10 * 60_000) throw new Error('not_yet');
+    r.endsAt = Math.min(r.endsAt + minutes * 60_000, Date.now() + 2 * 3_600_000);
+    return wait(r.endsAt, 40);
   },
   /** Everyone gets a heads-up; then nothing is kept. */
   closeRoom: async () => {

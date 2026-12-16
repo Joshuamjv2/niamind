@@ -54,10 +54,6 @@ export function SideNav() {
           <PenIcon />
           <span className="max-lg:sr-only">Your journal</span>
         </Link>
-        <Link to="/album" title="Your album" className={item} activeProps={{ className: current, 'aria-current': 'page' }}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
-          <span className="max-lg:sr-only">Your album</span>
-        </Link>
         <Link to="/settings" title="Settings" className={item} activeProps={{ className: current, 'aria-current': 'page' }}>
           <UserIcon />
           <span className="max-lg:sr-only">Settings</span>

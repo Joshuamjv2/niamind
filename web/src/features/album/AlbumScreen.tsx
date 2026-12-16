@@ -45,7 +45,7 @@ function Stack({ photos }: { photos: AlbumPhoto[] }) {
 }
 
 /** Your album (who = 'me') or a friend's. Only friends see an album, and never the photos kept "just me". */
-export function AlbumScreen({ who }: { who: string }) {
+export function AlbumScreen({ who, embedded = false }: { who: string; embedded?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { data, isPending, error } = useQuery({ queryKey: albumKey(who), queryFn: () => albumApi.get(who), retry: (n, e) => errorCode(e) !== 'not_friends' && n < 2 });
@@ -109,7 +109,7 @@ export function AlbumScreen({ who }: { who: string }) {
     const notFriends = errorCode(error) === 'not_friends';
     return (
       <div className="mt-6">
-        <Header who={who} album={data} />
+        {embedded ? null : <Header who={who} album={data} />}
         <p className="mt-4">{notFriends ? 'Only friends see each other’s albums.' : 'We could not open this album right now.'}</p>
       </div>
     );
@@ -124,7 +124,7 @@ export function AlbumScreen({ who }: { who: string }) {
 
   return (
     <div className="pb-8">
-      <Header who={who} album={data} />
+      {embedded ? null : <Header who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-muted">

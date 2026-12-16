@@ -3,13 +3,14 @@ import { usePersonSheet } from '@/features/people/personSheetStore';
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type RoomMessage } from '@/data/api';
-import { ROOM_CAP_MIN } from '@/data/api/types';
+import { ROOM_CAP_MIN, ROOM_MORE_TIME } from '@/data/api/types';
 import { Avatar, Button, Chip, useToast } from '@/ui';
 import { useUi } from '@/lib/ui-store';
 import { journalRepo } from '@/data/device/db';
 import { BackIcon, PenIcon } from '@/app/shell/icons';
 import { useRefreshRooms, useRoomView } from './hooks';
 import { useRoomUi } from './roomStore';
+import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 
@@ -36,6 +37,7 @@ export function RoomScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
+  const now = useNow();
 
   const room = view?.room;
   const count = view?.messages.length ?? 0;
@@ -90,7 +92,7 @@ export function RoomScreen() {
         <button type="button" aria-label="Back" onClick={() => router.history.back()} className="grid size-11 flex-none place-items-center bg-transparent"><BackIcon /></button>
         <div className="min-w-0 flex-1">
           <h1 className="m-0 truncate font-display text-[19px] font-bold leading-tight tracking-tight">{room.title}</h1>
-          <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">{room.here} here · {spaceName}</p>
+          <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">{room.here} here · {room.spaceName || spaceName}{room.endsAt && !room.closing ? ` · ${endsLabel(room.endsAt, now)}` : ''}</p>
         </div>
         <button type="button" aria-label="Open your notebook" onClick={() => setNotebook(true)} className="grid size-11 flex-none place-items-center bg-transparent"><PenIcon /></button>
         {view.joined ? <button type="button" onClick={() => void leave()} className={ghost + ' !min-h-11'}>Leave</button> : null}
@@ -115,6 +117,19 @@ export function RoomScreen() {
             <Chip key={k} pressed={tab === k} className="!min-h-10 flex-none text-sm" onClick={() => setTab(k)}>{label}</Chip>
           ))}
         </div>
+        {view.joined && !room.closing && inLastMinutes(room.endsAt, now) ? (
+          <div role="region" aria-label="Add time" className="mx-3 mb-3 rounded-[14px] border-2 border-ink bg-butter px-3.5 py-3">
+            <p className="m-0 font-bold">This room {endsLabel(room.endsAt!, now)}.</p>
+            <p className="m-0 mb-2 mt-1 text-sm leading-snug">Still talking? Anyone here can add time.</p>
+            <div className="flex flex-wrap gap-2">
+              {ROOM_MORE_TIME.map((m) => (
+                <Button key={m} variant="secondary" className="!min-h-11 text-[15px]" onClick={() => void act(() => api.moreRoomTime(m), `Added ${lengthLabel(m)}.`)}>
+                  + {lengthLabel(m)}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {room.closing ? (
           <div className="mx-3 mb-3 rounded-[14px] border-2 border-dashed border-ink bg-butter px-3.5 py-3">
             <p className="m-0 font-bold">This room is closing soon.</p>

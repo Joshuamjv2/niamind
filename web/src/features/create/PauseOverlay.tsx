@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { affirmRepo, pickShown, type Affirmation } from '@/data/device/db';
+import { useNoteToSelf } from '@/features/journal/noteToSelf';
 import { clock } from '@/features/journal/dates';
 import { useCreate } from './createStore';
 
@@ -14,9 +13,7 @@ export function PauseOverlay() {
   const openRef = useRef(pausing);
   openRef.current = pausing;
   const [secs, setSecs] = useState(0);
-  const list = useLiveQuery(() => affirmRepo.list(), [], [] as Affirmation[]);
-  const shownId = useLiveQuery(() => affirmRepo.shownId(), []);
-  const line = pickShown(list, shownId)?.text;
+  const line = useNoteToSelf()?.note.text;
 
   useEffect(() => {
     const d = ref.current;

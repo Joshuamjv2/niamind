@@ -83,7 +83,7 @@ describe('the HTTP client', () => {
     later.setHours(21, 0, 0, 0);
     const roomDto = (over: Record<string, unknown> = {}) => ({
       id: 'r1', space_id: 'night-owls', title: 'Late', topic: 'slow', hosts: [person(USER.id, 'You')], cap: 8, here: 2, faces: [person('u-sam', 'Sam')],
-      starts_at: null, going: false, in_line: false, closing: false, ...over,
+      starts_at: null, going: false, in_line: false, closing: false, space_name: 'Night owls', ends_at: '2026-12-16T20:30:00Z', ...over,
     });
     const msg = { id: 'm1', author: person(USER.id), text: 'hi', voice: { ref: 'device:a', secs: 3 }, pinned: false, suggested: true, at: new Date(1000).toISOString() };
     let opened: unknown;
@@ -95,9 +95,11 @@ describe('the HTTP client', () => {
       http.post(`${API}/v1/rooms/r1/join`, () => apiError(409, 'full')),
       http.patch(`${API}/v1/me/room`, () => HttpResponse.json({ cap: 6 })),
       http.post(`${API}/v1/rooms/r2/going`, () => HttpResponse.json({ on: false })),
+      http.post(`${API}/v1/me/room/more-time`, async ({ request }) => HttpResponse.json({ ends_at: (await request.json() as { minutes: number }).minutes === 30 ? '2026-12-16T21:00:00Z' : 'x' })),
     );
     const [now, soon] = await httpApi.rooms();
-    expect(now).toMatchObject({ id: 'r1', spaceId: 'night-owls', hosts: [{ id: 'me' }], inLine: false });
+    expect(now).toMatchObject({ id: 'r1', spaceId: 'night-owls', hosts: [{ id: 'me' }], inLine: false, spaceName: 'Night owls', endsAt: Date.parse('2026-12-16T20:30:00Z') });
+    expect(await httpApi.moreRoomTime(30)).toBe(Date.parse('2026-12-16T21:00:00Z'));
     expect(now).not.toHaveProperty('startsAt');
     expect(soon).toMatchObject({ startsAt: '9 pm', going: true });
     const v = await httpApi.roomView('r1');
@@ -105,7 +107,7 @@ describe('the HTTP client', () => {
     expect(v!.pinRequests).toHaveLength(1);
     expect(await httpApi.roomView('gone')).toBeNull();
     expect(await httpApi.openRoom({ title: 'T', topic: '', spaceId: 'night-owls', cap: 6 })).toBe('r9');
-    expect(opened).toEqual({ space_id: 'night-owls', title: 'T', topic: '', cap: 6 });
+    expect(opened).toEqual({ space_id: 'night-owls', title: 'T', topic: '', cap: 6, minutes: 60 });
     expect(errorCode(await httpApi.joinRoom('r1').catch((e: unknown) => e))).toBe('full');
     expect(await httpApi.setRoomCap(2)).toBe(6);
     expect(await httpApi.toggleGoing('r2')).toBe(false);

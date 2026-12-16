@@ -29,7 +29,7 @@ import { env } from '@/lib/env';
  */
 export function AppShell() {
   useEffect(() => {
-    void affirmRepo.ensureSeed();
+    void affirmRepo.tidyStarters();
   }, []);
   useReminders();
   // the live connection, while you're signed in and in the app (the demo has no server to connect to)

@@ -29,7 +29,7 @@ export function CircleScreen() {
       </div>
       <Hint id="circle" className="mt-2 text-muted">Letters travel only between friends. No messages, no counts.</Hint>
       <div className="mt-4"><StampRow /></div>
-      <Link to="/album" className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-butter p-3 text-ink no-underline">
+      <Link to="/journal" search={{ tab: 'album' }} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-butter p-3 text-ink no-underline">
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>
         <span className="min-w-0 flex-1">
           <span className="block font-bold">Your album</span>

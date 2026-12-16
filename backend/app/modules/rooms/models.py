@@ -32,6 +32,8 @@ class Room(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # set when a host closes it: everyone inside gets a heads-up, then the sweep deletes it
     closing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # when it ends (chosen on opening, up to 2 hours; people inside can add time near the end). None: the porch
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # set when the last person leaves; an empty room is deleted after a short while
     emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

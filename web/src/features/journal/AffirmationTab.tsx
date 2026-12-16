@@ -4,11 +4,12 @@ import { Button, useToast, Hint } from '@/ui';
 import { affirmRepo, pickShown, type Affirmation } from '@/data/device/db';
 import { PauseIcon, PlayIcon, SparkIcon } from '@/app/shell/icons';
 import { clock } from './dates';
+import { useNoteToSelf } from './noteToSelf';
 import { toggleAffirmation, usePlayer } from './affirmationAudio';
 import { canRecord, startRecording, type Recorder } from '@/features/voice/recorder';
 import { RemoveButton } from './RemoveButton';
 
-/** Write as many as you like. The one marked "Showing" is on Home. You can say it in your own voice. */
+/** Write as many as you like and pin one to Home, or let Niamind bring a new one each day. Say yours in your own voice. */
 export function AffirmationTab() {
   const say = useToast((s) => s.say);
   const list = useLiveQuery(() => affirmRepo.list(), [], [] as Affirmation[]);
@@ -18,12 +19,14 @@ export function AffirmationTab() {
   const [recording, setRecording] = useState(false);
   const rec = useRef<Recorder | null>(null);
   const shown = pickShown(list, shownId);
+  const today = useNoteToSelf();
 
   const add = async () => {
     if (!text.trim()) return;
+    const first = list.length === 0;
     await affirmRepo.add(text);
     setText('');
-    say('Added. Tap “Show this one” to put it on Home.');
+    say(first ? 'Added, and it’s on your Home now.' : 'Added. Tap the circle beside it to put it on Home.');
   };
 
   const record = async () => {
@@ -57,8 +60,28 @@ export function AffirmationTab() {
         <SparkIcon size={30} />
         <h2 className="m-0 font-display text-[22px] font-bold tracking-tight">Notes to self</h2>
       </div>
-      <Hint id="notes-to-self" className="nm-muted mb-3 mt-1 text-[15px] leading-snug">Write as many as you like. The one marked Showing is on your Home.</Hint>
+      <Hint id="notes-to-self" className="nm-muted mb-3 mt-1 text-[15px] leading-snug">Write as many as you like and pin one to your Home. Or let Niamind bring you a new one each day.</Hint>
       <div>
+        <div className="nm-line flex items-center gap-1 py-2">
+          <button
+            type="button"
+            aria-label={shown ? 'A new one from Niamind each day' : 'Showing on Home: a new one from Niamind each day'}
+            aria-pressed={!shown}
+            onClick={async () => {
+              await affirmRepo.setShown(null);
+              if (shown) say('Niamind will bring you a new one each day.');
+            }}
+            className="grid size-11 flex-none place-items-center bg-transparent"
+          >
+            <span className="grid size-6 place-items-center rounded-full border-[1.5px] border-ink bg-paper">
+              <span className="block size-3 rounded-full" style={{ background: !shown ? 'var(--color-mustard)' : 'var(--color-paper)' }} />
+            </span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[15px] font-bold">A new one from Niamind each day</p>
+            <p className="nm-muted m-0 mt-0.5 text-[13px]">{!shown ? `Showing on Home · today: “${today?.note.text ?? ''}”` : 'Never the same one twice in a month.'}</p>
+          </div>
+        </div>
         {list.map((a) => {
           const isShown = a.id === shown?.id;
           const on = playingId === a.id;
@@ -87,9 +110,7 @@ export function AffirmationTab() {
               </button>
               <RemoveButton
                 label="Remove note"
-                onClick={async () => {
-                  if (!(await affirmRepo.remove(a.id))) say('Keep at least one note to self.');
-                }}
+                onClick={() => void affirmRepo.remove(a.id)}
               />
             </div>
           );
@@ -108,8 +129,8 @@ export function AffirmationTab() {
 
       <div className="mt-5 rounded-2xl border-2 border-dashed border-ink px-4 py-3.5">
         <p className="m-0 text-base font-bold">Say it in your own voice</p>
-        <p className="nm-muted mb-2.5 mt-1 text-sm">Record the one that’s showing. It stays on your device and plays from Home.</p>
-        <Button onClick={() => void record()}>{recording ? 'Stop recording' : shown?.voice ? 'Record again' : 'Record'}</Button>
+        <p className="nm-muted mb-2.5 mt-1 text-sm">{shown ? 'Record the one that’s showing. It stays on your device and plays from Home.' : 'Pin one of yours first, then record it. It stays on your device and plays from Home.'}</p>
+        <Button disabled={!shown} onClick={() => void record()}>{recording ? 'Stop recording' : shown?.voice ? 'Record again' : 'Record'}</Button>
         {shown?.voice ? (
           <p className="m-0 mt-2.5 flex items-center gap-3 text-sm font-bold">
             Your voice is saved. {clock(shown.voiceSecs ?? 0)}

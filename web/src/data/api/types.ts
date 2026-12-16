@@ -127,7 +127,16 @@ export type Room = {
   going?: boolean;
   inLine?: boolean;
   closing?: boolean;
+  /** the space's name, for showing beside the room ("The porch" for the porch) */
+  spaceName?: string;
+  /** when it ends (ms). Not set for the porch, which stays open */
+  endsAt?: number;
 };
+/** Room lengths to pick from when opening one; people inside can add time in its last 10 minutes. */
+export const ROOM_LENGTHS = [15, 30, 60, 120] as const;
+export const ROOM_MORE_TIME = [15, 30, 60] as const;
+/** The last minutes of a room, when people inside can add time. */
+export const ROOM_ADD_TIME_MS = 10 * 60_000;
 /** A voice note as the server sees it: a reference and a length. See features/voice/transport.ts. */
 /** A voice note. `url` is set when it lives on the server (room voice notes) and can be played anywhere. */
 export type VoiceRef = { ref: string; secs: number; url?: string };
@@ -135,7 +144,7 @@ export type RoomMessage = { id: string; author: Person; text: string; at: number
 export type RoomNote = { id: string; author: Person; text: string };
 /** What you see of a room. Chat starts from when you came in; pins and shared notes catch you up. */
 export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[] };
-export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number };
+export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number; minutes?: (typeof ROOM_LENGTHS)[number] };
 export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[] };
 
 export type LetterStatus = 'sealed' | 'delivered' | 'returned';

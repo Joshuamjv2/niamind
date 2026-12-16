@@ -91,9 +91,10 @@ describe('your album', () => {
     const calls: string[] = [];
     server.use(...mine(calls));
     const user = userEvent.setup();
-    renderApp('/album');
-    expect(await screen.findByRole('heading', { name: 'Your album' })).toBeInTheDocument();
-    expect(screen.getByText(/Only your friends see it · 3 photos/)).toBeInTheDocument();
+    renderApp('/journal?tab=album');
+    expect(await screen.findByRole('heading', { name: 'Your journal' })).toBeInTheDocument();
+    expect(screen.getByText('Your album is the one part your friends can see.')).toBeInTheDocument();
+    expect(await screen.findByText(/Only your friends see it · 3 photos/)).toBeInTheDocument();
     // a year ago today
     const memory = screen.getByRole('region', { name: 'On this day' });
     expect(within(memory).getByText('a year ago today')).toBeInTheDocument();
@@ -122,7 +123,7 @@ describe('your album', () => {
     const calls: string[] = [];
     server.use(...mine(calls));
     const user = userEvent.setup();
-    renderApp('/album');
+    renderApp('/journal?tab=album');
     const month = await screen.findByRole('region', { name: monthLabel(dayOf()) });
     await user.click(within(month).getAllByRole('button', { name: /^Photo from/ })[1]!);
     const viewer = await screen.findByRole('dialog', { name: /Photo 2 of 3/ });
@@ -159,7 +160,7 @@ describe('your album', () => {
     server.use(...mine(calls));
     await albumRepo.add(new Blob(['x'], { type: 'image/jpeg' }), 10, 10);
     const user = userEvent.setup();
-    renderApp('/album');
+    renderApp('/journal?tab=album');
     const card = await screen.findByRole('region', { name: 'Pictures still only on this phone' });
     expect(calls.filter((c) => c.startsWith('add'))).toEqual([]); // nothing leaves until you say so
     await user.click(within(card).getByRole('button', { name: 'Put it in my album' }));
@@ -168,11 +169,14 @@ describe('your album', () => {
     expect(await albumRepo.list()).toEqual([]);
   });
 
-  it('the journal album tab now leads here', async () => {
+  it('lives in your journal: the old address leads there, and the journal remembers it', async () => {
     server.use(...mine([]));
-    const { router } = renderApp('/journal?tab=album');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/album'));
-    expect(await screen.findByRole('heading', { name: 'Your album' })).toBeInTheDocument();
+    const { router } = renderApp('/album');
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'album' }));
+    expect(router.state.location.pathname).toBe('/journal');
+    expect(await screen.findByRole('button', { name: 'Album', pressed: true })).toBeInTheDocument();
+    await router.navigate({ to: '/journal' }); // no tab asked for: where you left off
+    expect(await screen.findByRole('button', { name: 'Album', pressed: true })).toBeInTheDocument();
   });
 });
 

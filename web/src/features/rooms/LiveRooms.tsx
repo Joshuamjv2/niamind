@@ -1,0 +1,65 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import type { Room } from '@/data/api';
+import { useCurrentRoom, useRooms } from './hooks';
+import { useRoomUi } from './roomStore';
+import { endsLabel, useNow } from './roomTime';
+
+const MOST = 5;
+
+/** What a row says under the room's name: its space, who's in, and when it ends (or starts). */
+export function liveLine(r: Room, here: boolean, now: number): string {
+  const space = r.spaceName || (r.spaceId === 'open' ? 'The porch' : '');
+  if (r.startsAt) return [space, `starts ${r.startsAt}`, r.going ? 'you’re going' : ''].filter(Boolean).join(' · ');
+  const who = here ? 'you’re here' : r.here >= r.cap ? `full (${r.here})` : `${r.here} in`;
+  const ends = r.closing ? 'closing' : r.endsAt ? endsLabel(r.endsAt, now) : '';
+  return [space === r.title ? '' : space, who, ends].filter(Boolean).join(' · ');
+}
+
+/**
+ * Rooms on right now, by name, with their space, how many are in and when they end; then the ones coming up.
+ * A short list: the rest are a tap away.
+ */
+export function LiveRooms({ heading = 'Live now', className = '' }: { heading?: string; className?: string }) {
+  const navigate = useNavigate();
+  const now = useNow();
+  const { data: rooms = [], isPending } = useRooms();
+  const { data: current } = useCurrentRoom();
+  const { askJoin, startRoom } = useRoomUi();
+  const live = rooms.filter((r) => !r.startsAt).sort((a, b) => Number(b.id === current) - Number(a.id === current) || b.here - a.here);
+  const later = rooms.filter((r) => r.startsAt);
+  const list = [...live, ...later];
+  const shown = list.slice(0, MOST);
+  const go = (r: Room) => (r.id === current ? void navigate({ to: '/rooms/$id', params: { id: r.id } }) : askJoin(r.id));
+
+  return (
+    <section aria-labelledby="live-rooms" className={`rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5 shadow-[3px_3px_0_var(--color-shadow)] ${className}`}>
+      <div className="flex items-center gap-2">
+        <span aria-hidden="true" className="relative block size-2.5 flex-none rounded-full bg-teal"><span className="nm-livedot !right-0 !top-0" /></span>
+        <h2 id="live-rooms" className="m-0 flex-1 font-display text-[17px] font-bold tracking-tight">{heading}</h2>
+        <button type="button" onClick={() => startRoom(null)} className="min-h-11 bg-transparent px-1 text-sm font-bold text-link">Open a room</button>
+      </div>
+      {isPending ? <p className="nm-muted m-0 mt-1 text-sm">One moment…</p> : null}
+      {!isPending && list.length === 0 ? <p className="nm-muted m-0 mt-1 text-[15px]">No rooms on right now. That’s fine too.</p> : null}
+      <ul className="m-0 mt-1 flex list-none flex-col p-0">
+        {shown.map((r) => {
+          const here = r.id === current;
+          const on = !r.startsAt && !r.closing;
+          return (
+            <li key={r.id} className="border-t border-dashed border-line first:border-t-0">
+              <button type="button" onClick={() => go(r)} className="flex min-h-14 w-full items-center gap-2.5 bg-transparent py-2 text-left text-ink">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-bold leading-tight">{r.title}</span>
+                  <span className="mt-0.5 block truncate text-[13px] text-muted">{liveLine(r, here, now)}</span>
+                </span>
+                {on ? <span aria-hidden="true" className="size-2 flex-none rounded-full bg-teal" /> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {list.length > MOST ? (
+        <Link to="/out-there" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-link">See all {list.length} rooms</Link>
+      ) : null}
+    </section>
+  );
+}

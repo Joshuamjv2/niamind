@@ -131,10 +131,14 @@ describe('hosting', () => {
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Sunday check-in');
     await userEvent.type(within(sheet).getByLabelText('On the table'), 'One good thing');
     await userEvent.click(within(sheet).getByRole('button', { name: 'More people' }));
+    expect(within(sheet).getByRole('button', { name: '1 hour', pressed: true })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: '30 min' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/rooms\/r\d+$/));
 
     const r = await screen.findByRole('region', { name: 'Sunday check-in' });
+    expect(within(r).getByText(/ends in 30 min/)).toBeInTheDocument();
+    expect(within(r).queryByRole('region', { name: 'Add time' })).not.toBeInTheDocument();
     await userEvent.type(within(r).getByRole('textbox', { name: 'Write a message' }), 'Welcome in.');
     await userEvent.click(within(r).getByRole('button', { name: 'Send' }));
     await userEvent.click(await within(r).findByRole('button', { name: 'Welcome in.' }));
@@ -172,5 +176,24 @@ describe('posting', () => {
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'List items, one per line' }), 'Slept{Enter}Ate{Enter}');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Tiny wins')).toBeInTheDocument();
+  });
+
+  it('in a room’s last minutes, anyone inside can add time', async () => {
+    const id = await api.openRoom({ title: 'Short one', topic: '', spaceId: 'night', cap: 4, minutes: 15 });
+    const real = Date.now.bind(Date);
+    const later = vi.spyOn(Date, 'now').mockImplementation(() => real() + 8 * 60_000); // 7 minutes left
+    try {
+      renderApp(`/rooms/${id}`);
+      const r = await screen.findByRole('region', { name: 'Short one' });
+      const add = within(r).getByRole('region', { name: 'Add time' });
+      expect(within(add).getByText('This room ends in 7 min.')).toBeInTheDocument();
+      await userEvent.click(within(add).getByRole('button', { name: '+ 30 min' }));
+      expect(await screen.findByText('Added 30 min.')).toBeInTheDocument();
+      await waitFor(() => expect(within(r).queryByRole('region', { name: 'Add time' })).not.toBeInTheDocument());
+      expect(within(r).getByText(/ends in 37 min/)).toBeInTheDocument();
+      expect((await api.rooms()).find((x) => x.id === id)!.spaceName).toBe('Night owls');
+    } finally {
+      later.mockRestore();
+    }
   });
 });

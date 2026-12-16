@@ -12,7 +12,9 @@ from app.modules.rooms.schemas import (
     CapOut,
     CreatedOut,
     CurrentOut,
+    EndsOut,
     MessageIn,
+    MoreTimeIn,
     NoteIn,
     OpenRoomIn,
     RoomOut,
@@ -184,6 +186,15 @@ async def share_note(body: NoteIn, db: Session, user: CurrentUser) -> Response:
     await service.share_note(db, user.id, body.text)
     await _inside(db, user.id)
     return NO_CONTENT
+
+
+@mine.post("/more-time", response_model=EndsOut)
+async def more_time(body: MoreTimeIn, db: Session, user: CurrentUser) -> EndsOut:
+    """Anyone inside, in the room's last 10 minutes: add 15, 30 or 60 minutes, never past two hours
+    from now. `not_yet` earlier than that."""
+    ends = await service.more_time(db, user.id, body.minutes)
+    await _inside(db, user.id, list_too=True)
+    return EndsOut(ends_at=ends)
 
 
 @mine.post("/close", status_code=204)

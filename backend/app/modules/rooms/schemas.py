@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -26,6 +27,9 @@ class RoomOut(BaseModel):
     going: bool
     in_line: bool
     closing: bool
+    space_name: str  # the space's own name ("The porch" for the porch)
+    ends_at: datetime | None  # None for the porch, which stays open
+    can_add_time: bool  # its last minutes: anyone inside may add more time
 
 
 class RoomVoiceOut(VoiceRef):
@@ -71,6 +75,7 @@ class OpenRoomIn(BaseModel):
     topic: str = Field(default="", max_length=140)
     cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
     starts_at: datetime | None = None
+    minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
 
     @field_validator("title", "topic")
     @classmethod
@@ -114,6 +119,14 @@ class NoteIn(BaseModel):
 
 class CapIn(BaseModel):
     cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
+
+
+class MoreTimeIn(BaseModel):
+    minutes: Literal[15, 30, 60] = 30
+
+
+class EndsOut(BaseModel):
+    ends_at: datetime
 
 
 class CapOut(BaseModel):

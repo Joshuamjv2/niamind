@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api, ROOM_CAP_MAX, ROOM_CAP_MIN } from '@/data/api';
+import { api, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS } from '@/data/api';
 import { Button, Chip, Sheet, useToast } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRefreshRooms } from './hooks';
 import { useRoomUi } from './roomStore';
+import { lengthLabel } from './roomTime';
 
 /** Open a room: a name, one thing on the table, which space, and how many people (4 to 30). You host it. */
 
@@ -34,6 +35,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [picked, setPicked] = useState<string | null>(null);
   const spaceId = picked ?? fallback;
   const [cap, setCap] = useState(8);
+  const [minutes, setMinutes] = useState<(typeof ROOM_LENGTHS)[number]>(60);
   const [busy, setBusy] = useState(false);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
@@ -45,7 +47,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         setBusy(true);
         try {
           await ensureJoined(spaceId, spaces);
-          const id = await api.openRoom({ title, topic, spaceId, cap });
+          const id = await api.openRoom({ title, topic, spaceId, cap, minutes });
           await refresh(id);
           close();
           say('Your room is open. You’re the host.');
@@ -74,6 +76,13 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         <Button variant="secondary" aria-label="More people" disabled={cap >= ROOM_CAP_MAX} onClick={() => setCap((c) => c + 1)} className="!min-w-12 !px-0 text-[22px]">+</Button>
       </div>
       <p className="nm-muted m-0 mt-1.5 text-[13px]">Anyone in the space can come in while there’s a place. When it’s full, people can wait in line.</p>
+      <p className={label} id="room-length">How long</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby="room-length">
+        {ROOM_LENGTHS.map((m) => (
+          <Chip key={m} pressed={minutes === m} className="min-h-11 text-[15px]" onClick={() => setMinutes(m)}>{lengthLabel(m)}</Chip>
+        ))}
+      </div>
+      <p className="nm-muted m-0 mt-1.5 text-[13px]">Near the end, anyone inside can add more time if you’re all still talking.</p>
       <p className="nm-muted m-0 mt-4 text-sm leading-snug">A room is live and small. Nothing is kept when it closes, except the notes people take with them.</p>
       <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">Open the room</Button>
     </form>

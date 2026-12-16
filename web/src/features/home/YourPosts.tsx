@@ -18,7 +18,7 @@ export function activityText(p: MyPost): string {
 
 const btn = 'flex min-h-11 items-center gap-1.5 bg-transparent p-0 text-[15px] font-bold';
 
-function Row({ p, space }: { p: MyPost; space?: Space }) {
+export function Row({ p, space }: { p: MyPost; space?: Space }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { openComments, openLikers } = usePostSheets();

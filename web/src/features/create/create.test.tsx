@@ -1,3 +1,5 @@
+import { useAuth } from '@/features/auth/store';
+import { noteOfTheDay } from '@/features/journal/houseNotes';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
@@ -44,7 +46,7 @@ describe('the + button', () => {
     await userEvent.click((await screen.findAllByRole('button', { name: 'Take a minute' }))[0]!);
     const pause = await screen.findByRole('dialog', { name: 'One quiet minute' });
     expect(within(pause).getByText('Breathe in')).toBeInTheDocument();
-    expect(await within(pause).findByText('Small start, still a start.')).toBeInTheDocument();
+    expect(await within(pause).findByText(noteOfTheDay(useAuth.getState().user?.id ?? 'me'))).toBeInTheDocument();
     await userEvent.click(within(pause).getByRole('button', { name: 'I’m done' }));
     await waitFor(() => expect(useCreate.getState().pausing).toBe(false));
   });
@@ -132,15 +134,19 @@ describe('Find a space and Start a space', () => {
 describe('Home shows spaces and rooms by how many there are', () => {
   it('many spaces: three tiles and All; several rooms: circles', async () => {
     renderApp('/');
-    const region = await screen.findByRole('region', { name: 'on now: rooms and spaces' });
+    const region = await screen.findByRole('region', { name: 'Out there' });
     expect(await within(region).findByText('All 10 spaces')).toBeInTheDocument();
-    expect(await within(region).findByRole('button', { name: /The porch.*6 here/ })).toBeInTheDocument();
+    const live = within(region).getByRole('region', { name: 'Live now' });
+    expect(await within(live).findByRole('button', { name: /The porch.*6 in/ })).toBeInTheDocument();
+    // a live room by name, its space, who's in and when it ends
+    expect(within(live).getByRole('button', { name: /Pitch practice.*Starting something, scared · full \(4\) · ends in 7 min/ })).toBeInTheDocument();
+    expect(within(live).getByRole('button', { name: /Write-it-out hour.*starts 9 pm · you’re going/ })).toBeInTheDocument();
   });
 
   it('just two spaces: both tiles and a Find a space tile', async () => {
     for (const id of ['grief', 'work', 'walks', 'garden', 'creative', 'parents', 'pets', 'moving']) await api.leaveSpace(id);
     renderApp('/');
-    const region = await screen.findByRole('region', { name: 'on now: rooms and spaces' });
+    const region = await screen.findByRole('region', { name: 'Out there' });
     expect(await within(region).findByRole('link', { name: /^Find a space/ })).toBeInTheDocument();
     expect(within(region).getByRole('link', { name: /^Night owls/ })).toBeInTheDocument();
     expect(within(region).getAllByRole('link')).toHaveLength(3);

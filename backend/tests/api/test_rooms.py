@@ -452,3 +452,111 @@ async def test_voice_notes_need_storage(
         "/v1/me/room/voice?secs=3", headers={**a, "content-type": "audio/webm"}, content=WEBM
     )
     assert r.status_code == 503 and r.json()["error"]["code"] == "voice_unavailable"
+
+
+def _at(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+async def test_a_room_runs_for_the_time_chosen_and_people_inside_can_add_more(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    rid = await open_room(client, a, minutes=30)
+    listed = next(r for r in (await client.get("/v1/rooms", headers=a)).json() if r["id"] == rid)
+    assert listed["space_name"] == "Night owls" and listed["can_add_time"] is False
+    ends = _at(listed["ends_at"])
+    assert timedelta(minutes=29) < ends - datetime.now(UTC) <= timedelta(minutes=30)
+    porch = (await client.get("/v1/rooms", headers=a)).json()[0]
+    assert porch["ends_at"] is None and porch["space_name"] == "The porch"
+
+    # too early to add time
+    r = await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 30})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_yet"
+    # only 15, 30 or 60 at a time; at most two hours to start with
+    assert (
+        await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 90})
+    ).status_code == 422
+    bad = await client.post(
+        "/v1/rooms",
+        headers=b,
+        json={"space_id": "night-owls", "title": "Long", "cap": 4, "minutes": 180},
+    )
+    assert bad.status_code == 422
+
+    # in its last minutes, anyone inside (not just the host) can add time
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room)
+            .where(Room.id == rid)
+            .values(ends_at=datetime.now(UTC) + timedelta(minutes=5))
+        )
+        await db.commit()
+    seen = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
+    assert seen["can_add_time"] is True
+    r = await client.post("/v1/me/room/more-time", headers=b, json={"minutes": 60})
+    assert r.status_code == 200
+    assert (
+        timedelta(minutes=64)
+        < _at(r.json()["ends_at"]) - datetime.now(UTC)
+        <= timedelta(minutes=65)
+    )
+
+    # never more than two hours ahead, however often
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room)
+            .where(Room.id == rid)
+            .values(ends_at=datetime.now(UTC) + timedelta(minutes=8))
+        )
+        await db.commit()
+    for _ in range(3):
+        r = await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 60})
+        if r.status_code != 200:
+            break
+    assert r.status_code == 409  # once it had plenty of time again, it was not its last minutes
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room)
+            .where(Room.id == rid)
+            .values(ends_at=datetime.now(UTC) + timedelta(minutes=9))
+        )
+        await db.commit()
+        room = await db.get(Room, rid)
+        assert room is not None
+        # straight from the service: a big jump is cut at two hours from now
+        from app.modules.rooms.service import ROOM_AHEAD
+
+        ends = await service.more_time(db, room.created_by or rid, 60)  # type: ignore[arg-type]
+        assert ends <= datetime.now(UTC) + ROOM_AHEAD
+
+
+async def test_when_its_time_is_up_a_room_closes_with_a_heads_up(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    rid = await open_room(client, a, minutes=15)
+    await client.post("/v1/me/room/messages", headers=a, json={"text": "still chatting"})
+    async with SessionLocal() as db:
+        assert (await service.sweep(db))["went_quiet"] == 0
+        await db.execute(
+            update(Room)
+            .where(Room.id == rid)
+            .values(ends_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+        await db.commit()
+        await service.sweep(db)
+    view = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()
+    assert view["room"]["closing"] is True and view["room"]["can_add_time"] is False
+    r = await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 15})
+    assert r.status_code == 409
+
+
+async def test_a_planned_room_counts_its_time_from_its_start(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    start = datetime.now(UTC) + timedelta(hours=3)
+    rid = await open_room(client, a, minutes=120, starts_at=start.isoformat())
+    listed = next(r for r in (await client.get("/v1/rooms", headers=a)).json() if r["id"] == rid)
+    assert abs(_at(listed["ends_at"]) - (start + timedelta(hours=2))) < timedelta(seconds=2)

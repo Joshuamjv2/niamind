@@ -57,7 +57,7 @@ export function PersonSheet() {
               </>
             ) : null}
             {card.relation === 'me' ? (
-              <Link to="/album" onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Your album</Link>
+              <Link to="/journal" search={{ tab: 'album' }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Your album</Link>
             ) : null}
           </div>
         </div>

@@ -60,6 +60,22 @@ def _started(r: Room, now: datetime) -> bool:
     return r.starts_at is None or r.starts_at <= now
 
 
+# A room runs as long as it was opened for. In its last minutes, anyone inside can add time, as often as
+# they like, but never more than ROOM_AHEAD from now: rooms stay open because people chose to keep them.
+ADD_TIME_WINDOW = timedelta(minutes=10)
+ROOM_AHEAD = timedelta(hours=2)
+
+
+def _can_add_time(r: Room, now: datetime) -> bool:
+    return (
+        not r.porch
+        and r.closing_at is None
+        and r.ends_at is not None
+        and _started(r, now)
+        and r.ends_at - now <= ADD_TIME_WINDOW
+    )
+
+
 async def _reachable(db: AsyncSession, user_id: uuid.UUID) -> ColumnElement[bool]:
     space_ids = await spaces.member_ids_open(db, user_id)
     return or_(Room.porch, Room.space_id.in_(space_ids)) if space_ids else Room.porch.is_(True)
@@ -144,15 +160,16 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             )
         ).all()
     )
-    slugs = dict(
-        (
+    names: dict[uuid.UUID, tuple[str, str]] = {
+        sid: (slug, title)
+        for sid, slug, title in (
             await db.execute(
-                select(Space.id, Space.slug).where(
+                select(Space.id, Space.slug, Space.title).where(
                     Space.id.in_({r.space_id for r in rooms if r.space_id})
                 )
             )
-        ).all()
-    )
+        ).tuples()
+    }
     people = await people_by_id(
         db, {u for v in hosts.values() for u in v} | {u for v in faces.values() for u in v[:FACES]}
     )
@@ -163,7 +180,10 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
     return [
         RoomOut(
             id=r.id,
-            space_id=slugs.get(r.space_id, "open") if r.space_id else "open",
+            space_id=names[r.space_id][0] if r.space_id in names else "open",
+            space_name=names[r.space_id][1] if r.space_id in names else "The porch",
+            ends_at=r.ends_at,
+            can_add_time=_can_add_time(r, now),
             title=r.title,
             topic=r.topic,
             hosts=ps(hosts[r.id]),
@@ -434,6 +454,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         topic=body.topic,
         cap=body.cap,
         starts_at=later,
+        ends_at=(later or now) + timedelta(minutes=body.minutes),
         created_by=user_id,
     )
     db.add(room)
@@ -455,6 +476,19 @@ async def set_cap(db: AsyncSession, user_id: uuid.UUID, cap: int) -> int:
     room.cap = max(CAP_MIN, min(CAP_MAX, max(cap, here)))
     await db.commit()
     return room.cap
+
+
+async def more_time(db: AsyncSession, user_id: uuid.UUID, minutes: int) -> datetime:
+    """Anyone inside can add time in a room's last minutes; never past two hours from now."""
+    room, _ = await _current(db, user_id)
+    now = _now()
+    if room.porch or room.ends_at is None:
+        raise AppError("porch", "The porch stays open.", 409)
+    if not _can_add_time(room, now):
+        raise AppError("not_yet", "You can add time in the last 10 minutes of a room.", 409)
+    room.ends_at = min(room.ends_at + timedelta(minutes=minutes), now + ROOM_AHEAD)
+    await db.commit()
+    return room.ends_at
 
 
 async def close(db: AsyncSession, user_id: uuid.UUID) -> None:
@@ -569,6 +603,14 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
         .returning(Room.id)
     )
     quiet_rooms = list(went_quiet.scalars())
+    # and every room ends when its time is up (with the same heads-up), unless someone added time
+    timed_out = await db.execute(
+        update(Room)
+        .where(Room.porch == false(), Room.closing_at.is_(None), Room.ends_at <= now)
+        .values(closing_at=now)
+        .returning(Room.id)
+    )
+    quiet_rooms += list(timed_out.scalars())
     await db.flush()
 
     quiet = now - timedelta(minutes=s.room_empty_minutes)

@@ -103,10 +103,10 @@ export const emptyCircle = (): Circle => ({ friends: [], requests: [], asked: []
 
 /** Rooms, from the design: the porch is always open; one is full; one starts later. */
 export const ROOMS = [
-  { id: 'r0', spaceId: 'open', title: 'The porch', topic: 'Drop in, say hi, leave whenever you like', hosts: ['team'], cap: 20, faces: ['team', 'amina', 'amber'], here: 6 },
-  { id: 'r1', spaceId: 'night', title: 'Late night, no talking required', topic: 'What a slow week looks like for each of us', hosts: ['kito'], cap: 12, faces: ['kito', 'amber', 'ruth'], here: 7 },
-  { id: 'r2', spaceId: 'scared', title: 'Pitch practice', topic: 'Pitch in 60 seconds, then kind feedback', hosts: ['ruth', 'kito'], cap: 4, faces: ['ruth', 'kito', 'amber', 'sam'], here: 4 },
-  { id: 'r3', spaceId: 'night', title: 'Write-it-out hour', topic: 'Writing quietly, then sharing one line', hosts: ['amber'], cap: 8, faces: ['amber', 'ruth'], here: 0, startsAt: '9 pm', going: true },
+  { id: 'r0', spaceId: 'open', title: 'The porch', topic: 'Drop in, say hi, leave whenever you like', hosts: ['team'], cap: 20, faces: ['team', 'amina', 'amber'], here: 6, endsIn: 0 },
+  { id: 'r1', spaceId: 'night', title: 'Late night, no talking required', topic: 'What a slow week looks like for each of us', hosts: ['kito'], cap: 12, faces: ['kito', 'amber', 'ruth'], here: 7, endsIn: 40 },
+  { id: 'r2', spaceId: 'scared', title: 'Pitch practice', topic: 'Pitch in 60 seconds, then kind feedback', hosts: ['ruth', 'kito'], cap: 4, faces: ['ruth', 'kito', 'amber', 'sam'], here: 4, endsIn: 7 },
+  { id: 'r3', spaceId: 'night', title: 'Write-it-out hour', topic: 'Writing quietly, then sharing one line', hosts: ['amber'], cap: 8, faces: ['amber', 'ruth'], here: 0, startsAt: '9 pm', going: true, endsIn: 0 },
 ];
 export const ROOM_PINS: Record<string, { author: string; text: string }[]> = {
   r0: [{ author: 'team', text: 'Welcome in. No need to say anything. Stay as long as you like.' }],

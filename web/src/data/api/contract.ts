@@ -56,6 +56,7 @@ export interface NiamindApi {
   openRoom(input: OpenRoomInput): Promise<string>;
   setRoomCap(cap: number): Promise<number>;
   closeRoom(): Promise<unknown>;
+  moreRoomTime(minutes: number): Promise<number>;
 
   // circle and letters
   circle(): Promise<Circle>;
