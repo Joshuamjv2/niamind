@@ -45,7 +45,8 @@ function Stack({ photos }: { photos: AlbumPhoto[] }) {
 }
 
 /** Your album (who = 'me') or a friend's. Only friends see an album, and never the photos kept "just me". */
-export function AlbumScreen({ who, embedded = false }: { who: string; embedded?: boolean }) {
+/** `preview`: your own album exactly as a friend sees it (no photos kept just for you, no controls). */
+export function AlbumScreen({ who, embedded = false, preview = false }: { who: string; embedded?: boolean; preview?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { data, isPending, error } = useQuery({ queryKey: albumKey(who), queryFn: () => albumApi.get(who), retry: (n, e) => errorCode(e) !== 'not_friends' && n < 2 });
@@ -57,8 +58,8 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
   const [fresh, setFresh] = useState<string[]>([]);
   const pick = useRef<HTMLInputElement>(null);
 
-  const mine = data?.mine ?? who === 'me';
-  const all = useMemo(() => data?.photos ?? [], [data]);
+  const mine = (data?.mine ?? who === 'me') && !preview;
+  const all = useMemo(() => (data?.photos ?? []).filter((p) => !preview || !p.private), [data, preview]);
   const shown = useMemo(
     () => (filter === 'all' ? all : filter === 'just-me' ? all.filter((p) => p.private) : all.filter((p) => p.collections.includes(filter))),
     [all, filter],
@@ -89,7 +90,8 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
           onProgress: (p) => setPending((ps) => ps.map((x) => (x.key === key ? { ...x, percent: p.stage === 'uploading' ? p.percent : p.stage === 'processing' ? 100 : 0 } : x))),
         });
         const collections = filter !== 'all' && filter !== 'just-me' ? [filter] : [];
-        const added = await albumApi.add(media.id, { takenOn: dayOf(file.lastModified || Date.now()), private: filter === 'just-me', collections });
+        // new photos are just for you until you share them
+        const added = await albumApi.add(media.id, { takenOn: dayOf(file.lastModified || Date.now()), private: true, collections });
         put((a) => ({ ...a, photos: [added, ...a.photos].sort((x, y) => (x.takenOn < y.takenOn ? 1 : x.takenOn > y.takenOn ? -1 : 0)) }));
         setFresh((f) => [...f, added.id]);
         kept++;
@@ -100,7 +102,7 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
         setPending((ps) => ps.filter((x) => x.key !== key));
       }
     }
-    if (kept) say(filter === 'just-me' ? 'In your album, just for you.' : 'In your album. Your friends can see it.');
+    if (kept) say(kept === 1 ? 'In your album, just for you. Open it and tap “Share with friends” when you’re ready.' : `${kept} photos in your album, just for you. Share the ones you like.`);
     void qc.invalidateQueries({ queryKey: albumKey(who) });
   };
 
@@ -118,7 +120,7 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
   const viewer: ViewerPhoto[] = shown.map((p) => ({ key: p.id, ...viewerSource(p.photo.variants), alt: p.photo.alt_text || p.words || `A photo from ${dayLabel(p.takenOn)}` }));
   const shelves = [
     { id: 'all', name: 'All photos', photos: all },
-    ...data.collections.map((c) => ({ id: c.id, name: c.name, photos: all.filter((p) => p.collections.includes(c.id)) })),
+    ...data.collections.map((c) => ({ id: c.id, name: c.name, photos: all.filter((p) => p.collections.includes(c.id)) })).filter((c) => !preview || c.photos.length),
     ...(mine && justMe.length ? [{ id: 'just-me', name: 'Just me', photos: justMe }] : []),
   ];
 
@@ -127,9 +129,12 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
       {embedded ? null : <Header who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-muted">
-            <LockIcon /> Only your friends see it{all.length ? ` · ${all.length} ${all.length === 1 ? 'photo' : 'photos'}` : ''}
-          </p>
+          <div className="min-w-0">
+            <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-muted">
+              <LockIcon /> New photos are just for you until you share them{all.length ? ` · ${all.length} ${all.length === 1 ? 'photo' : 'photos'}` : ''}
+            </p>
+            <Link to="/profile" className="inline-flex min-h-11 items-center text-sm font-bold text-link">See it as your friends do</Link>
+          </div>
           <button
             type="button"
             onClick={() => pick.current?.click()}
@@ -223,7 +228,7 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
         <div className="mt-6 rounded-3xl border-[1.5px] border-dashed border-line p-6 text-center">
           <p className="nm-label text-[26px]">{mine ? 'your album starts here' : 'nothing here yet'}</p>
           <p className="m-0 mt-2 text-[15px] text-muted">
-            {mine ? 'Add the photos you love. Your friends can see them and leave a quiet heart. No counts, no feed.' : `${data.owner.name} has not shared any photos yet.`}
+            {mine ? 'Add the photos you love. They stay just for you until you share them; friends can leave a quiet heart. No counts, no feed.' : preview ? 'You haven’t shared any photos with friends yet, so this is all they see.' : `${data.owner.name} has not shared any photos yet.`}
           </p>
         </div>
       ) : null}
@@ -271,7 +276,7 @@ export function AlbumScreen({ who, embedded = false }: { who: string; embedded?:
         }}
         footer={(_, i) => {
           const p = shown[i];
-          return p ? <AlbumFooter who={who} album={data} photo={p} /> : null;
+          return p ? <AlbumFooter who={who} album={data} photo={p} preview={preview} /> : null;
         }}
       />
     </div>

@@ -20,7 +20,9 @@ Who = tuple[dict[str, str], str]
 
 
 async def photo(client: httpx.AsyncClient, who: Who, **body: Any) -> dict[str, Any]:
+    """A photo shared with friends, unless `private` is given."""
     pic = await upload(client, who[0], make_image(size=(900, 600)))
+    body.setdefault("private", False)
     r = await client.post("/v1/album", json={"media_id": pic["id"], **body}, headers=who[0])
     assert r.status_code == 201, r.text
     out: dict[str, Any] = r.json()
@@ -216,3 +218,15 @@ async def test_someone_who_is_gone_has_no_album(
     a, _, _ = trio
     r = await client.get("/v1/people/00000000-0000-7000-8000-000000000000/album", headers=a[0])
     assert r.status_code == 404
+
+
+async def test_a_new_photo_is_just_for_you_until_you_share_it(
+    client: httpx.AsyncClient, trio: tuple[Who, Who, Who]
+) -> None:
+    a, b, _ = trio
+    pic = await upload(client, a[0], make_image(size=(300, 300)))
+    r = await client.post("/v1/album", json={"media_id": pic["id"]}, headers=a[0])
+    assert r.status_code == 201 and r.json()["private"] is True
+    assert (await album(client, b, of=a)).json()["photos"] == []
+    await client.patch(f"/v1/album/{r.json()['id']}", json={"private": False}, headers=a[0])
+    assert len((await album(client, b, of=a)).json()["photos"]) == 1

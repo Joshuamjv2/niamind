@@ -9,7 +9,7 @@ import { HeartIcon } from '@/app/shell/icons';
 const action = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 px-1 text-xs font-extrabold text-white';
 
 /** Under an open album photo: its few words, then what you can do with it (yours), or a heart (a friend's). */
-export function AlbumFooter({ who, album, photo }: { who: string; album: Album; photo: AlbumPhoto }) {
+export function AlbumFooter({ who, album, photo, preview = false }: { who: string; album: Album; photo: AlbumPhoto; preview?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [draft, setDraft] = useState<string | null>(null);
@@ -75,6 +75,15 @@ export function AlbumFooter({ who, album, photo }: { who: string; album: Album; 
       </button>
     ) : null;
 
+  if (preview) {
+    return (
+      <div className="flex flex-col gap-2">
+        <div className="flex min-h-12 items-center justify-center">{photo.words ? <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">{photo.words}</p> : null}</div>
+        <p className="m-0 text-center text-[13px] text-white/75">Your friends see this photo and can leave a quiet heart.</p>
+      </div>
+    );
+  }
+
   if (!album.mine) {
     const toggle = async () => {
       const on = !photo.hearted;
@@ -105,6 +114,7 @@ export function AlbumFooter({ who, album, photo }: { who: string; album: Album; 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-h-12 items-center justify-center">{words}</div>
+      <p className="m-0 text-center text-[13px] font-bold text-white/80">{photo.private ? 'Just for you. Your friends can’t see it.' : 'Your friends can see this one.'}</p>
       <div className="mx-auto grid w-full max-w-xl grid-cols-4 gap-2">
         <button type="button" onClick={() => setSheet('hearts')} disabled={!hearts} className={`${action} relative disabled:opacity-60`} aria-label={hearts ? `${hearts} ${hearts === 1 ? 'heart' : 'hearts'}${photo.newHearts ? `, ${photo.newHearts} new` : ''}. See who` : 'No hearts yet'}>
           <HeartIcon filled={hearts > 0} />
@@ -117,9 +127,8 @@ export function AlbumFooter({ who, album, photo }: { who: string; album: Album; 
         </button>
         <button
           type="button"
-          aria-pressed={photo.private}
           disabled={busy}
-          onClick={() => void edit({ private: !photo.private }, photo.private ? 'Your friends can see this one now.' : 'Just for you now. Your friends can’t see it.')}
+          onClick={() => void edit({ private: !photo.private }, photo.private ? 'Shared. Your friends can see this one now.' : 'Just for you now. Your friends can’t see it.')}
           className={action}
         >
           {photo.private ? (
@@ -127,7 +136,7 @@ export function AlbumFooter({ who, album, photo }: { who: string; album: Album; 
           ) : (
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.6" /><path d="M16 14.2c2.8.2 5 2.6 5 5.8" /></svg>
           )}
-          {photo.private ? 'Just me' : 'Friends see it'}
+          {photo.private ? 'Share with friends' : 'Make it just me'}
         </button>
         <button type="button" onClick={() => setSheet('delete')} className={action}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>

@@ -41,7 +41,7 @@ class AlbumOut(BaseModel):
 class AddIn(BaseModel):
     media_id: uuid.UUID
     words: str = Field(default="", max_length=300)
-    private: bool = False
+    private: bool = True  # a new photo is just for you until you share it
     taken_on: date | None = None  # default: today
     collections: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 

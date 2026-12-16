@@ -94,7 +94,7 @@ describe('your album', () => {
     renderApp('/journal?tab=album');
     expect(await screen.findByRole('heading', { name: 'Your journal' })).toBeInTheDocument();
     expect(screen.getByText('Your album is the one part your friends can see.')).toBeInTheDocument();
-    expect(await screen.findByText(/Only your friends see it · 3 photos/)).toBeInTheDocument();
+    expect(await screen.findByText(/just for you until you share them · 3 photos/)).toBeInTheDocument();
     // a year ago today
     const memory = screen.getByRole('region', { name: 'On this day' });
     expect(within(memory).getByText('a year ago today')).toBeInTheDocument();
@@ -133,8 +133,10 @@ describe('your album', () => {
     await user.click(within(viewer).getByRole('button', { name: 'Keep' }));
     expect(await within(viewer).findByText('Rain on the roof')).toBeInTheDocument();
 
-    await user.click(within(viewer).getByRole('button', { name: 'Friends see it' }));
-    expect(await within(viewer).findByRole('button', { name: 'Just me', pressed: true })).toBeInTheDocument();
+    expect(within(viewer).getByText('Your friends can see this one.')).toBeInTheDocument();
+    await user.click(within(viewer).getByRole('button', { name: 'Make it just me' }));
+    expect(await within(viewer).findByRole('button', { name: 'Share with friends' })).toBeInTheDocument();
+    expect(within(viewer).getByText('Just for you. Your friends can’t see it.')).toBeInTheDocument();
 
     await user.click(within(viewer).getByRole('button', { name: 'Collect' }));
     const collect = await screen.findByRole('dialog', { name: 'Put it in a collection' });
@@ -152,7 +154,7 @@ describe('your album', () => {
     expect(calls).toEqual(
       expect.arrayContaining(['edit p2 {"words":"Rain on the roof"}', 'edit p2 {"private":true}', 'collection Rainy days']),
     );
-    expect(await screen.findByText(/Only your friends see it · 2 photos/)).toBeInTheDocument();
+    expect(await screen.findByText(/just for you until you share them · 2 photos/)).toBeInTheDocument();
   });
 
   it('puts pictures kept on this phone in the album as just me, only when asked', async () => {
@@ -167,6 +169,27 @@ describe('your album', () => {
     await waitFor(() => expect(calls.filter((c) => c.startsWith('add'))).toEqual([`add m-new just me ${dayOf()}`]));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Pictures still only on this phone' })).not.toBeInTheDocument());
     expect(await albumRepo.list()).toEqual([]);
+  });
+
+  it('shows your profile as your friends see it: only what you shared', async () => {
+    server.use(
+      http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: true, photos: [photo('p1', { private: true, words: 'Kept to myself' }), photo('p2', { words: 'Shared one' })], collections: [], new_hearts: 0 })),
+      ...mine([]),
+    );
+    const user = userEvent.setup();
+    renderApp('/journal?tab=album');
+    await user.click(await screen.findByRole('link', { name: 'See it as your friends do' }));
+    expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('This is how your friends see you.');
+    expect(await screen.findByText('Quiet Fox')).toBeInTheDocument();
+    const squares = await screen.findAllByRole('button', { name: /^Photo from/ });
+    expect(squares).toHaveLength(1);
+    expect(squares[0]).toHaveAccessibleName(/Shared one/);
+    await user.click(squares[0]!);
+    const viewer = await screen.findByRole('dialog', { name: /Photo 1 of 1/ });
+    expect(within(viewer).getByText(/Your friends see this photo/)).toBeInTheDocument();
+    expect(within(viewer).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add photos' })).not.toBeInTheDocument();
   });
 
   it('lives in your journal: the old address leads there, and the journal remembers it', async () => {
