@@ -5,6 +5,7 @@ import httpx
 import pytest
 from sqlalchemy import select, update
 
+from app.config import get_settings
 from app.db import SessionLocal
 from app.modules.media.storage import LocalStorage
 from app.modules.rooms import service
@@ -560,3 +561,31 @@ async def test_a_planned_room_counts_its_time_from_its_start(client: httpx.Async
     rid = await open_room(client, a, minutes=120, starts_at=start.isoformat())
     listed = next(r for r in (await client.get("/v1/rooms", headers=a)).json() if r["id"] == rid)
     assert abs(_at(listed["ends_at"]) - (start + timedelta(hours=2))) < timedelta(seconds=2)
+
+
+async def test_when_time_runs_out_everyone_gets_the_same_heads_up(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    c = await person(client, 3, "night-owls")
+    rid = await open_room(client, a)
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    ended = datetime.now(UTC) - timedelta(seconds=5)
+    async with SessionLocal() as db:
+        await db.execute(update(Room).where(Room.id == rid).values(ends_at=ended))
+        await db.commit()
+    # straight away, without waiting for the cleanup: it's closing, with a countdown everyone shares
+    seen = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
+    assert seen["closing"] is True and seen["can_add_time"] is False
+    grace = timedelta(seconds=get_settings().room_close_grace_seconds)
+    assert abs(_at(seen["closes_at"]) - (ended + grace)) < timedelta(seconds=1)
+    # nobody new comes in, and the chat is quiet
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=c)).status_code == 404
+    r = await client.post("/v1/me/room/messages", headers=b, json={"text": "one more thing"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "closing"
+    # when the cleanup runs, the countdown doesn't restart
+    async with SessionLocal() as db:
+        await service.sweep(db)
+    again = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
+    assert again["closes_at"] == seen["closes_at"]

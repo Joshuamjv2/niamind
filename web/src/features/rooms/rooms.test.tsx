@@ -151,7 +151,23 @@ describe('hosting', () => {
     await userEvent.click(within(r).getByRole('button', { name: 'More people' }));
     expect(await within(r).findByText('Up to 10 people')).toBeInTheDocument();
     await userEvent.click(within(r).getByRole('button', { name: 'Close the room' }));
-    expect(await within(r).findByText('This room is closing soon.')).toBeInTheDocument();
+    await waitFor(() => expect(r).toHaveTextContent(/This room closes in \d+:\d\d/));
+  });
+
+  it('when the countdown ends, everyone sees the room has ended and the room bar goes', async () => {
+    mockTiming.closeMs = 1_500;
+    renderApp('/out-there?space=night');
+    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
+    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Short one');
+    await userEvent.type(within(sheet).getByLabelText('On the table'), 'Quick hello');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    const r = await screen.findByRole('region', { name: 'Short one' }, { timeout: 3000 });
+    await userEvent.click(within(r).getByRole('button', { name: /^Host tools/ }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Close the room' }));
+    await waitFor(() => expect(r).toHaveTextContent(/This room closes in 0:0[12]/));
+    expect(await screen.findByText('This room has ended.', {}, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'You are in a room' })).not.toBeInTheDocument());
   });
 });
 

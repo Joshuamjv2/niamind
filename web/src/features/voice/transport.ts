@@ -1,13 +1,11 @@
 import { voiceRepo, type VoiceRef } from '@/data/device/db';
+import { api } from '@/data/api';
 
 /**
- * How a voice note leaves the recorder. Everything that records calls `voiceTransport.send` and gets back a
- * VoiceRef; everything that plays takes a VoiceRef. Today the sound stays on this device and only the reference
- * and the length go anywhere.
- *
- * Next step (backend): let /v1/media accept kind=audio (webm/ogg/m4a, short, re-encoded to Opus by the worker),
- * then add `uploadTransport` here: request an upload, PUT the blob, call complete, and return { ref: 'media:<id>' }.
- * Switch `voiceTransport` to it and nothing else in the app changes.
+ * How a voice note leaves the recorder. Everything that records calls a transport's `send` and gets back a
+ * VoiceRef; everything that plays takes a VoiceRef.
+ * - device: stays in this browser. For the journal, which is only ever yours.
+ * - upload: goes to the server, converted so every phone can play it. For posts, which others hear.
  */
 export type VoiceTransport = { name: 'device' | 'upload'; send: (blob: Blob, secs: number) => Promise<VoiceRef> };
 
@@ -16,6 +14,12 @@ export const deviceTransport: VoiceTransport = {
   send: async (blob, secs) => ({ ref: `device:${await voiceRepo.add(blob, secs)}`, secs }),
 };
 
+export const uploadTransport: VoiceTransport = {
+  name: 'upload',
+  send: (blob, secs) => api.uploadVoice(blob, secs),
+};
+
+/** The default: private to this device. Anything other people will hear passes `uploadTransport`. */
 export const voiceTransport: VoiceTransport = deviceTransport;
 
 /** The local id of a voice note kept on this device, or null when it lives somewhere else. */

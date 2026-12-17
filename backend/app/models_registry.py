@@ -9,6 +9,7 @@ from app.modules.media import models as media_models
 from app.modules.posts import models as posts_models
 from app.modules.rooms import models as rooms_models
 from app.modules.spaces import models as spaces_models
+from app.modules.voice import models as voice_models
 
 __all__ = [
     "Base",
@@ -20,4 +21,5 @@ __all__ = [
     "posts_models",
     "rooms_models",
     "spaces_models",
+    "voice_models",
 ]

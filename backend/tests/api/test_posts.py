@@ -4,6 +4,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app.modules.media.storage import LocalStorage
 from tests.helpers import bearer, signup
 
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -68,8 +69,14 @@ async def test_post_words_and_see_it_in_the_feed(client: httpx.AsyncClient) -> N
     assert (await client.get("/v1/feed", headers=a)).json()[0]["mine"] is True
 
 
-async def test_lists_and_recordings(client: httpx.AsyncClient) -> None:
+async def test_lists_and_recordings(client: httpx.AsyncClient, storage: LocalStorage) -> None:
     a = await person(client, 1, "night-owls")
+    up = await client.post(
+        "/v1/voice?secs=12",
+        headers={**a, "content-type": "audio/webm"},
+        content=b"\x1aE\xdf\xa3" + b"\x00" * 200,
+    )
+    ref = up.json()["ref"]
     lid = await post(
         client,
         a,
@@ -82,11 +89,12 @@ async def test_lists_and_recordings(client: httpx.AsyncClient) -> None:
         a,
         kind="voice",
         text="Said it out loud.",
-        voice={"ref": "device:abc-123", "secs": 12},
+        voice={"ref": ref, "secs": 12},
     )
     got = {p["id"]: p for p in (await client.get("/v1/feed", headers=a)).json()}
     assert got[lid]["list"] == {"title": "Small wins", "items": ["Slept", "Ate"]}
-    assert got[vid]["voice"] == {"ref": "device:abc-123", "secs": 12}
+    assert got[vid]["voice"]["ref"] == ref and got[vid]["voice"]["secs"] == 12
+    assert got[vid]["voice"]["url"].endswith(".webm")
 
 
 @pytest.mark.parametrize(

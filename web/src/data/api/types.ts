@@ -127,6 +127,8 @@ export type Room = {
   going?: boolean;
   inLine?: boolean;
   closing?: boolean;
+  /** when a closing room is gone (ms): its heads-up counts down to this */
+  closesAt?: number;
   /** the space's name, for showing beside the room ("The porch" for the porch) */
   spaceName?: string;
   /** when it ends (ms). Not set for the porch, which stays open */

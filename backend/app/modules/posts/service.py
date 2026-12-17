@@ -7,6 +7,7 @@ Every heart keeps who and when, which is what a later recommendation ranking (ac
 
 import uuid
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy import Select, delete, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
@@ -28,6 +29,7 @@ from app.modules.posts.schemas import (
 )
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_member
+from app.modules.voice import service as voice
 
 FEED_LIMIT = 50
 
@@ -84,7 +86,7 @@ async def _outs(
             text=p.text,
             words=WordsStyle(**p.words) if p.words else None,
             list=ListBody(**p.list) if p.list else None,
-            voice=VoiceRef(**p.voice) if p.voice else None,
+            voice=_voice_out(p.voice) if p.voice else None,
             photos=photos.get(p.id, []),
             mood=p.mood,
             mine=p.author_id == user_id,
@@ -138,6 +140,17 @@ async def get(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> PostO
     return (await _outs(db, [await _visible_post(db, user_id, post_id)], user_id))[0]
 
 
+def _voice_out(v: dict[str, Any]) -> VoiceRef:
+    return VoiceRef(ref=v["ref"], secs=v["secs"], url=voice.url(v.get("key", "")))
+
+
+async def _voice_in(db: AsyncSession, user_id: uuid.UUID, v: VoiceRef) -> dict[str, Any]:
+    """Only an uploaded recording can be posted: one kept on the phone would be silent for everyone else."""
+    if not v.ref.startswith("media:"):
+        raise AppError("voice_missing", "That recording isn't uploaded yet. Try again.", 422)
+    return await voice.claim(db, user_id, v.ref)
+
+
 async def create(db: AsyncSession, user_id: uuid.UUID, body: NewPostIn) -> uuid.UUID:
     space = await get_by_slug(db, body.space_id)
     if space.status != "open" or not await is_member(db, space.id, user_id):
@@ -150,7 +163,9 @@ async def create(db: AsyncSession, user_id: uuid.UUID, body: NewPostIn) -> uuid.
         mood=body.mood,
         words=body.words.model_dump() if body.kind == "words" and body.words else None,
         list=body.list.model_dump() if body.kind == "list" and body.list else None,
-        voice=body.voice.model_dump() if body.kind == "voice" and body.voice else None,
+        voice=await _voice_in(db, user_id, body.voice)
+        if body.kind == "voice" and body.voice
+        else None,
     )
     db.add(post)
     if body.photos:
@@ -330,5 +345,7 @@ async def set_private(
 async def remove(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:
     await _own(db, user_id, post_id)
     await media.purge_post_media(db, post_id)
-    await db.delete(await _own(db, user_id, post_id))
+    post = await _own(db, user_id, post_id)
+    await voice.drop_for_post(db, post.voice)
+    await db.delete(post)
     await db.commit()

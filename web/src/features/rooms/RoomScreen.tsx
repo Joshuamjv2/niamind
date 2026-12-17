@@ -37,9 +37,20 @@ export function RoomScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  const now = useNow();
-
   const room = view?.room;
+  // a room ends when someone closes it or its time runs out; then a short countdown everyone sees the same
+  const timeUp = !!room?.endsAt && room.endsAt <= Date.now();
+  const closing = !!room && (!!room.closing || timeUp);
+  const now = useNow(closing ? 1000 : 30_000);
+  const closesAt = room?.closesAt ?? (room?.endsAt && timeUp ? room.endsAt + 60_000 : undefined);
+  const ended = closing && closesAt !== undefined && now >= closesAt;
+  const leftAtEnd = useRef(false);
+  useEffect(() => {
+    // at the end, step out quietly so the room bar goes and nothing keeps checking a room that's gone
+    if (!ended || leftAtEnd.current) return;
+    leftAtEnd.current = true;
+    void api.leaveRoom().catch(() => undefined).then(() => refresh(id));
+  }, [ended, id, refresh]);
   const count = view?.messages.length ?? 0;
   useEffect(() => {
     if (room && view?.joined) setNotebookRoom({ id: room.id, title: room.title });
@@ -51,14 +62,18 @@ export function RoomScreen() {
   }, [id, count, view?.joined, markSeen]);
 
   if (isPending) return <p className="mt-6 text-muted">Opening the room…</p>;
-  if (!view || !room)
+  if (!view || !room || ended)
     return (
-      <div className="mt-8">
-        <p className="text-lg font-bold">This room has closed.</p>
-        <p className="text-muted">Nothing in it was kept, except the notes people took with them.</p>
-        <Button onClick={() => navigate({ to: '/out-there' })}>Back to your spaces</Button>
+      <div className="mt-8" role="status">
+        <p className="m-0 text-lg font-bold">This room has ended.</p>
+        <p className="mt-1 text-muted">Nothing in it was kept, except the notes people took with them.</p>
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <Button onClick={() => navigate({ to: '/out-there' })}>Back to your spaces</Button>
+          <Button variant="secondary" onClick={() => setNotebook(true)}>Open your notebook</Button>
+        </div>
       </div>
     );
+  const left = closesAt !== undefined ? Math.max(0, Math.ceil((closesAt - now) / 1000)) : null;
 
   const spaceName = room.spaceId === 'open' ? 'Open to everyone' : spaces.find((s) => s.id === room.spaceId)?.title ?? '';
   const act = async (fn: () => Promise<unknown>, done?: string) => {
@@ -92,7 +107,7 @@ export function RoomScreen() {
         <button type="button" aria-label="Back" onClick={() => router.history.back()} className="grid size-11 flex-none place-items-center bg-transparent"><BackIcon /></button>
         <div className="min-w-0 flex-1">
           <h1 className="m-0 truncate font-display text-[19px] font-bold leading-tight tracking-tight">{room.title}</h1>
-          <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">{room.here} here · {room.spaceName || spaceName}{room.endsAt && !room.closing ? ` · ${endsLabel(room.endsAt, now)}` : ''}</p>
+          <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">{room.here} here · {room.spaceName || spaceName}{room.endsAt && !closing ? ` · ${endsLabel(room.endsAt, now)}` : ''}</p>
         </div>
         <button type="button" aria-label="Open your notebook" onClick={() => setNotebook(true)} className="grid size-11 flex-none place-items-center bg-transparent"><PenIcon /></button>
         {view.joined ? <button type="button" onClick={() => void leave()} className={ghost + ' !min-h-11'}>Leave</button> : null}
@@ -117,7 +132,7 @@ export function RoomScreen() {
             <Chip key={k} pressed={tab === k} className="!min-h-10 flex-none text-sm" onClick={() => setTab(k)}>{label}</Chip>
           ))}
         </div>
-        {view.joined && !room.closing && inLastMinutes(room.endsAt, now) ? (
+        {view.joined && !closing && inLastMinutes(room.endsAt, now) ? (
           <div role="region" aria-label="Add time" className="mx-3 mb-3 rounded-[14px] border-2 border-ink bg-butter px-3.5 py-3">
             <p className="m-0 font-bold">This room {endsLabel(room.endsAt!, now)}.</p>
             <p className="m-0 mb-2 mt-1 text-sm leading-snug">Still talking? Anyone here can add time.</p>
@@ -130,9 +145,11 @@ export function RoomScreen() {
             </div>
           </div>
         ) : null}
-        {room.closing ? (
-          <div className="mx-3 mb-3 rounded-[14px] border-2 border-dashed border-ink bg-butter px-3.5 py-3">
-            <p className="m-0 font-bold">This room is closing soon.</p>
+        {closing ? (
+          <div className="mx-3 mb-3 rounded-[14px] border-2 border-dashed border-ink bg-butter px-3.5 py-3" role="status">
+            <p className="m-0 font-bold">
+              {left !== null ? <>This room closes in <span className="tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>.</> : 'This room is closing soon.'}
+            </p>
             <p className="m-0 mb-2 mt-1 text-sm leading-snug">Nothing is kept. Leave a note first, and keep any pinned line you want.</p>
             <Button onClick={() => setNotebook(true)} className="!min-h-11 text-[15px]">Open your notebook</Button>
           </div>
@@ -236,7 +253,7 @@ export function RoomScreen() {
             </div>
             <h3 className="nm-heading mb-2 mt-6">Closing</h3>
             <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">Everyone gets a heads-up first. Then the room and its chat are gone. Nothing is kept.</p>
-            <Button variant="secondary" className="w-full" disabled={room.closing} onClick={() => void act(() => api.closeRoom(), 'Everyone has been told the room is closing.')}>{room.closing ? 'Closing soon' : 'Close the room'}</Button>
+            <Button variant="secondary" className="w-full" disabled={closing} onClick={() => void act(() => api.closeRoom(), 'Everyone has been told the room is closing.')}>{closing ? 'Closing soon' : 'Close the room'}</Button>
           </div>
         ) : null}
       </div>

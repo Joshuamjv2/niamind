@@ -20,7 +20,7 @@ type PostDto = {
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
   id: string; space_id: string; title: string; topic: string; hosts: PersonDto[]; cap: number; here: number; faces: PersonDto[];
-  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean; space_name?: string; ends_at?: string | null;
+  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean; closes_at?: string | null; space_name?: string; ends_at?: string | null;
 };
 type MessageDto = { id: string; author: PersonDto; text: string; voice: { ref: string; secs: number; url: string | null } | null; pinned: boolean; suggested: boolean; at: string };
 type RoomViewDto = {
@@ -80,7 +80,7 @@ export function clock(iso: string, now = new Date()): string {
 
 const room = (r: RoomDto): Room => ({
   id: r.id, spaceId: r.space_id, title: r.title, topic: r.topic, hosts: r.hosts.map(person), cap: r.cap, here: r.here, faces: r.faces.map(person),
-  ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}), going: r.going, inLine: r.in_line, closing: r.closing,
+  ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}), going: r.going, inLine: r.in_line, closing: r.closing, ...(r.closes_at ? { closesAt: Date.parse(r.closes_at) } : {}),
   ...(r.space_name ? { spaceName: r.space_name } : {}), ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
 });
 const message = (m: MessageDto): RoomMessage => ({
@@ -173,6 +173,10 @@ export const httpApi = {
   joinRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }),
   leaveRoom: () => call<void>('/v1/me/room/leave', { method: 'POST' }),
   speak: () => call<void>('/v1/me/room/speak', { method: 'POST' }),
+  uploadVoice: async (blob: Blob, secs: number) => {
+    const v = await call<{ ref: string; secs: number; url: string | null }>(`/v1/voice?secs=${Math.max(1, Math.min(60, Math.round(secs)))}`, { method: 'POST', body: blob, timeoutMs: 60_000 });
+    return { ref: v.ref, secs: v.secs, ...(v.url ? { url: v.url } : {}) };
+  },
   sendRoomMessage: (text: string, voice?: VoiceRef) => call<{ id: string }>('/v1/me/room/messages', { method: 'POST', body: { text, ...(voice ? { voice } : {}) } }),
   sendRoomVoice: (blob: Blob, secs: number) =>
     call<{ id: string }>(`/v1/me/room/voice?secs=${Math.max(1, Math.min(60, Math.round(secs)))}`, { method: 'POST', body: blob, timeoutMs: 60_000 }),

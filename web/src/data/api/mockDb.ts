@@ -23,7 +23,7 @@ const fresh = () => ({
   seen: structuredClone(SEEN),
   comments: COMMENTS.map((c) => ({ ...c })),
   rooms: ROOMS.map(({ endsIn, ...r }) => ({ ...r, hosts: [...r.hosts], faces: [...r.faces], going: !!r.going, inLine: false, closing: false, ...(endsIn ? { endsAt: Date.now() + endsIn * 60_000 } : {}) })) as {
-    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; startsAt?: string; endsAt?: number;
+    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; closesAt?: number; startsAt?: string; endsAt?: number;
   }[],
   roomMsgs: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_PINS[r.id] ?? []).map((m, i) => ({ id: `${r.id}-pin${i}`, author: m.author, text: m.text, at: i, pinned: true, suggested: false }))])) as Record<string, { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }[]>,
   roomNotes: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))])) as Record<string, { id: string; author: string; text: string }[]>,
@@ -213,7 +213,11 @@ export const mockApi = {
     else db.liked.delete(id);
     return wait(true, 40);
   },
-  // the mock keeps the sound on this device (the real API stores it with the room)
+  // the mock keeps the sound on this device (the real API uploads it)
+  uploadVoice: async (blob: Blob, secs: number) => {
+    const { deviceTransport } = await import('@/features/voice/transport');
+    return deviceTransport.send(blob, secs);
+  },
   sendRoomVoice: async (blob: Blob, secs: number) => {
     const { deviceTransport } = await import('@/features/voice/transport');
     return mockApi.sendRoomMessage('', await deviceTransport.send(blob, secs));
@@ -385,6 +389,7 @@ export const mockApi = {
     const r = inRoom();
     if (!r.hosts.includes('me')) throw new Error('not_host');
     r.closing = true;
+    r.closesAt = Date.now() + mockTiming.closeMs;
     setTimeout(() => {
       db.rooms = db.rooms.filter((x) => x.id !== r.id);
       delete db.roomMsgs[r.id];

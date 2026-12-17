@@ -78,3 +78,11 @@ describe('your profile', () => {
     expect(sent).toEqual({ bio: 'Slow walks and tea.', link: 'example.com/me' });
   });
 });
+
+describe('an address the app does not know', () => {
+  it('says so and offers the way home', async () => {
+    renderApp('/no/such/page');
+    expect(await screen.findByRole('heading', { level: 1, name: 'This page isn’t here.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/');
+  });
+});

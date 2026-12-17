@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Props = {
   open: boolean;
@@ -17,6 +17,24 @@ type Props = {
 
 const heights = { peek: 'max-h-[calc(100dvh-env(safe-area-inset-top)-16px)]', tall: 'h-[80dvh]', full: 'h-[100dvh]' } as const;
 
+/**
+ * The height you can actually see. On older iPhones (an iPhone 8, say) the browser's toolbar covers the bottom of
+ * the page, and "the bottom of the screen" in CSS sits under it, so a sheet pinned there was cut off. The visual
+ * viewport is what's really on screen; the sheet is pinned to the bottom of that and never taller than it.
+ */
+function useVisibleHeight(on: boolean) {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!on || !vv) return;
+    const update = () => setH(Math.round(vv.height));
+    update();
+    vv.addEventListener('resize', update);
+    return () => vv.removeEventListener('resize', update);
+  }, [on]);
+  return h;
+}
+
 /** Bottom sheet on the native <dialog>: focus trap, Escape, and focus return come for free. */
 export function Sheet({ open, onClose, title, size = 'peek', children, footer, tone = 'cream', hideTitle = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -27,6 +45,7 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
   const openRef = useRef(open);
   openRef.current = open;
   const closedByUs = useRef(false);
+  const visible = useVisibleHeight(open);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -51,8 +70,14 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className={['m-0 mt-auto w-full max-w-none rounded-t-[26px] border-2 border-b-0 border-ink md:my-auto md:rounded-[26px] md:border-b-2 p-0 ' + (tone === 'ink' ? 'bg-ink text-cream' : 'bg-cream') + ' backdrop:bg-ink/40 open:flex open:flex-col', heights[size]].join(' ')}
-      style={{ marginInline: 'auto', maxWidth: 560, animation: 'nm-rise .2s ease-out' }}
+      className={['fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-[26px] border-2 border-b-0 border-ink md:top-0 md:my-auto md:rounded-[26px] md:border-b-2 p-0 ' + (tone === 'ink' ? 'bg-ink text-cream' : 'bg-cream') + ' backdrop:bg-ink/40 open:flex open:flex-col', heights[size]].join(' ')}
+      style={{
+        marginInline: 'auto',
+        maxWidth: 560,
+        animation: 'nm-rise .2s ease-out',
+        // pinned to what's really on screen (see useVisibleHeight); a full sheet fills exactly that
+        ...(visible ? (size === 'peek' ? { maxHeight: visible - 16 } : size === 'full' ? { height: visible } : { height: Math.min(visible - 16, Math.round(visible * 0.8)) }) : {}),
+      }}
     >
       <div className="flex items-center justify-between px-5 pb-1 pt-4">
         <h2 className={hideTitle ? 'sr-only' : 'm-0 font-display text-[22px] font-bold tracking-tight'}>{title}</h2>

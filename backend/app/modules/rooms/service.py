@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, delete, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import live
+from app import audio, live
 from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
 from app.ids import uuid7
@@ -66,10 +66,25 @@ ADD_TIME_WINDOW = timedelta(minutes=10)
 ROOM_AHEAD = timedelta(hours=2)
 
 
+def _closing_since(r: Room, now: datetime) -> datetime | None:
+    """When the room started closing: someone closed it, or its time ran out. Either way everyone inside gets the
+    same heads-up (a short countdown) before it's gone, whenever the cleanup happens to run."""
+    if r.closing_at is not None:
+        return r.closing_at
+    if not r.porch and r.ends_at is not None and r.ends_at <= now:
+        return r.ends_at
+    return None
+
+
+def _closes_at(r: Room, now: datetime) -> datetime | None:
+    since = _closing_since(r, now)
+    return since + timedelta(seconds=get_settings().room_close_grace_seconds) if since else None
+
+
 def _can_add_time(r: Room, now: datetime) -> bool:
     return (
         not r.porch
-        and r.closing_at is None
+        and _closing_since(r, now) is None
         and r.ends_at is not None
         and _started(r, now)
         and r.ends_at - now <= ADD_TIME_WINDOW
@@ -193,7 +208,8 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             starts_at=None if _started(r, now) else r.starts_at,
             going=r.id in going,
             in_line=r.id in line,
-            closing=r.closing_at is not None,
+            closing=_closing_since(r, now) is not None,
+            closes_at=_closes_at(r, now),
         )
         for r in rooms
     ]
@@ -326,7 +342,7 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
     room = await _room(
         db, user_id, room_id, lock=True
     )  # the lock keeps two people from taking the last place
-    if room.closing_at is not None:
+    if _closing_since(room, _now()) is not None:
         raise not_found("That room is closing.")
     if not _started(room, _now()):
         raise AppError("not_started", "This room has not started yet.", 409)
@@ -359,7 +375,7 @@ async def speak(db: AsyncSession, user_id: uuid.UUID) -> None:
 
 async def _writable(db: AsyncSession, user_id: uuid.UUID) -> Room:
     room, m = await _current(db, user_id)
-    if room.closing_at is not None:
+    if _closing_since(room, _now()) is not None:
         raise AppError("closing", "This room is closing.", 409)
     if not m.speaking:
         raise AppError("listening", "Join the conversation to write here.", 409)
@@ -501,43 +517,19 @@ async def close(db: AsyncSession, user_id: uuid.UUID) -> None:
 
 
 # A voice note in a room: the sound itself, posted as a message. It lives as long as the room's chat does.
-AUDIO = {
-    "audio/webm": "webm",
-    "audio/ogg": "ogg",
-    "audio/mp4": "m4a",
-    "audio/mpeg": "mp3",
-    "audio/aac": "aac",
-}
-
-
-def _sounds_like(data: bytes, ctype: str) -> bool:
-    """Check the first bytes match the type the browser claimed, so nothing else is stored as audio."""
-    head = data[:12]
-    if ctype == "audio/webm":
-        return head.startswith(b"\x1aE\xdf\xa3")
-    if ctype == "audio/ogg":
-        return head.startswith(b"OggS")
-    if ctype == "audio/mp4":
-        return head[4:8] == b"ftyp"
-    if ctype == "audio/mpeg":
-        return head.startswith(b"ID3") or (
-            len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0
-        )
-    return len(head) > 1 and head[0] == 0xFF and head[1] & 0xF6 == 0xF0  # aac (adts)
-
-
 async def send_voice(
     db: AsyncSession, user_id: uuid.UUID, data: bytes, content_type: str, secs: int
 ) -> uuid.UUID:
     room = await _writable(db, user_id)
-    ctype = content_type.split(";")[0].strip().lower()
-    if ctype not in AUDIO or not _sounds_like(data, ctype):
+    ctype = audio.clean_type(content_type)
+    if ctype is None or not audio.sounds_like(data, ctype):
         raise AppError("bad_audio", "That recording could not be read.", 415)
     storage = get_storage()
     if storage is None:
         raise AppError("voice_unavailable", "Voice notes are not available right now.", 503)
+    data, ctype, ext = await audio.playable_everywhere(data, ctype)
     name = uuid7().hex
-    key = f"rooms/{room.id.hex}/{name}.{AUDIO[ctype]}"
+    key = f"rooms/{room.id.hex}/{name}.{ext}"
     await storage.write_public(key, data, ctype)
     msg = RoomMessage(
         room_id=room.id, author_id=user_id, voice={"ref": f"media:{name}", "secs": secs, "key": key}
@@ -607,7 +599,9 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
     timed_out = await db.execute(
         update(Room)
         .where(Room.porch == false(), Room.closing_at.is_(None), Room.ends_at <= now)
-        .values(closing_at=now)
+        .values(
+            closing_at=Room.ends_at
+        )  # its heads-up began when the time ran out, not when we noticed
         .returning(Room.id)
     )
     quiet_rooms += list(timed_out.scalars())

@@ -27,6 +27,9 @@ class RoomOut(BaseModel):
     going: bool
     in_line: bool
     closing: bool
+    closes_at: datetime | None = (
+        None  # when a closing room is gone: the heads-up counts down to this
+    )
     space_name: str  # the space's own name ("The porch" for the porch)
     ends_at: datetime | None  # None for the porch, which stays open
     can_add_time: bool  # its last minutes: anyone inside may add more time

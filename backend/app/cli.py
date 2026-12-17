@@ -72,12 +72,57 @@ async def _sweep() -> None:
     await engine.dispose()
 
 
+async def _email_test(to: str) -> int:
+    """Send one of every email Niamind sends, through the real mail settings, and say which went.
+    Codes in these are made up and work nowhere."""
+    from types import SimpleNamespace
+
+    from app.mailer import Mail, get_mailer
+    from app.modules.accounts.oauth_service import _linked_mail
+    from app.modules.accounts.service import password_changed_mail
+
+    s = get_settings()
+    print(
+        f"email-test: backend={s.email_backend} from={s.email_from} via {s.smtp_host}:{s.smtp_port}"
+    )
+    if s.email_backend != "smtp":
+        print("  EMAIL_BACKEND is not smtp, so these only print here and nothing is sent.")
+    someone = SimpleNamespace(email=to, display_name="there")
+    mails = [
+        Mail(
+            to,
+            "Your Niamind code",
+            "Your code is 123456.\n\n(A test from the Niamind team. This code works nowhere.)",
+        ),
+        Mail(
+            to,
+            "Reset your Niamind password",
+            "Your reset code is 123456.\n\n(A test. This code works nowhere.)",
+        ),
+        password_changed_mail(someone),  # type: ignore[arg-type]
+        _linked_mail(to, "google"),
+    ]
+    failed = 0
+    for mail in mails:
+        try:
+            await get_mailer().send(Mail(mail.to, f"[test] {mail.subject}", mail.body))
+            print(f"  sent    {mail.subject}")
+        except Exception as e:  # report every failure, then carry on with the rest
+            failed += 1
+            print(f"  FAILED  {mail.subject}: {type(e).__name__}: {e}")
+    print("email-test: all sent" if not failed else f"email-test: {failed} of {len(mails)} failed")
+    return 1 if failed else 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     parser.add_argument(
-        "command", choices=["seed", "porch", "demo", "sweep", "worker", "backup", "staff"]
+        "command",
+        choices=["seed", "porch", "demo", "sweep", "worker", "backup", "staff", "email-test"],
     )
-    parser.add_argument("email", nargs="?", help="staff: the account's email")
+    parser.add_argument(
+        "email", nargs="?", help="staff: the account's email; email-test: where to send"
+    )
     parser.add_argument("--remove", action="store_true", help="staff: take team access away")
     parser.add_argument(
         "--with", dest="with_handle", help="demo: also give this account friends and a letter"
@@ -104,6 +149,12 @@ def main() -> None:
         if not args.email:
             parser.error("staff needs the account's email: python -m app.cli staff you@example.com")
         asyncio.run(_staff(args.email, args.remove))
+    elif args.command == "email-test":
+        if not args.email:
+            parser.error(
+                "email-test needs an address: python -m app.cli email-test you@example.com"
+            )
+        raise SystemExit(asyncio.run(_email_test(args.email)))
     elif args.command == "sweep":  # one round, e.g. from cron
         asyncio.run(_sweep())
     else:  # the worker container: housekeeping every few minutes until stopped

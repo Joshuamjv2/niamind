@@ -28,6 +28,7 @@ from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
 from app.modules.spaces.router import admin as space_admin
 from app.modules.spaces.router import router as spaces
+from app.modules.voice.router import router as voice
 from app.redis import close_redis
 from app.security.api_limit import Limited
 
@@ -91,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(my_room, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
+    app.include_router(voice, dependencies=Limited)
     # each space's public page: read-only and cached by the website, and every visit arrives through the
     # website's servers, so a per-address limit would count all visitors as one
     app.include_router(pages)

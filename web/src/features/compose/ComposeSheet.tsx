@@ -10,6 +10,7 @@ import { StyledTextarea } from '@/features/journal/StyledPage';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { dropVoice } from '@/features/voice/drop';
+import { uploadTransport } from '@/features/voice/transport';
 import type { VoiceRef } from '@/data/api';
 import type { Media } from '@/data/api/dto';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
@@ -86,7 +87,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         </div>
       ) : kind === 'voice' ? (
         <div className="mt-3">
-          {voice ? <VoicePlayer voice={voice} onRemove={() => { void dropVoice(voice); setVoice(undefined); }} /> : <VoiceRecorder onDone={setVoice} />}
+          {voice ? <VoicePlayer voice={voice} onRemove={() => { void dropVoice(voice); setVoice(undefined); }} /> : <VoiceRecorder onDone={setVoice} transport={uploadTransport} />}
           <label className="mt-3 flex min-h-11 items-center gap-2.5 text-[15px] font-bold">
             <input type="checkbox" className="size-5 accent-teal" checked={ownRec} onChange={(e) => setOwnRec(e.target.checked)} />
             This recording is mine

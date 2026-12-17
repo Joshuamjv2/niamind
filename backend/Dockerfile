@@ -14,9 +14,10 @@ FROM python:3.13-slim AS runtime
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
-# pg_dump, for the worker's daily database backup (a newer pg_dump reads older servers fine)
+# pg_dump, for the worker's daily database backup (a newer pg_dump reads older servers fine);
+# ffmpeg, to turn every voice note into AAC so it plays on every phone (see app/audio.py)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client \
+ && apt-get install -y --no-install-recommends postgresql-client ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app

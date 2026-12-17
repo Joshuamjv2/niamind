@@ -50,6 +50,8 @@ export interface NiamindApi {
   speak(): Promise<unknown>;
   /** a voice note for the room you are in: the recording itself, played by everyone in the room */
   sendRoomVoice(blob: Blob, secs: number): Promise<unknown>;
+  /** A voice note for a post: uploaded (and converted so every phone plays it); put the ref in the post. */
+  uploadVoice(blob: Blob, secs: number): Promise<VoiceRef>;
   sendRoomMessage(text: string, voice?: VoiceRef): Promise<unknown>;
   suggestPin(msgId: string): Promise<unknown>;
   setPinned(msgId: string, pinned: boolean): Promise<unknown>;

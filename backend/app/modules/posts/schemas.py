@@ -48,6 +48,7 @@ class VoiceRef(BaseModel):
 
     ref: str = Field(pattern=r"^(device|media):[A-Za-z0-9-]{1,64}$")
     secs: int = Field(ge=1, le=60)
+    url: str | None = None  # where to play it (set by the server)
 
 
 class NewPostIn(BaseModel):
