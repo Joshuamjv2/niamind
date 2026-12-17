@@ -1,0 +1,201 @@
+"""Each space's public page, for search engines and shared links.
+
+niamind.com/spaces/<name> is passed through to here by the website, so the page arrives complete: its
+name, what it's about, its photos and house rules, and one button to join. Nothing members wrote is on it,
+and no names or counts: who is in a space and what they say stays inside the app.
+"""
+
+from datetime import datetime
+from html import escape
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Response
+from sqlalchemy import select
+
+from app.config import get_settings
+from app.errors import AppError
+from app.modules.accounts.deps import Session
+from app.modules.media import service as media
+from app.modules.media.schemas import MediaOut
+from app.modules.media.storage import get_storage
+from app.modules.spaces.models import Space
+from app.modules.spaces.service import get_by_slug
+
+router = APIRouter(prefix="/p", tags=["pages"], include_in_schema=False)
+
+CACHE = "public, max-age=300, s-maxage=600"
+
+
+def _origin(url: str) -> str:
+    u = urlsplit(url)
+    return f"{u.scheme}://{u.netloc}"
+
+
+def _clip(text: str, n: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _headers() -> dict[str, str]:
+    """A strict policy of its own: no scripts at all; styles and fonts from the website; photos from the CDN."""
+    s = get_settings()
+    site = _origin(s.site_url)
+    storage = get_storage()
+    images = {site}
+    if storage is not None:
+        images.add(_origin(storage.public_url("x")))
+    return {
+        "Content-Security-Policy": (
+            f"default-src 'none'; style-src {site}; style-src-attr 'unsafe-inline'; font-src {site}; img-src {' '.join(sorted(images))} data:; "
+            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        ),
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Cache-Control": CACHE,
+    }
+
+
+def _picture(m: MediaOut, alt: str, sizes: str, cls: str, eager: bool = False) -> str:
+    if not m.variants:
+        return ""
+    biggest = m.variants[-1]
+    webp = ", ".join(f"{escape(v.url)} {v.width}w" for v in m.variants)
+    avif = ", ".join(f"{escape(v.avif)} {v.width}w" for v in m.variants if v.avif)
+    source = f'<source type="image/avif" srcset="{avif}" sizes="{sizes}">' if avif else ""
+    load = 'fetchpriority="high"' if eager else 'loading="lazy"'
+    return (
+        f'<picture class="{cls}">{source}<img src="{escape(biggest.url)}" srcset="{webp}" sizes="{sizes}" '
+        f'width="{biggest.width}" height="{biggest.height}" alt="{escape(m.alt_text or alt)}" '
+        f'decoding="async" {load}></picture>'
+    )
+
+
+def _og_image(m: MediaOut | None) -> tuple[str, int, int]:
+    if m and m.variants:
+        v = min(m.variants, key=lambda v: abs(v.width - 1200))
+        return v.url, v.width, v.height
+    return f"{get_settings().site_url}/og.png", 1200, 630
+
+
+def _shell(title: str, head: str, body: str) -> str:
+    site = get_settings().site_url
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(title)}</title>
+  <link rel="stylesheet" href="{site}/space-page.css">
+  <link rel="icon" href="{site}/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="{site}/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="{site}/apple-touch-icon.png">
+  <meta name="theme-color" content="#FCF4E7">
+  {head}
+</head>
+<body>
+  <header class="top"><a class="mark" href="{site}/">nia<b>mind</b></a></header>
+  <main>{body}</main>
+  <footer class="foot">
+    <a href="{site}/">What is Niamind?</a>
+    <a href="{site}/privacy.html">Privacy</a>
+    <a href="{site}/terms.html">Terms</a>
+  </footer>
+</body>
+</html>
+"""
+
+
+def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) -> str:
+    s = get_settings()
+    name = escape(space.title)
+    url = f"{s.site_url}/spaces/{space.slug}"
+    forming = space.status == "forming"
+    description = _clip(space.about, 160) or f"{space.title}, a space on Niamind."
+    img, w, h = _og_image(cover or (photos[0] if photos else None))
+    join = f"{s.frontend_url}/join/{space.slug}"
+    cta = f"Join the waiting list for {name}" if forming else f"Join {name}"
+
+    head = f"""<meta name="description" content="{escape(description)}">
+  <link rel="canonical" href="{escape(url)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Niamind">
+  <meta property="og:title" content="{name} on Niamind">
+  <meta property="og:description" content="{escape(description)}">
+  <meta property="og:url" content="{escape(url)}">
+  <meta property="og:image" content="{escape(img)}">
+  <meta property="og:image:width" content="{w}">
+  <meta property="og:image:height" content="{h}">
+  <meta name="twitter:card" content="summary_large_image">"""
+
+    hero = (
+        _picture(cover, space.title, "(min-width: 760px) 720px, 100vw", "cover", eager=True)
+        if cover
+        else f'<span class="badge" style="--c:{escape(space.colour)}" aria-hidden="true">{escape(space.initial)}</span>'
+    )
+    about = "".join(f"<p>{escape(p)}</p>" for p in space.about.split("\n") if p.strip())
+    gallery = ""
+    rest = [p for p in photos if not cover or p.id != cover.id]
+    if rest:
+        tiles = "".join(
+            f"<li>{_picture(p, f'A photo from {space.title}', '(min-width: 760px) 240px, 50vw', 'tile')}</li>"
+            for p in rest
+        )
+        gallery = f'<ul class="photos" aria-label="Photos">{tiles}</ul>'
+    rules = ""
+    if space.rules:
+        items = "".join(
+            f"<li><b>{escape(str(r.get('title', '')))}</b>"
+            + (f"<span>{escape(str(r['detail']))}</span>" if r.get("detail") else "")
+            + "</li>"
+            for r in space.rules
+        )
+        rules = f'<section class="rules" aria-labelledby="rules"><h2 id="rules">House rules</h2><ol>{items}</ol></section>'
+    # a second way in at the bottom, once there's something to scroll past
+    end = (
+        f'<p class="cta end"><a class="btn" href="{escape(join)}">{cta}</a></p>'
+        if gallery or rules
+        else ""
+    )
+    body = f"""
+    <article class="space">
+      {hero}
+      <p class="kicker">a space on Niamind</p>
+      <h1>{name}</h1>
+      <div class="about">{about}</div>
+      <p class="cta"><a class="btn" href="{escape(join)}">{cta}</a></p>
+      {gallery}
+      {rules}
+      {end}
+    </article>"""
+    return _shell(f"{space.title} · a space on Niamind", head, body)
+
+
+@router.get("/spaces/{slug}")
+async def space_page(slug: str, db: Session) -> Response:
+    try:
+        space = await get_by_slug(db, slug)
+    except AppError:
+        body = f'<article class="space"><h1>No space here</h1><p class="cta"><a class="btn" href="{get_settings().site_url}/">Go to Niamind</a></p></article>'
+        html = _shell("No space here · Niamind", '<meta name="robots" content="noindex">', body)
+        return Response(html, status_code=404, media_type="text/html", headers=_headers())
+    covers = await media.covers(db, [space.id])
+    photos = (await media.galleries(db, [space.id])).get(space.id, [])
+    html = _space_page(space, covers.get(space.id), photos)
+    return Response(html, media_type="text/html", headers=_headers())
+
+
+@router.get("/sitemap-spaces.xml")
+async def sitemap(db: Session) -> Response:
+    """Every space's page, for search engines. The website's robots.txt points here."""
+    site = get_settings().site_url
+    rows = (await db.execute(select(Space.slug, Space.opened_at, Space.created_at))).all()
+
+    def day(t: datetime | None) -> str:
+        return f"<lastmod>{t.date().isoformat()}</lastmod>" if t else ""
+
+    urls = "".join(
+        f"<url><loc>{escape(f'{site}/spaces/{slug}')}</loc>{day(opened or created)}</url>"
+        for slug, opened, created in sorted(rows)
+    )
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
+    return Response(xml, media_type="application/xml", headers={"Cache-Control": CACHE})

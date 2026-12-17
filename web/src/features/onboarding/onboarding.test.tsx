@@ -6,6 +6,7 @@ import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
 import { useRoomUi } from '@/features/rooms/roomStore';
+import { pendingJoin, rememberJoin } from '@/features/spaces/pendingJoin';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -75,6 +76,27 @@ describe('the welcome', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(screen.queryByText('Some people are around right now.')).not.toBeInTheDocument();
+  });
+
+  it('came from a space’s page: that space is ticked, first, and counted as from its page', async () => {
+    rememberJoin('faith');
+    const join = vi.spyOn(api, 'joinSpace');
+    const { router } = renderApp('/welcome');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Give me one' }));
+    const first = (await screen.findAllByRole('button', { pressed: true }))[0]!;
+    expect(first).toHaveAccessibleName(/Faith and doubt/);
+    await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(join).toHaveBeenCalledWith('faith', false, 'page');
+    expect(pendingJoin()).toBeNull();
+  });
+
+  it('came from a space’s page but skipped: still lands on that space', async () => {
+    rememberJoin('morning');
+    const { router } = renderApp('/welcome');
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/space/morning'));
   });
 
   it('can be skipped', async () => {

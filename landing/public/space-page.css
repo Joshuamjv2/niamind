@@ -1,0 +1,55 @@
+/* Each space's public page (niamind.com/spaces/<name>). The page itself comes from the API; this is its look,
+   the same paper, ink and colours as the rest of the site. Fonts are copies of the site's (SIL Open Font License). */
+@font-face { font-family: 'Bricolage Grotesque'; src: url('/fonts/bricolage-grotesque.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'Figtree'; src: url('/fonts/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('/fonts/caveat.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+
+:root {
+  --cream: #fcf4e7; --paper: #fffdf8; --sand: #f3e6cf; --ink: #1b2240; --muted: #4a5170;
+  --teal: #1c8174; --teal-dark: #0f766e; --rust: #c2410c; --mustard: #f5c242;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --body: 'Figtree', system-ui, sans-serif;
+  --hand: 'Caveat', cursive;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased; min-height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1 0 auto; }
+a { color: var(--teal-dark); }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 6px; }
+img { display: block; max-width: 100%; height: auto; }
+
+.top { max-width: 760px; width: 100%; margin: 0 auto; padding: 18px 20px 0; }
+.mark { font-family: var(--display); font-size: 26px; font-weight: 600; color: var(--rust); text-decoration: none; letter-spacing: -0.02em; }
+.mark b { color: var(--ink); font-weight: 800; }
+
+.space { max-width: 760px; margin: 0 auto; padding: 18px 20px 40px; }
+.cover img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1.5px solid var(--ink); border-radius: 20px; box-shadow: 3px 3px 0 var(--ink); }
+.badge { display: grid; place-items: center; width: 84px; height: 84px; border: 1.5px solid var(--ink); border-radius: 24px;
+  background: var(--c, var(--sand)); font-family: var(--display); font-size: 40px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink); }
+.kicker { margin: 22px 0 0; font-family: var(--hand); font-size: 28px; line-height: 1.1; color: var(--rust); }
+h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -0.02em; }
+h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; }
+h2 { font-size: 26px; font-weight: 800; }
+.about { font-size: 19px; color: var(--muted); max-width: 36em; }
+.about p { margin: 14px 0 0; }
+
+.cta { margin: 24px 0 0; }
+.cta.end { margin-top: 32px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 999px;
+  border: 1.5px solid var(--ink); background: var(--teal); color: #fff; font-weight: 700; font-size: 18px; text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink); transition: transform .12s ease; text-align: center; }
+.btn:hover { transform: translate(-1px, -1px); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+.photos { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1.5px solid var(--ink); border-radius: 14px; }
+
+.rules { margin-top: 36px; padding: 20px 22px; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 20px; }
+.rules ol { margin: 12px 0 0; padding-left: 22px; }
+.rules li { margin-top: 10px; }
+.rules li span { display: block; color: var(--muted); }
+
+.foot { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-wrap: wrap; gap: 8px 20px;
+  border-top: 1.5px dashed var(--sand); font-size: 15px; }
+.foot a { color: var(--muted); }

@@ -27,12 +27,14 @@ import { Route as AuthForgotRouteImport } from './routes/auth.forgot'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as AuthOfflineRouteImport } from './routes/auth.offline'
 import { Route as AuthSignupRouteImport } from './routes/auth.signup'
+import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as LettersIdRouteImport } from './routes/letters.$id'
 import { Route as LettersNewRouteImport } from './routes/letters.new'
 import { Route as AppAlbumIndexRouteImport } from './routes/_app/album.index'
 import { Route as AppAlbumIdRouteImport } from './routes/_app/album.$id'
 import { Route as AppPeopleIdRouteImport } from './routes/_app/people.$id'
 import { Route as AppRoomsIdRouteImport } from './routes/_app/rooms.$id'
+import { Route as AppSpaceSlugRouteImport } from './routes/_app/space.$slug'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -123,6 +125,11 @@ const AuthSignupRoute = AuthSignupRouteImport.update({
   path: '/auth/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JoinSlugRoute = JoinSlugRouteImport.update({
+  id: '/join/$slug',
+  path: '/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LettersIdRoute = LettersIdRouteImport.update({
   id: '/letters/$id',
   path: '/letters/$id',
@@ -153,6 +160,11 @@ const AppRoomsIdRoute = AppRoomsIdRouteImport.update({
   path: '/rooms/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSpaceSlugRoute = AppSpaceSlugRouteImport.update({
+  id: '/space/$slug',
+  path: '/space/$slug',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -172,11 +184,13 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/album/$id': typeof AppAlbumIdRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/rooms/$id': typeof AppRoomsIdRoute
+  '/space/$slug': typeof AppSpaceSlugRoute
   '/album/': typeof AppAlbumIndexRoute
 }
 export interface FileRoutesByTo {
@@ -196,12 +210,14 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/': typeof AppIndexRoute
   '/album/$id': typeof AppAlbumIdRoute
   '/people/$id': typeof AppPeopleIdRoute
   '/rooms/$id': typeof AppRoomsIdRoute
+  '/space/$slug': typeof AppSpaceSlugRoute
   '/album': typeof AppAlbumIndexRoute
 }
 export interface FileRoutesById {
@@ -223,12 +239,14 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/_app/': typeof AppIndexRoute
   '/_app/album/$id': typeof AppAlbumIdRoute
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/rooms/$id': typeof AppRoomsIdRoute
+  '/_app/space/$slug': typeof AppSpaceSlugRoute
   '/_app/album/': typeof AppAlbumIndexRoute
 }
 export interface FileRouteTypes {
@@ -251,11 +269,13 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/offline'
     | '/auth/signup'
+    | '/join/$slug'
     | '/letters/$id'
     | '/letters/new'
     | '/album/$id'
     | '/people/$id'
     | '/rooms/$id'
+    | '/space/$slug'
     | '/album/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -275,12 +295,14 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/offline'
     | '/auth/signup'
+    | '/join/$slug'
     | '/letters/$id'
     | '/letters/new'
     | '/'
     | '/album/$id'
     | '/people/$id'
     | '/rooms/$id'
+    | '/space/$slug'
     | '/album'
   id:
     | '__root__'
@@ -301,12 +323,14 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/offline'
     | '/auth/signup'
+    | '/join/$slug'
     | '/letters/$id'
     | '/letters/new'
     | '/_app/'
     | '/_app/album/$id'
     | '/_app/people/$id'
     | '/_app/rooms/$id'
+    | '/_app/space/$slug'
     | '/_app/album/'
   fileRoutesById: FileRoutesById
 }
@@ -320,6 +344,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthOfflineRoute: typeof AuthOfflineRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  JoinSlugRoute: typeof JoinSlugRoute
   LettersIdRoute: typeof LettersIdRoute
   LettersNewRoute: typeof LettersNewRoute
 }
@@ -452,6 +477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join/$slug': {
+      id: '/join/$slug'
+      path: '/join/$slug'
+      fullPath: '/join/$slug'
+      preLoaderRoute: typeof JoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/letters/$id': {
       id: '/letters/$id'
       path: '/letters/$id'
@@ -494,6 +526,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRoomsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/space/$slug': {
+      id: '/_app/space/$slug'
+      path: '/space/$slug'
+      fullPath: '/space/$slug'
+      preLoaderRoute: typeof AppSpaceSlugRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -510,6 +549,7 @@ interface AppRouteChildren {
   AppAlbumIdRoute: typeof AppAlbumIdRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppRoomsIdRoute: typeof AppRoomsIdRoute
+  AppSpaceSlugRoute: typeof AppSpaceSlugRoute
   AppAlbumIndexRoute: typeof AppAlbumIndexRoute
 }
 
@@ -526,6 +566,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAlbumIdRoute: AppAlbumIdRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppRoomsIdRoute: AppRoomsIdRoute,
+  AppSpaceSlugRoute: AppSpaceSlugRoute,
   AppAlbumIndexRoute: AppAlbumIndexRoute,
 }
 
@@ -541,6 +582,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthOfflineRoute: AuthOfflineRoute,
   AuthSignupRoute: AuthSignupRoute,
+  JoinSlugRoute: JoinSlugRoute,
   LettersIdRoute: LettersIdRoute,
   LettersNewRoute: LettersNewRoute,
 }

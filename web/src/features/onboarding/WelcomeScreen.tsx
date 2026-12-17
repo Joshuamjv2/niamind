@@ -10,6 +10,7 @@ import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { every, useLive } from '@/data/live';
+import { forgetJoin, pendingJoin } from '@/features/spaces/pendingJoin';
 
 const short = (t: string) => t.split(',')[0];
 
@@ -30,12 +31,14 @@ export function WelcomeScreen() {
   const [step, setStep] = useState<'how' | 'face' | 'spaces' | 'room'>('how');
   const [face, setFace] = useState(() => myFace(user));
   const saveFace = useSaveFace();
-  const [picked, setPicked] = useState<string[]>([]);
+  // came from a space's public page: that space is ticked and first
+  const [from] = useState(pendingJoin);
+  const [picked, setPicked] = useState<string[]>(() => (from ? [from] : []));
   const [busy, setBusy] = useState(false);
   const { data: all = [], isPending } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
   const liveOn = useLive((s) => s.on);
   const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: step === 'room', refetchInterval: every(liveOn, 10_000) });
-  const open = all.filter((s) => s.status === 'open');
+  const open = all.filter((s) => s.status === 'open').sort((a, b) => Number(b.id === from) - Number(a.id === from));
   const withRules = open.filter((s) => picked.includes(s.id) && s.rules?.length);
   const isOn = (r: Room) => !r.startsAt && !r.closing && r.here < r.cap;
   // rooms in the spaces you just picked first, and the porch, which is always open, last
@@ -49,13 +52,20 @@ export function WelcomeScreen() {
     });
   const home = () => {
     markWelcomed(user?.id);
-    void navigate({ to: '/' });
+    // the space they came for, if they haven't joined it here (it may still be forming)
+    const waiting = pendingJoin();
+    forgetJoin();
+    if (waiting) void navigate({ to: '/space/$slug', params: { slug: waiting }, search: { via: 'page' } });
+    else void navigate({ to: '/' });
   };
   const joinSpaces = async () => {
     setBusy(true);
     try {
       // the house rules of the spaces you picked are shown above the button, so joining agrees to them
-      for (const id of picked) await api.joinSpace(id, !!open.find((s) => s.id === id)?.rules?.length);
+      for (const id of picked) {
+        await api.joinSpace(id, !!open.find((s) => s.id === id)?.rules?.length, id === from ? 'page' : undefined);
+        if (id === from) forgetJoin();
+      }
       await qc.invalidateQueries({ queryKey: ['spaces'] });
       const now = await qc.fetchQuery({ queryKey: qk.rooms, queryFn: api.rooms, staleTime: 0 });
       // Your own space works without anyone else, so that is where you start. A room is offered only

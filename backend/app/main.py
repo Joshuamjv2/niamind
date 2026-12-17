@@ -22,6 +22,7 @@ from app.modules.limits.router import router as limits
 from app.modules.media.router import local as media_local
 from app.modules.media.router import public_files as media_public_files
 from app.modules.media.router import router as media
+from app.modules.pages.router import router as pages
 from app.modules.posts.router import router as posts
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
@@ -90,6 +91,9 @@ def create_app() -> FastAPI:
     app.include_router(my_room, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
+    # each space's public page: read-only and cached by the website, and every visit arrives through the
+    # website's servers, so a per-address limit would count all visitors as one
+    app.include_router(pages)
     app.include_router(dev, dependencies=Limited)
     app.include_router(media_local, dependencies=Limited)  # specific path first: /local-upload
     app.include_router(media, dependencies=Limited)

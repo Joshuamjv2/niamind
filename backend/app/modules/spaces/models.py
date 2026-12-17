@@ -53,6 +53,8 @@ class SpaceMember(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # how they found it: "page" when they came through the space's public page
+    joined_via: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (Index("ix_space_members_user", "user_id"),)
 

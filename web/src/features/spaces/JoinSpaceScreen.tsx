@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, qk } from '@/data/api';
+import { Button, useToast } from '@/ui';
+import { Photo } from '@/features/media/Photo';
+import { SpaceBadge } from './SpaceBadge';
+import { SpacePhotos } from './SpacePhotos';
+import { HouseRules } from './HouseRules';
+import { spaceError } from './messages';
+import { forgetJoin } from './pendingJoin';
+
+/** A space you're not in yet, the way its public page shows it, with the way in. Already in: straight to it. */
+export function JoinSpaceScreen() {
+  const { slug } = useParams({ from: '/_app/space/$slug' });
+  const { via } = useSearch({ from: '/_app/space/$slug' });
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const [busy, setBusy] = useState(false);
+  const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
+  useEffect(() => forgetJoin(), []);
+
+  if (isPending) return <p className="nm-muted mt-6" role="status">Opening the space…</p>;
+  if (isError || !space) return <p className="nm-muted mt-6">That space isn’t here any more.</p>;
+  if (space.joined && space.status === 'open') return <Navigate to="/out-there" search={{ space: space.id }} replace />;
+
+  const forming = space.status === 'forming';
+  const join = async () => {
+    setBusy(true);
+    try {
+      // the house rules are on this screen, above the button, so joining agrees to them
+      const status = await api.joinSpace(space.id, !!space.rules?.length, via);
+      await qc.invalidateQueries({ queryKey: ['spaces'] });
+      if (status === 'open') void navigate({ to: '/out-there', search: { space: space.id } });
+      else {
+        say(`You’re on the waiting list for ${space.title}.`);
+        void navigate({ to: '/spaces' });
+      }
+    } catch (e) {
+      say(spaceError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="space-title" className="nm-pop mt-2 pb-8">
+      {space.cover ? (
+        <div className="mb-4 overflow-hidden rounded-[20px] border-[1.5px] border-ink">
+          <Photo media={space.cover} ratio="16 / 7" frameless rounded="rounded-none" sizes="(min-width: 640px) 640px, 100vw" eager />
+        </div>
+      ) : null}
+      <div className="flex items-center gap-3">
+        {space.cover ? null : <SpaceBadge space={space} size={48} />}
+        <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{space.title}</h1>
+      </div>
+      <p className="m-0 mt-2.5 whitespace-pre-line text-base leading-snug text-muted">{space.about}</p>
+      <SpacePhotos photos={space.photos ?? []} title={space.title} className="mt-3" />
+      {space.keepers?.length ? <p className="m-0 mt-2 text-[14px] text-muted">Looked after by {space.keepers.map((k) => k.name).join(', ')}.</p> : null}
+      {space.rules?.length ? (
+        <div className="mt-4">
+          <HouseRules rules={space.rules} title="House rules" />
+        </div>
+      ) : null}
+      <div className="mt-5">
+        {space.joined ? (
+          <p className="m-0 font-bold">You’re on the waiting list.</p>
+        ) : (
+          <Button onClick={() => void join()} disabled={busy}>
+            {forming ? 'Join the waiting list' : space.rules?.length ? 'Agree and join' : 'Join'}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}

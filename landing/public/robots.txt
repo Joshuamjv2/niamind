@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://niamind.com/sitemap.xml
+Sitemap: https://niamind.com/sitemap-spaces.xml

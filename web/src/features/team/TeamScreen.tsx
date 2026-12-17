@@ -276,6 +276,7 @@ function TeamRow({ s }: { s: AdminSpace }) {
           <p className="m-0 text-[17px] font-bold leading-tight">{s.title}</p>
           <p className="m-0 mt-0.5 text-[13px] font-bold text-muted">
             {s.memberCount} {s.memberCount === 1 ? 'person' : 'people'} · {s.postCount} {s.postCount === 1 ? 'post' : 'posts'}
+            {s.fromPage ? ` · ${s.fromPage} from its page` : ''}
             {s.photos?.length ? ` · ${s.photos.length} ${s.photos.length === 1 ? 'photo' : 'photos'}` : ''}
           </p>
           <p className="m-0 mt-1 line-clamp-2 text-[14px] leading-snug text-muted">{s.about}</p>

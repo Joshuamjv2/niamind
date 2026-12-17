@@ -182,7 +182,18 @@ async def discover(
     return out
 
 
-async def join(db: AsyncSession, user_id: uuid.UUID, slug: str, agree_rules: bool = False) -> str:
+async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> SpaceOut:
+    """One space, joined or not: what you see before deciding to join."""
+    return (await _out(db, [await get_by_slug(db, slug)], user_id, staff))[0]
+
+
+async def join(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    slug: str,
+    agree_rules: bool = False,
+    via: str | None = None,
+) -> str:
     settings = get_settings()
     space = await get_by_slug(db, slug)
     if await is_member(db, space.id, user_id):
@@ -194,7 +205,7 @@ async def join(db: AsyncSession, user_id: uuid.UUID, slug: str, agree_rules: boo
             "space_cap",
             f"You are in {settings.space_cap} spaces. Leave one first so each stays meaningful.",
         )
-    db.add(SpaceMember(space_id=space.id, user_id=user_id))
+    db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via))
     await db.flush()
     if space.status == "forming" and await _members(db, space.id) >= settings.space_min_members:
         space.status = "open"
@@ -361,9 +372,21 @@ async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut
             )
         ).all()
     )
+    from_page = dict(
+        (
+            await db.execute(
+                select(SpaceMember.space_id, func.count())
+                .where(SpaceMember.space_id.in_(ids), SpaceMember.joined_via == "page")
+                .group_by(SpaceMember.space_id)
+            )
+        ).all()
+    )
     return [
         AdminSpaceOut(
-            **o.model_dump(), member_count=members.get(s.id, 0), post_count=posts.get(s.id, 0)
+            **o.model_dump(),
+            member_count=members.get(s.id, 0),
+            post_count=posts.get(s.id, 0),
+            from_page=from_page.get(s.id, 0),
         )
         for s, o in zip(spaces, base, strict=True)
     ]

@@ -113,6 +113,7 @@ class JoinIn(BaseModel):
     """A space with house rules asks you to agree to them as you join."""
 
     agree_rules: bool = False
+    via: Literal["page"] | None = None  # came through the space's public page
 
 
 class JoinOut(BaseModel):
@@ -160,3 +161,4 @@ class AdminSpaceOut(SpaceOut):
 
     member_count: int = 0
     post_count: int = 0
+    from_page: int = 0  # people who joined through its public page

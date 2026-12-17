@@ -47,10 +47,18 @@ async def create_space(
     return CreatedOut(id=await service.create(db, user.id, body, staff=user.is_staff))
 
 
+@router.get("/{slug}", response_model=SpaceOut)
+async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
+    """One space, whether you are in it or not (the page you land on from its link)."""
+    return await service.one(db, user.id, slug, staff=user.is_staff)
+
+
 @router.post("/{slug}/join", response_model=JoinOut)
 async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = None) -> JoinOut:
     """Open: you are in. Forming: you are on the waiting list. A space with house rules needs agree_rules."""
-    status = await service.join(db, user.id, slug, body.agree_rules if body else False)
+    status = await service.join(
+        db, user.id, slug, body.agree_rules if body else False, body.via if body else None
+    )
     return JoinOut(status="open" if status == "open" else "forming")
 
 

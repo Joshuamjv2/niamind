@@ -22,6 +22,7 @@ export function errorCode(e: unknown): string {
 export const qk = {
   spaces: ['spaces'] as const,
   findSpaces: (q: string) => ['spaces', 'find', q] as const,
+  space: (id: string) => ['spaces', 'one', id] as const,
   feed: (space: string, muted: string) => ['feed', space, muted] as const,
   circle: ['circle'] as const,
   letters: ['letters'] as const,

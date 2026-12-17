@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     public_api_url: str = "http://localhost:8000"
     # Where the web app lives; people are sent back here after signing in
     frontend_url: str = "http://localhost:5173"
+    # The public website (niamind.com). Each space's public page lives under it, at /spaces/<name>
+    site_url: str = "http://localhost:5174"
     google_client_id: str | None = None
     google_client_secret: str | None = None
     apple_client_id: str | None = None  # the "Services ID", e.g. com.niamind.web
@@ -204,6 +206,8 @@ class Settings(BaseSettings):
                 raise ValueError("MEDIA_STORAGE must be s3 (or disabled) in production")
             if any(o.startswith("http://") for o in self.cors_origins):
                 raise ValueError("CORS_ORIGINS must all be https:// in production")
+            if self.site_url.startswith("http://localhost"):
+                self.site_url = "https://niamind.com"  # the website, unless SITE_URL says otherwise
         if self.media_storage == "s3":
             missing = [
                 name

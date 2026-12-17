@@ -4,9 +4,19 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/spaces/:slug",
+      "destination": "https://api.niamind.com/p/spaces/:slug"
+    },
+    {
+      "source": "/sitemap-spaces.xml",
+      "destination": "https://api.niamind.com/p/sitemap-spaces.xml"
+    }
+  ],
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!spaces/).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",

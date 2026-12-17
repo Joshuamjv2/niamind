@@ -24,6 +24,7 @@ def test_production_requires_real_secret_and_secure_cookie() -> None:
         cors_origins="https://app.niamind.com",
     )
     assert ok.docs_enabled is False
+    assert ok.site_url == "https://niamind.com"  # public space pages live on the website
 
 
 def test_production_refuses_placeholder_keys_and_plain_http_origins() -> None:

@@ -108,8 +108,11 @@ const missing = async <T,>(p: Promise<T>): Promise<T | null> => {
 export const httpApi = {
   spaces: async () => (await call<SpaceDto[]>('/v1/spaces?joined=true')).map(space),
   findSpaces: async (q = '') => (await call<SpaceDto[]>(`/v1/spaces/discover?q=${enc(q)}`)).map(space),
-  joinSpace: async (id: string, agreeRules = false) =>
-    (await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, { method: 'POST', ...(agreeRules ? { body: { agree_rules: true } } : {}) })).status,
+  space: async (id: string) => space(await call<SpaceDto>(`/v1/spaces/${enc(id)}`)),
+  joinSpace: async (id: string, agreeRules = false, via?: 'page') => {
+    const body = { ...(agreeRules ? { agree_rules: true } : {}), ...(via ? { via } : {}) };
+    return (await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, { method: 'POST', ...(Object.keys(body).length ? { body } : {}) })).status;
+  },
   updateSpace: (id: string, input: UpdateSpaceInput) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
   deleteSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'DELETE' }),
   leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),

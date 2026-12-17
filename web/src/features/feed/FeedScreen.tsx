@@ -14,6 +14,7 @@ import { HouseRules } from '@/features/spaces/HouseRules';
 import { Photo } from '@/features/media/Photo';
 import { useCreate } from '@/features/create/createStore';
 import { FoldSection } from '@/ui';
+import { sharePage } from '@/features/spaces/sharePage';
 import { feedSeenAt, markFeedSeen, newCount } from './feedSeen';
 
 /** Out there: everything from your spaces, or one space's page (its rooms, then its posts). */
@@ -85,6 +86,18 @@ export function FeedScreen() {
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <Button onClick={() => compose(here.id)}>Post here</Button>
             <Button variant="secondary" onClick={() => startRoom(here.id)}>Open a room</Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  if ((await sharePage(here)) === 'copied') say('Link to its page copied.');
+                } catch {
+                  say('Could not share just now.');
+                }
+              }}
+            >
+              Share
+            </Button>
             {(here.canEdit ?? here.mine) ? <Button variant="secondary" onClick={() => editSpace(here)}>Edit</Button> : null}
             <button type="button" onClick={() => void leave()} className="min-h-11 bg-transparent px-1.5 text-sm font-semibold text-muted underline">Leave</button>
           </div>

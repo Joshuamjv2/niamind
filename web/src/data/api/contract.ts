@@ -13,8 +13,10 @@ export interface NiamindApi {
   // spaces
   spaces(): Promise<Space[]>;
   findSpaces(q?: string): Promise<Space[]>;
+  /** One space, joined or not: the page its link opens. */
+  space(id: string): Promise<Space>;
   /** A space with house rules needs agreeRules: true (after showing them). */
-  joinSpace(id: string, agreeRules?: boolean): Promise<Space['status']>;
+  joinSpace(id: string, agreeRules?: boolean, via?: 'page'): Promise<Space['status']>;
   /** The starter edits their space. */
   updateSpace(id: string, input: UpdateSpaceInput): Promise<unknown>;
   /** The starter deletes their space, only while it forms. */

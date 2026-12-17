@@ -117,6 +117,11 @@ export const mockApi = {
   /** The open spaces you are in. */
   spaces: (): Promise<Space[]> => wait(db.spaces.filter((s) => s.joined && s.status === 'open')),
   /** Everything you could join, plus forming spaces you are waiting on. */
+  space: async (id: string): Promise<Space> => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (!s) throw new Error('not_found');
+    return wait({ ...s }, 40);
+  },
   findSpaces: (q = ''): Promise<Space[]> => {
     const t = q.trim().toLowerCase();
     return wait(

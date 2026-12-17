@@ -21,6 +21,8 @@ import { useReminders } from '@/features/journal/useReminders';
 import { useQueryClient } from '@tanstack/react-query';
 import { startLive, stopLive } from '@/data/live';
 import { env } from '@/lib/env';
+import { useNavigate } from '@tanstack/react-router';
+import { pendingJoin } from '@/features/spaces/pendingJoin';
 
 /**
  * Phone: one column with the top bar and the bottom bar.
@@ -32,6 +34,12 @@ export function AppShell() {
     void affirmRepo.tidyStarters();
   }, []);
   useReminders();
+  // signed in after tapping Join on a space's public page: that space first
+  const navigate = useNavigate();
+  useEffect(() => {
+    const slug = pendingJoin();
+    if (slug) void navigate({ to: '/space/$slug', params: { slug }, search: { via: 'page' }, replace: true });
+  }, [navigate]);
   // the live connection, while you're signed in and in the app (the demo has no server to connect to)
   const qc = useQueryClient();
   useEffect(() => {

@@ -80,7 +80,7 @@ export function SearchScreen() {
                 {s.joined ? (
                   <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
                 ) : (
-                  <Link to="/spaces" className={row}>{spaceRow(s)}</Link>
+                  <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
                 )}
               </li>
             ))}
