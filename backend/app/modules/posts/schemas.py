@@ -59,7 +59,7 @@ class NewPostIn(BaseModel):
     list: ListBody | None = None
     voice: VoiceRef | None = None
     mood: Literal["Tired", "Hopeful", "Anxious", "Proud", "Heavy", "Okay"] | None = None
-    # photos uploaded through /v1/media, in the order to show them. Words posts only.
+    # photos uploaded through /v1/media, in the order to show them. Words and recordings.
     photos: builtins.list[uuid.UUID] = Field(default_factory=builtins.list, max_length=10)
 
     @field_validator("text")
@@ -71,8 +71,8 @@ class NewPostIn(BaseModel):
     def _shape(self) -> "NewPostIn":
         if self.kind == "words" and not self.text and not self.photos:
             raise ValueError("Add some words or a photo.")
-        if self.photos and self.kind != "words":
-            raise ValueError("Photos go with words posts.")
+        if self.photos and self.kind == "list":
+            raise ValueError("Photos go with words or recordings.")
         if self.kind == "list" and self.list is None:
             raise ValueError("A list needs a title and items.")
         if self.kind == "voice":
@@ -97,6 +97,7 @@ class PostOut(BaseModel):
     mine: bool
     private: bool
     liked: bool
+    kept: bool = False  # in your kept posts (only you know)
     comment_count: int
     # how many hearts: only ever filled in for the post's author, null for everyone else
     like_count: int | None = None

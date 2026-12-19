@@ -59,7 +59,9 @@ async def test_a_team_space_opens_at_once(client: httpx.AsyncClient, team: dict[
     assert r.status_code == 201
     s = await space(client, team, "quiet")
     assert s["status"] == "open" and s["can_edit"] and s["can_delete"]
-    assert s["member_count"] == 0  # the team sets spaces up without joining them
+    assert (
+        s["member_count"] == 1
+    )  # whoever starts a space is in it and looks after it, the team too
     # anyone can join straight away
     other = bearer(await signup(client, 2))
     j = await client.post(f"/v1/spaces/{s['id']}/join", headers=other)
@@ -113,8 +115,9 @@ async def test_keepers_look_after_a_space(client: httpx.AsyncClient, team: dict[
     )
     assert r.status_code == 204
     s = await space(client, team, "quiet")
-    assert s["keepers"] == [{"name": keeper_data["user"]["display_name"], "handle": f"@{handle}"}]
-    assert s["member_count"] == 1  # a keeper is in the space they look after
+    assert {"name": keeper_data["user"]["display_name"], "handle": f"@{handle}"} in s["keepers"]
+    assert len(s["keepers"]) == 2  # the team member who started it, and the new keeper
+    assert s["member_count"] == 2  # a keeper is in the space they look after
 
     # they can edit it, but not delete it
     mine = (await client.get("/v1/spaces?joined=true", headers=keeper)).json()
@@ -123,11 +126,26 @@ async def test_keepers_look_after_a_space(client: httpx.AsyncClient, team: dict[
         await client.patch(f"/v1/spaces/{slug}", headers=keeper, json={"about": ABOUT + " Yes."})
     ).status_code == 204
     assert (await client.delete(f"/v1/spaces/{slug}", headers=keeper)).status_code == 403
-    # keepers cannot appoint keepers
+    # keepers can't use the team's tools, but can ask another member to look after it with them
     r = await client.post(
         f"/v1/admin/spaces/{slug}/keepers", headers=keeper, json={"handle": handle}
     )
     assert r.status_code == 404
+    third_data = await signup(client, 3)
+    third = third_data["user"]["handle"]
+    r = await client.post(f"/v1/spaces/{slug}/keepers", headers=keeper, json={"handle": third})
+    assert r.json()["error"]["code"] == "not_member"  # only someone already in the space
+    await client.post(f"/v1/spaces/{slug}/join", headers=bearer(third_data))
+    r = await client.post(f"/v1/spaces/{slug}/keepers", headers=keeper, json={"handle": third})
+    assert r.status_code == 204
+    assert len((await space(client, team, "quiet"))["keepers"]) == 3
+    # and can step down, or take another keeper off, but not the one who started it
+    assert (
+        await client.delete(f"/v1/spaces/{slug}/keepers/{third}", headers=keeper)
+    ).status_code == 204
+    starter = (await client.get("/v1/me", headers=team)).json()["handle"]
+    r = await client.delete(f"/v1/spaces/{slug}/keepers/{starter}", headers=keeper)
+    assert r.json()["error"]["code"] == "starter_keeper"
 
     assert (
         await client.delete(f"/v1/admin/spaces/{slug}/keepers/{handle}", headers=team)
@@ -135,7 +153,7 @@ async def test_keepers_look_after_a_space(client: httpx.AsyncClient, team: dict[
     assert (
         await client.patch(f"/v1/spaces/{slug}", headers=keeper, json={"about": ABOUT})
     ).status_code == 403
-    assert (await space(client, team, "quiet"))["keepers"] == []
+    assert len((await space(client, team, "quiet"))["keepers"]) == 1  # the starter
     r = await client.post(
         f"/v1/admin/spaces/{slug}/keepers", headers=team, json={"handle": "nobody_here"}
     )

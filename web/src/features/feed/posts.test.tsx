@@ -55,12 +55,23 @@ describe('a post in the feed', () => {
     expect((await api.feed(undefined, [])).find((p) => p.id === 'p1')!.likeCount).toBeUndefined();
   });
 
-  it('keep puts a snippet in your notes', async () => {
+  it('keep saves a post to come back to, and lets it go', async () => {
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
-    await userEvent.click(within(c).getByRole('button', { name: 'Keep in your notes' }));
-    await waitFor(async () => expect((await deviceDb.quick.toArray())[0]?.text).toMatch(/It has not stopped raining.*\(from Amina\)/));
-    expect(await within(c).findByRole('button', { name: 'Kept in your notes' })).toBeInTheDocument();
+    await userEvent.click(within(c).getByRole('button', { name: 'Keep' }));
+    expect(await within(c).findByRole('button', { name: 'Kept. Tap to let go' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(async () => expect((await api.keptPosts()).map((p) => p.text)).toEqual([expect.stringMatching(/It has not stopped raining/)]));
+    await userEvent.click(within(c).getByRole('button', { name: 'Kept. Tap to let go' }));
+    await waitFor(async () => expect(await api.keptPosts()).toEqual([]));
+  });
+
+  it('tapping a post opens it full screen, with its comments under it', async () => {
+    const { router } = renderApp('/out-there');
+    const c = await card(/It has not stopped raining/);
+    await userEvent.click(within(c).getByText(/It has not stopped raining/));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/posts\//));
+    expect(await screen.findByRole('region', { name: '2 comments' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /A post by Amina/ })).toBeInTheDocument();
   });
 
   it('your own post can be liked, and its count opens Liked by', async () => {
@@ -79,7 +90,7 @@ describe('comments', () => {
   it('comments and replies can be liked and unliked', async () => {
     renderApp('/out-there');
     await userEvent.click((await screen.findAllByRole('button', { name: /^Comments, \d/ }))[0]!);
-    const sheet = await screen.findByRole('dialog');
+    const sheet = await screen.findByRole('region', { name: /comment/ });
     const heart = (await within(sheet).findAllByRole('button', { name: 'Like this comment' }))[0]!;
     await userEvent.click(heart);
     expect(heart).toHaveAttribute('aria-pressed', 'true');
@@ -92,7 +103,7 @@ describe('comments', () => {
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
     await userEvent.click(within(c).getByRole('button', { name: 'Comments, 6' }));
-    const sheet = await screen.findByRole('dialog', { name: '2 comments' });
+    const sheet = await screen.findByRole('region', { name: '2 comments' });
     expect(within(sheet).getByText(/Rain at 3 a.m./)).toBeInTheDocument();
     expect(within(sheet).queryByText('Coffee at 3 is brave.')).not.toBeInTheDocument();
 
@@ -111,7 +122,7 @@ describe('comments', () => {
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
     await userEvent.click(within(c).getByRole('button', { name: 'Comments, 6' }));
-    const sheet = await screen.findByRole('dialog', { name: '2 comments' });
+    const sheet = await screen.findByRole('region', { name: '2 comments' });
     expect(within(sheet).getByRole('button', { name: 'Reply to Sam' })).toHaveTextContent(/^Reply$/);
   });
 
@@ -120,11 +131,11 @@ describe('comments', () => {
     renderApp('/out-there');
     const c = await card(/Small things that helped this week/);
     await userEvent.click(within(c).getByRole('button', { name: 'Comments, 1' }));
-    const sheet = await screen.findByRole('dialog', { name: '1 comment' });
+    const sheet = await screen.findByRole('region', { name: '1 comment' });
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Your comment' }), 'Bed on time is a big one.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     expect(await within(sheet).findByText('Bed on time is a big one.')).toBeInTheDocument();
-    expect(await within(sheet).findByRole('dialog', { name: '2 comments' }).catch(() => screen.findByRole('dialog', { name: '2 comments' }))).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '2 comments' })).toBeInTheDocument();
     await waitFor(async () => expect((await api.comments('p4')).comments.some((x) => x.authorId === 'sam' && x.parent)).toBe(true));
   });
 });

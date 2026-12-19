@@ -48,6 +48,9 @@ async def test_the_page_is_complete_and_safe(client: httpx.AsyncClient) -> None:
     )
     csp = r.headers["content-security-policy"]
     assert "script-src" not in csp and "default-src 'none'" in csp  # no scripts run here at all
+    # its look comes from the site it's shown on, www or not (niamind.com forwards to www)
+    assert '<link rel="stylesheet" href="/space-page.css">' in page
+    assert "style-src 'self'" in csp and "img-src 'self'" in csp and "{" not in csp
     assert "public" in r.headers["cache-control"]
 
 

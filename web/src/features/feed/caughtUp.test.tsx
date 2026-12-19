@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
@@ -29,32 +29,31 @@ describe('knowing where you got up to', () => {
 });
 
 describe('the feed', () => {
-  it('draws the caught-up line where the new posts end, with older ones carrying on below', async () => {
+  it('stays out of the way: no line between posts, nothing at the end', async () => {
     const all = await api.feed(undefined, []);
-    localStorage.setItem('nm.feedSeenAt', all[1]!.createdAt!); // the first post is new, the rest you have seen
+    localStorage.setItem('nm.feedSeenAt', all[1]!.createdAt!);
     renderApp('/out-there');
-    const line = await screen.findByRole('separator', { name: "You're all caught up" });
-    expect(line).toHaveTextContent('That’s everything new. Older posts are below.');
-    // exactly one post sits above the line
-    const above = [...document.querySelectorAll('article')].filter((a) => a.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(above).toHaveLength(1);
-    expect(texts().length).toBe(all.length);
-    expect(screen.getByText('That’s everything.')).toBeInTheDocument();
-    expect(screen.getByText('Go live a little. We’ll be here.')).toBeInTheDocument();
+    await waitFor(() => expect(texts().length).toBe(all.length));
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.queryByText(/caught up/)).not.toBeInTheDocument();
     // having looked, you are now caught up to the newest post
     await waitFor(() => expect(feedSeenAt()).toBe(all[0]!.createdAt));
   });
 
-  it('says so at the top when nothing is new', async () => {
-    localStorage.setItem('nm.feedSeenAt', '2999-01-01T00:00:00Z');
+  it('says you are all caught up when you keep scrolling past the top, then fades', async () => {
     renderApp('/out-there');
-    expect(await screen.findByRole('separator', { name: "You're all caught up" })).toHaveTextContent('Nothing new since you last looked.');
+    await screen.findAllByRole('article');
+    const box = document.querySelector('main') as HTMLElement;
+    fireEvent.wheel(box, { deltaY: -40 });
+    expect(await screen.findByText('You’re all caught up')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('You’re all caught up')).not.toBeInTheDocument(), { timeout: 3500 });
   });
 
-  it('shows no line on your first visit, when everything is new', async () => {
+  it('and past the end, once there is nothing older to load', async () => {
     renderApp('/out-there');
-    await screen.findByText('That’s everything.');
-    expect(screen.queryByRole('separator', { name: "You're all caught up" })).not.toBeInTheDocument();
+    await screen.findAllByRole('article');
+    fireEvent.wheel(document.querySelector('main') as HTMLElement, { deltaY: 40 });
+    expect(await screen.findByText('You’re all caught up')).toBeInTheDocument();
   });
 
   it('loads older posts a page at a time', async () => {
@@ -70,7 +69,6 @@ describe('the feed', () => {
     expect(await screen.findByText('the oldest one')).toBeInTheDocument();
     expect(spy).toHaveBeenLastCalledWith(undefined, [], `n${FEED_PAGE - 1}`);
     expect(screen.queryByRole('button', { name: 'Show older posts' })).not.toBeInTheDocument();
-    expect(screen.getByText('That’s everything.')).toBeInTheDocument();
     spy.mockRestore();
   });
 });

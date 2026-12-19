@@ -5,6 +5,7 @@ import { CommentIcon, HeartIcon } from '@/app/shell/icons';
 import { PostBody } from '@/features/feed/PostBody';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
+import { useNavigate } from '@tanstack/react-router';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -21,7 +22,8 @@ const btn = 'flex min-h-11 items-center gap-1.5 bg-transparent p-0 text-[15px] f
 export function Row({ p, space }: { p: MyPost; space?: Space }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { openComments, openLikers } = usePostSheets();
+  const { openLikers } = usePostSheets();
+  const navigate = useNavigate();
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.myPosts }), qc.invalidateQueries({ queryKey: ['feed'] })]);
   const hasNew = p.newLikes + p.newComments > 0;
   const short = space?.title.split(',')[0] ?? 'the space';
@@ -52,7 +54,7 @@ export function Row({ p, space }: { p: MyPost; space?: Space }) {
         <span>{activityText(p)}</span>
       </button>
       <div className="flex flex-wrap items-center gap-x-[18px]">
-        <button type="button" aria-label="Comments" onClick={() => openComments(p.id)} className={btn}><CommentIcon />{p.commentCount || null}</button>
+        <button type="button" aria-label="Comments" onClick={() => void navigate({ to: '/posts/$id', params: { id: p.id }, hash: 'comments' })} className={btn}><CommentIcon />{p.commentCount || null}</button>
         {p.likers.length ? <button type="button" aria-label="Who liked this post" onClick={() => openLikers(p.id)} className={btn}><HeartIcon filled />Liked by</button> : null}
         <button
           type="button"

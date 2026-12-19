@@ -1,3 +1,4 @@
+import { useAuth } from '@/features/auth/store';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorCode } from '@/data/api';
@@ -186,6 +187,7 @@ export function DeletePhotoSheet({ open, onClose, who, photo }: { open: boolean;
 }
 
 function HeartsSheet({ open, onClose, photo, onSeen }: { open: boolean; onClose: () => void; photo: AlbumPhoto; onSeen: () => void }) {
+  const myId = useAuth((s) => s.user?.id);
   const { data, isPending } = useQuery({
     queryKey: ['album', 'hearts', photo.id],
     queryFn: async () => {
@@ -201,8 +203,8 @@ function HeartsSheet({ open, onClose, photo, onSeen }: { open: boolean; onClose:
       <ul className="m-0 mt-3 grid list-none gap-2 p-0">
         {(data ?? []).map((p) => (
           <li key={p.id} className="flex items-center gap-3">
-            <Avatar a={p.avatar} label={p.name} size={40} />
-            <span className="font-bold">{p.name}</span>
+            <Avatar a={p.avatar} label={p.id === myId ? 'You' : p.name} size={40} />
+            <span className="font-bold">{p.id === myId ? 'You' : p.name}</span>
           </li>
         ))}
       </ul>

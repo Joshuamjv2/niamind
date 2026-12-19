@@ -61,3 +61,37 @@ describe('a space’s public page link', () => {
     expect(await screen.findByText('Link to its page copied.')).toBeInTheDocument();
   });
 });
+
+describe('leaving and looking after a space', () => {
+  it('asks before you leave', async () => {
+    server.use(...signedInHandlers());
+    const leave = vi.spyOn(api, 'leaveSpace');
+    const user = userEvent.setup();
+    const { router } = renderApp('/out-there?space=night');
+    await user.click(await screen.findByRole('button', { name: 'Leave' }));
+    const ask = await screen.findByRole('dialog', { name: 'Leave Night owls?' });
+    expect(within(ask).getByText('Your posts here are hidden until you come back.')).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Stay' }));
+    expect(leave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Leave Night owls?' })).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(leave).toHaveBeenCalledWith('night'));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
+  it('the people who look after a space can add another keeper', async () => {
+    server.use(...signedInHandlers());
+    await api.createSpace({ title: 'Ink and healing', about: 'For people getting tattooed at the studio, and healing.', colour: '#FBD8C4' });
+    const add = vi.spyOn(api, 'addKeeper');
+    const user = userEvent.setup();
+    renderApp('/spaces');
+    const row = (await screen.findByRole('heading', { name: 'Ink and healing' })).closest('article') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Edit your space' });
+    const keepers = within(sheet).getByRole('region', { name: 'Keepers' });
+    await user.type(within(keepers).getByRole('textbox', { name: 'Add a keeper by their handle' }), 'kito');
+    await user.click(within(keepers).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(String), 'kito'));
+    expect(await within(keepers).findByText('@kito')).toBeInTheDocument();
+  });
+});

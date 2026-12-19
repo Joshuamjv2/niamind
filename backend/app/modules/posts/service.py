@@ -14,9 +14,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden, not_found
-from app.modules.accounts.people import people_by_id
+from app.modules.accounts.people import PersonOut, avatar_for, people_by_id
 from app.modules.media import service as media
-from app.modules.posts.models import Comment, CommentHeart, Post, PostHeart
+from app.modules.posts.models import Comment, CommentHeart, Post, PostHeart, PostKeep
 from app.modules.posts.schemas import (
     CommentIn,
     CommentOut,
@@ -35,12 +35,26 @@ FEED_LIMIT = 50
 
 
 def _visible(user_id: uuid.UUID) -> Select[Post, str]:
-    """Posts this person may see, with their space's slug."""
+    """Posts this person may see, with their space's slug. Someone who leaves a space takes their posts in it
+    out of sight (not deleted: they come back if they rejoin), so a space only shows the people still in it."""
     member = exists().where(SpaceMember.space_id == Post.space_id, SpaceMember.user_id == user_id)
+    author_in = exists().where(
+        SpaceMember.space_id == Post.space_id, SpaceMember.user_id == Post.author_id
+    )
     return (
         select(Post, Space.slug)
         .join(Space, Space.id == Post.space_id)
-        .where((Post.author_id == user_id) | (~Post.private & (Space.status == "open") & member))
+        .where(
+            (Post.author_id == user_id)
+            | (~Post.private & (Space.status == "open") & member & author_in)
+        )
+    )
+
+
+def _someone_who_left() -> PersonOut:
+    """A comment stays where it was, so a conversation still reads; its writer's name goes with them."""
+    return PersonOut(
+        id="left", name="Someone who left", handle="", avatar=avatar_for(uuid.UUID(int=0), None)
     )
 
 
@@ -50,6 +64,11 @@ async def _outs(
     if not rows:
         return []
     ids = [p.id for p, _ in rows]
+    kept = set(
+        await db.scalars(
+            select(PostKeep.post_id).where(PostKeep.user_id == user_id, PostKeep.post_id.in_(ids))
+        )
+    )
     liked = set(
         await db.scalars(
             select(PostHeart.post_id).where(
@@ -92,6 +111,7 @@ async def _outs(
             mine=p.author_id == user_id,
             private=p.private if p.author_id == user_id else False,
             liked=p.id in liked,
+            kept=p.id in kept,
             comment_count=counts.get(p.id, 0),
             like_count=hearts.get(p.id, 0) if p.author_id == user_id else None,
             created_at=p.created_at,
@@ -188,8 +208,33 @@ async def set_heart(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on
     await db.commit()
 
 
+async def set_keep(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on: bool) -> None:
+    if on:
+        await _visible_post(db, user_id, post_id)
+        await db.execute(
+            insert(PostKeep).values(post_id=post_id, user_id=user_id).on_conflict_do_nothing()
+        )
+    else:  # letting go always works, even of a post you can no longer see
+        await db.execute(
+            delete(PostKeep).where(PostKeep.post_id == post_id, PostKeep.user_id == user_id)
+        )
+    await db.commit()
+
+
+async def kept(db: AsyncSession, user_id: uuid.UUID) -> list[PostOut]:
+    """Your kept posts, newest kept first. Ones you can no longer see (its writer left, you left the space)
+    stay kept but don't show, and come back if things change."""
+    q = (
+        _visible(user_id)
+        .join(PostKeep, (PostKeep.post_id == Post.id) & (PostKeep.user_id == user_id))
+        .order_by(PostKeep.created_at.desc())
+        .limit(200)
+    )
+    return await _outs(db, list((await db.execute(q)).tuples()), user_id)
+
+
 async def comments(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> list[CommentOut]:
-    await _visible_post(db, user_id, post_id)
+    post, _ = await _visible_post(db, user_id, post_id)
     rows = list(
         await db.scalars(
             select(Comment)
@@ -198,6 +243,14 @@ async def comments(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> 
         )
     )
     people = await people_by_id(db, {c.author_id for c in rows})
+    still_in = set(
+        await db.scalars(
+            select(SpaceMember.user_id).where(
+                SpaceMember.space_id == post.space_id,
+                SpaceMember.user_id.in_({c.author_id for c in rows}),
+            )
+        )
+    )
     ids = [c.id for c in rows]
     mine_liked: set[uuid.UUID] = set()
     counts: dict[uuid.UUID, int] = {}
@@ -221,7 +274,9 @@ async def comments(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> 
         CommentOut(
             id=c.id,
             post_id=c.post_id,
-            author=people[c.author_id],
+            author=people[c.author_id]
+            if c.author_id in still_in or c.author_id == user_id
+            else _someone_who_left(),
             text=c.text,
             parent=c.parent_id,
             created_at=c.created_at,

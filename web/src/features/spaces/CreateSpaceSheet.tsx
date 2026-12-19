@@ -8,7 +8,7 @@ import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
 import { useAuth } from '@/features/auth/store';
-import { Avatar, Button, Sheet, useToast, Hint } from '@/ui';
+import { Avatar, Button, Sheet, useToast, Hint, TypeToConfirm } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
 
@@ -142,28 +142,75 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
         }
       }}
       footer={
-        canDelete ? (
+        <>
+        <Keepers space={space} />
+        {canDelete ? (
           <div className="mt-6 border-t border-line pt-4">
             {confirming ? (
               <div role="alertdialog" aria-label="Delete this space?" className="rounded-2xl border-[1.5px] border-rust-deep p-3">
-                <p className="m-0 font-bold">Delete {space.title} for good?</p>
-                <p className="m-0 mt-1 text-[14px] text-muted">
-                  {forming ? 'The people on its waiting list will no longer see it.' : 'Everything in it goes too: its posts, photos and rooms. Its members will no longer see it. This can’t be undone.'}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>Keep it</Button>
-                  <Button type="button" disabled={busy} onClick={() => void remove()} className="!bg-rust-deep !text-paper">Yes, delete</Button>
-                </div>
+                <p className="m-0 mb-3 font-bold">Delete {space.title} for good?</p>
+                <TypeToConfirm name={space.title} busy={busy} onCancel={() => setConfirming(false)} onConfirm={() => void remove()} />
               </div>
             ) : (
               <button type="button" onClick={() => setConfirming(true)} className="min-h-11 bg-transparent px-0 text-[15px] font-bold text-rust-deep underline">Delete this space</button>
             )}
           </div>
-        ) : (
-          <p className="m-0 mt-4 text-[13px] leading-snug text-muted">Open spaces can’t be deleted by their starter or keepers, because they hold other people’s posts. Ask the Niamind team if one needs to go.</p>
-        )
+        ) : null}
+        </>
       }
     />
+  );
+}
+
+/** Who looks after the space: add another member by their handle, or take someone off. */
+function Keepers({ space }: { space: Space }) {
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const [handle, setHandle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [keepers, setKeepers] = useState(space.keepers ?? []);
+  const run = async (fn: () => Promise<unknown>, after: () => void) => {
+    setBusy(true);
+    try {
+      await fn();
+      after();
+      void qc.invalidateQueries({ queryKey: ['spaces'] });
+    } catch (e) {
+      say(spaceError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-labelledby="keepers-title" className="mt-6 border-t border-line pt-4">
+      <h3 id="keepers-title" className="m-0 text-[15px] font-bold">Keepers</h3>
+      <ul className="m-0 mt-2 list-none p-0">
+        {keepers.map((k) => (
+          <li key={k.handle} className="flex min-h-11 items-center justify-between gap-2">
+            <span><span className="font-bold">{k.name}</span> <span className="text-sm text-muted">{k.handle}</span></span>
+            <button type="button" disabled={busy} aria-label={`Take ${k.name} off`} onClick={() => void run(() => api.removeKeeper(space.id, k.handle), () => setKeepers((ks) => ks.filter((x) => x.handle !== k.handle)))} className="grid size-11 place-items-center rounded-full bg-transparent text-muted">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-2 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const h = handle.trim();
+          if (!h) return;
+          void run(() => api.addKeeper(space.id, h), () => {
+            const at = h.startsWith('@') ? h : `@${h}`;
+            setKeepers((ks) => [...ks.filter((x) => x.handle !== at), { name: at.slice(1), handle: at }]);
+            setHandle('');
+          });
+        }}
+      >
+        <input className="nm-field flex-1" aria-label="Add a keeper by their handle" placeholder="@handle" value={handle} onChange={(e) => setHandle(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+        <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>Add</Button>
+      </form>
+    </section>
   );
 }
 
@@ -214,7 +261,6 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         <p className="m-0 text-[16px] leading-relaxed">{s.about}</p>
       </div>
       <SpacePhotos photos={s.photos ?? []} title={s.title} className="mt-4" />
-      {s.keepers?.length ? <p className="m-0 mt-3 text-[14px] text-muted">Looked after by {s.keepers.map((k) => k.name).join(', ')}.</p> : null}
       {forming ? <p className="m-0 mt-3 text-[14px] font-semibold text-muted">Forming: it opens at {SPACE_MIN_MEMBERS} people.</p> : null}
       <HouseRules rules={rules} className="mt-5" />
       {error ? <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">{error}</p> : null}

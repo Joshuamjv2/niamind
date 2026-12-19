@@ -39,6 +39,7 @@ export function TopBar() {
         title="You"
         actions={[
           { label: 'Your profile', onSelect: () => void navigate({ to: '/profile' }) },
+          { label: 'Kept posts', onSelect: () => void navigate({ to: '/profile', search: { tab: 'kept' } }) },
           { label: 'Your journal', onSelect: () => void navigate({ to: '/journal' }) },
           { label: 'Settings', onSelect: () => void navigate({ to: '/settings' }) },
           {

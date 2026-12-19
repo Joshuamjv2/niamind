@@ -82,6 +82,20 @@ async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/{slug}/keepers", status_code=204)
+async def share_keeping(slug: str, body: KeeperIn, db: Session, user: CurrentUser) -> Response:
+    """Those who look after a space can ask another member to look after it too. `not_member`, `not_yours`."""
+    await service.share_keeping(db, user.id, slug, body.handle, staff=user.is_staff)
+    return Response(status_code=204)
+
+
+@router.delete("/{slug}/keepers/{handle}", status_code=204)
+async def stop_keeping(slug: str, handle: str, db: Session, user: CurrentUser) -> Response:
+    """Step down, or take another keeper off. `starter_keeper`, `not_yours`."""
+    await service.stop_keeping(db, user.id, slug, handle, staff=user.is_staff)
+    return Response(status_code=204)
+
+
 admin = APIRouter(prefix="/v1/admin", tags=["admin"])
 
 

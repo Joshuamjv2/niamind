@@ -66,7 +66,7 @@ describe('your profile', () => {
     );
     const user = userEvent.setup();
     renderApp('/profile');
-    await user.click(await screen.findByRole('button', { name: '+ Add a bio or link' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit your bio and link' }));
     const sheet = await screen.findByRole('dialog', { name: 'About you' });
     await user.type(within(sheet).getByRole('textbox', { name: 'A few words' }), 'Slow walks and tea.');
     await user.type(within(sheet).getByRole('textbox', { name: 'A link' }), 'example.com/me');
@@ -74,7 +74,11 @@ describe('your profile', () => {
     await waitFor(() => expect(sent).not.toBeNull());
     expect(await screen.findByText('Slow walks and tea.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'example.com/me' })).toHaveAttribute('href', 'https://example.com/me');
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    // Edit sits on the same row as the tabs, at the far end
+    const row = screen.getByRole('group', { name: 'Profile' }).parentElement!;
+    expect(row).toHaveClass('justify-between');
+    expect(within(row).getByRole('button', { name: 'Edit your bio and link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Posts', pressed: true })).toBeInTheDocument();
     expect(sent).toEqual({ bio: 'Slow walks and tea.', link: 'example.com/me' });
   });
 });

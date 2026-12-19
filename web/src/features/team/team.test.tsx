@@ -105,8 +105,9 @@ describe('the team page', () => {
     await waitFor(() => expect(within(row).queryByText('@amara')).not.toBeInTheDocument());
 
     await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));
-    expect(within(row).getByText(/Its 40 posts, photos and rooms go too/)).toBeInTheDocument();
-    await userEvent.click(within(row).getByRole('button', { name: 'Yes, delete' }));
+    const confirm = within(row).getByRole('alertdialog', { name: 'Delete Quiet readers?' });
+    await userEvent.type(within(confirm).getByRole('textbox', { name: /Type Quiet readers to delete it/ }), 'Quiet readers');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('No spaces yet. Start the first one.')).toBeInTheDocument();
     expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
   });

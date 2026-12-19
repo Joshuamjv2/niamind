@@ -7,7 +7,6 @@ import { SideNav } from './SideNav';
 import { RightRail } from './RightRail';
 import { NotebookSheet } from '@/features/notebook/NotebookSheet';
 import { SpacePicker } from '@/features/spaces/SpacePicker';
-import { CommentsSheet } from '@/features/feed/CommentsSheet';
 import { LikersSheet } from '@/features/feed/LikersSheet';
 import { JoinRoomSheet } from '@/features/rooms/JoinRoomSheet';
 import { OpenRoomSheet } from '@/features/rooms/OpenRoomSheet';
@@ -60,7 +59,6 @@ export function AppShell() {
       <TabIsland />
       <NotebookSheet />
       <SpacePicker />
-      <CommentsSheet />
       <LikersSheet />
       <PersonSheet />
       <JoinRoomSheet />

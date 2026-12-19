@@ -5,7 +5,7 @@ import { Photo } from '@/features/media/Photo';
 import type { PostPhoto } from '@/data/api';
 
 /** What a post says or shows, without its header and buttons. */
-export function PostBody({ post }: { post: Post }) {
+export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhoto?: (i: number) => void }) {
   return (
     <>
       {post.kind === 'words' && post.words ? <Words post={post} /> : null}
@@ -18,7 +18,7 @@ export function PostBody({ post }: { post: Post }) {
         </div>
       ) : null}
       {post.kind === 'photo' && post.text ? <p className="mb-0 mt-3 whitespace-pre-wrap">{post.text}</p> : null}
-      {post.photos?.length ? <Photos photos={post.photos} /> : null}
+      {post.photos?.length ? <Photos photos={post.photos} onOpen={onPhoto} /> : null}
       {post.kind === 'list' && post.list ? (
         <div className="mt-3">
           <h3 className="m-0 font-display text-lg font-bold">{post.list.title}</h3>
@@ -57,7 +57,7 @@ function Words({ post }: { post: Post }) {
  * A post's photos. One shows in its own shape (very tall ones are trimmed to 4:5);
  * two sit side by side; three put the first across the top; four make a square of squares.
  */
-export function Photos({ photos }: { photos: PostPhoto[] }) {
+export function Photos({ photos, onOpen }: { photos: PostPhoto[]; onOpen?: (i: number) => void }) {
   const one = photos.length === 1;
   const p0 = photos[0]!;
   const tall = one && (p0.height ?? 1) / (p0.width ?? 1) > 1.25;
@@ -66,17 +66,22 @@ export function Photos({ photos }: { photos: PostPhoto[] }) {
       {photos.map((m, i) => {
         const wide = photos.length === 3 && i === 0;
         const ratio = one ? (tall ? '4 / 5' : undefined) : wide ? '16 / 9' : photos.length === 2 ? '4 / 5' : '1 / 1';
-        return (
+        const pic = (
           <Photo
-            key={m.id}
             media={m}
             frameless
             rounded="rounded-none"
             eager={i === 0}
             {...(ratio ? { ratio } : {})}
-            className={wide ? 'col-span-2' : undefined}
             sizes={one || wide ? '(min-width: 640px) 560px, 100vw' : '(min-width: 640px) 280px, 50vw'}
           />
+        );
+        return onOpen ? (
+          <button key={m.id} type="button" onClick={() => onOpen(i)} aria-label={photos.length > 1 ? `Open photo ${i + 1} of ${photos.length}` : 'Open the photo'} className={['block bg-transparent p-0', wide ? 'col-span-2' : ''].join(' ')}>
+            {pic}
+          </button>
+        ) : (
+          <div key={m.id} className={wide ? 'col-span-2' : undefined}>{pic}</div>
         );
       })}
     </div>

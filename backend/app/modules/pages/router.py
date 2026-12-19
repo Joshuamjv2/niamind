@@ -37,16 +37,17 @@ def _clip(text: str, n: int) -> str:
 
 
 def _headers() -> dict[str, str]:
-    """A strict policy of its own: no scripts at all; styles and fonts from the website; photos from the CDN."""
-    s = get_settings()
-    site = _origin(s.site_url)
+    """A strict policy of its own: no scripts at all; styles and fonts from the website it's shown on (with or
+    without www: the website passes the page through, so its files come from the same place); photos from
+    the photo store."""
     storage = get_storage()
-    images = {site}
+    images = {"'self'"}
     if storage is not None:
         images.add(_origin(storage.public_url("x")))
     return {
         "Content-Security-Policy": (
-            f"default-src 'none'; style-src {site}; style-src-attr 'unsafe-inline'; font-src {site}; img-src {' '.join(sorted(images))} data:; "
+            "default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; "
+            f"img-src {' '.join(sorted(images))} data:; "
             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         ),
         "X-Content-Type-Options": "nosniff",
@@ -85,10 +86,10 @@ def _shell(title: str, head: str, body: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{escape(title)}</title>
-  <link rel="stylesheet" href="{site}/space-page.css">
-  <link rel="icon" href="{site}/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="{site}/favicon.ico" sizes="any">
-  <link rel="apple-touch-icon" href="{site}/apple-touch-icon.png">
+  <link rel="stylesheet" href="/space-page.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#FCF4E7">
   {head}
 </head>

@@ -45,7 +45,7 @@ export function JoinRoomSheet() {
         <div className="flex flex-col gap-4 pb-2">
           <p className="nm-label !text-mustard text-[25px]">{space}</p>
           <h2 className="m-0 font-display text-[40px] font-bold leading-none tracking-tight">{r.title}</h2>
-          <p className="m-0 text-[17px] text-cream/85">Hosted by {r.hosts.map((h) => h.name).join(' and ')}</p>
+          <p className="m-0 text-[17px] text-cream/85">Hosted by {r.hosts.map((h) => (h.id === 'me' ? 'you' : h.name)).join(' and ')}</p>
           <div className="flex items-center">
             {r.faces.slice(0, 5).map((f) => (
               <span key={f.id} className="-mr-2.5"><Avatar a={f.avatar} size={44} /></span>

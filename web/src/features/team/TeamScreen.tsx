@@ -9,7 +9,7 @@ import { useCreate } from '@/features/create/createStore';
 import { describeError } from '@/features/auth/messages';
 import { spaceError } from '@/features/spaces/messages';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
-import { Button, useToast } from '@/ui';
+import { Button, useToast, TypeToConfirm } from '@/ui';
 
 /**
  * The Niamind team's page: who is on the team, and every space, open and forming. Start spaces that open
@@ -327,20 +327,8 @@ function TeamRow({ s }: { s: AdminSpace }) {
       </div>
       {confirming ? (
         <div role="alertdialog" aria-label={`Delete ${s.title}?`} className="mt-3 rounded-2xl border-[1.5px] border-rust-deep p-3">
-          <p className="m-0 font-bold">Delete {s.title} for good?</p>
-          <p className="m-0 mt-1 text-[14px] text-muted">
-            {s.postCount || s.memberCount
-              ? `Its ${s.postCount} ${s.postCount === 1 ? 'post' : 'posts'}, photos and rooms go too, and its ${s.memberCount} ${s.memberCount === 1 ? 'member' : 'members'} will no longer see it. This can’t be undone.`
-              : 'Nobody is in it yet. This can’t be undone.'}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
-              Keep it
-            </Button>
-            <Button disabled={busy} className="!bg-rust-deep !text-paper" onClick={() => void run(() => adminApi.deleteSpace(s.id), `${s.title} is deleted.`)}>
-              Yes, delete
-            </Button>
-          </div>
+          <p className="m-0 mb-3 font-bold">Delete {s.title} for good?</p>
+          <TypeToConfirm name={s.title} busy={busy} onCancel={() => setConfirming(false)} onConfirm={() => void run(() => adminApi.deleteSpace(s.id), `${s.title} is deleted.`)} />
         </div>
       ) : null}
     </li>

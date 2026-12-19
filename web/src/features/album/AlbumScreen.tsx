@@ -8,7 +8,7 @@ import { describeError } from '@/features/auth/messages';
 import { Photo } from '@/features/media/Photo';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { Avatar, Button, Dot, QuickMenu, Sheet, useLongPress, useToast } from '@/ui';
+import { Avatar, Dot, QuickMenu, Sheet, TypeToConfirm, useLongPress, useToast } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
@@ -180,7 +180,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {embedded ? null : <Header who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <Link to="/profile" className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
+          <Link to="/profile" search={{ tab: 'album' }} className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
           <button
             type="button"
             onClick={() => pick.current?.click()}
@@ -267,10 +267,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
                 Delete collection
               </button>
               <Sheet open={dropping} onClose={() => setDropping(false)} title={`Delete ${picked.name}?`}>
-                <div className="flex gap-2.5">
-                  <Button variant="secondary" className="flex-1" onClick={() => setDropping(false)}>Keep it</Button>
-                  <Button className="flex-1 !bg-rust-deep" disabled={sharing} onClick={() => void removeCollection()}>Delete</Button>
-                </div>
+                <TypeToConfirm name={picked.name} busy={sharing} onCancel={() => setDropping(false)} onConfirm={() => void removeCollection()} />
               </Sheet>
             </div>
           ) : null}

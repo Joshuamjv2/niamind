@@ -18,10 +18,10 @@ export function LikersSheet() {
       <p className="nm-muted mb-1 mt-1.5 text-sm leading-snug">Only you can see who liked your posts.</p>
       {post?.likers.map((p) => (
         <div key={p.id} className="nm-line flex items-center gap-3 py-2.5">
-          <Avatar a={p.avatar} label={p.name} size={44} />
+          <Avatar a={p.avatar} label={p.id === 'me' ? 'You' : p.name} size={44} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[17px] font-bold">{p.name}</span>
-            <span className="nm-muted block text-[13px]">{friends.has(p.id) ? 'In your circle' : 'In the space'}</span>
+            <span className="block text-[17px] font-bold">{p.id === 'me' ? 'You' : p.name}</span>
+            {p.id === 'me' ? null : <span className="nm-muted block text-[13px]">{friends.has(p.id) ? 'In your circle' : 'In the space'}</span>}
           </span>
         </div>
       ))}

@@ -263,8 +263,9 @@ async def create(
     )
     db.add(space)
     await db.flush()
-    if not staff:  # a starter waits in their forming space; the team just sets spaces up
-        db.add(SpaceMember(space_id=space.id, user_id=user_id))
+    # whoever starts a space is in it and looks after it, a team member included
+    db.add(SpaceMember(space_id=space.id, user_id=user_id))
+    db.add(SpaceKeeper(space_id=space.id, user_id=user_id, added_by=user_id))
     if body.cover:
         await media.attach(db, user_id, [body.cover], space_id=space.id)
     if body.photos:
@@ -409,6 +410,35 @@ async def add_keeper(db: AsyncSession, staff_id: uuid.UUID, slug: str, handle: s
     db.add(SpaceKeeper(space_id=space.id, user_id=person.id, added_by=staff_id))
     if not await is_member(db, space.id, person.id):
         db.add(SpaceMember(space_id=space.id, user_id=person.id))
+    await db.commit()
+
+
+async def share_keeping(
+    db: AsyncSession, user_id: uuid.UUID, slug: str, handle: str, staff: bool = False
+) -> None:
+    """Someone who looks after a space asks another member to look after it too."""
+    space = await _editable(db, user_id, slug, staff)
+    person = await _by_handle(db, handle)
+    if not await is_member(db, space.id, person.id):
+        raise AppError("not_member", "They need to be in the space first.", 409)
+    if not await is_keeper(db, space.id, person.id):
+        db.add(SpaceKeeper(space_id=space.id, user_id=person.id, added_by=user_id))
+        await db.commit()
+
+
+async def stop_keeping(
+    db: AsyncSession, user_id: uuid.UUID, slug: str, handle: str, staff: bool = False
+) -> None:
+    """A keeper hands it back, or takes someone else off. The one who started it stays unless the team says."""
+    space = await _editable(db, user_id, slug, staff)
+    person = await _by_handle(db, handle)
+    if person.id == space.created_by and not staff and person.id != user_id:
+        raise AppError("starter_keeper", "The person who started this space looks after it.", 409)
+    await db.execute(
+        delete(SpaceKeeper).where(
+            SpaceKeeper.space_id == space.id, SpaceKeeper.user_id == person.id
+        )
+    )
     await db.commit()
 
 

@@ -93,7 +93,7 @@ describe('your album', () => {
     const user = userEvent.setup();
     renderApp('/journal?tab=album');
     expect(await screen.findByRole('heading', { name: 'Your journal' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile');
+    expect(await screen.findByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile?tab=album');
     // a year ago today
     const memory = screen.getByRole('region', { name: 'On this day' });
     expect(within(memory).getByText('a year ago today')).toBeInTheDocument();
@@ -217,6 +217,7 @@ describe('your album', () => {
     await user.click(screen.getByRole('button', { name: /^Kampala walks/ }));
     await user.click(screen.getByRole('button', { name: 'Delete collection' }));
     const sure = await screen.findByRole('dialog', { name: 'Delete Kampala walks?' });
+    await user.type(within(sure).getByRole('textbox', { name: /Type Kampala walks to delete it/ }), 'kampala walks');
     await user.click(within(sure).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(calls).toEqual(['remove p2', 'remove c1']));
     expect(screen.queryByRole('button', { name: /^Kampala walks/ })).not.toBeInTheDocument();
@@ -265,9 +266,11 @@ describe('a profile', () => {
     const user = userEvent.setup();
     renderApp('/people/ruth');
     expect(await screen.findByRole('heading', { name: 'Ruth' })).toBeInTheDocument();
-    expect(await screen.findByText('Only friends see each other’s albums.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Posts' }));
+    // posts come first
+    expect(screen.getByRole('button', { name: 'Posts', pressed: true })).toBeInTheDocument();
     expect(await screen.findByText(/The first flower on the plant/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Album' }));
+    expect(await screen.findByText('Only friends see each other’s albums.')).toBeInTheDocument();
   });
 
   it('shares a whole collection at once', async () => {

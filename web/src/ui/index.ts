@@ -16,3 +16,4 @@ export { Hint, resetHints } from './Hint';
 export { LogoIcon, Splash, Wordmark } from './Logo';
 export { QuickMenu, type QuickAction } from './QuickMenu';
 export { useLongPress } from './useLongPress';
+export { TypeToConfirm } from './TypeToConfirm';

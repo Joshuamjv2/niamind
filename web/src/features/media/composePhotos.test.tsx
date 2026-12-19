@@ -78,7 +78,7 @@ describe('photos in a post', () => {
   it('three photos put the first across the top', () => {
     render(<Photos photos={[photo('a'), photo('b'), photo('c')]} />);
     const frames = [...document.querySelectorAll('img')].map((i) => i.closest('picture')!.parentElement!);
-    expect(frames[0]).toHaveClass('col-span-2');
+    expect(frames[0]!.parentElement).toHaveClass('col-span-2');
     expect(frames[1]).toHaveStyle({ aspectRatio: '1 / 1' });
   });
 });

@@ -31,6 +31,7 @@ export const qk = {
   comments: (postId: string) => ['comments', postId] as const,
   myPosts: ['me', 'posts'] as const,
   post: (id: string) => ['post', id] as const,
+  kept: ['feed', 'kept'] as const,
   rooms: ['rooms'] as const,
   room: (id: string) => ['room', id] as const,
   currentRoom: ['me', 'room'] as const,

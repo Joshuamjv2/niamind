@@ -15,7 +15,7 @@ type SpaceDto = { id: string; title: string; initial: string; colour: string; ab
 type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
 type PostDto = {
   id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
-  mood: string | null; mine: boolean; private: boolean; liked: boolean; comment_count: number; like_count: number | null; created_at: string;
+  mood: string | null; mine: boolean; private: boolean; liked: boolean; kept?: boolean; comment_count: number; like_count: number | null; created_at: string;
 };
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
@@ -62,7 +62,7 @@ const post = (p: PostDto): Post => ({
   id: p.id, spaceId: p.space_id, authorId: who(p.author.id), author: person(p.author), kind: p.kind, text: p.text,
   ...(p.words ? { words: { bg: p.words.bg, ...(p.words.fg ? { fg: p.words.fg } : {}), font: p.words.font, size: p.words.size, align: p.words.align } } : {}),
   ...(p.list ? { list: p.list } : {}), ...(p.voice ? { voice: p.voice } : {}), ...(p.photos?.length ? { photos: p.photos } : {}), ...(p.mood ? { mood: p.mood } : {}),
-  mine: p.mine, private: p.private, liked: p.liked, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at), createdAt: p.created_at,
+  mine: p.mine, private: p.private, liked: p.liked, kept: !!p.kept, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at), createdAt: p.created_at,
 });
 
 const comment = (c: CommentDto): Comment => ({
@@ -115,6 +115,8 @@ export const httpApi = {
   },
   updateSpace: (id: string, input: UpdateSpaceInput) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
   deleteSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'DELETE' }),
+  addKeeper: (spaceId: string, handle: string) => call<void>(`/v1/spaces/${enc(spaceId)}/keepers`, { method: 'POST', body: { handle } }),
+  removeKeeper: (spaceId: string, handle: string) => call<void>(`/v1/spaces/${enc(spaceId)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
   leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),
   createSpace: async (input: CreateSpaceInput) => (await call<{ id: string }>('/v1/spaces', { method: 'POST', body: input })).id,
   inviteToSpace: async (): Promise<number> => {
@@ -144,6 +146,8 @@ export const httpApi = {
     return (await call<{ id: string }>('/v1/posts', { method: 'POST', body: { space_id: spaceId, text: rest.text ?? '', ...rest } })).id;
   },
   likePost: (id: string, on: boolean) => call<void>(`/v1/posts/${enc(id)}/heart`, { method: on ? 'PUT' : 'DELETE' }),
+  keepPost: (id: string, on: boolean) => call<void>(`/v1/posts/${enc(id)}/keep`, { method: on ? 'PUT' : 'DELETE' }),
+  keptPosts: async () => (await call<PostDto[]>('/v1/me/kept')).map(post),
   likeComment: (id: string, on: boolean) => call<void>(`/v1/comments/${enc(id)}/heart`, { method: on ? 'PUT' : 'DELETE' }),
   comments: async (postId: string): Promise<Thread> => ({ comments: (await call<{ comments: CommentDto[] }>(`/v1/posts/${enc(postId)}/comments`)).comments.map(comment) }),
   addComment: async (postId: string, text: string, parent?: string) =>

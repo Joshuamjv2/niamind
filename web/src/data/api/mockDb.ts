@@ -18,6 +18,7 @@ const fresh = () => ({
   spaces: [...SPACES, ...DISCOVER].map((s) => ({ ...s })),
   posts: POSTS.map((p) => ({ ...p })),
   liked: new Set<string>(),
+  kept: [] as string[],
   likesOn: structuredClone(LIKES_ON),
   likedComments: new Set<string>(),
   seen: structuredClone(SEEN),
@@ -61,6 +62,7 @@ const withState = (p: (typeof db.posts)[number]): Post => ({
   ...p,
   author: person(p.authorId),
   liked: db.liked.has(p.id),
+  kept: db.kept.includes(p.id),
   commentCount: commentsOn(p.id).length,
   ...(p.mine ? { likeCount: (db.likesOn[p.id] ?? []).length } : {}),
 });
@@ -175,6 +177,19 @@ export const mockApi = {
     if (input.photos) s.photos = (s.photos ?? []).filter((p) => input.photos!.includes(p.id));
     return wait(true, 60);
   },
+  addKeeper: async (spaceId: string, handle: string) => {
+    const s = db.spaces.find((x) => x.id === spaceId);
+    const h = handle.startsWith('@') ? handle : `@${handle}`;
+    if (!s) throw new Error('not_found');
+    s.keepers = [...(s.keepers ?? []).filter((k) => k.handle !== h), { name: h.slice(1), handle: h }];
+    return wait(true, 40);
+  },
+  removeKeeper: async (spaceId: string, handle: string) => {
+    const s = db.spaces.find((x) => x.id === spaceId);
+    const h = handle.startsWith('@') ? handle : `@${handle}`;
+    if (s) s.keepers = (s.keepers ?? []).filter((k) => k.handle !== h);
+    return wait(true, 40);
+  },
   deleteSpace: async (id: string) => {
     const s = db.spaces.find((x) => x.id === id);
     if (!s) throw new Error('not_found');
@@ -206,6 +221,13 @@ export const mockApi = {
     const p = db.posts.find((x) => x.id === id && (!x.private || x.mine));
     return wait(p ? withState(p) : null, 40);
   },
+
+  keepPost: (id: string, on: boolean) => {
+    db.kept = on ? [id, ...db.kept.filter((x) => x !== id)] : db.kept.filter((x) => x !== id);
+    return wait(true, 40);
+  },
+  keptPosts: (): Promise<Post[]> =>
+    wait(db.kept.map((id) => db.posts.find((p) => p.id === id)).filter((p): p is (typeof db.posts)[number] => !!p).map(withState)),
 
   /** A heart is private: the person who posted sees who, nobody sees a total. */
   likePost: (id: string, on: boolean) => {

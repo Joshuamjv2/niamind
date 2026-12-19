@@ -187,6 +187,9 @@ export const keptRepo = {
   async ids(): Promise<string[]> {
     return ((await deviceDb.kv.get(KEPT))?.value as string[] | undefined) ?? [];
   },
+  async clear() {
+    await deviceDb.kv.delete(KEPT);
+  },
   async keep(postId: string, snippet: string) {
     await deviceDb.transaction('rw', deviceDb.kv, deviceDb.quick, async () => {
       const ids = ((await deviceDb.kv.get(KEPT))?.value as string[] | undefined) ?? [];

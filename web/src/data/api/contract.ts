@@ -21,6 +21,9 @@ export interface NiamindApi {
   updateSpace(id: string, input: UpdateSpaceInput): Promise<unknown>;
   /** The starter deletes their space, only while it forms. */
   deleteSpace(id: string): Promise<unknown>;
+  /** Those who look after a space can ask another member to look after it too, or step someone off. */
+  addKeeper(spaceId: string, handle: string): Promise<unknown>;
+  removeKeeper(spaceId: string, handle: string): Promise<unknown>;
   leaveSpace(id: string): Promise<unknown>;
   createSpace(input: CreateSpaceInput): Promise<string>;
   inviteToSpace(id: string, people: string[]): Promise<number>;
@@ -33,6 +36,10 @@ export interface NiamindApi {
   post(id: string): Promise<Post | null>;
   createPost(input: NewPostInput): Promise<string>;
   likePost(id: string, on: boolean): Promise<unknown>;
+  /** Keep a post to come back to (private), or let it go. */
+  keepPost(id: string, on: boolean): Promise<unknown>;
+  /** Your kept posts, newest kept first. */
+  keptPosts(): Promise<Post[]>;
   likeComment(id: string, on: boolean): Promise<unknown>;
   comments(postId: string): Promise<Thread>;
   addComment(postId: string, text: string, parent?: string): Promise<string>;

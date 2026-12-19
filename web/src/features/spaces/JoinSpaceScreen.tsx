@@ -57,7 +57,6 @@ export function JoinSpaceScreen() {
       </div>
       <p className="m-0 mt-2.5 whitespace-pre-line text-base leading-snug text-muted">{space.about}</p>
       <SpacePhotos photos={space.photos ?? []} title={space.title} className="mt-3" />
-      {space.keepers?.length ? <p className="m-0 mt-2 text-[14px] text-muted">Looked after by {space.keepers.map((k) => k.name).join(', ')}.</p> : null}
       {space.rules?.length ? (
         <div className="mt-4">
           <HouseRules rules={space.rules} title="House rules" />

@@ -292,7 +292,7 @@ async def test_a_post_with_photos(client: httpx.AsyncClient, storage: Any) -> No
     assert len(left) == 1  # only b's unused photo
 
 
-async def test_photos_go_with_words_posts_only(client: httpx.AsyncClient) -> None:
+async def test_lists_cannot_carry_photos(client: httpx.AsyncClient) -> None:
     a = await person(client, 1, "night-owls")
     r = await client.post(
         "/v1/posts",
@@ -346,3 +346,80 @@ async def test_a_profile_shows_only_posts_you_could_already_see(client: httpx.As
     # your own: everything you haven't made private, from all your spaces
     own = (await client.get(f"/v1/people/{me}/posts", headers=a)).json()
     assert len(own) == 2
+
+
+async def test_leaving_a_space_takes_your_posts_out_of_sight_until_you_come_back(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    theirs = await post(client, b, text="Leaving soon.")
+    mine = await post(client, a, text="Staying.")
+    await client.post(f"/v1/posts/{mine}/comments", headers=b, json={"text": "Glad you're here."})
+
+    assert (await client.post("/v1/spaces/night-owls/leave", headers=b)).status_code == 204
+    seen = {p["id"] for p in (await client.get("/v1/feed", headers=a)).json()}
+    assert theirs not in seen and mine in seen
+    assert (await client.get(f"/v1/posts/{theirs}", headers=a)).status_code == 404
+    # their comment on someone else's post stays, without their name
+    thread = (await client.get(f"/v1/posts/{mine}/comments", headers=a)).json()
+    said = thread["comments"] if isinstance(thread, dict) else thread
+    assert said[0]["text"] == "Glad you're here."
+    assert said[0]["author"]["name"] == "Someone who left" and said[0]["author"]["id"] == "left"
+    # nothing was deleted: come back and it's all there again
+    assert (await client.post("/v1/spaces/night-owls/join", headers=b)).status_code == 200
+    assert theirs in {p["id"] for p in (await client.get("/v1/feed", headers=a)).json()}
+    said = (await client.get(f"/v1/posts/{mine}/comments", headers=a)).json()
+    said = said["comments"] if isinstance(said, dict) else said
+    assert said[0]["author"]["name"] != "Someone who left"
+
+
+async def test_a_recording_can_carry_photos(client: httpx.AsyncClient, storage: Any) -> None:
+    from tests.api.test_media import upload
+    from tests.helpers import make_image
+
+    a = await person(client, 1, "night-owls")
+    pic = (await upload(client, a, make_image()))["id"]
+    ref = (
+        await client.post(
+            "/v1/voice?secs=4",
+            headers={**a, "content-type": "audio/webm"},
+            content=b"\x1aE\xdf\xa3" + b"\x00" * 200,
+        )
+    ).json()["ref"]
+    pid = await post(
+        client,
+        a,
+        kind="voice",
+        text="Rain on the roof.",
+        voice={"ref": ref, "secs": 4},
+        photos=[pic],
+    )
+    got = (await client.get(f"/v1/posts/{pid}", headers=a)).json()
+    assert got["voice"]["ref"] == ref and [m["id"] for m in got["photos"]] == [pic]
+
+
+async def test_keeping_a_post_to_come_back_to(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    first = await post(client, b, text="Worth keeping.")
+    second = await post(client, b, text="This too.")
+    assert (await client.put(f"/v1/posts/{first}/keep", headers=a)).status_code == 204
+    assert (await client.put(f"/v1/posts/{second}/keep", headers=a)).status_code == 204
+    assert (
+        await client.put(f"/v1/posts/{second}/keep", headers=a)
+    ).status_code == 204  # twice is fine
+    kept = (await client.get("/v1/me/kept", headers=a)).json()
+    assert [p["id"] for p in kept] == [second, first]  # newest kept first
+    assert all(p["kept"] for p in kept)
+    feed = {p["id"]: p for p in (await client.get("/v1/feed", headers=a)).json()}
+    assert feed[first]["kept"] is True
+    # private: the writer isn't told, and sees nothing kept on their side
+    assert (await client.get("/v1/feed", headers=b)).json()[0]["kept"] is False
+    assert (await client.get("/v1/me/kept", headers=b)).json() == []
+    # let go
+    assert (await client.delete(f"/v1/posts/{first}/keep", headers=a)).status_code == 204
+    assert [p["id"] for p in (await client.get("/v1/me/kept", headers=a)).json()] == [second]
+    # a post you can't see can't be kept
+    c = await person(client, 3)
+    assert (await client.put(f"/v1/posts/{first}/keep", headers=c)).status_code == 404

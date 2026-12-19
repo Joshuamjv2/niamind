@@ -92,6 +92,8 @@ export type Post = {
   private?: boolean;
   /** did you heart it (private: nobody sees a total) */
   liked?: boolean;
+  /** in your kept posts (only you know) */
+  kept?: boolean;
   commentCount: number;
   /** How many hearts. Only ever set on your own posts: on anyone else's you see your own heart and nothing more. */
   likeCount?: number;

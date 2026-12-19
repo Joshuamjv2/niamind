@@ -81,7 +81,11 @@ describe('editing your space', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
     const again = await screen.findByRole('dialog', { name: 'Edit your space' });
     await userEvent.click(within(again).getByRole('button', { name: 'Delete this space' }));
-    await userEvent.click(within(again).getByRole('button', { name: 'Yes, delete' }));
+    // it holds things, so you type its name first
+    const del = within(again).getAllByRole('button', { name: 'Delete' }).at(-1)!;
+    expect(del).toBeDisabled();
+    await userEvent.type(within(again).getByRole('textbox', { name: /Type Changed my mind to delete it/ }), 'changed my mind');
+    await userEvent.click(del);
     await waitFor(async () => expect(await api.findSpaces('changed')).toEqual([]));
   });
 });

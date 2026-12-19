@@ -38,6 +38,22 @@ class Post(Base):
     )
 
 
+class PostKeep(Base):
+    """A post you kept to come back to. Only you see your kept posts; nobody is told."""
+
+    __tablename__ = "post_keeps"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_post_keeps_user", "user_id", "created_at"),)
+
+
 class PostHeart(Base):
     """A private heart. Nobody ever sees a total; the author sees who."""
 

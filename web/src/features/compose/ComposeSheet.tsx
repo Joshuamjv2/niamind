@@ -46,7 +46,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [photos, setPhotos] = useState<Media[]>([]);
   const [uploading, setUploading] = useState(false);
   const lines = items.split('\n').map((x) => x.trim()).filter(Boolean);
-  const ready = kind === 'words' ? (!!text.trim() || photos.length > 0) && !uploading : kind === 'voice' ? !!voice && ownRec : !!title.trim() && lines.length > 0;
+  const ready = kind === 'words' ? (!!text.trim() || photos.length > 0) && !uploading : kind === 'voice' ? !!voice && ownRec && !uploading : !!title.trim() && lines.length > 0;
   const space = [...spaces, ...found].find((s) => s.id === spaceId);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
@@ -58,7 +58,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
       kind === 'words'
         ? { spaceId, kind, text: text.trim(), words: { bg: look.bg, fg: s.fg, font: look.font, size: look.size, align: look.align }, mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
         : kind === 'voice'
-          ? { spaceId, kind, voice: voice!, ...(text.trim() ? { text: text.trim() } : {}), mood }
+          ? { spaceId, kind, voice: voice!, ...(text.trim() ? { text: text.trim() } : {}), mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
           : { spaceId, kind, list: { title: title.trim(), items: lines }, mood },
     );
     await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
@@ -93,7 +93,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
             This recording is mine
           </label>
           <input className="nm-field mt-2" aria-label="A line about it (optional)" placeholder="A line about it (optional)" value={text} onChange={(e) => setText(e.target.value)} />
-          <p className="nm-muted m-0 mt-2 text-[13px] leading-snug">For now the sound stays on this phone: people see that you posted a recording, and it plays here. Sharing the sound itself comes with uploads.</p>
+          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
         </div>
       ) : (
         <div className="mt-3">

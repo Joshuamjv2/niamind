@@ -25,22 +25,24 @@ export function AboutLine({ bio, link }: { bio?: string; link?: string }) {
   );
 }
 
-/** Your own: the same line, plus a small button to change it. */
-export function MyAbout() {
+/** Your own: the same line. Its Edit button sits with the profile's tabs and opens this sheet. */
+export function MyAbout({ editing, onDone }: { editing: boolean; onDone: () => void }) {
   const user = useAuth((s) => s.user);
   const setUser = useAuth((s) => s.setUser);
   const say = useToast((s) => s.say);
-  const [open, setOpen] = useState(false);
   const [bio, setBio] = useState('');
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState(false);
   if (!user) return null;
   const p = user.profile;
-  const start = () => {
+  if (editing && !started) {
+    // fill the boxes with what's there each time it opens
+    setStarted(true);
     setBio(p.bio ?? '');
     setLink(p.link ?? '');
-    setOpen(true);
-  };
+  }
+  if (!editing && started) setStarted(false);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -48,21 +50,17 @@ export function MyAbout() {
       const body = { bio: bio.trim(), link: link.trim() };
       const next = env.useMocks ? { ...user, profile: { ...p, ...body, link: body.link && !/^https?:\/\//i.test(body.link) ? `https://${body.link}` : body.link } } : await authApi.updateProfile(body);
       setUser(next);
-      setOpen(false);
+      onDone();
     } catch (err) {
       say(describeError(err));
     } finally {
       setBusy(false);
     }
   };
-  const empty = !p.bio && !p.link;
   return (
     <>
       <AboutLine bio={p.bio} link={p.link} />
-      <button type="button" onClick={start} className="mt-2 inline-flex min-h-9 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink">
-        {empty ? '+ Add a bio or link' : 'Edit'}
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="About you">
+      <Sheet open={editing} onClose={onDone} title="About you">
         <form onSubmit={save} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <label className="flex flex-col gap-1 text-sm font-bold">

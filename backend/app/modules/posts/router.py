@@ -122,6 +122,25 @@ async def add_comment(
     return CreatedOut(id=cid)
 
 
+@router.put("/posts/{post_id}/keep", status_code=204)
+async def keep(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Keep a post to come back to. Private: nobody is told."""
+    await service.set_keep(db, user.id, post_id, True)
+    return Response(status_code=204)
+
+
+@router.delete("/posts/{post_id}/keep", status_code=204)
+async def let_go(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    await service.set_keep(db, user.id, post_id, False)
+    return Response(status_code=204)
+
+
+@router.get("/me/kept", response_model=list[PostOut])
+async def kept(db: Session, user: CurrentUser) -> list[PostOut]:
+    """The posts you kept, newest kept first."""
+    return await service.kept(db, user.id)
+
+
 @router.get("/me/posts", response_model=list[MyPostOut])
 async def my_posts(db: Session, user: CurrentUser) -> list[MyPostOut]:
     """Your posts, with who liked them. Only you ever get this list."""
