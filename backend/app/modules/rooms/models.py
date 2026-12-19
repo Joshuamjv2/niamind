@@ -36,6 +36,13 @@ class Room(Base):
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # set when the last person leaves; an empty room is deleted after a short while
     emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # chosen on opening: added time waits for a host to say yes (hosts add time straight away)
+    host_approves_time: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # one ask at a time, waiting for a host: how many minutes, and who asked
+    time_asked_minutes: Mapped[int | None] = mapped_column(Integer)
+    time_asked_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="rooms_time_asked_by_fkey")
+    )
 
     __table_args__ = (
         CheckConstraint("cap between 2 and 50", name="cap_range"),

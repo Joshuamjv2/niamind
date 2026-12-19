@@ -33,6 +33,7 @@ class RoomOut(BaseModel):
     space_name: str  # the space's own name ("The porch" for the porch)
     ends_at: datetime | None  # None for the porch, which stays open
     can_add_time: bool  # its last minutes: anyone inside may add more time
+    host_approves_time: bool = False  # added time waits for a host to say yes
 
 
 class RoomVoiceOut(VoiceRef):
@@ -57,6 +58,13 @@ class NoteOut(BaseModel):
     text: str
 
 
+class TimeAskOut(BaseModel):
+    """Someone asked for more time in a room where the host approves it."""
+
+    minutes: int
+    by: PersonOut | None
+
+
 class RoomViewOut(BaseModel):
     room: RoomOut
     joined: bool
@@ -66,6 +74,7 @@ class RoomViewOut(BaseModel):
     pins: list[MessageOut]
     notes: list[NoteOut]
     pin_requests: list[MessageOut]  # hosts only
+    time_ask: TimeAskOut | None = None  # waiting for a host to say yes; everyone inside sees it
 
 
 class CurrentOut(BaseModel):
@@ -79,6 +88,7 @@ class OpenRoomIn(BaseModel):
     cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
     starts_at: datetime | None = None
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
+    host_approves_time: bool = False  # added time waits for a host to say yes
 
     @field_validator("title", "topic")
     @classmethod
@@ -130,6 +140,7 @@ class MoreTimeIn(BaseModel):
 
 class EndsOut(BaseModel):
     ends_at: datetime
+    asked: bool = False  # the host approves added time: this was an ask, and ends_at has not moved
 
 
 class CapOut(BaseModel):

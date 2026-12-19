@@ -12,6 +12,8 @@ export function VoicePlayer({ voice, onRemove }: { voice: VoiceRef; onRemove?: (
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
+  // removing asks first, and the note still plays while you decide
+  const [asking, setAsking] = useState(false);
   useEffect(
     () => () => {
       audio.current?.pause();
@@ -53,8 +55,25 @@ export function VoicePlayer({ voice, onRemove }: { voice: VoiceRef; onRemove?: (
         )}
       </span>
       <span className="flex-none text-[13px] font-bold tabular-nums">{clock(playing ? at : voice.secs)}</span>
-      {onRemove ? (
-        <button type="button" onClick={onRemove} className="min-h-10 flex-none bg-transparent p-0 text-[13px] font-bold text-muted underline">Remove</button>
+      {onRemove && !asking ? (
+        <button type="button" onClick={() => setAsking(true)} className="min-h-10 flex-none bg-transparent p-0 text-[13px] font-bold text-muted underline">Remove</button>
+      ) : null}
+      {onRemove && asking ? (
+        <span role="group" aria-label="Remove this voice note?" className="flex flex-none items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              audio.current?.pause();
+              setPlaying(false);
+              setAsking(false);
+              onRemove();
+            }}
+            className="min-h-10 rounded-full bg-transparent px-1 text-[13px] font-bold text-rust-deep underline"
+          >
+            Remove it
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className="min-h-10 bg-transparent px-1 text-[13px] font-bold text-ink">Keep</button>
+        </span>
       ) : null}
     </div>
   );

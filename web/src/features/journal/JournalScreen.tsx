@@ -11,12 +11,14 @@ import { NotebookTab } from './NotebookTab';
 import { NotesTab } from './NotesTab';
 import { TodoTab } from './TodoTab';
 import { AffirmationTab } from './AffirmationTab';
+import { KeptPosts } from '@/features/feed/KeptPosts';
 
 export const JOURNAL_TABS = [
   { k: 'notebook', label: 'Notebook' },
   { k: 'notes', label: 'Notes' },
   { k: 'todo', label: 'To-do' },
   { k: 'album', label: 'Album' },
+  { k: 'kept', label: 'Kept' },
   { k: 'line', label: 'Note to self' },
 ] as const;
 export type JournalTab = (typeof JOURNAL_TABS)[number]['k'];
@@ -50,7 +52,7 @@ export function JournalScreen() {
         <Link to="/" aria-label="Back to Home" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Your journal</h1>
       </header>
-      {tab === 'album' ? null : <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you. Never shown to anyone else.</Hint>}
+      {tab === 'album' || tab === 'kept' ? null : <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you, unless you post it.</Hint>}
       <nav aria-label="Journal sections" className="mb-5 flex flex-wrap gap-2">
         {JOURNAL_TABS.map((t) => (
           <Chip key={t.k} pressed={tab === t.k} className="min-h-11 text-[15px]" onClick={() => navigate({ to: '/journal', search: { tab: t.k }, replace: true })}>
@@ -62,6 +64,7 @@ export function JournalScreen() {
       {tab === 'notes' ? <NotesTab /> : null}
       {tab === 'todo' ? <TodoTab /> : null}
       {tab === 'album' ? <AlbumScreen who="me" embedded /> : null}
+      {tab === 'kept' ? <KeptPosts /> : null}
       {tab === 'line' ? <AffirmationTab /> : null}
     </div>
   );

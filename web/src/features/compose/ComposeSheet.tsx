@@ -3,29 +3,30 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Button, Chip, Sheet, useToast } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
-import { useRoomUi } from '@/features/rooms/roomStore';
+import { useRoomUi, type ComposeDraft } from '@/features/rooms/roomStore';
 import { MOODS, PLAIN_POST, wordsStyle, type Look } from '@/features/journal/look';
 import { LookPicker } from '@/features/journal/LookPicker';
 import { StyledTextarea } from '@/features/journal/StyledPage';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { dropVoice } from '@/features/voice/drop';
-import { uploadTransport } from '@/features/voice/transport';
+import { localVoiceId, uploadTransport } from '@/features/voice/transport';
+import { voiceRepo } from '@/data/device/db';
 import type { VoiceRef } from '@/data/api';
 import type { Media } from '@/data/api/dto';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
-  const { composeSpace, closeCompose: close } = useRoomUi();
+  const { composeSpace, composeDraft, closeCompose: close } = useRoomUi();
   return (
     <Sheet open={composeSpace !== undefined} onClose={close} title="Post to a space" size="tall">
-      <Form initialSpace={composeSpace ?? null} />
+      <Form initialSpace={composeSpace ?? null} draft={composeDraft} />
     </Sheet>
   );
 }
 
-function Form({ initialSpace }: { initialSpace: string | null }) {
+function Form({ initialSpace, draft }: { initialSpace: string | null; draft: ComposeDraft | null }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const close = useRoomUi((s) => s.closeCompose);
@@ -34,36 +35,61 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const spaceId = picked ?? fallback;
   const ensureJoined = useEnsureJoined();
   const { data: found = [] } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
-  const [kind, setKind] = useState<'words' | 'list' | 'voice'>('words');
-  const [voice, setVoice] = useState<VoiceRef | undefined>();
-  const [ownRec, setOwnRec] = useState(false);
-  const [text, setText] = useState('');
-  const [look, setLook] = useState<Look>(PLAIN_POST);
+  // a journal page with a voice note goes out as a recording, its words the line about it
+  const [kind, setKind] = useState<'words' | 'list' | 'voice'>(draft?.voice ? 'voice' : 'words');
+  const [voice, setVoice] = useState<VoiceRef | undefined>(draft?.voice);
+  const [ownRec, setOwnRec] = useState(!!draft?.voice);
+  const [sending, setSending] = useState(false);
+  // the journal keeps its own voice note: taking it out of the post must not delete it there
+  const journalVoice = draft?.voice?.ref;
+  // from your journal: the same words, looking the way they do there
+  const [text, setText] = useState(draft?.text ?? '');
+  const [look, setLook] = useState<Look>(draft ? { ...draft.look, mood: undefined } : PLAIN_POST);
   const [styling, setStyling] = useState(false);
   const [title, setTitle] = useState('');
   const [items, setItems] = useState('');
-  const [mood, setMood] = useState<string | undefined>();
+  const [mood, setMood] = useState<string | undefined>(draft?.look.mood);
   const [photos, setPhotos] = useState<Media[]>([]);
   const [uploading, setUploading] = useState(false);
   const lines = items.split('\n').map((x) => x.trim()).filter(Boolean);
-  const ready = kind === 'words' ? (!!text.trim() || photos.length > 0) && !uploading : kind === 'voice' ? !!voice && ownRec && !uploading : !!title.trim() && lines.length > 0;
+  const lineTooLong = kind === 'voice' && text.trim().length > 280;
+  const ready =
+    !!spaceId &&
+    !sending &&
+    (kind === 'words' ? (!!text.trim() || photos.length > 0) && !uploading : kind === 'voice' ? !!voice && ownRec && !uploading && !lineTooLong : !!title.trim() && lines.length > 0);
   const space = [...spaces, ...found].find((s) => s.id === spaceId);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
+  /** a voice note kept on this device (from the journal) is uploaded first, so others can hear it */
+  const sendable = async (v: VoiceRef): Promise<VoiceRef> => {
+    const id = localVoiceId(v);
+    if (!id) return v;
+    const kept = await voiceRepo.get(id);
+    if (!kept) throw new Error('voice_missing');
+    return api.uploadVoice(kept.blob, kept.secs);
+  };
+
   const post = async () => {
     if (!spaceId) return;
-    await ensureJoined(spaceId, spaces);
-    const s = wordsStyle(look);
-    await api.createPost(
-      kind === 'words'
-        ? { spaceId, kind, text: text.trim(), words: { bg: look.bg, fg: s.fg, font: look.font, size: look.size, align: look.align }, mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
-        : kind === 'voice'
-          ? { spaceId, kind, voice: voice!, ...(text.trim() ? { text: text.trim() } : {}), mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
-          : { spaceId, kind, list: { title: title.trim(), items: lines }, mood },
-    );
-    await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
-    close();
-    say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
+    setSending(true);
+    try {
+      await ensureJoined(spaceId, spaces);
+      const s = wordsStyle(look);
+      await api.createPost(
+        kind === 'words'
+          ? { spaceId, kind, text: text.trim(), words: { bg: look.bg, fg: s.fg, font: look.font, size: look.size, align: look.align }, mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
+          : kind === 'voice'
+            ? { spaceId, kind, voice: await sendable(voice!), ...(text.trim() ? { text: text.trim() } : {}), mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
+            : { spaceId, kind, list: { title: title.trim(), items: lines }, mood },
+      );
+      await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
+      close();
+      say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
+    } catch {
+      say('Could not post that. Try again.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -87,12 +113,13 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         </div>
       ) : kind === 'voice' ? (
         <div className="mt-3">
-          {voice ? <VoicePlayer voice={voice} onRemove={() => { void dropVoice(voice); setVoice(undefined); }} /> : <VoiceRecorder onDone={setVoice} transport={uploadTransport} />}
+          {voice ? <VoicePlayer voice={voice} onRemove={() => { if (voice.ref !== journalVoice) void dropVoice(voice); setVoice(undefined); }} /> : <VoiceRecorder onDone={setVoice} transport={uploadTransport} />}
           <label className="mt-3 flex min-h-11 items-center gap-2.5 text-[15px] font-bold">
             <input type="checkbox" className="size-5 accent-teal" checked={ownRec} onChange={(e) => setOwnRec(e.target.checked)} />
             This recording is mine
           </label>
           <input className="nm-field mt-2" aria-label="A line about it (optional)" placeholder="A line about it (optional)" value={text} onChange={(e) => setText(e.target.value)} />
+          {lineTooLong ? <p className="m-0 mt-1 text-right text-[13px] font-bold text-rust-deep">{text.trim().length}/280</p> : null}
           <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
         </div>
       ) : (
@@ -110,7 +137,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         </>
       ) : null}
       <p className="nm-muted m-0 mt-4 text-sm">Only people in {space?.title.split(',')[0] ?? 'this space'} see it. Hearts are private; nobody sees a total.</p>
-      <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>{uploading ? 'Adding your photos…' : 'Post'}</Button>
+      <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>{uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}</Button>
     </div>
   );
 }

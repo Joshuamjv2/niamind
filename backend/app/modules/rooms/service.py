@@ -42,6 +42,7 @@ from app.modules.rooms.schemas import (
     RoomOut,
     RoomViewOut,
     RoomVoiceOut,
+    TimeAskOut,
 )
 from app.modules.spaces import service as spaces
 from app.modules.spaces.models import Space
@@ -199,6 +200,7 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             space_name=names[r.space_id][1] if r.space_id in names else "The porch",
             ends_at=r.ends_at,
             can_add_time=_can_add_time(r, now),
+            host_approves_time=r.host_approves_time,
             title=r.title,
             topic=r.topic,
             hosts=ps(hosts[r.id]),
@@ -307,8 +309,12 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
             )
         ).all()
     )
+    asker = room.time_asked_by if room.time_asked_minutes and joined else None
     people = await people_by_id(
-        db, {x.author_id for x in [*chat, *pins, *asks]} | {n.author_id for n in notes}
+        db,
+        {x.author_id for x in [*chat, *pins, *asks]}
+        | {n.author_id for n in notes}
+        | ({asker} if asker else set()),
     )
     return RoomViewOut(
         room=out,
@@ -319,6 +325,11 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
         pins=[_msg(x, people) for x in pins],
         notes=[NoteOut(id=n.id, author=people[n.author_id], text=n.text) for n in notes],
         pin_requests=[_msg(x, people) for x in asks],
+        time_ask=(
+            TimeAskOut(minutes=room.time_asked_minutes, by=people.get(asker) if asker else None)
+            if room.time_asked_minutes and joined and _closing_since(room, _now()) is None
+            else None
+        ),
     )
 
 
@@ -472,6 +483,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         starts_at=later,
         ends_at=(later or now) + timedelta(minutes=body.minutes),
         created_by=user_id,
+        host_approves_time=body.host_approves_time,
     )
     db.add(room)
     await db.flush()
@@ -494,15 +506,39 @@ async def set_cap(db: AsyncSession, user_id: uuid.UUID, cap: int) -> int:
     return room.cap
 
 
-async def more_time(db: AsyncSession, user_id: uuid.UUID, minutes: int) -> datetime:
-    """Anyone inside can add time in a room's last minutes; never past two hours from now."""
+async def more_time(db: AsyncSession, user_id: uuid.UUID, minutes: int) -> tuple[datetime, bool]:
+    """Anyone inside can add time in a room's last minutes; never past two hours from now. Where the host
+    chose to approve added time, anyone who isn't a host only asks: (ends_at, True) and nothing moves yet."""
     room, _ = await _current(db, user_id)
     now = _now()
     if room.porch or room.ends_at is None:
         raise AppError("porch", "The porch stays open.", 409)
     if not _can_add_time(room, now):
         raise AppError("not_yet", "You can add time in the last 10 minutes of a room.", 409)
+    if room.host_approves_time and not await _is_host(db, room.id, user_id):
+        room.time_asked_minutes = minutes
+        room.time_asked_by = user_id
+        await db.commit()
+        return room.ends_at, True
     room.ends_at = min(room.ends_at + timedelta(minutes=minutes), now + ROOM_AHEAD)
+    room.time_asked_minutes = room.time_asked_by = None
+    await db.commit()
+    return room.ends_at, False
+
+
+async def answer_time(db: AsyncSession, user_id: uuid.UUID, yes: bool) -> datetime:
+    """Hosts only: say yes to the time someone asked for (never past two hours from now), or no."""
+    room = await _hosted(db, user_id)
+    if room.ends_at is None or not room.time_asked_minutes:
+        raise AppError("no_ask", "Nobody is asking for more time.", 409)
+    now = _now()
+    if yes:
+        if _closing_since(room, now) is not None:
+            raise AppError("closing", "This room is closing.", 409)
+        room.ends_at = min(
+            room.ends_at + timedelta(minutes=room.time_asked_minutes), now + ROOM_AHEAD
+        )
+    room.time_asked_minutes = room.time_asked_by = None
     await db.commit()
     return room.ends_at
 

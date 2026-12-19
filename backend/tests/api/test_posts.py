@@ -423,3 +423,9 @@ async def test_keeping_a_post_to_come_back_to(client: httpx.AsyncClient) -> None
     # a post you can't see can't be kept
     c = await person(client, 3)
     assert (await client.put(f"/v1/posts/{first}/keep", headers=c)).status_code == 404
+
+
+async def test_every_mood_the_app_offers_can_be_posted(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    for mood in ["Happy", "Tired", "Hopeful", "Proud", "Restless", "Low"]:
+        await post(client, a, text=f"Feeling {mood}.", mood=mood)

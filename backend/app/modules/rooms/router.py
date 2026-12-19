@@ -191,10 +191,28 @@ async def share_note(body: NoteIn, db: Session, user: CurrentUser) -> Response:
 @mine.post("/more-time", response_model=EndsOut)
 async def more_time(body: MoreTimeIn, db: Session, user: CurrentUser) -> EndsOut:
     """Anyone inside, in the room's last 10 minutes: add 15, 30 or 60 minutes, never past two hours
-    from now. `not_yet` earlier than that."""
-    ends = await service.more_time(db, user.id, body.minutes)
+    from now. `not_yet` earlier than that. Where the host approves added time, anyone who isn't a host
+    only asks (`asked`: true) and a host says yes or no."""
+    ends, asked = await service.more_time(db, user.id, body.minutes)
+    await _inside(db, user.id, list_too=not asked)
+    return EndsOut(ends_at=ends, asked=asked)
+
+
+@mine.post("/more-time/yes", response_model=EndsOut)
+async def more_time_yes(db: Session, user: CurrentUser) -> EndsOut:
+    """Hosts only, in a room where the host approves added time: give the time someone asked for.
+    `no_ask` if nobody is asking."""
+    ends = await service.answer_time(db, user.id, True)
     await _inside(db, user.id, list_too=True)
     return EndsOut(ends_at=ends)
+
+
+@mine.post("/more-time/no", status_code=204)
+async def more_time_no(db: Session, user: CurrentUser) -> Response:
+    """Hosts only: not this time. `no_ask` if nobody is asking."""
+    await service.answer_time(db, user.id, False)
+    await _inside(db, user.id)
+    return NO_CONTENT
 
 
 @mine.post("/close", status_code=204)

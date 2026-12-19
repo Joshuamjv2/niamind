@@ -1,22 +1,27 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button, useToast } from '@/ui';
-import { draftRepo, journalRepo, type Draft, type JournalPage } from '@/data/device/db';
+import { draftRepo, isToday, journalRepo, type Draft, type JournalPage } from '@/data/device/db';
 import { clip, pageDate } from './dates';
 import { FRESH, useWriting } from './draftStore';
-import { DEFAULT_LOOK, isDefaultLook, keepLook } from './look';
+import { DEFAULT_LOOK, isDefaultLook, keepLook, type Look } from './look';
 import { LookPicker } from './LookPicker';
 import { StyledPage, StyledTextarea } from './StyledPage';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { dropVoice } from '@/features/voice/drop';
+import { useRoomUi } from '@/features/rooms/roomStore';
 
 /** Pages you write: "New page", drafts waiting, and every page you have kept (newest first). */
 export function NotebookTab() {
   const say = useToast((s) => s.say);
+  const compose = useRoomUi((s) => s.compose);
   const { writing, text, look, styling, voice, set } = useWriting();
   const drafts = useLiveQuery(() => draftRepo.list(), [], [] as Draft[]);
   const pages = useLiveQuery(() => journalRepo.recent(500), [], [] as JournalPage[]);
   const empty = text.trim() === '' && !voice;
+  // only today's pages can be changed; earlier days are kept as written
+  const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <div>
@@ -100,17 +105,64 @@ export function NotebookTab() {
               {p.look?.mood ? <span className="rounded-full border-[1.5px] border-ink bg-paper px-2.5 py-px text-[13px] font-bold">Feeling {p.look.mood.toLowerCase()}</span> : null}
             </div>
             {p.ctx ? <p className="nm-muted m-0 mt-0.5 text-[13px] font-bold">In “{p.ctx.title}”</p> : null}
-            {p.text ? (
+            {editing === p.id ? (
+              <PageEditor page={p} onDone={() => setEditing(null)} />
+            ) : p.text ? (
               <div className="mt-1.5">
                 {isDefaultLook(p.look) || !p.look ? <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{p.text}</p> : <StyledPage text={p.text} look={p.look} />}
               </div>
             ) : null}
             {p.voice ? <div className="mt-2"><VoicePlayer voice={p.voice} /></div> : null}
-            <button type="button" onClick={() => { if (p.voice) void dropVoice(p.voice); void journalRepo.remove(p.id); }} aria-label={`Delete the page from ${pageDate(p.date)}`} className="min-h-11 bg-transparent p-0 text-sm font-semibold text-muted underline">
-              Delete
-            </button>
+            {editing === p.id ? null : (
+              <div className="flex gap-4">
+                {isToday(p.date) ? (
+                  <button type="button" onClick={() => setEditing(p.id)} aria-label={`Edit the page from ${pageDate(p.date)}`} className="min-h-11 bg-transparent p-0 text-sm font-bold text-link">
+                    Edit
+                  </button>
+                ) : null}
+                {p.text || p.voice ? (
+                  <button type="button" onClick={() => compose(null, { text: p.text, look: p.look ?? DEFAULT_LOOK, ...(p.voice ? { voice: p.voice } : {}) })} aria-label={`Post the page from ${pageDate(p.date)} to a space`} className="min-h-11 bg-transparent p-0 text-sm font-bold text-link">
+                    Post it
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => { if (p.voice) void dropVoice(p.voice); void journalRepo.remove(p.id); }} aria-label={`Delete the page from ${pageDate(p.date)}`} className="min-h-11 bg-transparent p-0 text-sm font-semibold text-muted underline">
+                  Delete
+                </button>
+              </div>
+            )}
           </article>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Changing one of today's pages: its words and its look. */
+function PageEditor({ page, onDone }: { page: JournalPage; onDone: () => void }) {
+  const say = useToast((s) => s.say);
+  const [text, setText] = useState(page.text);
+  const [look, setLook] = useState<Look>(page.look ?? { ...DEFAULT_LOOK });
+  const [styling, setStyling] = useState(false);
+  return (
+    <div className="mt-1.5">
+      <StyledTextarea look={look} aria-label="Change this page" rows={6} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      <button type="button" aria-expanded={styling} onClick={() => setStyling((v) => !v)} className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link">
+        {styling ? 'Done styling' : 'Make it yours'}
+      </button>
+      {styling ? <LookPicker look={look} onChange={setLook} /> : null}
+      <div className="mt-3 flex flex-wrap gap-2.5">
+        <Button
+          disabled={!text.trim() && !page.voice}
+          onClick={async () => {
+            const kept = keepLook(look);
+            if (await journalRepo.edit(page.id, { text, ...(kept ? { look: kept } : {}) })) say('Page saved.');
+            else say('Only today’s pages can be changed.');
+            onDone();
+          }}
+        >
+          Save page
+        </Button>
+        <Button variant="secondary" onClick={onDone}>Cancel</Button>
       </div>
     </div>
   );

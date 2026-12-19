@@ -20,12 +20,12 @@ type PostDto = {
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
   id: string; space_id: string; title: string; topic: string; hosts: PersonDto[]; cap: number; here: number; faces: PersonDto[];
-  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean; closes_at?: string | null; space_name?: string; ends_at?: string | null;
+  starts_at: string | null; going: boolean; in_line: boolean; closing: boolean; closes_at?: string | null; space_name?: string; ends_at?: string | null; host_approves_time?: boolean;
 };
 type MessageDto = { id: string; author: PersonDto; text: string; voice: { ref: string; secs: number; url: string | null } | null; pinned: boolean; suggested: boolean; at: string };
 type RoomViewDto = {
   room: RoomDto; joined: boolean; speaking: boolean; is_host: boolean; messages: MessageDto[]; pins: MessageDto[];
-  notes: { id: string; author: PersonDto; text: string }[]; pin_requests: MessageDto[];
+  notes: { id: string; author: PersonDto; text: string }[]; pin_requests: MessageDto[]; time_ask?: { minutes: number; by: PersonDto | null } | null;
 };
 type LetterDto = {
   id: string; dir: 'in' | 'out'; person: PersonDto; body: string; paper: Letter['paper']; style: Letter['style']; signature: string;
@@ -82,6 +82,7 @@ const room = (r: RoomDto): Room => ({
   id: r.id, spaceId: r.space_id, title: r.title, topic: r.topic, hosts: r.hosts.map(person), cap: r.cap, here: r.here, faces: r.faces.map(person),
   ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}), going: r.going, inLine: r.in_line, closing: r.closing, ...(r.closes_at ? { closesAt: Date.parse(r.closes_at) } : {}),
   ...(r.space_name ? { spaceName: r.space_name } : {}), ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
+  ...(r.host_approves_time ? { hostApprovesTime: true } : {}),
 });
 const message = (m: MessageDto): RoomMessage => ({
   id: m.id, author: person(m.author), text: m.text, at: Date.parse(m.at), pinned: m.pinned, suggested: m.suggested,
@@ -170,6 +171,7 @@ export const httpApi = {
       return {
         room: room(v.room), joined: v.joined, speaking: v.speaking, isHost: v.is_host, messages: v.messages.map(message), pins: v.pins.map(message),
         notes: v.notes.map((n) => ({ id: n.id, text: n.text, author: person(n.author) })), pinRequests: v.pin_requests.map(message),
+        ...(v.time_ask ? { timeAsk: { minutes: v.time_ask.minutes, ...(v.time_ask.by ? { by: person(v.time_ask.by) } : {}) } } : {}),
       };
     } catch (e) {
       const status = (e as { status?: number }).status;
@@ -194,11 +196,16 @@ export const httpApi = {
   toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
   toggleGoing: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/going`, { method: 'POST' })).on,
   openRoom: async (input: OpenRoomInput) =>
-    (await call<{ id: string }>('/v1/rooms', { method: 'POST', body: { space_id: input.spaceId, title: input.title, topic: input.topic, cap: input.cap, minutes: input.minutes ?? 60 } })).id,
+    (await call<{ id: string }>('/v1/rooms', { method: 'POST', body: { space_id: input.spaceId, title: input.title, topic: input.topic, cap: input.cap, minutes: input.minutes ?? 60, host_approves_time: !!input.hostApprovesTime } })).id,
   setRoomCap: async (cap: number) => (await call<{ cap: number }>('/v1/me/room', { method: 'PATCH', body: { cap } })).cap,
   closeRoom: () => call<void>('/v1/me/room/close', { method: 'POST' }),
-  /** in a room's last 10 minutes, anyone inside: never past two hours from now. Answers the new end (ms). */
-  moreRoomTime: async (minutes: number) => Date.parse((await call<{ ends_at: string }>('/v1/me/room/more-time', { method: 'POST', body: { minutes } })).ends_at),
+  /** in a room's last 10 minutes, anyone inside: never past two hours from now. Answers the new end (ms);
+   *  where the host approves added time, anyone else only asks (asked: true). */
+  moreRoomTime: async (minutes: number) => {
+    const r = await call<{ ends_at: string; asked?: boolean }>('/v1/me/room/more-time', { method: 'POST', body: { minutes } });
+    return { endsAt: Date.parse(r.ends_at), asked: !!r.asked };
+  },
+  answerRoomTime: (yes: boolean) => call<unknown>(`/v1/me/room/more-time/${yes ? 'yes' : 'no'}`, { method: 'POST' }),
 
   // the circle and letters
   circle: async (): Promise<Circle> => {
@@ -221,7 +228,6 @@ export const httpApi = {
     return l && letter(l);
   },
   markOpened: (id: string) => call<void>(`/v1/letters/${enc(id)}/opened`, { method: 'POST' }),
-  returnLetter: (id: string) => call<void>(`/v1/letters/${enc(id)}/return`, { method: 'POST' }),
   stamps: async (): Promise<Stamps> => {
     const s = await call<{ left: number; per_week: number; resets_at: string }>('/v1/me/stamps');
     return { left: s.left, perWeek: s.per_week, resetsAt: s.resets_at };

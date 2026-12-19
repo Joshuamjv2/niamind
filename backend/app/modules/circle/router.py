@@ -8,7 +8,7 @@ from app.config import get_settings
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.accounts.people import PersonOut
 from app.modules.circle import service
-from app.modules.circle.models import FriendRequest, Letter
+from app.modules.circle.models import FriendRequest
 from app.modules.circle.schemas import (
     AskIn,
     AskOut,
@@ -130,16 +130,4 @@ async def letter(letter_id: uuid.UUID, db: Session, user: CurrentUser) -> Letter
 @router.post("/v1/letters/{letter_id}/opened", status_code=204)
 async def opened(letter_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
     await service.mark_opened(db, user.id, letter_id)
-    return NO_CONTENT
-
-
-@router.post("/v1/letters/{letter_id}/return", status_code=204)
-async def send_back(letter_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
-    """Send it back unread. `already_opened`."""
-    sender = await db.scalar(
-        select(Letter.from_id).where(Letter.id == letter_id, Letter.to_id == user.id)
-    )
-    await service.send_back(db, user.id, letter_id)
-    if sender:
-        await live.user_changed(sender, "letters")  # it came back: their stamp too
     return NO_CONTENT

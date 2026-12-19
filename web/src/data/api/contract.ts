@@ -73,7 +73,10 @@ export interface NiamindApi {
   openRoom(input: OpenRoomInput): Promise<string>;
   setRoomCap(cap: number): Promise<number>;
   closeRoom(): Promise<unknown>;
-  moreRoomTime(minutes: number): Promise<number>;
+  /** where the host approves added time, anyone else only asks (asked: true, endsAt unchanged) */
+  moreRoomTime(minutes: number): Promise<{ endsAt: number; asked: boolean }>;
+  /** hosts only: yes or no to the time someone asked for */
+  answerRoomTime(yes: boolean): Promise<unknown>;
 
   // circle and letters
   circle(): Promise<Circle>;
@@ -87,7 +90,6 @@ export interface NiamindApi {
   letters(): Promise<Letter[]>;
   letter(id: string): Promise<Letter | null>;
   markOpened(id: string): Promise<unknown>;
-  returnLetter(id: string): Promise<unknown>;
   stamps(): Promise<Stamps>;
   sendLetter(input: SendLetterInput): Promise<unknown>;
 }

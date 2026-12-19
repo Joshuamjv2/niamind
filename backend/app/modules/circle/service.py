@@ -337,14 +337,6 @@ async def mark_opened(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> 
     await db.commit()
 
 
-async def send_back(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> None:
-    lt = await _received(db, me, letter_id)
-    if lt.opened_at is not None:
-        raise AppError("already_opened", "You have read this one.", 409)
-    lt.returned_at = _now()
-    await db.commit()
-
-
 async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID, datetime]:
     # lock the writer's row so two letters sent at once cannot share a stamp
     await db.execute(select(User.id).where(User.id == user.id).with_for_update())

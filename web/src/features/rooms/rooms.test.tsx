@@ -195,6 +195,61 @@ describe('posting', () => {
     expect(await screen.findByText('Tiny wins')).toBeInTheDocument();
   });
 
+  it('a host can choose to say yes to added time; then others ask, and the host answers', async () => {
+    const id = await api.openRoom({ title: 'Ask first', topic: '', spaceId: 'night', cap: 4, minutes: 15, hostApprovesTime: true });
+    const real = Date.now.bind(Date);
+    const later = vi.spyOn(Date, 'now').mockImplementation(() => real() + 8 * 60_000); // 7 minutes left
+    const view = api.roomView.bind(api);
+    try {
+      // seen by someone who isn't a host: they ask
+      const guest = vi.spyOn(api, 'roomView').mockImplementation(async (rid) => {
+        const v = await view(rid);
+        return v && { ...v, isHost: false };
+      });
+      const ask = vi.spyOn(api, 'moreRoomTime').mockResolvedValue({ endsAt: real() + 7 * 60_000, asked: true });
+      const { unmount } = renderApp(`/rooms/${id}`);
+      let r = await screen.findByRole('region', { name: 'Ask first' });
+      const add = within(r).getByRole('region', { name: 'Add time' });
+      expect(within(add).getByText('Still talking? Ask the host for more time.')).toBeInTheDocument();
+      await userEvent.click(within(add).getByRole('button', { name: '+ 30 min' }));
+      expect(await screen.findByText('Asked the host.')).toBeInTheDocument();
+      expect(ask).toHaveBeenCalledWith(30);
+      unmount();
+      guest.mockRestore();
+      ask.mockRestore();
+
+      // the host sees the ask and says yes
+      vi.spyOn(api, 'roomView').mockImplementation(async (rid) => {
+        const v = await view(rid);
+        return v && { ...v, timeAsk: { minutes: 30, by: { ...v.room.hosts[0]!, id: 'kito', name: 'Kito' } } };
+      });
+      const answer = vi.spyOn(api, 'answerRoomTime').mockResolvedValue(undefined);
+      renderApp(`/rooms/${id}`);
+      r = await screen.findByRole('region', { name: 'Ask first' });
+      const asked = within(r).getByRole('region', { name: 'Asked for more time' });
+      expect(within(asked).getByText('Kito asked for 30 min more.')).toBeInTheDocument();
+      await userEvent.click(within(asked).getByRole('button', { name: 'Yes' }));
+      await waitFor(() => expect(answer).toHaveBeenCalledWith(true));
+    } finally {
+      vi.restoreAllMocks();
+      later.mockRestore();
+    }
+  });
+
+  it('opening a room: added time is anyone’s unless you choose to say yes first', async () => {
+    const open = vi.spyOn(api, 'openRoom');
+    renderApp('/out-there?space=night');
+    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
+    expect(within(sheet).getByRole('button', { name: 'Anyone inside adds it', pressed: true })).toBeInTheDocument();
+    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Careful one');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'I say yes first' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    expect(open.mock.calls[0]![0]).toMatchObject({ title: 'Careful one', hostApprovesTime: true });
+    open.mockRestore();
+  });
+
   it('in a room’s last minutes, anyone inside can add time', async () => {
     const id = await api.openRoom({ title: 'Short one', topic: '', spaceId: 'night', cap: 4, minutes: 15 });
     const real = Date.now.bind(Date);

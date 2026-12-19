@@ -99,7 +99,7 @@ describe('the HTTP client', () => {
     );
     const [now, soon] = await httpApi.rooms();
     expect(now).toMatchObject({ id: 'r1', spaceId: 'night-owls', hosts: [{ id: 'me' }], inLine: false, spaceName: 'Night owls', endsAt: Date.parse('2026-12-16T20:30:00Z') });
-    expect(await httpApi.moreRoomTime(30)).toBe(Date.parse('2026-12-16T21:00:00Z'));
+    expect((await httpApi.moreRoomTime(30)).endsAt).toBe(Date.parse('2026-12-16T21:00:00Z'));
     expect(now).not.toHaveProperty('startsAt');
     expect(soon).toMatchObject({ startsAt: '9 pm', going: true });
     const v = await httpApi.roomView('r1');
@@ -107,7 +107,7 @@ describe('the HTTP client', () => {
     expect(v!.pinRequests).toHaveLength(1);
     expect(await httpApi.roomView('gone')).toBeNull();
     expect(await httpApi.openRoom({ title: 'T', topic: '', spaceId: 'night-owls', cap: 6 })).toBe('r9');
-    expect(opened).toEqual({ space_id: 'night-owls', title: 'T', topic: '', cap: 6, minutes: 60 });
+    expect(opened).toEqual({ space_id: 'night-owls', title: 'T', topic: '', cap: 6, minutes: 60, host_approves_time: false });
     expect(errorCode(await httpApi.joinRoom('r1').catch((e: unknown) => e))).toBe('full');
     expect(await httpApi.setRoomCap(2)).toBe(6);
     expect(await httpApi.toggleGoing('r2')).toBe(false);

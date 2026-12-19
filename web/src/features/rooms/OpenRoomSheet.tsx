@@ -36,6 +36,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const spaceId = picked ?? fallback;
   const [cap, setCap] = useState(8);
   const [minutes, setMinutes] = useState<(typeof ROOM_LENGTHS)[number]>(60);
+  const [approve, setApprove] = useState(false);
   const [busy, setBusy] = useState(false);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
@@ -47,7 +48,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         setBusy(true);
         try {
           await ensureJoined(spaceId, spaces);
-          const id = await api.openRoom({ title, topic, spaceId, cap, minutes });
+          const id = await api.openRoom({ title, topic, spaceId, cap, minutes, hostApprovesTime: approve });
           await refresh(id);
           close();
           say('Your room is open. You’re the host.');
@@ -82,7 +83,12 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           <Chip key={m} pressed={minutes === m} className="min-h-11 text-[15px]" onClick={() => setMinutes(m)}>{lengthLabel(m)}</Chip>
         ))}
       </div>
-      <p className="nm-muted m-0 mt-1.5 text-[13px]">Near the end, anyone inside can add more time if you’re all still talking.</p>
+      <p className={label} id="room-more-time">More time</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby="room-more-time">
+        <Chip pressed={!approve} className="min-h-11 text-[15px]" onClick={() => setApprove(false)}>Anyone inside adds it</Chip>
+        <Chip pressed={approve} className="min-h-11 text-[15px]" onClick={() => setApprove(true)}>I say yes first</Chip>
+      </div>
+      <p className="nm-muted m-0 mt-1.5 text-[13px]">{approve ? 'Near the end, people inside can ask you for more time.' : 'Near the end, anyone inside can add more time if you’re all still talking.'}</p>
       <p className="nm-muted m-0 mt-4 text-sm leading-snug">A room is live and small. Nothing is kept when it closes, except the notes people take with them.</p>
       <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">Open the room</Button>
     </form>

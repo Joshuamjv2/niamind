@@ -24,7 +24,7 @@ const fresh = () => ({
   seen: structuredClone(SEEN),
   comments: COMMENTS.map((c) => ({ ...c })),
   rooms: ROOMS.map(({ endsIn, ...r }) => ({ ...r, hosts: [...r.hosts], faces: [...r.faces], going: !!r.going, inLine: false, closing: false, ...(endsIn ? { endsAt: Date.now() + endsIn * 60_000 } : {}) })) as {
-    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; closesAt?: number; startsAt?: string; endsAt?: number;
+    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; closesAt?: number; startsAt?: string; endsAt?: number; hostApprovesTime?: boolean; timeAsk?: { minutes: number; by: string };
   }[],
   roomMsgs: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_PINS[r.id] ?? []).map((m, i) => ({ id: `${r.id}-pin${i}`, author: m.author, text: m.text, at: i, pinned: true, suggested: false }))])) as Record<string, { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }[]>,
   roomNotes: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))])) as Record<string, { id: string; author: string; text: string }[]>,
@@ -79,7 +79,7 @@ function nextMonday(now = new Date()) {
   return d.toISOString();
 }
 const roomOut = (r: (typeof db.rooms)[number]): Room => {
-  const { hosts, faces, startsAt, ...rest } = r as typeof r & { startsAt?: string };
+  const { hosts, faces, startsAt, timeAsk: _ask, ...rest } = r as typeof r & { startsAt?: string };
   const spaceName = rest.spaceId === 'open' ? 'The porch' : (SPACES.find((s) => s.id === rest.spaceId)?.title ?? '');
   return { ...rest, spaceName, ...(startsAt ? { startsAt } : {}), hosts: hosts.map(person), faces: faces.map(person) };
 };
@@ -321,6 +321,7 @@ export const mockApi = {
       pins: msgs.filter((m) => m.pinned).map(msgOut),
       notes: (db.roomNotes[id] ?? []).map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
       pinRequests: isHost ? msgs.filter((m) => m.suggested && !m.pinned).map(msgOut) : [],
+      ...(here && r.timeAsk ? { timeAsk: { minutes: r.timeAsk.minutes, by: person(r.timeAsk.by) } } : {}),
     }, 40);
   },
   /** You come in as a listener. Being in a room moves you out of any other. */
@@ -399,7 +400,7 @@ export const mockApi = {
     if (input.cap < 2 || input.cap > 30) throw new Error('cap');
     db.nextId += 1;
     const id = 'r' + db.nextId;
-    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false, endsAt: Date.now() + (input.minutes ?? 60) * 60_000 });
+    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false, endsAt: Date.now() + (input.minutes ?? 60) * 60_000, ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}) });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];
     await mockApi.joinRoom(id);
@@ -415,8 +416,21 @@ export const mockApi = {
   moreRoomTime: async (minutes: number) => {
     const r = inRoom();
     if (!r.endsAt || r.endsAt - Date.now() > 10 * 60_000) throw new Error('not_yet');
+    if (r.hostApprovesTime && !r.hosts.includes('me')) {
+      r.timeAsk = { minutes, by: 'me' };
+      return wait({ endsAt: r.endsAt, asked: true }, 40);
+    }
     r.endsAt = Math.min(r.endsAt + minutes * 60_000, Date.now() + 2 * 3_600_000);
-    return wait(r.endsAt, 40);
+    delete r.timeAsk;
+    return wait({ endsAt: r.endsAt, asked: false }, 40);
+  },
+  answerRoomTime: async (yes: boolean) => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    if (!r.timeAsk || !r.endsAt) throw new Error('no_ask');
+    if (yes) r.endsAt = Math.min(r.endsAt + r.timeAsk.minutes * 60_000, Date.now() + 2 * 3_600_000);
+    delete r.timeAsk;
+    return wait(undefined, 40);
   },
   /** Everyone gets a heads-up; then nothing is kept. */
   closeRoom: async () => {
@@ -499,10 +513,6 @@ export const mockApi = {
     const l = db.letters.find((x) => x.id === id);
     if (l) l.opened = true;
     return wait(true, 30);
-  },
-  returnLetter: (id: string) => {
-    db.letters = db.letters.filter((l) => l.id !== id);
-    return wait(true);
   },
   stamps: (): Promise<Stamps> => wait({ left: db.stamps, perWeek: STAMPS_PER_WEEK, resetsAt: nextMonday() }),
   sendLetter: (input: SendLetterInput) => {

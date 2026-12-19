@@ -8,11 +8,12 @@ import { describeError } from '@/features/auth/messages';
 import { Photo } from '@/features/media/Photo';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { Avatar, Dot, QuickMenu, Sheet, TypeToConfirm, useLongPress, useToast } from '@/ui';
+import { Avatar, Dot, QuickMenu, useLongPress, useToast } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
 import { PhonePictures } from './PhonePictures';
+import { CollectionSheet } from './CollectionSheet';
 
 type Filter = 'all' | 'just-me' | string;
 type Pending = { key: string; url: string; percent: number };
@@ -71,10 +72,10 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   const justMe = all.filter((p) => p.private);
 
   const put = (fn: (a: Album) => Album) => qc.setQueryData<Album>(albumKey(who), (a) => (a ? fn(a) : a));
-  const picked = data?.collections.find((c) => c.id === filter);
-  const [sharing, setSharing] = useState(false);
-  const [dropping, setDropping] = useState(false);
-  const [held, setHeld] = useState<{ photo: AlbumPhoto; sheet: null | 'menu' | 'collect' | 'delete' } | null>(null);
+  const [shelf, setShelf] = useState<string | null>(null);
+  const shelfCollection = data?.collections.find((c) => c.id === shelf);
+  // a photo's quick options: press and hold, or its ⋮ (`dots`: no Open, you're looking right at it)
+  const [held, setHeld] = useState<{ photo: AlbumPhoto; sheet: null | 'menu' | 'collect' | 'delete'; dots?: boolean } | null>(null);
   const heldPhoto = held ? (data?.photos.find((p) => p.id === held.photo.id) ?? held.photo) : null;
   const quickEdit = async (id: string, e: Parameters<typeof albumApi.edit>[1], done?: string) => {
     try {
@@ -85,39 +86,6 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
     } catch (err) {
       say(describeError(err));
       return false;
-    }
-  };
-  const removeCollection = async () => {
-    if (!picked) return;
-    setSharing(true);
-    try {
-      await albumApi.removeCollection(picked.id);
-      put((a) => ({ ...a, collections: a.collections.filter((c) => c.id !== picked.id), photos: a.photos.map((p) => ({ ...p, collections: p.collections.filter((c) => c !== picked.id) })) }));
-      setFilter('all');
-      setDropping(false);
-      say(`${picked.name} is gone. Its photos are still in your album.`);
-    } catch (e) {
-      say(describeError(e));
-    } finally {
-      setSharing(false);
-    }
-  };
-  // a whole collection at once: every photo in it, and any added later
-  const shareCollection = async (on: boolean) => {
-    if (!picked) return;
-    setSharing(true);
-    try {
-      const c = await albumApi.editCollection(picked.id, { shared: on });
-      put((a) => ({
-        ...a,
-        collections: a.collections.map((x) => (x.id === c.id ? c : x)),
-        photos: a.photos.map((p) => (p.collections.includes(c.id) ? { ...p, private: !on } : p)),
-      }));
-      say(on ? `${c.name} is shared with your friends.` : `${c.name} is just for you now.`);
-    } catch (e) {
-      say(describeError(e));
-    } finally {
-      setSharing(false);
     }
   };
   const openPhoto = (id: string, label = '') => {
@@ -188,21 +156,23 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
           >
             + Add photos
           </button>
-          <input
-            ref={pick}
-            type="file"
-            multiple
-            hidden
-            aria-label="Choose photos for your album"
-            accept={(limits.data?.content_types ?? ['image/jpeg', 'image/png', 'image/webp', 'image/heic']).join(',')}
-            onChange={(e) => {
-              void add(e.target.files);
-              e.target.value = '';
-            }}
-          />
         </div>
       ) : null}
 
+      {owner ? (
+        <input
+          ref={pick}
+          type="file"
+          multiple
+          hidden
+          aria-label="Choose photos for your album"
+          accept={(limits.data?.content_types ?? ['image/jpeg', 'image/png', 'image/webp', 'image/heic']).join(',')}
+          onChange={(e) => {
+            void add(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      ) : null}
       {mine ? <PhonePictures /> : null}
 
       {memory ? (
@@ -243,7 +213,12 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
               const on = filter === c.id;
               return (
                 <li key={c.id} className="flex-none">
-                  <button type="button" aria-pressed={on} onClick={() => setFilter(on && c.id !== 'all' ? 'all' : c.id)} className="block w-[96px] text-left text-ink">
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => (owner && c.id !== 'all' && c.id !== 'just-me' ? setShelf(c.id) : setFilter(on && c.id !== 'all' ? 'all' : c.id))}
+                    className="block w-[96px] text-left text-ink"
+                  >
                     <Stack photos={c.photos} />
                     <span className={`mt-1 line-clamp-2 block text-sm font-extrabold leading-tight ${on ? 'underline decoration-mustard decoration-[3px] underline-offset-4' : ''}`}>{c.name}</span>
                     <span className="block text-xs font-bold text-muted">{c.photos.length} {c.photos.length === 1 ? 'photo' : 'photos'}</span>
@@ -252,24 +227,21 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
               );
             })}
           </ul>
-          {picked && owner ? (
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-bold">{picked.name}</span>
-              <button
-                type="button"
-                disabled={sharing}
-                onClick={() => void shareCollection(!picked.shared)}
-                className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink disabled:opacity-60"
-              >
-                {picked.shared ? 'Make it just me' : 'Share with friends'}
-              </button>
-              <button type="button" disabled={sharing} onClick={() => setDropping(true)} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-rust-deep disabled:opacity-60">
-                Delete collection
-              </button>
-              <Sheet open={dropping} onClose={() => setDropping(false)} title={`Delete ${picked.name}?`}>
-                <TypeToConfirm name={picked.name} busy={sharing} onCancel={() => setDropping(false)} onConfirm={() => void removeCollection()} />
-              </Sheet>
-            </div>
+          {shelfCollection && owner ? (
+            <CollectionSheet
+              key={shelfCollection.id}
+              open
+              onClose={() => setShelf(null)}
+              who={who}
+              album={data}
+              collection={shelfCollection}
+              showing={filter === shelfCollection.id}
+              onShow={(on) => setFilter(on ? shelfCollection.id : 'all')}
+              onFromPhone={() => {
+                setFilter(shelfCollection.id);
+                pick.current?.click();
+              }}
+            />
           ) : null}
         </section>
       ) : null}
@@ -306,7 +278,15 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
           </h2>
           <ul className="m-0 grid list-none grid-cols-3 gap-1 p-0 md:grid-cols-4">
             {m.items.map((p) => (
-              <GridPhoto key={p.id} p={p} mine={mine} fresh={fresh.includes(p.id)} onOpen={() => openPhoto(p.id)} onHold={owner ? () => setHeld({ photo: p, sheet: 'menu' }) : undefined} />
+              <GridPhoto
+                key={p.id}
+                p={p}
+                mine={mine}
+                fresh={fresh.includes(p.id)}
+                onOpen={() => openPhoto(p.id)}
+                onHold={owner ? () => setHeld({ photo: p, sheet: 'menu' }) : undefined}
+                onMenu={mine ? () => setHeld({ photo: p, sheet: 'menu', dots: true }) : undefined}
+              />
             ))}
           </ul>
         </section>
@@ -335,7 +315,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
             onClose={() => setHeld((h) => (h?.sheet === 'menu' ? null : h))}
             title={dayLabel(heldPhoto.takenOn)}
             actions={[
-              { label: 'Open', onSelect: () => openPhoto(heldPhoto.id) },
+              ...(held?.dots ? [] : [{ label: 'Open', onSelect: () => openPhoto(heldPhoto.id) }]),
               {
                 label: heldPhoto.private ? 'Share with friends' : 'Make it just me',
                 onSelect: () => void quickEdit(heldPhoto.id, { private: !heldPhoto.private }, heldPhoto.private ? 'Shared with your friends.' : 'Just for you now.'),
@@ -359,11 +339,12 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   );
 }
 
-/** One square in the grid. Tap to open; press and hold (your own) for quick options. */
-function GridPhoto({ p, mine, fresh, onOpen, onHold }: { p: AlbumPhoto; mine: boolean; fresh: boolean; onOpen: () => void; onHold?: () => void }) {
+/** One square in the grid. Tap to open; press and hold, or its ⋮ (your own), for quick options.
+ *  The ⋮ shows on hover with a mouse, and always on a phone. */
+function GridPhoto({ p, mine, fresh, onOpen, onHold, onMenu }: { p: AlbumPhoto; mine: boolean; fresh: boolean; onOpen: () => void; onHold?: () => void; onMenu?: () => void }) {
   const hold = useLongPress(onHold ?? (() => {}));
   return (
-    <li className={fresh ? 'nm-pop' : undefined}>
+    <li className={`group relative ${fresh ? 'nm-pop' : ''}`}>
       <button
         type="button"
         onClick={onOpen}
@@ -377,6 +358,18 @@ function GridPhoto({ p, mine, fresh, onOpen, onHold }: { p: AlbumPhoto; mine: bo
         {p.newHearts ? <span className="absolute right-1.5 top-1.5"><Dot label="New hearts" /></span> : null}
         {!mine && p.hearted ? <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-paper/90 text-[13px] text-rust">♥</span> : null}
       </button>
+      {onMenu ? (
+        <button
+          type="button"
+          onClick={onMenu}
+          aria-label={`More for the photo from ${dayLabel(p.takenOn)}`}
+          className="absolute bottom-0 right-0 grid size-11 place-items-end p-1.5 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+        >
+          <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-ink/75 text-paper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+          </span>
+        </button>
+      ) : null}
     </li>
   );
 }

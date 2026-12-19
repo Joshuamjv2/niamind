@@ -99,6 +99,8 @@ export function RoomScreen() {
   };
   // Kept holds what lasts while the room is on: pins and shared notes. Host tools is a place, not a person.
   const kept = view.pins.length + view.notes.length;
+  // the host chose to approve added time: anyone else only asks
+  const asks = !!room.hostApprovesTime && !view.isHost;
   const tabs: [Tab, string][] = [['chat', 'Chat'], ['kept', `Kept${kept ? ' ' + kept : ''}`], ...(view.isHost ? ([['host', view.pinRequests.length ? `Host tools · ${view.pinRequests.length}` : 'Host tools']] as [Tab, string][]) : [])];
 
   return (
@@ -132,13 +134,33 @@ export function RoomScreen() {
             <Chip key={k} pressed={tab === k} className="!min-h-10 flex-none text-sm" onClick={() => setTab(k)}>{label}</Chip>
           ))}
         </div>
-        {view.joined && !closing && inLastMinutes(room.endsAt, now) ? (
+        {view.joined && !closing && view.isHost && view.timeAsk ? (
+          <div role="region" aria-label="Asked for more time" className="mx-3 mb-3 rounded-[14px] border-2 border-ink bg-butter px-3.5 py-3">
+            <p className="m-0 mb-2 font-bold">{view.timeAsk.by ? (view.timeAsk.by.id === 'me' ? 'You' : view.timeAsk.by.name) : 'Someone'} asked for {lengthLabel(view.timeAsk.minutes)} more.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button className="!min-h-11 text-[15px]" onClick={() => void act(() => api.answerRoomTime(true), `Added ${lengthLabel(view.timeAsk!.minutes)}.`)}>Yes</Button>
+              <Button variant="secondary" className="!min-h-11 text-[15px]" onClick={() => void act(() => api.answerRoomTime(false))}>Not now</Button>
+            </div>
+          </div>
+        ) : view.joined && !closing && inLastMinutes(room.endsAt, now) ? (
           <div role="region" aria-label="Add time" className="mx-3 mb-3 rounded-[14px] border-2 border-ink bg-butter px-3.5 py-3">
             <p className="m-0 font-bold">This room {endsLabel(room.endsAt!, now)}.</p>
-            <p className="m-0 mb-2 mt-1 text-sm leading-snug">Still talking? Anyone here can add time.</p>
+            {asks ? (
+              <p className="m-0 mb-2 mt-1 text-sm leading-snug">{view.timeAsk ? `Asked for ${lengthLabel(view.timeAsk.minutes)} more. Waiting for the host.` : 'Still talking? Ask the host for more time.'}</p>
+            ) : (
+              <p className="m-0 mb-2 mt-1 text-sm leading-snug">Still talking? Anyone here can add time.</p>
+            )}
             <div className="flex flex-wrap gap-2">
               {ROOM_MORE_TIME.map((m) => (
-                <Button key={m} variant="secondary" className="!min-h-11 text-[15px]" onClick={() => void act(() => api.moreRoomTime(m), `Added ${lengthLabel(m)}.`)}>
+                <Button
+                  key={m}
+                  variant="secondary"
+                  className="!min-h-11 text-[15px]"
+                  onClick={() => void act(async () => {
+                    const r = await api.moreRoomTime(m);
+                    say(r.asked ? 'Asked the host.' : `Added ${lengthLabel(m)}.`);
+                  })}
+                >
                   + {lengthLabel(m)}
                 </Button>
               ))}

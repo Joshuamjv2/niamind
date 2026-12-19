@@ -58,7 +58,11 @@ class NewPostIn(BaseModel):
     words: WordsStyle | None = None
     list: ListBody | None = None
     voice: VoiceRef | None = None
-    mood: Literal["Tired", "Hopeful", "Anxious", "Proud", "Heavy", "Okay"] | None = None
+    # the moods the app offers (Happy … Low), and the older ones posts may still carry
+    mood: (
+        Literal["Happy", "Tired", "Hopeful", "Proud", "Restless", "Low", "Anxious", "Heavy", "Okay"]
+        | None
+    ) = None
     # photos uploaded through /v1/media, in the order to show them. Words and recordings.
     photos: builtins.list[uuid.UUID] = Field(default_factory=builtins.list, max_length=10)
 

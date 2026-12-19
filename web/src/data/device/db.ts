@@ -50,11 +50,26 @@ export const deviceDb = new NiamindDB();
 
 const newId = () => crypto.randomUUID();
 
+/** Only today's pages and notes can change; earlier days are kept as they were written. */
+export function isToday(ts: number, now: Date = new Date()): boolean {
+  const d = new Date(ts);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
 export const journalRepo = {
   async add(text: string, ctx: JournalPage['ctx'] = null, look?: Look, voice?: VoiceRef) {
     const t = text.trim();
     if (!t && !voice) return;
     await deviceDb.journal.add({ id: newId(), date: Date.now(), text: t, ctx, ...(look ? { look } : {}), ...(voice ? { voice } : {}) });
+  },
+  /** change today's page (its words, or how it looks); an earlier day's page stays as it is */
+  async edit(id: string, change: { text?: string; look?: Look }) {
+    const p = await deviceDb.journal.get(id);
+    if (!p || !isToday(p.date)) return false;
+    const text = change.text !== undefined ? change.text.trim() : p.text;
+    if (!text && !p.voice) return false;
+    await deviceDb.journal.update(id, { text, ...(change.look ? { look: change.look } : {}) });
+    return true;
   },
   async remove(id: string) {
     await deviceDb.journal.delete(id);
@@ -90,6 +105,14 @@ export const quickRepo = {
   async add(text: string) {
     const t = text.trim();
     if (t) await deviceDb.quick.add({ id: newId(), date: Date.now(), text: t });
+  },
+  /** change today's note; an earlier day's note stays as it is */
+  async edit(id: string, text: string) {
+    const n = await deviceDb.quick.get(id);
+    const t = text.trim();
+    if (!n || !t || !isToday(n.date)) return false;
+    await deviceDb.quick.update(id, { text: t });
+    return true;
   },
   remove: (id: string) => deviceDb.quick.delete(id),
   list: () => deviceDb.quick.orderBy('date').reverse().toArray(),

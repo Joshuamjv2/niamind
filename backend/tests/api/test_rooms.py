@@ -530,8 +530,67 @@ async def test_a_room_runs_for_the_time_chosen_and_people_inside_can_add_more(
         # straight from the service: a big jump is cut at two hours from now
         from app.modules.rooms.service import ROOM_AHEAD
 
-        ends = await service.more_time(db, room.created_by or rid, 60)  # type: ignore[arg-type]
+        ends, _ = await service.more_time(db, room.created_by or rid, 60)  # type: ignore[arg-type]
         assert ends <= datetime.now(UTC) + ROOM_AHEAD
+
+
+async def _last_minutes(rid: str) -> None:
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room)
+            .where(Room.id == rid)
+            .values(ends_at=datetime.now(UTC) + timedelta(minutes=5))
+        )
+        await db.commit()
+
+
+async def test_a_host_can_choose_to_approve_added_time(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    # off unless the host chooses it
+    plain = await open_room(client, a, minutes=30)
+    listed = next(r for r in (await client.get("/v1/rooms", headers=a)).json() if r["id"] == plain)
+    assert listed["host_approves_time"] is False
+
+    rid = await open_room(client, a, minutes=30, host_approves_time=True)
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    await _last_minutes(rid)
+    view = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()
+    assert view["room"]["host_approves_time"] is True and view["time_ask"] is None
+    before = _at(view["room"]["ends_at"])
+
+    # someone who isn't a host only asks: nothing moves yet, and everyone inside sees the ask
+    r = await client.post("/v1/me/room/more-time", headers=b, json={"minutes": 30})
+    assert r.status_code == 200 and r.json()["asked"] is True
+    assert abs(_at(r.json()["ends_at"]) - before) < timedelta(seconds=1)
+    ask = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()["time_ask"]
+    assert ask["minutes"] == 30 and ask["by"]["name"]
+    # only a host answers
+    no = await client.post("/v1/me/room/more-time/yes", headers=b)
+    assert no.status_code == 403 and no.json()["error"]["code"] == "not_host"
+    yes = await client.post("/v1/me/room/more-time/yes", headers=a)
+    assert yes.status_code == 200
+    assert (
+        timedelta(minutes=34)
+        < _at(yes.json()["ends_at"]) - datetime.now(UTC)
+        <= timedelta(minutes=35)
+    )
+    assert (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["time_ask"] is None
+    again = await client.post("/v1/me/room/more-time/yes", headers=a)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "no_ask"
+
+    # a no clears the ask and leaves the time as it was
+    await _last_minutes(rid)
+    await client.post("/v1/me/room/more-time", headers=b, json={"minutes": 15})
+    assert (await client.post("/v1/me/room/more-time/no", headers=a)).status_code == 204
+    view = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()
+    assert view["time_ask"] is None
+    assert _at(view["room"]["ends_at"]) - datetime.now(UTC) <= timedelta(minutes=5)
+
+    # the host still adds time straight away
+    r = await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 15})
+    assert r.status_code == 200 and r.json()["asked"] is False
+    assert _at(r.json()["ends_at"]) - datetime.now(UTC) > timedelta(minutes=19)
 
 
 async def test_when_its_time_is_up_a_room_closes_with_a_heads_up(

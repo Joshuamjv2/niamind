@@ -215,7 +215,8 @@ describe('your album', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Hold me/ })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: /^Kampala walks/ }));
-    await user.click(screen.getByRole('button', { name: 'Delete collection' }));
+    const pop = await screen.findByRole('dialog', { name: 'Kampala walks' });
+    await user.click(within(pop).getByRole('button', { name: 'Delete' }));
     const sure = await screen.findByRole('dialog', { name: 'Delete Kampala walks?' });
     await user.type(within(sure).getByRole('textbox', { name: /Type Kampala walks to delete it/ }), 'kampala walks');
     await user.click(within(sure).getByRole('button', { name: 'Delete' }));
@@ -285,9 +286,81 @@ describe('a profile', () => {
     const user = userEvent.setup();
     renderApp('/journal?tab=album');
     await user.click(await screen.findByRole('button', { name: /^Kampala walks/ }));
-    await user.click(screen.getByRole('button', { name: 'Share with friends' }));
+    const pop = await screen.findByRole('dialog', { name: 'Kampala walks' });
+    await user.click(within(pop).getByRole('button', { name: 'Share with friends' }));
     expect(await screen.findByText('Kampala walks is shared with your friends.')).toBeInTheDocument();
     expect(calls).toContain('{"shared":true}');
-    expect(screen.getByRole('button', { name: 'Make it just me' })).toBeInTheDocument();
+    expect(within(pop).getByRole('button', { name: 'Make it just me' })).toBeInTheDocument();
+    expect(within(pop).getByText(/Shared with friends/)).toBeInTheDocument();
+  });
+
+  it('a collection’s pop-up: see its photos, rename it, add photos from the album', async () => {
+    const calls: string[] = [];
+    let collections = [{ id: 'c1', name: 'Kampala walks', shared: false }];
+    let photos = [photo('p1', { collections: ['c1'], words: 'In it' }), photo('p2', { words: 'Not yet' })];
+    server.use(
+      http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: true, photos, collections, new_hearts: 0 })),
+      http.patch(`${API}/v1/album/collections/c1`, async ({ request }) => {
+        const body = (await request.json()) as { name: string };
+        calls.push(`rename ${body.name}`);
+        collections = [{ ...collections[0]!, name: body.name }];
+        return HttpResponse.json(collections[0]);
+      }),
+      http.patch(`${API}/v1/album/p2`, async ({ request }) => {
+        calls.push(`edit p2 ${JSON.stringify(await request.json())}`);
+        photos = [photos[0]!, { ...photos[1]!, collections: ['c1'] }];
+        return HttpResponse.json(photos[1]);
+      }),
+      ...mine([]),
+    );
+    const user = userEvent.setup();
+    renderApp('/journal?tab=album');
+    await user.click(await screen.findByRole('button', { name: /^Kampala walks/ }));
+    let pop = await screen.findByRole('dialog', { name: 'Kampala walks' });
+    expect(within(pop).getByText(/1 photo · Just me/)).toBeInTheDocument();
+
+    await user.click(within(pop).getByRole('button', { name: 'See its photos' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Photo from .*Not yet/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /^Photo from .*In it/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Kampala walks/ }));
+    pop = await screen.findByRole('dialog', { name: 'Kampala walks' });
+    await user.click(within(pop).getByRole('button', { name: 'Rename' }));
+    const rename = await screen.findByRole('dialog', { name: 'Rename' });
+    const box = within(rename).getByRole('textbox', { name: 'Collection name' });
+    await user.clear(box);
+    await user.type(box, 'Sunday walks');
+    await user.click(within(rename).getByRole('button', { name: 'Keep' }));
+    pop = await screen.findByRole('dialog', { name: 'Sunday walks' });
+    expect(calls).toEqual(['rename Sunday walks']);
+
+    await user.click(within(pop).getByRole('button', { name: 'Add photos' }));
+    const add = await screen.findByRole('dialog', { name: 'Add to Sunday walks' });
+    expect(within(add).queryByRole('button', { name: /In it/ })).not.toBeInTheDocument();
+    await user.click(within(add).getByRole('button', { name: /Not yet/ }));
+    await user.click(within(add).getByRole('button', { name: 'Add 1' }));
+    await waitFor(() => expect(calls).toEqual(['rename Sunday walks', 'edit p2 {"collections":["c1"]}']));
+    expect(await screen.findByRole('button', { name: /^Photo from .*Not yet/ })).toBeInTheDocument();
+  });
+
+  it('each of your photos has a ⋮ for quick options', async () => {
+    const calls: string[] = [];
+    server.use(
+      http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: true, photos: [photo('p2', { words: 'Dots', private: true })], collections: [], new_hearts: 0 })),
+      http.patch(`${API}/v1/album/p2`, async ({ request }) => {
+        calls.push(JSON.stringify(await request.json()));
+        return HttpResponse.json(photo('p2', { words: 'Dots', private: false }));
+      }),
+      ...mine([]),
+    );
+    const user = userEvent.setup();
+    renderApp('/journal?tab=album');
+    await user.click(await screen.findByRole('button', { name: /^More for the photo from/ }));
+    const menu = await screen.findByRole('dialog');
+    expect(within(menu).queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Put it in a collection' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('button', { name: 'Share with friends' }));
+    await waitFor(() => expect(calls).toEqual(['{"private":false}']));
   });
 });

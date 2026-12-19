@@ -135,6 +135,8 @@ export type Room = {
   spaceName?: string;
   /** when it ends (ms). Not set for the porch, which stays open */
   endsAt?: number;
+  /** chosen on opening: added time waits for a host to say yes */
+  hostApprovesTime?: boolean;
 };
 /** Room lengths to pick from when opening one; people inside can add time in its last 10 minutes. */
 export const ROOM_LENGTHS = [15, 30, 60, 120] as const;
@@ -147,8 +149,10 @@ export type VoiceRef = { ref: string; secs: number; url?: string };
 export type RoomMessage = { id: string; author: Person; text: string; at: number; pinned: boolean; suggested?: boolean; voice?: VoiceRef };
 export type RoomNote = { id: string; author: Person; text: string };
 /** What you see of a room. Chat starts from when you came in; pins and shared notes catch you up. */
-export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[] };
-export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number; minutes?: (typeof ROOM_LENGTHS)[number] };
+/** Someone asked for more time in a room where the host approves it. */
+export type TimeAsk = { minutes: number; by?: Person };
+export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[]; timeAsk?: TimeAsk };
+export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number; minutes?: (typeof ROOM_LENGTHS)[number]; hostApprovesTime?: boolean };
 export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[] };
 
 export type LetterStatus = 'sealed' | 'delivered' | 'returned';

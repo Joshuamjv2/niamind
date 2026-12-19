@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '@/ui';
-import { quickRepo, type QuickNote } from '@/data/device/db';
+import { isToday, quickRepo, type QuickNote } from '@/data/device/db';
 import { RemoveButton } from './RemoveButton';
+import { useRoomUi } from '@/features/rooms/roomStore';
 
 const STICKY = ['#F5C242', '#CBEAE4', '#FBD8C4', '#E4DDF5'];
 
 /** Quick notes: small sticky scraps. */
 export function NotesTab() {
   const [draft, setDraft] = useState('');
+  const compose = useRoomUi((s) => s.compose);
   const notes = useLiveQuery(() => quickRepo.list(), [], [] as QuickNote[]);
+  // only today's notes can be changed; earlier days are kept as written
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const add = async () => {
     if (!draft.trim()) return;
     await quickRepo.add(draft);
@@ -32,7 +36,46 @@ export function NotesTab() {
       <div className="mt-5 grid grid-cols-2 gap-3.5">
         {notes.map((n, i) => (
           <div key={n.id} className="relative min-h-[110px] rounded-xl border-[1.5px] border-ink px-3.5 pb-3.5 pt-4 shadow-[2px_2px_0_var(--color-shadow)]" style={{ background: STICKY[i % STICKY.length], color: '#1B2240' }}>
-            <p className="m-0 pr-6 text-base font-semibold leading-snug [overflow-wrap:anywhere]">{n.text}</p>
+            {editing?.id === n.id ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void quickRepo.edit(n.id, editing.text).then(() => setEditing(null));
+                }}
+              >
+                <textarea
+                  autoFocus
+                  aria-label="Change this note"
+                  rows={3}
+                  value={editing.text}
+                  onChange={(e) => setEditing({ id: n.id, text: e.target.value })}
+                  className="block w-full resize-none rounded-md border-[1.5px] border-[#1B2240] bg-white/50 p-1.5 pr-6 text-base font-semibold leading-snug text-[#1B2240]"
+                />
+                <div className="mt-1 flex gap-3">
+                  <button type="submit" disabled={!editing.text.trim()} className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline disabled:opacity-50">Keep</button>
+                  <button type="button" onClick={() => setEditing(null)} className="min-h-9 bg-transparent p-0 text-[13px] font-semibold">Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <p className="m-0 pr-6 text-base font-semibold leading-snug [overflow-wrap:anywhere]">{n.text}</p>
+            )}
+            {editing?.id === n.id ? null : (
+              <div className="mt-2 flex gap-3">
+                {isToday(n.date) ? (
+                  <button type="button" onClick={() => setEditing({ id: n.id, text: n.text })} aria-label={`Edit the note “${n.text.slice(0, 40)}”`} className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline">
+                    Edit
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => compose(null, { text: n.text, look: { font: 'plain', size: 'small', align: 'left', bg: STICKY[i % STICKY.length]! } })}
+                  aria-label={`Post the note “${n.text.slice(0, 40)}” to a space`}
+                  className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline"
+                >
+                  Post it
+                </button>
+              </div>
+            )}
             <RemoveButton label="Remove note" onClick={() => quickRepo.remove(n.id)} className="absolute right-0.5 top-0.5 !text-[#1B2240]" />
           </div>
         ))}

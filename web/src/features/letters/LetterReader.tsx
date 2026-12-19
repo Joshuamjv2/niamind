@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useAuth } from '@/features/auth/store';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Button, useToast } from '@/ui';
+import { Button } from '@/ui';
 import { Handwriting, Paper, Postmark, RuledText, Signature, Stamp, WaxSeal } from '@/paper';
 import { BackIcon } from '@/app/shell/icons';
 
@@ -11,9 +11,7 @@ import { BackIcon } from '@/app/shell/icons';
 export function LetterReader() {
   const me = useAuth((st) => st.user);
   const { id } = useParams({ from: '/letters/$id' });
-  const navigate = useNavigate();
   const qc = useQueryClient();
-  const say = useToast((s) => s.say);
   const { data: letter, isPending } = useQuery({ queryKey: qk.letter(id), queryFn: () => api.letter(id) });
   const [broken, setBroken] = useState(false);
   const open = useMutation({
@@ -21,14 +19,6 @@ export function LetterReader() {
     onSuccess: () => {
       setBroken(true);
       qc.invalidateQueries({ queryKey: qk.letters });
-    },
-  });
-  const sendBack = useMutation({
-    mutationFn: () => api.returnLetter(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.letters });
-      say('Sent back unread.');
-      navigate({ to: '/circle' });
     },
   });
 
@@ -73,7 +63,6 @@ export function LetterReader() {
       {!sealed && letter.dir === 'in' ? (
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/letters/new" search={{ to: letter.personId }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">Write back</Link>
-          <Button variant="quiet" onClick={() => sendBack.mutate()}>Send back unread</Button>
         </div>
       ) : null}
     </main>

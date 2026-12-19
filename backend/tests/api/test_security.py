@@ -135,11 +135,10 @@ async def test_letters_reach_only_the_person_they_were_written_to(
     await arrive_now()
     assert (await client.get(f"/v1/letters/{lid}", headers=b[0])).status_code == 200
 
-    # a third person, even one in the same space, can't read, open or return it
+    # a third person, even one in the same space, can't read or open it
     for r in [
         await client.get(f"/v1/letters/{lid}", headers=c[0]),
         await client.post(f"/v1/letters/{lid}/opened", headers=c[0]),
-        await client.post(f"/v1/letters/{lid}/return", headers=c[0]),
     ]:
         assert denied(r), (r.request.method, r.request.url, r.status_code)
     listed = (await client.get("/v1/letters", headers=c[0])).text
