@@ -6,6 +6,8 @@ import { PostBody } from '@/features/feed/PostBody';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { useNavigate } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
+import { rememberPostOrder } from '@/features/feed/postNav';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -18,8 +20,11 @@ export function activityText(p: MyPost): string {
 }
 
 const btn = 'flex min-h-11 items-center gap-1.5 bg-transparent p-0 text-[15px] font-bold';
+// tapping the post opens it, like in the feed; its own buttons and players still do their own thing
+const opensPost = (e: MouseEvent) => !(e.target as HTMLElement).closest('button, a, input, audio, [role="button"]');
 
-export function Row({ p, space }: { p: MyPost; space?: Space }) {
+/** `order`: the list it sits in, so the post page's arrows step through your posts. */
+export function Row({ p, space, order }: { p: MyPost; space?: Space; order?: string[] }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { openLikers } = usePostSheets();
@@ -27,8 +32,12 @@ export function Row({ p, space }: { p: MyPost; space?: Space }) {
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.myPosts }), qc.invalidateQueries({ queryKey: ['feed'] })]);
   const hasNew = p.newLikes + p.newComments > 0;
   const short = space?.title.split(',')[0] ?? 'the space';
+  const open = (hash?: string) => {
+    rememberPostOrder(order ?? [p.id]);
+    void navigate({ to: '/posts/$id', params: { id: p.id }, ...(hash ? { hash } : {}) });
+  };
   return (
-    <article className="rounded-3xl border-[1.5px] border-ink bg-paper p-4 shadow-[3px_3px_0_var(--color-shadow)]">
+    <article className="cursor-pointer rounded-3xl border-[1.5px] border-ink bg-paper p-4 shadow-[3px_3px_0_var(--color-shadow)]" onClick={(e) => opensPost(e) && open()}>
       <div className="flex items-center gap-2.5">
         <span className="min-w-0 flex-1">
           <span className="block font-bold">You</span>
@@ -54,7 +63,7 @@ export function Row({ p, space }: { p: MyPost; space?: Space }) {
         <span>{activityText(p)}</span>
       </button>
       <div className="flex flex-wrap items-center gap-x-[18px]">
-        <button type="button" aria-label="Comments" onClick={() => void navigate({ to: '/posts/$id', params: { id: p.id }, hash: 'comments' })} className={btn}><CommentIcon />{p.commentCount || null}</button>
+        <button type="button" aria-label="Comments" onClick={() => open('comments')} className={btn}><CommentIcon />{p.commentCount || null}</button>
         {p.likers.length ? <button type="button" aria-label="Who liked this post" onClick={() => openLikers(p.id)} className={btn}><HeartIcon filled />Liked by</button> : null}
         <button
           type="button"
@@ -95,7 +104,7 @@ export function YourPosts({ posts, spaces }: { posts: MyPost[]; spaces: Space[] 
   return (
     <div className="mt-1.5 flex flex-col gap-5">
       <button type="button" onClick={() => compose()} className="inline-flex min-h-11 items-center self-start rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">+ New post</button>
-      {posts.map((p) => <Row key={p.id} p={p} space={spaces.find((s) => s.id === p.spaceId)} />)}
+      {posts.map((p) => <Row key={p.id} p={p} space={spaces.find((s) => s.id === p.spaceId)} order={posts.map((x) => x.id)} />)}
     </div>
   );
 }

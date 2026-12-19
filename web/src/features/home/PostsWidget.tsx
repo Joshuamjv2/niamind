@@ -48,7 +48,7 @@ export function PostsWidget({ fold }: { fold: FoldProps }) {
                   <span className="mt-0.5 block truncate text-[13px] text-muted">{space?.title.split(',')[0] ?? 'A space'} · {p.ago} · {activityText(p).replace(/\. Tap when you’ve seen it\.$|\. Only you see likes\.$/, '')}</span>
                 </span>
               </button>
-              {open === p.id ? <div className="nm-pop pb-3"><Row p={p} space={space} /></div> : null}
+              {open === p.id ? <div className="nm-pop pb-3"><Row p={p} space={space} order={sorted.map((x) => x.id)} /></div> : null}
             </li>
           );
         })}

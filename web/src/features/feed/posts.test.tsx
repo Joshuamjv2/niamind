@@ -178,4 +178,19 @@ describe('your posts on Home', () => {
     await userEvent.click(within(second).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(within(moved).queryByText('Before the interview')).not.toBeInTheDocument());
   });
+
+  it('tapping one of your posts opens it, like in the feed, with arrows through your posts', async () => {
+    const { router } = renderApp('/');
+    const head = await screen.findByRole('button', { name: /your posts.*New activity/ });
+    if (head.getAttribute('aria-expanded') !== 'true') await userEvent.click(head);
+    const section = screen.getByRole('region', { name: 'your posts' });
+    const post = await within(section).findByText(/Could not sleep/);
+    // a button on the card still does its own thing
+    const card = post.closest('article') as HTMLElement;
+    expect(within(card).getByRole('button', { name: 'Make private' })).toBeInTheDocument();
+    await userEvent.click(post);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/posts\/.+/));
+    expect(await screen.findByRole('heading', { name: 'Your post' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Other posts' })).toBeInTheDocument();
+  });
 });
