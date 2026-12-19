@@ -19,18 +19,28 @@ describe('the bottom bar', () => {
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('big screens have Search in the side menu too', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+    const side = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(side).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Search', 'Out there', 'Circle']);
+    await user.click(within(side).getByRole('link', { name: 'Search' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/search'));
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument();
+  });
+
   it('search finds people in your circle and things in your own journal', async () => {
     await quickRepo.add('Call grandma about the garden');
     const user = userEvent.setup();
     const { router } = renderApp('/');
-    await user.click(await screen.findByRole('link', { name: 'Search' }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }));
     const box = await screen.findByRole('searchbox', { name: 'Search spaces, people, posts, rooms and your journal' });
     await user.type(box, 'garden');
     const found = await screen.findByRole('region', { name: 'Your journal' });
     await user.click(within(found).getByRole('link', { name: /Call grandma/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/journal'));
 
-    await user.click(await screen.findByRole('link', { name: 'Search' }));
+    await user.click(within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }));
     await user.type(await screen.findByRole('searchbox'), 'ruth');
     expect(await within(await screen.findByRole('region', { name: 'People' })).findByRole('link', { name: /Ruth/ })).toBeInTheDocument();
 

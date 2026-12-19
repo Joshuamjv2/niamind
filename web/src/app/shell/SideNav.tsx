@@ -2,11 +2,12 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Dot, LogoIcon, Wordmark } from '@/ui';
-import { BreatheIcon, CircleIcon, GlobeIcon, HomeIcon, PenIcon, PlusIcon, UserIcon } from './icons';
+import { BreatheIcon, CircleIcon, GlobeIcon, HomeIcon, PenIcon, PlusIcon, SearchIcon, UserIcon } from './icons';
 import { useCreate } from '@/features/create/createStore';
 
 const tabs = [
   { to: '/', label: 'Home', icon: <HomeIcon /> },
+  { to: '/search', label: 'Search', icon: <SearchIcon size={22} /> },
   { to: '/out-there', label: 'Out there', icon: <GlobeIcon /> },
   { to: '/circle', label: 'Circle', icon: <CircleIcon /> },
 ] as const;
