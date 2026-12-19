@@ -155,6 +155,38 @@ describe('comments', () => {
   });
 });
 
+describe('your own post', () => {
+  it('has a ⋮ in the feed: make it private, or delete it after asking', async () => {
+    renderApp('/out-there');
+    const c = await card(/Could not sleep/);
+    expect(within(await card(/It has not stopped raining/)).queryByRole('button', { name: 'More for your post' })).not.toBeInTheDocument();
+    await userEvent.click(within(c).getByRole('button', { name: 'More for your post' }));
+    const menu = await screen.findByRole('dialog', { name: 'Your post' });
+    await userEvent.click(within(menu).getByRole('button', { name: 'Delete' }));
+    const sure = await screen.findByRole('dialog', { name: 'Delete this post?' });
+    await userEvent.click(within(sure).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Deleted. It’s gone from the space.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Could not sleep/)).not.toBeInTheDocument());
+    expect((await api.myPosts()).some((p) => p.id === 'p7')).toBe(false);
+  });
+
+  it('on its own page: make it private, and deleting it takes you back', async () => {
+    const { router } = renderApp('/out-there');
+    await userEvent.click(await screen.findByText(/Could not sleep/));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/posts/p7'));
+    await screen.findByRole('heading', { name: 'Your post' });
+    await userEvent.click(screen.getByRole('button', { name: 'More for your post' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Your post' })).getByRole('button', { name: 'Make private' }));
+    expect(await screen.findByText('· Only me')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More for your post' }));
+    const menu = await screen.findByRole('dialog', { name: 'Your post' });
+    expect(within(menu).getByRole('button', { name: 'Make public' })).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Delete this post?' })).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/posts/p7'));
+  });
+});
+
 describe('your posts on Home', () => {
   it('shows new activity, marks it seen, makes a post private and removes one', async () => {
     renderApp('/');
@@ -192,5 +224,19 @@ describe('your posts on Home', () => {
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/posts\/.+/));
     expect(await screen.findByRole('heading', { name: 'Your post' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Other posts' })).toBeInTheDocument();
+  });
+
+  it('photos on your posts open in the viewer', async () => {
+    const feed = await api.feed(undefined, []);
+    const withPhotos = feed.find((p) => p.photos?.length)!;
+    vi.spyOn(api, 'myPosts').mockResolvedValue([{ ...withPhotos, id: 'p7', mine: true, likers: [], newLikes: 0, newComments: 0 }]);
+    const { router } = renderApp('/');
+    const head = await screen.findByRole('button', { name: /^your posts/ });
+    if (head.getAttribute('aria-expanded') !== 'true') await userEvent.click(head);
+    const section = screen.getByRole('region', { name: 'your posts' });
+    await userEvent.click(await within(section).findByRole('button', { name: /^Open the photo|^Open photo 1/ }));
+    expect(await screen.findByRole('dialog', { name: /Photo 1 of/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/'); // the photo, not the post page
+    vi.restoreAllMocks();
   });
 });

@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Person, type Post, type Space } from '@/data/api';
 import { Avatar, useToast } from '@/ui';
@@ -7,6 +7,7 @@ import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
 import { BookmarkIcon, CommentIcon, HeartIcon } from '@/app/shell/icons';
 import { PostBody } from './PostBody';
 import { usePostSheets } from './postSheets';
+import { OwnPostMenu } from './OwnPostMenu';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 
 const act = 'flex min-h-11 items-center gap-1.5 rounded-full bg-transparent px-2.5 text-[15px] font-semibold text-muted';
@@ -17,6 +18,7 @@ const opensPost = (e: MouseEvent) => !(e.target as HTMLElement).closest('button,
 export function PostCard({ post, author, space, full = false }: { post: Post; author: Person; space?: Space; full?: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const say = useToast((s) => s.say);
   const { openLikers } = usePostSheets();
   const [kept, setKept] = useState(!!post.kept);
@@ -67,8 +69,16 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
             {space ? <span className="truncate font-semibold">{space.title}</span> : null}
             {space ? <span aria-hidden="true">·</span> : null}
             {full ? <span className="flex-none">{post.ago}</span> : <Link to="/posts/$id" params={{ id: post.id }} className="flex-none text-muted no-underline" aria-label={`Open the post, ${post.ago}`}>{post.ago}</Link>}
+            {post.mine && post.private ? <span className="flex-none font-semibold">· Only me</span> : null}
           </p>
         </div>
+        {post.mine ? (
+          <OwnPostMenu
+            post={post}
+            // its own page has nothing left to show once it's gone: back to where you came from
+            onGone={full ? () => (window.history.length > 1 ? router.history.back() : void navigate({ to: '/' })) : undefined}
+          />
+        ) : null}
       </header>
 
       <PostBody post={post} full={full} onPhoto={setPhoto} />
@@ -81,7 +91,7 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
       ) : null}
 
       <footer className="-ml-2.5 mt-1.5 flex items-center gap-0.5">
-        <button type="button" aria-pressed={liked} aria-label={liked ? 'Liked. Tap to undo' : 'Like this post'} onClick={() => void like()} className={act}>
+        <button type="button" aria-pressed={liked} aria-label={liked ? 'Liked. Tap to undo' : 'Like this post'} title={liked ? 'Liked' : 'Like'} onClick={() => void like()} className={act}>
           <HeartIcon filled={liked} />
         </button>
         {post.mine ? (
@@ -90,6 +100,7 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
             type="button"
             disabled={likes === 0}
             aria-label={likes === 0 ? 'No likes yet' : `${likes === 1 ? '1 like' : `${likes} likes`}. See who`}
+            title={likes === 0 ? undefined : 'See who liked it'}
             onClick={() => openLikers(post.id)}
             className={`${act} -ml-2 min-w-7 !px-1.5 disabled:opacity-100`}
           >
@@ -99,6 +110,7 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
         <button
           type="button"
           aria-label={`Comments${post.commentCount ? ', ' + post.commentCount : ''}`}
+          title="Comments"
           onClick={() => (full ? document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' }) : void navigate({ to: '/posts/$id', params: { id: post.id }, hash: 'comments' }))}
           className={act}
         >
@@ -106,9 +118,8 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
           {post.commentCount ? <span>{post.commentCount}</span> : null}
         </button>
         {!post.mine ? (
-          <button type="button" aria-pressed={kept} aria-label={kept ? 'Kept. Tap to let go' : 'Keep'} onClick={() => void keep()} className={act}>
+          <button type="button" aria-pressed={kept} aria-label={kept ? 'Kept. Tap to let go' : 'Keep'} title={kept ? 'Kept' : 'Keep'} onClick={() => void keep()} className={act}>
             <BookmarkIcon filled={kept} />
-            <span>{kept ? 'Kept' : 'Keep'}</span>
           </button>
         ) : null}
       </footer>

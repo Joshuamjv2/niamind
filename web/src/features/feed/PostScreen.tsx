@@ -34,12 +34,12 @@ export function PostScreen() {
           <BackIcon />
         </button>
         {at >= 0 ? (
-          <nav aria-label="Other posts" className="flex items-center gap-1.5">
-            <button type="button" className={arrow} aria-label="Previous post" disabled={!prev} onClick={() => go(prev)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+          <nav aria-label="Other posts" className="ml-auto flex items-center gap-1.5">
+            <button type="button" className={arrow} aria-label="Previous post" title="Previous post" disabled={!prev} onClick={() => go(prev)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
             </button>
-            <button type="button" className={arrow} aria-label="Next post" disabled={!next} onClick={() => go(next)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            <button type="button" className={arrow} aria-label="Next post" title="Next post" disabled={!next} onClick={() => go(next)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
             </button>
           </nav>
         ) : null}

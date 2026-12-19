@@ -6,7 +6,8 @@ import { PostBody } from '@/features/feed/PostBody';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { useNavigate } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
 import { rememberPostOrder } from '@/features/feed/postNav';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -32,6 +33,7 @@ export function Row({ p, space, order }: { p: MyPost; space?: Space; order?: str
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.myPosts }), qc.invalidateQueries({ queryKey: ['feed'] })]);
   const hasNew = p.newLikes + p.newComments > 0;
   const short = space?.title.split(',')[0] ?? 'the space';
+  const [photo, setPhoto] = useState<number | null>(null);
   const open = (hash?: string) => {
     rememberPostOrder(order ?? [p.id]);
     void navigate({ to: '/posts/$id', params: { id: p.id }, ...(hash ? { hash } : {}) });
@@ -47,7 +49,17 @@ export function Row({ p, space, order }: { p: MyPost; space?: Space; order?: str
           {p.private ? 'Only me' : `Public in ${short}`}
         </span>
       </div>
-      <PostBody post={p} />
+      <PostBody post={p} onPhoto={setPhoto} />
+      {p.photos?.length ? (
+        // the viewer sits inside the card: tapping in it must not open the post
+        <span className="contents" onClick={(e) => e.stopPropagation()}>
+          <PhotoViewer
+            photos={p.photos.map((m, i) => ({ key: m.id, ...viewerSource(m.variants), alt: m.alt_text || `Photo ${i + 1} of ${p.photos!.length}, from your post` }))}
+            index={photo}
+            onIndex={setPhoto}
+          />
+        </span>
+      ) : null}
       {p.private ? <p className="nm-muted m-0 mt-2 text-sm font-semibold">Only you can see this now. It’s out of the space.</p> : null}
       <button
         type="button"
