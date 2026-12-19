@@ -23,6 +23,7 @@ from app.modules.spaces.schemas import (
     SpaceOut,
     UpdateSpaceIn,
 )
+from app.search import like_safe
 
 
 def slugify(title: str) -> str:
@@ -175,10 +176,33 @@ async def discover(
     t = q.strip()
     if t:
         like = f"%{t.replace('%', '').replace('_', '')}%"
-        query = query.where(or_(Space.title.ilike(like), Space.about.ilike(like)))
+        query = query.where(
+            or_(Space.title.ilike(like, escape="\\"), Space.about.ilike(like, escape="\\"))
+        )
     rows = list(await db.scalars(query.order_by(Space.title).limit(100)))
     out = await _out(db, rows, user_id, staff)
     out.sort(key=lambda s: (not s.mine, not s.joined, s.title.lower()))
+    return out
+
+
+async def search(
+    db: AsyncSession, user_id: uuid.UUID, q: str, staff: bool = False
+) -> list[SpaceOut]:
+    """Every space whose name or description matches: yours first, then ones you could join."""
+    t = q.strip()
+    if not t:
+        return []
+    like = f"%{like_safe(t)}%"
+    rows = list(
+        await db.scalars(
+            select(Space)
+            .where(or_(Space.title.ilike(like, escape="\\"), Space.about.ilike(like, escape="\\")))
+            .order_by(Space.title)
+            .limit(30)
+        )
+    )
+    out = await _out(db, rows, user_id, staff)
+    out.sort(key=lambda s: (not s.joined, s.title.lower()))
     return out
 
 

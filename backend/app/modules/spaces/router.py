@@ -47,6 +47,14 @@ async def create_space(
     return CreatedOut(id=await service.create(db, user.id, body, staff=user.is_staff))
 
 
+@router.get("/search", response_model=list[SpaceOut])
+async def search(
+    db: Session, user: CurrentUser, q: str = Query("", max_length=60)
+) -> list[SpaceOut]:
+    """Spaces by name or description, including the ones you're in."""
+    return await service.search(db, user.id, q, staff=user.is_staff)
+
+
 @router.get("/{slug}", response_model=SpaceOut)
 async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
     """One space, whether you are in it or not (the page you land on from its link)."""

@@ -65,6 +65,21 @@ describe('a post in the feed', () => {
     await waitFor(async () => expect(await api.keptPosts()).toEqual([]));
   });
 
+  it('steps to the previous and next post from the list you came from', async () => {
+    const { router } = renderApp('/out-there');
+    const all = await api.feed(undefined, []);
+    const c = await card(/It has not stopped raining/);
+    await userEvent.click(within(c).getByText(/It has not stopped raining/));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/posts\//));
+    const at = all.findIndex((p) => /It has not stopped raining/.test(p.text ?? ''));
+    const nav = await screen.findByRole('navigation', { name: 'Other posts' });
+    if (at === 0) expect(within(nav).getByRole('button', { name: 'Previous post' })).toBeDisabled();
+    await userEvent.click(within(nav).getByRole('button', { name: 'Next post' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/posts/${all[at + 1]!.id}`));
+    await userEvent.click(within(await screen.findByRole('navigation', { name: 'Other posts' })).getByRole('button', { name: 'Previous post' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/posts/${all[at]!.id}`));
+  });
+
   it('tapping a post opens it full screen, with its comments under it', async () => {
     const { router } = renderApp('/out-there');
     const c = await card(/It has not stopped raining/);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
@@ -10,6 +10,7 @@ import { Avatar, Chip } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
 import { keptRepo } from '@/data/device/db';
+import { rememberPostOrder } from '@/features/feed/postNav';
 
 export type ProfileTab = 'posts' | 'album' | 'kept';
 
@@ -66,6 +67,9 @@ export function ProfileScreen({ who }: { who: string }) {
 function Posts({ id }: { id: string }) {
   const { data: posts, isPending, isError } = useQuery({ queryKey: ['person-posts', id], queryFn: () => api.personPosts(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  useEffect(() => {
+    if (posts) rememberPostOrder(posts.map((p) => p.id));
+  }, [posts]);
   if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
   if (isError) return <p className="mt-4">We could not load these right now.</p>;
   if (!posts.length) return <p className="nm-muted mt-4">No posts here yet.</p>;
@@ -95,6 +99,9 @@ function Kept() {
     },
   });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  useEffect(() => {
+    if (posts) rememberPostOrder(posts.map((p) => p.id));
+  }, [posts]);
   if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
   if (isError) return <p className="mt-4">We could not load these right now.</p>;
   if (!posts.length) return <p className="nm-muted mt-4">Nothing kept yet.</p>;

@@ -17,6 +17,7 @@ import { FoldSection } from '@/ui';
 import { sharePage } from '@/features/spaces/sharePage';
 import { markFeedSeen } from './feedSeen';
 import { useOverscroll } from './useOverscroll';
+import { rememberPostOrder } from './postNav';
 
 /** Out there: everything from your spaces, or one space's page (its rooms, then its posts). */
 export function FeedScreen() {
@@ -40,6 +41,9 @@ export function FeedScreen() {
   const posts = feed.data?.pages.flat();
   const isPending = feed.isPending;
   const newest = feed.data?.pages[0]?.[0]?.createdAt;
+  useEffect(() => {
+    if (posts) rememberPostOrder(posts.map((p) => p.id));
+  }, [posts]);
   useEffect(() => {
     // only the mixed feed moves the marker: one space's page skips other spaces' posts
     if (!space) markFeedSeen(newest);

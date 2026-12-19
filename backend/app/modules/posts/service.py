@@ -30,6 +30,7 @@ from app.modules.posts.schemas import (
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_member
 from app.modules.voice import service as voice
+from app.search import like_safe
 
 FEED_LIMIT = 50
 
@@ -206,6 +207,23 @@ async def set_heart(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on
             delete(PostHeart).where(PostHeart.post_id == post_id, PostHeart.user_id == user_id)
         )
     await db.commit()
+
+
+async def search(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PostOut]:
+    """Posts you can already see whose words match, newest first. Nothing new becomes visible by searching."""
+    t = q.strip()
+    if len(t) < 2:
+        return []
+    like = f"%{like_safe(t)}%"
+    rows = (
+        await db.execute(
+            _visible(user_id)
+            .where(~Post.private, Post.text.ilike(like, escape="\\"))
+            .order_by(Post.created_at.desc(), Post.id.desc())
+            .limit(20)
+        )
+    ).tuples()
+    return await _outs(db, list(rows), user_id)
 
 
 async def set_keep(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on: bool) -> None:

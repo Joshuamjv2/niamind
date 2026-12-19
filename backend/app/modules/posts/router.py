@@ -72,6 +72,14 @@ async def create_post(body: NewPostIn, db: Session, user: CurrentUser, redis: Ca
     return CreatedOut(id=pid)
 
 
+@router.get("/posts/search", response_model=list[PostOut])
+async def search(
+    db: Session, user: CurrentUser, q: str = Query("", max_length=60)
+) -> list[PostOut]:
+    """Posts you can see, by their words."""
+    return await service.search(db, user.id, q)
+
+
 @router.get("/posts/{post_id}", response_model=PostOut)
 async def get_post(post_id: uuid.UUID, db: Session, user: CurrentUser) -> PostOut:
     return await service.get(db, user.id, post_id)

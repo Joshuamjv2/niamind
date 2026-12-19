@@ -124,6 +124,18 @@ export const mockApi = {
     if (!s) throw new Error('not_found');
     return wait({ ...s }, 40);
   },
+  searchSpaces: (q: string): Promise<Space[]> => {
+    const t = q.trim().toLowerCase();
+    return wait(t ? db.spaces.filter((s) => s.title.toLowerCase().includes(t) || s.about.toLowerCase().includes(t)).sort((a, b) => Number(!!b.joined) - Number(!!a.joined)).map((s) => ({ ...s })) : []);
+  },
+  findPeople: (q: string): Promise<Person[]> => {
+    const t = q.trim().replace(/^@/, '').toLowerCase();
+    return wait(t ? PEOPLE.filter((p) => (p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t))).slice(0, 20) : []);
+  },
+  searchPosts: (q: string): Promise<Post[]> => {
+    const t = q.trim().toLowerCase();
+    return wait(t.length < 2 ? [] : db.posts.filter((p) => !p.private && (p.text ?? '').toLowerCase().includes(t)).slice(0, 20).map(withState));
+  },
   findSpaces: (q = ''): Promise<Space[]> => {
     const t = q.trim().toLowerCase();
     return wait(

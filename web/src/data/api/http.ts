@@ -107,6 +107,9 @@ const missing = async <T,>(p: Promise<T>): Promise<T | null> => {
 
 export const httpApi = {
   spaces: async () => (await call<SpaceDto[]>('/v1/spaces?joined=true')).map(space),
+  searchSpaces: async (q: string) => (await call<SpaceDto[]>(`/v1/spaces/search?q=${enc(q)}`)).map(space),
+  findPeople: async (q: string) => (await call<PersonDto[]>(`/v1/people?q=${enc(q)}`)).map(person),
+  searchPosts: async (q: string) => (await call<PostDto[]>(`/v1/posts/search?q=${enc(q)}`)).map(post),
   findSpaces: async (q = '') => (await call<SpaceDto[]>(`/v1/spaces/discover?q=${enc(q)}`)).map(space),
   space: async (id: string) => space(await call<SpaceDto>(`/v1/spaces/${enc(id)}`)),
   joinSpace: async (id: string, agreeRules = false, via?: 'page') => {

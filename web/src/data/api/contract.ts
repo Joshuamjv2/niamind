@@ -1,5 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput,
+  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput,
 } from './types';
 
 /**
@@ -13,6 +13,10 @@ export interface NiamindApi {
   // spaces
   spaces(): Promise<Space[]>;
   findSpaces(q?: string): Promise<Space[]>;
+  /** Search: every space by name or description (yours too), people in your circle and spaces, posts you can see. */
+  searchSpaces(q: string): Promise<Space[]>;
+  findPeople(q: string): Promise<Person[]>;
+  searchPosts(q: string): Promise<Post[]>;
   /** One space, joined or not: the page its link opens. */
   space(id: string): Promise<Space>;
   /** A space with house rules needs agreeRules: true (after showing them). */

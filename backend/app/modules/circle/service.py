@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
 from app.modules.accounts.models import Profile, User
-from app.modules.accounts.people import people_by_id
+from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.models import FriendRequest, Friendship, Letter
 from app.modules.circle.schemas import (
     CircleOut,
@@ -30,6 +30,7 @@ from app.modules.circle.schemas import (
     StampsOut,
 )
 from app.modules.spaces.models import Space, SpaceMember
+from app.search import like_safe
 
 
 def _now() -> datetime:
@@ -366,3 +367,40 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
     db.add(lt)
     await db.commit()
     return lt.id, lt.deliver_at
+
+
+async def find_people(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PersonOut]:
+    """People you can find by name or handle: your friends, and people in the open spaces you're in.
+    Nobody else: a search never turns up a stranger."""
+    t = q.strip().lstrip("@")
+    if not t:
+        return []
+    like = f"%{like_safe(t)}%"
+    mine = (
+        select(SpaceMember.space_id)
+        .join(Space, Space.id == SpaceMember.space_id)
+        .where(SpaceMember.user_id == user_id, Space.status == "open")
+    )
+    shares = select(SpaceMember.user_id).where(SpaceMember.space_id.in_(mine))
+    friends = (
+        select(Friendship.user_b)
+        .where(Friendship.user_a == user_id)
+        .union(select(Friendship.user_a).where(Friendship.user_b == user_id))
+    )
+    ids = list(
+        await db.scalars(
+            select(User.id)
+            .where(
+                User.id != user_id,
+                User.status == "active",
+                or_(User.id.in_(shares), User.id.in_(friends)),
+                or_(
+                    User.display_name.ilike(like, escape="\\"), User.handle.ilike(like, escape="\\")
+                ),
+            )
+            .order_by(User.display_name)
+            .limit(20)
+        )
+    )
+    people = await people_by_id(db, set(ids))
+    return [people[i] for i in ids if i in people]

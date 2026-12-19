@@ -1,31 +1,52 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { api, qk, type Space } from '@/data/api';
+import { albumApi, albumKey } from '@/data/api/album';
 import { deviceDb } from '@/data/device/db';
 import { clip, pageDate } from '@/features/journal/dates';
 import { Avatar } from '@/ui';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
+import { snippetOf } from '@/features/feed/snippet';
+import { dayLabel } from '@/features/album/dates';
 
-const has = (text: string, q: string) => text.toLowerCase().includes(q);
+const has = (text: string | undefined, q: string) => !!text && text.toLowerCase().includes(q);
 const row = 'flex min-h-12 items-center gap-3 py-1.5 text-ink no-underline';
 const spaceRow = (s: Space) => (
   <>
     <SpaceBadge space={s} size={36} />
     <span className="min-w-0">
       <span className="block font-bold">{s.title}</span>
-      <span className="block truncate text-[13px] text-muted">{s.about}</span>
+      <span className="block truncate text-[13px] text-muted">{s.joined ? 'You’re in it' : s.about}</span>
     </span>
   </>
 );
 
-/** One search box for everything: spaces, your circle, and your own journal (searched on this phone only). */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="mt-4">
+      <h2 className="nm-label m-0 text-[22px] font-semibold">{title.toLowerCase()}</h2>
+      <ul className="m-0 list-none p-0">{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * One search box for everything you can reach: spaces (yours too), people in your circle and your spaces,
+ * posts you can see, live rooms, your album's words, and your journal (searched on this phone only).
+ */
 export function SearchScreen() {
   const [text, setText] = useState('');
   const q = useDeferredValue(text.trim().toLowerCase());
-  const { data: spaces = [] } = useQuery({ queryKey: qk.findSpaces(q), queryFn: () => api.findSpaces(q), enabled: q.length > 0 });
-  const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
+  const on = q.length > 0;
+  const spaces = useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
+  const people = useQuery({ queryKey: ['search', 'people', q], queryFn: () => api.findPeople(q), enabled: on }).data ?? [];
+  const posts = useQuery({ queryKey: ['search', 'posts', q], queryFn: () => api.searchPosts(q), enabled: q.length > 1 }).data ?? [];
+  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: on });
+  const { data: album } = useQuery({ queryKey: albumKey('me'), queryFn: () => albumApi.get('me'), enabled: on, retry: false });
+  const liveRooms = on ? rooms.filter((r) => has(r.title, q) || has(r.topic, q)).slice(0, 5) : [];
+  const photos = on ? (album?.photos ?? []).filter((p) => has(p.words, q)).slice(0, 6) : [];
   const mine = useLiveQuery(
     async () => {
       if (!q) return [];
@@ -39,8 +60,7 @@ export function SearchScreen() {
     [q],
     [],
   );
-  const people = q ? (circle?.friends ?? []).filter((p) => has(p.name, q) || has(p.handle, q)) : [];
-  const nothing = q && !spaces.length && !people.length && !mine.length;
+  const nothing = on && !spaces.length && !people.length && !posts.length && !liveRooms.length && !photos.length && !mine.length;
 
   return (
     <div className="pb-6">
@@ -49,58 +69,88 @@ export function SearchScreen() {
         className="nm-field mt-1"
         type="search"
         autoFocus
-        aria-label="Search spaces, your circle and your journal"
-        placeholder="Spaces, people, your notes"
+        aria-label="Search spaces, people, posts, rooms and your journal"
+        placeholder="Spaces, people, posts, your notes"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       {nothing ? <p className="nm-muted mt-4">Nothing found for “{text.trim()}”.</p> : null}
-      {people.length ? (
-        <section aria-label="People" className="mt-4">
-          <h2 className="nm-heading">People</h2>
-          <ul className="m-0 list-none p-0">
-            {people.map((p) => (
-              <li key={p.id}>
-                <Link to="/people/$id" params={{ id: p.id }} className="flex min-h-12 items-center gap-3 py-1.5 text-ink no-underline">
-                  <Avatar a={p.avatar} size={36} />
-                  <span className="font-bold">{p.name}</span>
-                  <span className="text-sm text-muted">{p.handle}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {spaces.length ? (
+        <Group title="Spaces">
+          {spaces.slice(0, 8).map((s) => (
+            <li key={s.id}>
+              {s.joined && s.status === 'open' ? (
+                <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
+              ) : (
+                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
+              )}
+            </li>
+          ))}
+        </Group>
       ) : null}
-      {q && spaces.length ? (
-        <section aria-label="Spaces" className="mt-4">
-          <h2 className="nm-heading">Spaces</h2>
-          <ul className="m-0 list-none p-0">
-            {spaces.slice(0, 8).map((s) => (
-              <li key={s.id}>
-                {s.joined ? (
-                  <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
-                ) : (
-                  <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {people.length ? (
+        <Group title="People">
+          {people.map((p) => (
+            <li key={p.id}>
+              <Link to="/people/$id" params={{ id: p.id }} className={row}>
+                <Avatar a={p.avatar} size={36} />
+                <span className="font-bold">{p.name}</span>
+                <span className="text-sm text-muted">{p.handle}</span>
+              </Link>
+            </li>
+          ))}
+        </Group>
+      ) : null}
+      {liveRooms.length ? (
+        <Group title="Rooms">
+          {liveRooms.map((r) => (
+            <li key={r.id}>
+              <Link to="/rooms/$id" params={{ id: r.id }} className={row}>
+                <span aria-hidden="true" className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal" />
+                <span className="min-w-0">
+                  <span className="block font-bold">{r.title}</span>
+                  <span className="block truncate text-[13px] text-muted">{r.topic}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </Group>
+      ) : null}
+      {posts.length ? (
+        <Group title="Posts">
+          {posts.slice(0, 8).map((p) => (
+            <li key={p.id}>
+              <Link to="/posts/$id" params={{ id: p.id }} className="block py-2 text-ink no-underline">
+                <span className="block text-[13px] font-bold text-muted">{p.mine ? 'You' : p.author.name} · {p.ago}</span>
+                <span className="block truncate">{snippetOf(p, 100)}</span>
+              </Link>
+            </li>
+          ))}
+        </Group>
+      ) : null}
+      {photos.length ? (
+        <Group title="Your album">
+          {photos.map((p) => (
+            <li key={p.id}>
+              <Link to="/journal" search={{ tab: 'album' }} className="block py-2 text-ink no-underline">
+                <span className="block text-[13px] font-bold text-muted">Photo · {dayLabel(p.takenOn)}</span>
+                <span className="block truncate">{p.words}</span>
+              </Link>
+            </li>
+          ))}
+        </Group>
       ) : null}
       {mine.length ? (
-        <section aria-label="Your journal" className="mt-4">
-          <h2 className="nm-heading">Your journal</h2>
-          <ul className="m-0 list-none p-0">
-            {mine.map((m) => (
-              <li key={m.id}>
-                <Link to="/journal" search={{ tab: m.tab }} className="block py-2 text-ink no-underline">
-                  <span className="block text-[13px] font-bold text-muted">{m.kind} · {pageDate(m.date)}</span>
-                  <span className="block truncate">{clip(m.text, 100)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Group title="Your journal">
+          {mine.map((m) => (
+            <li key={m.id}>
+              <Link to="/journal" search={{ tab: m.tab }} className="block py-2 text-ink no-underline">
+                <span className="block text-[13px] font-bold text-muted">{m.kind} · {pageDate(m.date)}</span>
+                <span className="block truncate">{clip(m.text, 100)}</span>
+              </Link>
+            </li>
+          ))}
+        </Group>
       ) : null}
     </div>
   );

@@ -24,7 +24,7 @@ describe('the bottom bar', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');
     await user.click(await screen.findByRole('link', { name: 'Search' }));
-    const box = await screen.findByRole('searchbox', { name: 'Search spaces, your circle and your journal' });
+    const box = await screen.findByRole('searchbox', { name: 'Search spaces, people, posts, rooms and your journal' });
     await user.type(box, 'garden');
     const found = await screen.findByRole('region', { name: 'Your journal' });
     await user.click(within(found).getByRole('link', { name: /Call grandma/ }));
@@ -33,6 +33,16 @@ describe('the bottom bar', () => {
     await user.click(await screen.findByRole('link', { name: 'Search' }));
     await user.type(await screen.findByRole('searchbox'), 'ruth');
     expect(await within(await screen.findByRole('region', { name: 'People' })).findByRole('link', { name: /Ruth/ })).toBeInTheDocument();
+
+    // spaces you're already in turn up too
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'night');
+    expect(await within(await screen.findByRole('region', { name: 'Spaces' })).findByRole('link', { name: /Night owls/ })).toBeInTheDocument();
+
+    // and posts you can see
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'raining');
+    expect(await within(await screen.findByRole('region', { name: 'Posts' })).findByRole('link', { name: /It has not stopped raining/ })).toBeInTheDocument();
 
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'zzzzqq');

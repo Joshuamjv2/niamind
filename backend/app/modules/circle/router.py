@@ -1,11 +1,12 @@
 import uuid
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
 from app import live
 from app.config import get_settings
 from app.modules.accounts.deps import CurrentUser, Session
+from app.modules.accounts.people import PersonOut
 from app.modules.circle import service
 from app.modules.circle.models import FriendRequest, Letter
 from app.modules.circle.schemas import (
@@ -87,6 +88,14 @@ async def unfriend(person_id: uuid.UUID, db: Session, user: CurrentUser) -> Resp
     await service.unfriend(db, user.id, person_id)
     await _circle_changed(user.id, person_id)
     return NO_CONTENT
+
+
+@router.get("/v1/people", response_model=list[PersonOut])
+async def find_people(
+    db: Session, user: CurrentUser, q: str = Query("", max_length=60)
+) -> list[PersonOut]:
+    """Search by name or handle among your friends and the people in your spaces."""
+    return await service.find_people(db, user.id, q)
 
 
 @router.get("/v1/people/{person_id}", response_model=PersonCardOut)
