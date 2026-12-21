@@ -13,7 +13,9 @@ import { useRoomUi } from './roomStore';
 import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { clock } from '@/features/journal/dates';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
+import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type EndedRoom } from './RoomEnded';
 
 type Tab = 'chat' | 'kept' | 'host';
 
@@ -38,6 +40,7 @@ export function RoomScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const openReport = useSafety((st) => st.openReport);
   const [draft, setDraft] = useState('');
+  const [recSecs, setRecSecs] = useState<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const room = view?.room;
   // a room ends when someone closes it or its time runs out; then a short countdown everyone sees the same
@@ -46,11 +49,29 @@ export function RoomScreen() {
   const now = useNow(closing ? 1000 : 30_000);
   const closesAt = room?.closesAt ?? (room?.endsAt && timeUp ? room.endsAt + 60_000 : undefined);
   const ended = closing && closesAt !== undefined && now >= closesAt;
+  // what we know about this room, kept for when it closes (the room itself is gone by then)
+  const here = useRef<{ room: EndedRoom; joined: boolean } | null>(null);
+  if (room) {
+    const known: EndedRoom = {
+      id: room.id,
+      title: room.title,
+      spaceId: room.spaceId,
+      spaceName: room.spaceName || (spaces.find((s) => s.id === room.spaceId)?.title ?? ''),
+      hosts: room.hosts.map((h) => h.name),
+    };
+    here.current = { room: known, joined: !!view?.joined || !!here.current?.joined };
+  }
+  useEffect(() => {
+    if (here.current && view?.joined) rememberRoom(here.current.room);
+  }, [room?.id, view?.joined]); // eslint-disable-line react-hooks/exhaustive-deps
+  // you were in it when it closed: once it's gone, this is how we still know to say goodbye properly
+  const [stayed, setStayed] = useState(false);
   const leftAtEnd = useRef(false);
   useEffect(() => {
     // at the end, step out quietly so the room bar goes and nothing keeps checking a room that's gone
     if (!ended || leftAtEnd.current) return;
     leftAtEnd.current = true;
+    if (here.current?.joined) setStayed(true);
     void api.leaveRoom().catch(() => undefined).then(() => refresh(id));
   }, [ended, id, refresh]);
   const count = view?.messages.length ?? 0;
@@ -64,17 +85,9 @@ export function RoomScreen() {
   }, [id, count, view?.joined, markSeen]);
 
   if (isPending) return <p className="mt-6 text-muted">Opening the room…</p>;
-  if (!view || !room || ended)
-    return (
-      <div className="mt-8" role="status">
-        <p className="m-0 text-lg font-bold">This room has ended.</p>
-        <p className="mt-1 text-muted">Nothing in it was kept, except the notes people took with them.</p>
-        <div className="mt-4 flex flex-wrap gap-2.5">
-          <Button onClick={() => navigate({ to: '/out-there' })}>Back to your spaces</Button>
-          <Button variant="secondary" onClick={() => setNotebook(true)}>Open your notebook</Button>
-        </div>
-      </div>
-    );
+  // there until the end: a proper goodbye. Arriving after it closed: which room it was, and what's on now
+  if (stayed && here.current) return <RoomClosedForYou room={here.current.room} />;
+  if (!view || !room || ended) return <RoomAlreadyClosed room={here.current?.room ?? recalledRoom(id)} />;
   const left = closesAt !== undefined ? Math.max(0, Math.ceil((closesAt - now) / 1000)) : null;
 
   const spaceName = room.spaceId === 'open' ? 'Open to everyone' : spaces.find((s) => s.id === room.spaceId)?.title ?? '';
@@ -284,8 +297,15 @@ export function RoomScreen() {
       {view.joined && tab === 'chat' ? (
         view.speaking ? (
           <form className="flex flex-none items-center gap-2.5 border-t-2 border-ink bg-paper px-3.5 pb-5 pt-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <VoiceRecorder compact label="Send a voice note" onRecorded={(blob, secs) => act(() => api.sendRoomVoice(blob, secs), 'Voice note sent.')} />
-            <input className="nm-field min-w-0 flex-1 !rounded-full !px-4" aria-label="Write a message" placeholder="Say something. Everyone here can see it." value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <VoiceRecorder compact label="Send a voice note" onState={(on, secs) => setRecSecs(on ? secs : null)} onRecorded={(blob, secs) => act(() => api.sendRoomVoice(blob, secs), 'Voice note sent.')} />
+            <input
+              className={['nm-field min-w-0 flex-1 !rounded-full !px-4', recSecs !== null ? 'placeholder:font-bold placeholder:!text-rust-deep' : ''].join(' ')}
+              aria-label="Write a message"
+              placeholder={recSecs !== null ? `Recording · ${clock(recSecs)}` : 'Say something. Everyone here can see it.'}
+              disabled={recSecs !== null}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
             <Button type="submit" aria-label="Send" disabled={!draft.trim()} className="!min-w-12 !px-0">→</Button>
           </form>
         ) : (

@@ -62,7 +62,7 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
         const live = !r.startsAt && !r.closing;
         const cta = here ? 'Open' : r.startsAt ? (r.going ? 'Going' : 'See') : r.here >= r.cap ? 'Full' : 'Join';
         return (
-          <button key={r.id} type="button" onClick={() => go(r)} className="nm-press flex w-full items-center gap-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5 text-left text-ink shadow-[2px_2px_0_var(--color-teal)]">
+          <button key={r.id} type="button" onClick={() => go(r)} className="nm-press flex w-full items-center gap-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5 text-left text-ink shadow-[2px_2px_0_var(--color-shadow)]">
             <span aria-hidden="true" className="relative grid size-[46px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-mint font-display text-[15px] font-bold text-ink">
               {r.startsAt ? r.startsAt.replace(' ', '') : r.here}
               {live ? <span className="nm-livedot" /> : null}

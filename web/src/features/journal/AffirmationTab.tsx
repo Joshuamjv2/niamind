@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button, useToast, Hint } from '@/ui';
 import { affirmRepo, pickShown, type Affirmation } from '@/data/device/db';
@@ -6,7 +6,7 @@ import { PauseIcon, PlayIcon, SparkIcon } from '@/app/shell/icons';
 import { clock } from './dates';
 import { useNoteToSelf } from './noteToSelf';
 import { toggleAffirmation, usePlayer } from './affirmationAudio';
-import { canRecord, startRecording, type Recorder } from '@/features/voice/recorder';
+import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { RemoveButton } from './RemoveButton';
 
 /** Write as many as you like and pin one to Home, or let Niamind bring a new one each day. Say yours in your own voice. */
@@ -16,8 +16,6 @@ export function AffirmationTab() {
   const shownId = useLiveQuery(() => affirmRepo.shownId(), []);
   const playingId = usePlayer((s) => s.playingId);
   const [text, setText] = useState('');
-  const [recording, setRecording] = useState(false);
-  const rec = useRef<Recorder | null>(null);
   const shown = pickShown(list, shownId);
   const today = useNoteToSelf();
 
@@ -27,31 +25,6 @@ export function AffirmationTab() {
     await affirmRepo.add(text);
     setText('');
     say(first ? 'Added, and it’s on your Home now.' : 'Added. Tap the circle beside it to put it on Home.');
-  };
-
-  const record = async () => {
-    if (!shown) return;
-    if (recording && rec.current) {
-      const r = await rec.current.stop();
-      rec.current = null;
-      setRecording(false);
-      await affirmRepo.setVoice(shown.id, r.blob, r.secs);
-      say('Your voice is saved on this device.');
-      return;
-    }
-    if (!canRecord()) return say('Recording is not available on this device.');
-    try {
-      const target = shown.id;
-      rec.current = await startRecording(async (r) => {
-        rec.current = null;
-        setRecording(false);
-        await affirmRepo.setVoice(target, r.blob, r.secs);
-        say('That was a minute, so we stopped. Your voice is saved.');
-      });
-      setRecording(true);
-    } catch {
-      say('Niamind could not use the microphone. You can allow it in your browser settings.');
-    }
   };
 
   return (
@@ -130,7 +103,15 @@ export function AffirmationTab() {
       <div className="mt-5 rounded-2xl border-2 border-dashed border-ink px-4 py-3.5">
         <p className="m-0 text-base font-bold">Say it in your own voice</p>
         <p className="nm-muted mb-2.5 mt-1 text-sm">{shown ? 'Record the one that’s showing. It stays on your device and plays from Home.' : 'Pin one of yours first, then record it. It stays on your device and plays from Home.'}</p>
-        <Button disabled={!shown} onClick={() => void record()}>{recording ? 'Stop recording' : shown?.voice ? 'Record again' : 'Record'}</Button>
+        <VoiceRecorder
+          label={shown?.voice ? 'Record again' : 'Record your note to self'}
+          disabled={!shown}
+          onRecorded={async (blob, secs) => {
+            if (!shown) return;
+            await affirmRepo.setVoice(shown.id, blob, secs);
+            say('Your voice is saved on this device.');
+          }}
+        />
         {shown?.voice ? (
           <p className="m-0 mt-2.5 flex items-center gap-3 text-sm font-bold">
             Your voice is saved. {clock(shown.voiceSecs ?? 0)}

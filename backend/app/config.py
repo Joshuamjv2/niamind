@@ -172,7 +172,7 @@ class Settings(BaseSettings):
 
     # --- email ---
     email_backend: Literal["console", "smtp"] = "console"
-    email_from: str = "Niamind <hello@niamind.com>"
+    email_from: str = "Niamind <info@niamind.com>"
     smtp_host: str = "localhost"
     smtp_port: int = 587
     smtp_user: str | None = None

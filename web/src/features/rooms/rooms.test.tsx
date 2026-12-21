@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { rememberRoom } from './RoomEnded';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
@@ -166,8 +167,22 @@ describe('hosting', () => {
     await userEvent.click(within(r).getByRole('button', { name: /^Host tools/ }));
     await userEvent.click(within(r).getByRole('button', { name: 'Close the room' }));
     await waitFor(() => expect(r).toHaveTextContent(/This room closes in 0:0[12]/));
-    expect(await screen.findByText('This room has ended.', {}, { timeout: 4000 })).toBeInTheDocument();
+    // you stayed until the end: a proper goodbye, with the way back to the room's space
+    expect(await screen.findByText('the room has closed', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText('Thank you for staying until the end.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Short one' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to Night owls' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'You are in a room' })).not.toBeInTheDocument());
+  });
+
+  it('a room opened after it closed says which room it was, and what is on now', async () => {
+    rememberRoom({ id: 'gone', title: 'Sunday reset', spaceId: 'night', spaceName: 'Night owls' });
+    renderApp('/rooms/gone');
+    expect(await screen.findByText('this room has closed')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeInTheDocument();
+    expect(screen.getByText('It was in Night owls. Nothing in it was kept.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Open now in Night owls' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Night owls' })).toBeInTheDocument();
   });
 });
 
