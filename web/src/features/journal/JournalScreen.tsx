@@ -12,14 +12,15 @@ import { NotesTab } from './NotesTab';
 import { TodoTab } from './TodoTab';
 import { AffirmationTab } from './AffirmationTab';
 
-// the four sections. Note to self opens from its card on Home (Manage).
+// the five sections (Note to self also opens from its card on Home)
 export const JOURNAL_TABS = [
   { k: 'notebook', label: 'Notebook' },
   { k: 'notes', label: 'Notes' },
   { k: 'todo', label: 'To-do' },
   { k: 'album', label: 'Album' },
+  { k: 'line', label: 'Note to self' },
 ] as const;
-export type JournalTab = (typeof JOURNAL_TABS)[number]['k'] | 'line';
+export type JournalTab = (typeof JOURNAL_TABS)[number]['k'];
 
 /**
  * Your journal: notebook, notes, to-dos, album and notes to self. All of it stays on this device except the
@@ -58,7 +59,7 @@ export function JournalScreen() {
         label="Journal sections"
         className="mb-4"
         items={JOURNAL_TABS.map((t) => ({ k: t.k, label: t.label }))}
-        value={tab === 'line' ? undefined : tab}
+        value={tab}
         onChange={(k) => void navigate({ to: '/journal', search: { tab: k }, replace: true })}
       />
       {tab === 'album' ? null : <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you, unless you post it.</Hint>}

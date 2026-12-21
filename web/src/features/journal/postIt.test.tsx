@@ -59,10 +59,10 @@ describe('posting from your journal', () => {
     expect(await screen.findByRole('button', { name: 'Kept. Tap to let go' })).toBeInTheDocument();
   });
 
-  it('the journal has four ribbons; Note to self opens from Home', async () => {
+  it('the journal has five ribbons, Note to self among them', async () => {
     renderApp('/journal');
     const nav = await screen.findByRole('navigation', { name: 'Journal sections' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notebook', 'Notes', 'To-do', 'Album']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notebook', 'Notes', 'To-do', 'Album', 'Note to self']);
   });
 });
 
