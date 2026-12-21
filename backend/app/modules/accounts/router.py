@@ -50,6 +50,7 @@ def user_out(user: User) -> UserOut:
             link=p.link,
             avatar_drawn=p.avatar_drawn,
             avatar=resolve_face(user.id, p.avatar_drawn),
+            posts_shareable=p.posts_shareable,
         ),
     )
 

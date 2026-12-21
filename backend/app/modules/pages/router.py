@@ -5,12 +5,15 @@ name, what it's about, its photos and house rules, and one button to join. Nothi
 and no names or counts: who is in a space and what they say stays inside the app.
 """
 
+import uuid
 from datetime import datetime
 from html import escape
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.errors import AppError
@@ -18,6 +21,9 @@ from app.modules.accounts.deps import Session
 from app.modules.media import service as media
 from app.modules.media.schemas import MediaOut
 from app.modules.media.storage import get_storage
+from app.modules.pages import share_image
+from app.modules.posts import service as posts
+from app.modules.posts.models import Post
 from app.modules.spaces.models import Space
 from app.modules.spaces.service import get_by_slug
 
@@ -200,3 +206,113 @@ async def sitemap(db: Session) -> Response:
     )
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
     return Response(xml, media_type="application/xml", headers={"Cache-Control": CACHE})
+
+
+# ---- shared posts -------------------------------------------------------------------------------
+# niamind.com/posts/<id> and its picture are passed through to here, like space pages. A post's page is up only
+# while it's shared and its author allows it (posts.public_post). Never indexed by search engines; no comments.
+
+
+def _where(space: Space, name: str | None) -> str:
+    return f"{name} in {space.title}" if name else f"From someone in {space.title}"
+
+
+def _gone() -> Response:
+    site = get_settings().site_url
+    body = (
+        '<article class="space"><h1>This post isn’t shared any more</h1>'
+        f'<p class="cta"><a class="btn" href="{site}/">Go to Niamind</a></p></article>'
+    )
+    html = _shell("Niamind", '<meta name="robots" content="noindex">', body)
+    return Response(html, status_code=404, media_type="text/html", headers=_headers())
+
+
+def _summary(post: Post) -> str:
+    if post.kind == "list" and post.list:
+        return str(post.list.get("title", "A list"))
+    if post.kind == "voice":
+        return post.text or "A voice note"
+    return post.text or "A photo"
+
+
+@router.get("/posts/{post_id}")
+async def post_page(post_id: uuid.UUID, db: Session) -> Response:
+    found = await posts.public_post(db, post_id)
+    if found is None:
+        return _gone()
+    post, space, name = found
+    s = get_settings()
+    where = _where(space, name)
+    url = f"{s.site_url}/posts/{post.id}"
+    picture = f"{s.site_url}/posts/{post.id}/image.png"
+    photos = (await media.for_posts(db, [post.id])).get(post.id, [])
+    text = _summary(post)
+    if photos and not post.text:
+        img, w, h = _og_image(photos[0])
+    else:
+        img, w, h = picture, share_image.W, share_image.H
+    join = f"{s.frontend_url}/join/{space.slug}"
+    head = f"""<meta name="robots" content="noindex">
+  <meta name="description" content="{escape(_clip(text, 160))}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Niamind">
+  <meta property="og:title" content="{escape(where)}">
+  <meta property="og:description" content="{escape(_clip(text, 160))}">
+  <meta property="og:url" content="{escape(url)}">
+  <meta property="og:image" content="{escape(img)}">
+  <meta property="og:image:width" content="{w}">
+  <meta property="og:image:height" content="{h}">
+  <meta property="og:image:alt" content="{escape(_clip(text, 120))}">
+  <meta name="twitter:card" content="summary_large_image">"""
+    if photos:
+        shown = "".join(
+            f"<li>{_picture(p, f'A photo shared in {space.title}', '(min-width: 760px) 360px, 100vw', 'tile', eager=i == 0)}</li>"
+            for i, p in enumerate(photos)
+        )
+        words = "".join(f"<p>{escape(line)}</p>" for line in post.text.split("\n") if line.strip())
+        main = f'<div class="about said">{words}</div><ul class="photos" aria-label="Photos">{shown}</ul>'
+    else:
+        main = (
+            f'<img class="shot" src="/posts/{post.id}/image.png" width="{share_image.W}" '
+            f'height="{share_image.H}" alt="{escape(_clip(text, 300))}" fetchpriority="high">'
+        )
+    about = _clip(space.about, 140)
+    body = f"""
+    <article class="space shared">
+      <p class="kicker">{escape(where)}</p>
+      {main}
+      <p class="from"><b>{escape(space.title)}</b>{f" · {escape(about)}" if about else ""}</p>
+      <p class="cta"><a class="btn" href="{escape(join)}">Join {escape(space.title)} on Niamind</a></p>
+    </article>"""
+    return Response(
+        _shell(f"{where} · Niamind", head, body), media_type="text/html", headers=_headers()
+    )
+
+
+@router.get("/posts/{post_id}/image.png")
+async def post_image(post_id: uuid.UUID, db: Session) -> Response:
+    found = await posts.public_post(db, post_id)
+    if found is None:
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
+    post, space, name = found
+    if not post.text and post.kind == "words":
+        photos = (await media.for_posts(db, [post.id])).get(post.id, [])
+        if photos:  # a photo with no words: the photo is its picture
+            img, _, _ = _og_image(photos[0])
+            return RedirectResponse(img, status_code=302, headers={"Cache-Control": CACHE})
+    card = share_image.Card(
+        kind=post.kind,
+        text=post.text,
+        where=_where(space, name),
+        style=post.words,
+        list_title=str((post.list or {}).get("title", "")),
+        list_items=tuple(str(i) for i in (post.list or {}).get("items", [])),
+        voice_secs=int((post.voice or {}).get("secs", 0)),
+    )
+    png = await run_in_threadpool(share_image.render, card)
+    # short cache: when the author stops sharing, the picture goes soon after the page does
+    return Response(
+        png,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
+    )

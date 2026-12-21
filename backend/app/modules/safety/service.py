@@ -1,0 +1,319 @@
+"""Blocking someone, reporting something, and the team's list of reports.
+
+- A block works both ways and nobody is told. It ends a friendship, drops friend requests both ways and
+  cancels letters still on their way. Unblocking doesn't bring any of that back.
+- A report hides the thing for the reporter at once. Three people reporting a post or comment hold it out of
+  sight (its writer still sees it) until the team looks. "Someone may be in danger" emails the team.
+- The team sees what was reported, why, and how many people reported it. Never who.
+"""
+
+import uuid
+from collections import defaultdict
+from datetime import UTC, datetime
+
+from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.errors import AppError, not_found
+from app.mailer import Mail
+from app.modules.accounts.models import User, UserStatus
+from app.modules.accounts.people import PersonOut, people_by_id
+from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.posts.models import Comment, Post
+from app.modules.rooms.models import RoomMessage
+from app.modules.safety.models import Block, Report
+from app.modules.safety.schemas import ReportGroupOut, ReportIn
+from app.modules.spaces.models import Space
+
+HOLD_AFTER = 3  # different people reporting the same post or comment
+# danger first, then the rest in the order they're offered
+ORDER = {"danger": 0, "unkind": 1, "sexual": 2, "spam": 3, "other": 4}
+LABEL = {
+    "unkind": "Unkind or bullying",
+    "sexual": "Sexual or unwanted",
+    "spam": "Spam or selling",
+    "danger": "Someone may be in danger",
+    "other": "Something else",
+}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+# ---------- blocks ----------
+
+
+async def block(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
+    if me == other:
+        raise AppError("self", "That is you.", 422)
+    if await db.get(User, other) is None:
+        raise not_found("We could not find that person.")
+    await db.execute(insert(Block).values(blocker_id=me, blocked_id=other).on_conflict_do_nothing())
+    a, b = sorted((me, other))
+    await db.execute(delete(Friendship).where(Friendship.user_a == a, Friendship.user_b == b))
+    both_ways = or_(
+        and_(FriendRequest.from_id == me, FriendRequest.to_id == other),
+        and_(FriendRequest.from_id == other, FriendRequest.to_id == me),
+    )
+    await db.execute(delete(FriendRequest).where(both_ways))
+    # letters still on their way, either way, never arrive
+    await db.execute(
+        delete(Letter).where(
+            or_(
+                and_(Letter.from_id == me, Letter.to_id == other),
+                and_(Letter.from_id == other, Letter.to_id == me),
+            ),
+            Letter.deliver_at > _now(),
+            Letter.returned_at.is_(None),
+        )
+    )
+    await db.commit()
+
+
+async def unblock(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
+    await db.execute(delete(Block).where(Block.blocker_id == me, Block.blocked_id == other))
+    await db.commit()
+
+
+async def blocked(db: AsyncSession, me: uuid.UUID) -> list[PersonOut]:
+    """The people you blocked, most recent first. (Not the ones who blocked you: you're never told.)"""
+    ids = list(
+        await db.scalars(
+            select(Block.blocked_id).where(Block.blocker_id == me).order_by(Block.created_at.desc())
+        )
+    )
+    people = await people_by_id(db, set(ids))
+    return [people[i] for i in ids if i in people]
+
+
+# ---------- reports ----------
+
+
+async def _what(
+    db: AsyncSession, me: uuid.UUID, kind: str, target: uuid.UUID
+) -> tuple[uuid.UUID, str, str]:
+    """Who it's about, a copy of what it says, and where. Only things you can see now can be reported."""
+    # imported here: posts and circle import this module's rules, so the services load on first use
+    from app.modules.circle import service as circle
+    from app.modules.posts import service as posts
+    from app.modules.rooms import service as rooms
+
+    gone = not_found("That isn't there any more.")
+    if kind == "post":
+        post, _ = await posts._visible_post(db, me, target)
+        space = await db.get(Space, post.space_id)
+        words = post.text or str((post.list or {}).get("title", "")) or "(a photo or recording)"
+        return post.author_id, words, space.title if space else ""
+    if kind == "comment":
+        c = await db.get(Comment, target)
+        if c is None:
+            raise gone
+        post, _ = await posts._visible_post(db, me, c.post_id)
+        space = await db.get(Space, post.space_id)
+        return c.author_id, c.text, f"A comment in {space.title}" if space else "A comment"
+    if kind == "message":
+        m = await db.get(RoomMessage, target)
+        if m is None:
+            raise gone
+        room = await rooms._room(db, me, m.room_id)
+        return m.author_id, m.text or "(a voice note)", f"Room: {room.title}"
+    if kind == "letter":
+        lt = await db.get(Letter, target)
+        if lt is None or lt.to_id != me or lt.deliver_at > _now():
+            raise gone
+        return lt.from_id, lt.body, "A letter"
+    card = await circle.person(db, me, target)  # someone you can see
+    return target, card.person.name, "A person"
+
+
+async def report(db: AsyncSession, me: uuid.UUID, body: ReportIn) -> bool:
+    """Returns whether the team should be emailed now (the first report that someone may be in danger)."""
+    subject, excerpt, place = await _what(db, me, body.kind, body.id)
+    if subject == me:
+        raise AppError("own", "That's yours.", 422)
+    added = await db.execute(
+        insert(Report)
+        .values(
+            reporter_id=me,
+            kind=body.kind,
+            target_id=body.id,
+            subject_id=subject,
+            reason=body.reason,
+            note=body.note,
+            excerpt=excerpt[:2000],
+            place=place[:200],
+        )
+        .on_conflict_do_nothing()
+        .returning(Report.id)
+    )
+    if added.scalar_one_or_none() is None:  # you already reported it
+        await db.commit()
+        return False
+    if body.kind in ("post", "comment"):
+        count = await db.scalar(
+            select(func.count()).where(
+                Report.kind == body.kind, Report.target_id == body.id, Report.status == "open"
+            )
+        )
+        if (count or 0) >= HOLD_AFTER:
+            model = Post if body.kind == "post" else Comment
+            await db.execute(update(model).where(model.id == body.id).values(held=True))
+    await db.commit()
+    return body.reason == "danger"
+
+
+async def team_emails(db: AsyncSession) -> list[str]:
+    return list(
+        await db.scalars(
+            select(User.email).where(User.is_staff.is_(True), User.status == UserStatus.ACTIVE)
+        )
+    )
+
+
+def danger_mail(to: str) -> Mail:
+    """Says only that a report is waiting: what it's about stays in the app."""
+    return Mail(
+        to=to,
+        subject="Niamind: someone may be in danger",
+        body=(
+            "Someone on Niamind reported that a person may be in danger.\n\n"
+            f"Open the team page to see it: {get_settings().frontend_url}/team\n"
+        ),
+    )
+
+
+async def open_reports(db: AsyncSession) -> list[ReportGroupOut]:
+    """Open reports, one entry per reported thing: danger first, then the most reported, then the oldest.
+    Never who reported."""
+    rows = list(
+        await db.scalars(
+            select(Report).where(Report.status == "open").order_by(Report.created_at).limit(1000)
+        )
+    )
+    groups: dict[tuple[str, uuid.UUID], list[Report]] = defaultdict(list)
+    for r in rows:
+        groups[(r.kind, r.target_id)].append(r)
+    people = await people_by_id(db, {r.subject_id for r in rows if r.subject_id})
+    held_posts = set(
+        await db.scalars(
+            select(Post.id).where(Post.id.in_([t for k, t in groups if k == "post"]), Post.held)
+        )
+    )
+    held_comments = set(
+        await db.scalars(
+            select(Comment.id).where(
+                Comment.id.in_([t for k, t in groups if k == "comment"]), Comment.held
+            )
+        )
+    )
+    out = []
+    for (kind, target), rs in groups.items():
+        reasons = sorted({r.reason for r in rs}, key=ORDER.__getitem__)
+        latest = rs[-1]
+        out.append(
+            ReportGroupOut(
+                kind=kind,
+                id=target,
+                reasons=[LABEL[x] for x in reasons],
+                danger="danger" in reasons,
+                count=len(rs),
+                excerpt=latest.excerpt,
+                place=latest.place,
+                person=people.get(latest.subject_id) if latest.subject_id else None,
+                notes=[r.note for r in rs if r.note][:5],
+                held=target in held_posts or target in held_comments,
+                first_at=rs[0].created_at,
+            )
+        )
+    out.sort(key=lambda g: (not g.danger, -g.count, g.first_at))
+    return out
+
+
+async def _close(db: AsyncSession, kind: str, target: uuid.UUID, status: str) -> list[Report]:
+    rs = list(
+        await db.scalars(
+            select(Report).where(
+                Report.kind == kind, Report.target_id == target, Report.status == "open"
+            )
+        )
+    )
+    if not rs:
+        raise not_found("That report has already been dealt with.")
+    for r in rs:
+        r.status = status
+        r.handled_at = _now()
+    return rs
+
+
+async def remove(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
+    """Take the reported thing down for everyone."""
+    from app.modules.posts import service as posts
+
+    await _close(db, kind, target, "removed")
+    if kind == "post":
+        await posts.remove_for_team(db, target)
+    elif kind == "comment":
+        await db.execute(delete(Comment).where(Comment.id == target))
+    elif kind == "message":
+        await db.execute(delete(RoomMessage).where(RoomMessage.id == target))
+    elif kind == "letter":
+        await db.execute(delete(Letter).where(Letter.id == target))
+    else:
+        raise AppError("not_removable", "A person can't be removed. Suspend them instead.", 422)
+    await db.commit()
+
+
+async def keep(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
+    """Nothing wrong after all: close the reports and put it back if it was held."""
+    await _close(db, kind, target, "kept")
+    if kind == "post":
+        await db.execute(update(Post).where(Post.id == target).values(held=False))
+    elif kind == "comment":
+        await db.execute(update(Comment).where(Comment.id == target).values(held=False))
+    await db.commit()
+
+
+async def suspend(db: AsyncSession, kind: str, target: uuid.UUID, by: uuid.UUID) -> None:
+    """Sign the person out everywhere and keep them out. The thing itself stays held for now."""
+    rs = await _close(db, kind, target, "suspended")
+    who = rs[0].subject_id
+    if who is None:
+        raise not_found("That person isn't here any more.")
+    user = await db.get(User, who)
+    if user is None:
+        raise not_found("That person isn't here any more.")
+    if user.is_staff or who == by:
+        raise AppError("staff", "Someone on the team can't be suspended from here.", 422)
+    user.status = UserStatus.SUSPENDED
+    user.token_version += 1
+    await db.commit()
+
+
+def reach_out_mail(to: str, name: str) -> Mail:
+    """A gentle note from the team to someone others were worried about. The words are a draft for Josh."""
+    first = name.split(" ")[0] if name else "there"
+    return Mail(
+        to=to,
+        subject="Checking in from Niamind",
+        body=(
+            f"Hi {first},\n\n"
+            "Someone on Niamind was thinking of you and wanted to make sure you're okay. "
+            "You don't have to reply, but we're here if you'd like to.\n\n"
+            "If you're in danger right now, please call 999 or 112, or go to the nearest hospital.\n\n"
+            "Take care,\nThe Niamind team\n"
+        ),
+    )
+
+
+async def reach_out(db: AsyncSession, kind: str, target: uuid.UUID) -> Mail | None:
+    """Close a danger report with a kind email to the person. Returns the email to send."""
+    rs = await _close(db, kind, target, "reached")
+    who = rs[0].subject_id
+    user = await db.get(User, who) if who else None
+    await db.commit()
+    if user is None or user.status != UserStatus.ACTIVE:
+        return None
+    return reach_out_mail(user.email, user.display_name)

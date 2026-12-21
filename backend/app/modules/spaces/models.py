@@ -38,6 +38,19 @@ class Space(Base):
         CheckConstraint("char_length(about) <= 280", name="about_length"),
         Index("uq_spaces_slug", "slug", unique=True),
         Index("ix_spaces_created_by", "created_by"),
+        # search forgives spelling (pg_trgm)
+        Index(
+            "spaces_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
+        Index(
+            "spaces_about_trgm",
+            "about",
+            postgresql_using="gin",
+            postgresql_ops={"about": "gin_trgm_ops"},
+        ),
     )
 
 

@@ -47,12 +47,19 @@ describe('posting from your journal', () => {
     expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'words', text: 'Call grandma', words: { bg: '#F5C242', font: 'plain' } });
   });
 
-  it('your kept posts live in the journal', async () => {
+  it('your kept posts live on your profile, for you alone; old journal links go there', async () => {
     const all = await api.feed(undefined, []);
     await api.keepPost(all[0]!.id, true);
-    renderApp('/journal?tab=kept');
-    expect(await screen.findByRole('button', { name: 'Kept', pressed: true })).toBeInTheDocument();
+    const { router } = renderApp('/journal?tab=kept');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
+    expect(await screen.findByRole('button', { name: 'Kept, only you see these', pressed: true })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Kept. Tap to let go' })).toBeInTheDocument();
+  });
+
+  it('the journal has four ribbons; Note to self opens from Home', async () => {
+    renderApp('/journal');
+    const nav = await screen.findByRole('navigation', { name: 'Journal sections' });
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notebook', 'Notes', 'To-do', 'Album']);
   });
 });
 

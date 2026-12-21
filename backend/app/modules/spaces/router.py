@@ -47,6 +47,12 @@ async def create_space(
     return CreatedOut(id=await service.create(db, user.id, body, staff=user.is_staff))
 
 
+@router.get("/for-you", response_model=list[SpaceOut])
+async def for_you(db: Session, user: CurrentUser) -> list[SpaceOut]:
+    """Spaces you're not in yet: the ones about your interests first, then the liveliest."""
+    return await service.for_you(db, user.id, staff=user.is_staff)
+
+
 @router.get("/search", response_model=list[SpaceOut])
 async def search(
     db: Session, user: CurrentUser, q: str = Query("", max_length=60)

@@ -50,7 +50,7 @@ export function PostScreen() {
         <>
           <h1 className="sr-only">{post.mine ? 'Your post' : `A post by ${post.author.name}`}</h1>
           <PostCard key={post.id} post={post} author={post.author} space={spaces.find((s) => s.id === post.spaceId)} full />
-          <CommentThread key={`c-${post.id}`} postId={post.id} postAuthorId={post.authorId} />
+          <CommentThread key={`c-${post.id}`} postId={post.id} postAuthorId={post.authorId} commentsOff={!!post.commentsOff} />
         </>
       ) : null}
     </div>

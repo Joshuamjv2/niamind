@@ -23,7 +23,8 @@ from app.modules.spaces.schemas import (
     SpaceOut,
     UpdateSpaceIn,
 )
-from app.search import like_safe
+from app.modules.topics import service as topics
+from app.search import closeness, matches
 
 
 def slugify(title: str) -> str:
@@ -125,6 +126,7 @@ async def _out(
     covers = await media.covers(db, ids)
     photos = await media.galleries(db, ids)
     keepers = await _keepers(db, ids)
+    about = await topics.for_spaces(db, ids)
     out = []
     for s in spaces:
         forming = s.status == "forming"
@@ -150,6 +152,7 @@ async def _out(
                 keepers=[Keeper(name=u.display_name, handle=f"@{u.handle}") for u in kept_by],
                 can_edit=staff or starter or any(u.id == user_id for u in kept_by),
                 can_delete=staff or (starter and forming),
+                topics=about.get(s.id, []),
             )
         )
     return out
@@ -175,34 +178,64 @@ async def discover(
     query = select(Space).where(or_(Space.status == "forming", ~in_it))
     t = q.strip()
     if t:
-        like = f"%{t.replace('%', '').replace('_', '')}%"
-        query = query.where(
-            or_(Space.title.ilike(like, escape="\\"), Space.about.ilike(like, escape="\\"))
-        )
+        query = query.where(matches(t, Space.title, Space.about))
     rows = list(await db.scalars(query.order_by(Space.title).limit(100)))
+    shared = await topics.overlap(db, user_id, [s.id for s in rows])
+    by_slug = {s.slug: shared.get(s.id, 0) for s in rows}
     out = await _out(db, rows, user_id, staff)
-    out.sort(key=lambda s: (not s.mine, not s.joined, s.title.lower()))
+    # yours first, then the ones about what you're interested in
+    out.sort(key=lambda s: (not s.mine, not s.joined, -by_slug.get(s.id, 0), s.title.lower()))
     return out
+
+
+async def for_you(
+    db: AsyncSession, user_id: uuid.UUID, staff: bool = False, limit: int = 8
+) -> list[SpaceOut]:
+    """Spaces you're not in yet, the ones about your interests first, then the liveliest (posts in the
+    last two weeks). With no interests picked, simply the liveliest."""
+    in_it = exists().where(SpaceMember.space_id == Space.id, SpaceMember.user_id == user_id)
+    rows = list(await db.scalars(select(Space).where(~in_it).order_by(Space.sort_order).limit(200)))
+    if not rows:
+        return []
+    ids = [s.id for s in rows]
+    shared = await topics.overlap(db, user_id, ids)
+    since = datetime.now(UTC) - timedelta(days=14)
+    lively = dict(
+        (
+            await db.execute(
+                select(Post.space_id, func.count())
+                .where(Post.space_id.in_(ids), ~Post.private, Post.created_at > since)
+                .group_by(Post.space_id)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    rows.sort(
+        key=lambda s: (-shared.get(s.id, 0), s.status != "open", -lively.get(s.id, 0), s.sort_order)
+    )
+    return await _out(db, rows[:limit], user_id, staff)
 
 
 async def search(
     db: AsyncSession, user_id: uuid.UUID, q: str, staff: bool = False
 ) -> list[SpaceOut]:
-    """Every space whose name or description matches: yours first, then ones you could join."""
+    """Every space whose name or description matches, spelling forgiven: yours first, then ones you could
+    join; the closest match first within each."""
     t = q.strip()
     if not t:
         return []
-    like = f"%{like_safe(t)}%"
     rows = list(
         await db.scalars(
             select(Space)
-            .where(or_(Space.title.ilike(like, escape="\\"), Space.about.ilike(like, escape="\\")))
-            .order_by(Space.title)
+            .where(matches(t, Space.title, Space.about))
+            .order_by(closeness(t, Space.title).desc(), Space.title)
             .limit(30)
         )
     )
+    rank = {s.slug: i for i, s in enumerate(rows)}
     out = await _out(db, rows, user_id, staff)
-    out.sort(key=lambda s: (not s.joined, s.title.lower()))
+    out.sort(key=lambda s: (not s.joined, rank.get(s.id, 0)))
     return out
 
 
@@ -290,6 +323,8 @@ async def create(
     # whoever starts a space is in it and looks after it, a team member included
     db.add(SpaceMember(space_id=space.id, user_id=user_id))
     db.add(SpaceKeeper(space_id=space.id, user_id=user_id, added_by=user_id))
+    if body.topics:
+        await topics.set_for_space(db, space.id, body.topics)
     if body.cover:
         await media.attach(db, user_id, [body.cover], space_id=space.id)
     if body.photos:
@@ -338,6 +373,8 @@ async def update(
         space.initial = body.mark
     if body.rules is not None:
         space.rules = [r.model_dump() for r in body.rules]
+    if body.topics is not None:
+        await topics.set_for_space(db, space.id, body.topics)
     new_cover = "cover" in sent and body.cover is not None
     if new_cover:
         assert body.cover is not None

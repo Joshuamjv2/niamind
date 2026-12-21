@@ -3,8 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Post } from '@/data/api';
 import { Button, QuickMenu, Sheet, useToast } from '@/ui';
 
-/** The ⋮ on your own post, in the feed and on its own page: keep it to yourself or put it back, or delete it. */
-export function OwnPostMenu({ post, onGone }: { post: Post; onGone?: () => void }) {
+/**
+ * The ⋮ on your own post, in the feed and on its own page: share it, turn comments off, say whether others may
+ * share it, keep it to yourself or put it back, or delete it.
+ */
+export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: () => void; onShare?: () => void }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [sheet, setSheet] = useState<null | 'menu' | 'delete'>(null);
@@ -21,6 +24,16 @@ export function OwnPostMenu({ post, onGone }: { post: Post; onGone?: () => void 
       await api.setPostPrivate(post.id, on);
       await refresh();
       say(on ? 'Only you can see it now.' : 'Back in the space.');
+    } catch {
+      say('That did not work. Try again.');
+    }
+  };
+
+  const change = async (c: { commentsOff?: boolean; shareOpen?: boolean }, done: string) => {
+    try {
+      await api.updatePost(post.id, c);
+      await refresh();
+      say(done);
     } catch {
       say('That did not work. Try again.');
     }
@@ -60,6 +73,17 @@ export function OwnPostMenu({ post, onGone }: { post: Post; onGone?: () => void 
         onClose={() => setSheet((s) => (s === 'menu' ? null : s))}
         title="Your post"
         actions={[
+          ...(onShare && post.canShare ? [{ label: 'Share…', onSelect: onShare }] : []),
+          post.commentsOff
+            ? { label: 'Turn on comments', onSelect: () => void change({ commentsOff: false }, 'Comments are on.') }
+            : { label: 'Turn off comments', onSelect: () => void change({ commentsOff: true }, 'Comments are off. What was said stays.') },
+          ...(post.private
+            ? []
+            : [{
+                label: 'Let others share it',
+                on: post.shareOpen !== false,
+                onSelect: () => void change({ shareOpen: post.shareOpen === false }, post.shareOpen === false ? 'Others can share it now.' : 'Only you can share it now.'),
+              }]),
           { label: post.private ? 'Make public' : 'Make private', onSelect: () => void setPrivate(!post.private) },
           { label: 'Delete', danger: true, onSelect: () => setSheet('delete') },
         ]}

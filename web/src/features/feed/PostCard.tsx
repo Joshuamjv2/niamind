@@ -2,18 +2,43 @@ import { useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Person, type Post, type Space } from '@/data/api';
-import { Avatar, useToast } from '@/ui';
+import { Avatar, QuickMenu, useToast } from '@/ui';
+import { useSafety } from '@/features/safety/safetyStore';
 import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
-import { BookmarkIcon, CommentIcon, HeartIcon } from '@/app/shell/icons';
+import { BookmarkIcon, CommentIcon, HeartIcon, ShareIcon } from '@/app/shell/icons';
 import { PostBody } from './PostBody';
 import { usePostSheets } from './postSheets';
 import { OwnPostMenu } from './OwnPostMenu';
+import { ShareSheet } from './ShareSheet';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 
 const act = 'flex min-h-11 items-center gap-1.5 rounded-full bg-transparent px-2.5 text-[15px] font-semibold text-muted';
 
 /** Tapping on a post's words (not its buttons, player or photos) opens it full screen. */
 const opensPost = (e: MouseEvent) => !(e.target as HTMLElement).closest('button, a, input, audio, [role="button"]');
+
+/** The ⋮ on someone else's post: report it, or block them. */
+function OthersPostMenu({ post, name }: { post: Post; name: string }) {
+  const [open, setOpen] = useState(false);
+  const { openReport, openBlock } = useSafety();
+  const about = { id: post.authorId, name };
+  return (
+    <span className="contents" onClick={(e) => e.stopPropagation()}>
+      <button type="button" aria-label={`More for ${name}’s post`} title="More" aria-haspopup="dialog" onClick={() => setOpen(true)} className="-mr-2 grid size-11 flex-none place-items-center rounded-full bg-transparent text-muted">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+      </button>
+      <QuickMenu
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`${name}’s post`}
+        actions={[
+          { label: 'Report this post', onSelect: () => openReport({ kind: 'post', id: post.id, about }) },
+          { label: `Block ${name}`, onSelect: () => openBlock(about) },
+        ]}
+      />
+    </span>
+  );
+}
 
 export function PostCard({ post, author, space, full = false }: { post: Post; author: Person; space?: Space; full?: boolean }) {
   const qc = useQueryClient();
@@ -23,6 +48,7 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
   const { openLikers } = usePostSheets();
   const [kept, setKept] = useState(!!post.kept);
   const [photo, setPhoto] = useState<number | null>(null);
+  const [sharing, setSharing] = useState(false);
   const name = post.mine ? 'You' : author.name;
   const open = () => void navigate({ to: '/posts/$id', params: { id: post.id } });
   const openPerson = usePersonSheet((s) => s.open);
@@ -75,10 +101,13 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
         {post.mine ? (
           <OwnPostMenu
             post={post}
+            onShare={() => setSharing(true)}
             // its own page has nothing left to show once it's gone: back to where you came from
             onGone={full ? () => (window.history.length > 1 ? router.history.back() : void navigate({ to: '/' })) : undefined}
           />
-        ) : null}
+        ) : (
+          <OthersPostMenu post={post} name={author.name} />
+        )}
       </header>
 
       <PostBody post={post} full={full} onPhoto={setPhoto} />
@@ -122,7 +151,20 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
             <BookmarkIcon filled={kept} />
           </button>
         ) : null}
+        {post.canShare ? (
+          <button type="button" aria-label="Share outside Niamind" title="Share" aria-haspopup="dialog" onClick={() => setSharing(true)} className={act}>
+            <ShareIcon />
+          </button>
+        ) : null}
+        {full && post.mine && post.shareCount ? (
+          <span className="ml-auto pr-1 text-[13px] font-semibold text-muted">Shared outside Niamind {post.shareCount === 1 ? 'once' : `${post.shareCount} times`}</span>
+        ) : null}
       </footer>
+      {post.canShare ? (
+        <span className="contents" onClick={(e) => e.stopPropagation()}>
+          <ShareSheet post={post} spaceTitle={space?.title} open={sharing} onClose={() => setSharing(false)} />
+        </span>
+      ) : null}
     </article>
   );
 }

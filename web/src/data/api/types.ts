@@ -30,6 +30,8 @@ export type Space = {
   /** posts you have not seen yet (a yes/no, never a number) */
   fresh?: boolean;
   /** house rules, shown before anyone joins */
+  /** what it's about: topic ids from the team's list (public) */
+  topics?: string[];
   rules?: Rule[];
   /** a cover photo the starter chose */
   cover?: PostPhoto | null;
@@ -97,7 +99,23 @@ export type Post = {
   commentCount: number;
   /** How many hearts. Only ever set on your own posts: on anyone else's you see your own heart and nothing more. */
   likeCount?: number;
+  /** the author turned comments off: what was said stays, nobody adds more */
+  commentsOff?: boolean;
+  /** you may share it outside Niamind (its link and picture) */
+  canShare?: boolean;
+  /** Only on your own posts: others may share it, your name shows on its shared page, its page is up, and how many people shared it. */
+  shareOpen?: boolean;
+  shareNamed?: boolean;
+  shared?: boolean;
+  shareCount?: number;
 };
+
+/** What can be reported to the Niamind team, and why. */
+export type ReportKind = 'post' | 'comment' | 'message' | 'letter' | 'person';
+export type ReportReason = 'unkind' | 'sexual' | 'spam' | 'danger' | 'other';
+
+/** Where a shared post lives outside Niamind: the page people open and its picture. */
+export type ShareLinks = { url: string; image: string };
 
 /** A ready photo as a post shows it: sizes to pick from, its shape and its average colour. */
 export type PostPhoto = Pick<Media, 'id' | 'width' | 'height' | 'placeholder' | 'alt_text' | 'variants'>;
@@ -153,7 +171,7 @@ export type RoomNote = { id: string; author: Person; text: string };
 export type TimeAsk = { minutes: number; by?: Person };
 export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[]; timeAsk?: TimeAsk };
 export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number; minutes?: (typeof ROOM_LENGTHS)[number]; hostApprovesTime?: boolean };
-export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[] };
+export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[]; commentsOff?: boolean };
 
 export type LetterStatus = 'sealed' | 'delivered' | 'returned';
 export type Letter = {
@@ -185,3 +203,6 @@ export type PersonCard = { person: Person; relation: Relation; requestId?: strin
 export type FriendRequest = { id: string; personId: string; via: string };
 export type Circle = { friends: Person[]; requests: (FriendRequest & { person: Person })[]; /** people you asked, still waiting */ asked: Person[] };
 export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
+
+/** Something people and spaces can be about, from one list the team keeps. */
+export type Topic = { id: string; name: string };

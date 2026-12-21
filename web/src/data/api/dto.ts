@@ -3,7 +3,7 @@
 import type { Face } from '@/ui/face';
 
 /** avatar: the face everyone sees (what you made, or your plain face until then). */
-export type ApiProfile = { bio: string; about: string; link?: string; avatar_drawn: Record<string, unknown> | null; avatar?: Face };
+export type ApiProfile = { bio: string; about: string; link?: string; avatar_drawn: Record<string, unknown> | null; avatar?: Face; posts_shareable?: boolean };
 
 export type ApiUser = {
   id: string;

@@ -26,8 +26,11 @@ from app.modules.pages.router import router as pages
 from app.modules.posts.router import router as posts
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
+from app.modules.safety.router import admin as safety_admin
+from app.modules.safety.router import router as safety
 from app.modules.spaces.router import admin as space_admin
 from app.modules.spaces.router import router as spaces
+from app.modules.topics.router import router as topics
 from app.modules.voice.router import router as voice
 from app.redis import close_redis
 from app.security.api_limit import Limited
@@ -83,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(auth, dependencies=Limited)
     app.include_router(oauth, dependencies=Limited)
     app.include_router(me, dependencies=Limited)
+    app.include_router(topics, dependencies=Limited)
     app.include_router(spaces, dependencies=Limited)
     app.include_router(space_admin, dependencies=Limited)
     app.include_router(team, dependencies=Limited)
@@ -90,6 +94,8 @@ def create_app() -> FastAPI:
     app.include_router(posts, dependencies=Limited)
     app.include_router(rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)
+    app.include_router(safety, dependencies=Limited)
+    app.include_router(safety_admin, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
     app.include_router(voice, dependencies=Limited)

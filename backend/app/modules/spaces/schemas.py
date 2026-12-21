@@ -58,6 +58,7 @@ class SpaceFields(BaseModel):
     colour: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
     mark: str | None = Field(default=None, max_length=8)
     cover: uuid.UUID | None = None
+    topics: list[str] = Field(default=[], max_length=3)  # what it's about, from the team's list
     rules: list[Rule] = Field(default_factory=list, max_length=RULES_MAX)
     photos: list[uuid.UUID] = Field(default_factory=list, max_length=PHOTOS_MAX)
 
@@ -90,6 +91,7 @@ class UpdateSpaceIn(BaseModel):
     mark: str | None = Field(default=None, max_length=8)
     cover: uuid.UUID | None = None
     rules: list[Rule] | None = Field(default=None, max_length=RULES_MAX)
+    topics: list[str] | None = Field(default=None, max_length=3)  # the whole set
     # the whole set, in order: photos left out are removed
     photos: list[uuid.UUID] | None = Field(default=None, max_length=PHOTOS_MAX)
 
@@ -150,6 +152,7 @@ class SpaceOut(BaseModel):
     keepers: list[Keeper] = []  # the people in charge, shown so everyone knows who looks after it
     can_edit: bool = False  # its starter, a keeper, or the Niamind team
     can_delete: bool = False
+    topics: list[str] = []  # what it's about (topic slugs); public
 
 
 class KeeperIn(BaseModel):

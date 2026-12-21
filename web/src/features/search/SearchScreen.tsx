@@ -43,7 +43,11 @@ export function SearchScreen() {
   const spaces = useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
   const people = useQuery({ queryKey: ['search', 'people', q], queryFn: () => api.findPeople(q), enabled: on }).data ?? [];
   const posts = useQuery({ queryKey: ['search', 'posts', q], queryFn: () => api.searchPosts(q), enabled: q.length > 1 }).data ?? [];
-  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, enabled: on });
+  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms });
+  // before you type: rooms on now, your spaces, and the friends you're most in touch with
+  const { data: mySpaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces, enabled: !on });
+  const { data: close = [] } = useQuery({ queryKey: ['search', 'close'], queryFn: api.closePeople, enabled: !on });
+  const onNow = rooms.filter((r) => !r.startsAt && !r.closing).slice(0, 4);
   const { data: album } = useQuery({ queryKey: albumKey('me'), queryFn: () => albumApi.get('me'), enabled: on, retry: false });
   const liveRooms = on ? rooms.filter((r) => has(r.title, q) || has(r.topic, q)).slice(0, 5) : [];
   const photos = on ? (album?.photos ?? []).filter((p) => has(p.words, q)).slice(0, 6) : [];
@@ -75,6 +79,47 @@ export function SearchScreen() {
         onChange={(e) => setText(e.target.value)}
       />
       {nothing ? <p className="nm-muted mt-4">Nothing found for “{text.trim()}”.</p> : null}
+      {!on && onNow.length ? (
+        <Group title="Live now">
+          {onNow.map((r) => (
+            <li key={r.id}>
+              <Link to="/rooms/$id" params={{ id: r.id }} className={row}>
+                <span aria-hidden="true" className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal" />
+                <span className="min-w-0">
+                  <span className="block font-bold">{r.title}</span>
+                  <span className="block truncate text-[13px] text-muted">{r.topic}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </Group>
+      ) : null}
+      {!on && mySpaces.length ? (
+        <Group title="Your spaces">
+          {mySpaces.slice(0, 6).map((s) => (
+            <li key={s.id}>
+              {s.status === 'open' ? (
+                <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
+              ) : (
+                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
+              )}
+            </li>
+          ))}
+        </Group>
+      ) : null}
+      {!on && close.length ? (
+        <Group title="Your people">
+          {close.map((p) => (
+            <li key={p.id}>
+              <Link to="/people/$id" params={{ id: p.id }} className={row}>
+                <Avatar a={p.avatar} size={36} />
+                <span className="font-bold">{p.name}</span>
+                <span className="text-sm text-muted">{p.handle}</span>
+              </Link>
+            </li>
+          ))}
+        </Group>
+      ) : null}
       {spaces.length ? (
         <Group title="Spaces">
           {spaces.slice(0, 8).map((s) => (

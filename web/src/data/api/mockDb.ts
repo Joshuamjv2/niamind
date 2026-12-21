@@ -5,7 +5,7 @@ import { FEED_PAGE } from './feedPage';
 
 /** Sample posts are an hour apart, counting back from when the app loaded. */
 const SAMPLE_START = Date.now();
-import type { Circle, Comment, Letter, PersonCard, Relation, Stamps, MyPost, NewPostInput, OpenRoomInput, Person, Post, Room, RoomMessage, RoomView, SendLetterInput, Space, Thread, VoiceRef } from './types';
+import type { Circle, Comment, Letter, PersonCard, Relation, Stamps, MyPost, NewPostInput, OpenRoomInput, Person, Post, Room, RoomMessage, RoomView, SendLetterInput, Space, Thread, VoiceRef, ReportKind, ReportReason } from './types';
 
 /** In-memory stand-in for the FastAPI backend. Swap the functions in ./index.ts for real calls later. */
 const fresh = () => ({
@@ -30,6 +30,8 @@ const fresh = () => ({
   roomNotes: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))])) as Record<string, { id: string; author: string; text: string }[]>,
   inRoom: null as string | null,
   joinedAt: 0,
+  blocked: [] as string[],
+  reported: new Set<string>(),
   speaking: false,
   chatterAt: 0,
 });
@@ -65,7 +67,12 @@ const withState = (p: (typeof db.posts)[number]): Post => ({
   kept: db.kept.includes(p.id),
   commentCount: commentsOn(p.id).length,
   ...(p.mine ? { likeCount: (db.likesOn[p.id] ?? []).length } : {}),
+  commentsOff: !!p.commentsOff,
+  canShare: !p.private && (!!p.mine || (p.shareOpen ?? true)),
+  ...(p.mine ? { shareOpen: p.shareOpen ?? true, shareNamed: !!p.shareNamed, shared: !!p.shared, shareCount: p.shareCount ?? 0 } : {}),
 });
+/** someone you blocked, or something you reported: out of sight for you */
+const hiddenPost = (p: (typeof db.posts)[number]) => !p.mine && (db.blocked.includes(p.authorId) || db.reported.has(`post:${p.id}`));
 const ownPost = (id: string) => {
   const p = db.posts.find((x) => x.id === id);
   if (!p?.mine) throw new Error('not_yours');
@@ -115,6 +122,14 @@ function bumpMembers(s: (typeof db.spaces)[number], n: number) {
 }
 const REPLIES = ['Thank you. That means a lot.', 'I needed that today.', 'Same here, honestly.', 'Really kind of you to say.'];
 
+const MOCK_TOPICS = [
+  { id: 'reading', name: 'Reading & books' },
+  { id: 'drawing', name: 'Drawing & art' },
+  { id: 'walking', name: 'Walks & the city' },
+  { id: 'sleep', name: 'Late nights & sleep' },
+  { id: 'worry', name: 'Worry & overthinking' },
+];
+
 export const mockApi = {
   /** The open spaces you are in. */
   spaces: (): Promise<Space[]> => wait(db.spaces.filter((s) => s.joined && s.status === 'open')),
@@ -132,10 +147,13 @@ export const mockApi = {
     const t = q.trim().replace(/^@/, '').toLowerCase();
     return wait(t ? PEOPLE.filter((p) => (p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t))).slice(0, 20) : []);
   },
+  closePeople: (): Promise<Person[]> => wait(db.friends.slice(0, 6).map(person)),
   searchPosts: (q: string): Promise<Post[]> => {
     const t = q.trim().toLowerCase();
     return wait(t.length < 2 ? [] : db.posts.filter((p) => !p.private && (p.text ?? '').toLowerCase().includes(t)).slice(0, 20).map(withState));
   },
+  spacesForYou: (): Promise<Space[]> => wait(db.spaces.filter((s) => !s.joined).slice(0, 8).map((s) => ({ ...s }))),
+  topics: () => wait(MOCK_TOPICS),
   findSpaces: (q = ''): Promise<Space[]> => {
     const t = q.trim().toLowerCase();
     return wait(
@@ -221,16 +239,16 @@ export const mockApi = {
   feed: (spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]> => {
     const all = db.posts
       .map((p, i) => ({ ...p, createdAt: p.createdAt ?? new Date(SAMPLE_START - i * 3_600_000).toISOString() }))
-      .filter((p) => !p.private && (spaceId ? p.spaceId === spaceId : !muted.includes(p.spaceId)));
+      .filter((p) => !p.private && !hiddenPost(p) && (spaceId ? p.spaceId === spaceId : !muted.includes(p.spaceId)));
     const from = before ? all.findIndex((p) => p.id === before) + 1 : 0;
     return wait((before && from === 0 ? [] : all.slice(from, from + FEED_PAGE)).map(withState));
   },
 
   personPosts: (personId: string): Promise<Post[]> =>
-    wait(db.posts.filter((p) => !p.private && p.authorId === personId).map(withState)),
+    wait(db.posts.filter((p) => !p.private && !hiddenPost(p) && p.authorId === personId).map(withState)),
 
   post: (id: string): Promise<Post | null> => {
-    const p = db.posts.find((x) => x.id === id && (!x.private || x.mine));
+    const p = db.posts.find((x) => x.id === id && (!x.private || x.mine) && !hiddenPost(x));
     return wait(p ? withState(p) : null, 40);
   },
 
@@ -264,7 +282,7 @@ export const mockApi = {
   },
   comments: (postId: string): Promise<Thread> =>
     wait({
-      comments: commentsOn(postId).map((c): Comment => ({
+      comments: commentsOn(postId).filter((c) => c.authorId === 'me' || (!db.blocked.includes(c.authorId) && !db.reported.has(`comment:${c.id}`))).map((c): Comment => ({
         ...c,
         author: person(c.authorId),
         liked: db.likedComments.has(c.id),
@@ -276,6 +294,7 @@ export const mockApi = {
     if (!t) return Promise.reject(new Error('empty'));
     const post = db.posts.find((p) => p.id === postId);
     if (!post) return Promise.reject(new Error('not_found'));
+    if (post.commentsOff) return Promise.reject(new Error('comments_off'));
     db.nextId += 1;
     const id = 'c' + db.nextId;
     db.comments.push({ id, postId, authorId: 'me', text: t, ago: 'now', ...(parent ? { parent } : {}) });
@@ -466,6 +485,50 @@ export const mockApi = {
     ownPost(id).private = isPrivate;
     return wait(true, 60);
   },
+  updatePost: async (id: string, c: { commentsOff?: boolean; shareOpen?: boolean }) => {
+    const p = ownPost(id);
+    if (c.commentsOff !== undefined) p.commentsOff = c.commentsOff;
+    if (c.shareOpen !== undefined) p.shareOpen = c.shareOpen;
+    return wait(true, 60);
+  },
+  sharePost: async (id: string, named?: boolean) => {
+    const p = db.posts.find((x) => x.id === id);
+    if (!p || p.private || (!p.mine && p.shareOpen === false)) throw new Error('not_shareable');
+    if (p.mine) {
+      p.shared = true;
+      if (named !== undefined) p.shareNamed = named;
+    }
+    return wait({ url: `https://niamind.com/posts/${id}`, image: `https://api.niamind.com/p/posts/${id}/image.png` }, 60);
+  },
+  stopSharing: async (id: string) => {
+    const p = ownPost(id);
+    p.shared = false;
+    p.shareOpen = false;
+    return wait(true, 60);
+  },
+  blockPerson: async (id: string) => {
+    if (!db.blocked.includes(id)) db.blocked.unshift(id);
+    db.friends = db.friends.filter((f) => f !== id);
+    db.requests = db.requests.filter((r) => r.personId !== id);
+    db.asked = db.asked.filter((a) => a !== id);
+    return wait(true, 60);
+  },
+  unblockPerson: async (id: string) => {
+    db.blocked = db.blocked.filter((b) => b !== id);
+    return wait(true, 60);
+  },
+  blocked: async () => wait(db.blocked.map(person)),
+  report: async (kind: ReportKind, id: string, _reason: ReportReason, _note?: string) => {
+    db.reported.add(`${kind}:${id}`);
+    return wait(true, 60);
+  },
+  removeComment: async (id: string) => {
+    const c = db.comments.find((x) => x.id === id);
+    const p = c && db.posts.find((x) => x.id === c.postId);
+    if (!c || (c.authorId !== 'me' && !p?.mine)) throw new Error('not_yours');
+    db.comments = db.comments.filter((x) => x.id !== id && x.parent !== id);
+    return wait(true, 60);
+  },
   removePost: async (id: string) => {
     ownPost(id);
     db.posts = db.posts.filter((p) => p.id !== id);
@@ -475,7 +538,7 @@ export const mockApi = {
   circle: (): Promise<Circle> =>
     wait({ friends: db.friends.map(person), requests: db.requests.map((r) => ({ ...r, person: person(r.personId) })), asked: db.asked.map(person) }),
   personCard: async (id: string): Promise<PersonCard | null> => {
-    if (![...PEOPLE, ME].some((p) => p.id === id)) return wait(null);
+    if (![...PEOPLE, ME].some((p) => p.id === id) || db.blocked.includes(id)) return wait(null);
     const req = db.requests.find((r) => r.personId === id);
     const relation: Relation = id === 'me' ? 'me' : db.friends.includes(id) ? 'friends' : db.asked.includes(id) ? 'asked' : req ? 'asking' : 'none';
     return wait({ person: person(id), relation, ...(req ? { requestId: req.id } : {}), shared: id === 'me' ? [] : ['Night owls'] });

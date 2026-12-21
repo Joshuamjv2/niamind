@@ -46,3 +46,44 @@ async def test_posts_only_the_ones_you_can_already_see(client: httpx.AsyncClient
     assert (
         await client.get("/v1/posts/search?q=t", headers=a)
     ).json() == []  # too short to mean anything
+
+
+async def test_spelling_is_forgiven(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+    await post(client, b, text="Walked around Kampala after the rain.")
+    # a space, a person and a post, each found with a letter missing or swapped
+    spaces = (await client.get("/v1/spaces/search?q=nite owls", headers=a)).json()
+    assert spaces and spaces[0]["id"] == "night-owls"
+    people = (await client.get("/v1/people?q=quiet_fxo2", headers=a)).json()
+    assert [p["handle"] for p in people][:1] == ["@quiet_fox2"]
+    posts = (await client.get("/v1/posts/search?q=kampla", headers=a)).json()
+    assert [p["text"] for p in posts] == ["Walked around Kampala after the rain."]
+    # but not anything at all: unrelated words still find nothing
+    assert (await client.get("/v1/posts/search?q=elephant", headers=a)).json() == []
+    # very short searches only match as typed
+    assert (await client.get("/v1/spaces/search?q=zq", headers=a)).json() == []
+
+
+async def test_close_people_are_friends_you_are_in_touch_with_most(
+    client: httpx.AsyncClient,
+) -> None:
+    from tests.api.test_circle import friends
+    from tests.api.test_circle import person as circle_person
+
+    me = await circle_person(client, 1, "night-owls")
+    quiet = await circle_person(client, 2, "night-owls")
+    chatty = await circle_person(client, 3, "night-owls")
+    stranger = await circle_person(client, 4, "night-owls")  # shares a space, not a friend
+    assert (await client.get("/v1/people/close", headers=me[0])).json() == []
+    await friends(client, me, quiet)
+    await friends(client, me, chatty)
+
+    pid = await post(client, me[0], text="Anyone else up?")
+    for words in ("Always.", "Me too."):
+        r = await client.post(f"/v1/posts/{pid}/comments", headers=chatty[0], json={"text": words})
+        assert r.status_code == 201, r.text
+    await client.put(f"/v1/posts/{pid}/heart", headers=stranger[0])
+
+    close = [p["id"] for p in (await client.get("/v1/people/close", headers=me[0])).json()]
+    assert close == [chatty[1], quiet[1]]  # most in touch first; friends only

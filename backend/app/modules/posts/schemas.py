@@ -65,6 +65,7 @@ class NewPostIn(BaseModel):
     ) = None
     # photos uploaded through /v1/media, in the order to show them. Words and recordings.
     photos: builtins.list[uuid.UUID] = Field(default_factory=builtins.list, max_length=10)
+    comments_off: bool = False
 
     @field_validator("text")
     @classmethod
@@ -105,6 +106,14 @@ class PostOut(BaseModel):
     comment_count: int
     # how many hearts: only ever filled in for the post's author, null for everyone else
     like_count: int | None = None
+    comments_off: bool = False
+    # you may share it outside Niamind (its link and picture)
+    can_share: bool = False
+    # the author's sharing choices and how many people shared it: only ever filled in for the author
+    share_open: bool | None = None
+    share_named: bool | None = None
+    shared: bool | None = None  # its shared page is up
+    share_count: int | None = None
     created_at: datetime
 
 
@@ -143,8 +152,23 @@ class ThreadOut(BaseModel):
     comments: list[CommentOut]
 
 
-class PrivacyIn(BaseModel):
-    private: bool
+class PostSettingsIn(BaseModel):
+    """Your post's switches. Send only the ones that change."""
+
+    private: bool | None = None
+    comments_off: bool | None = None
+    share_open: bool | None = None  # others may share it outside Niamind
+
+
+class ShareIn(BaseModel):
+    named: bool | None = (
+        None  # your own post: show your name on the shared page (others can't choose)
+    )
+
+
+class ShareOut(BaseModel):
+    url: str  # the page people open
+    image: str  # its picture
 
 
 class CreatedOut(BaseModel):

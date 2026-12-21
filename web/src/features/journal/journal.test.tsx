@@ -230,17 +230,24 @@ describe('Home', () => {
     await userEvent.click(within(journal).getByRole('button', { name: 'Write in your notebook' }));
     expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
     expect(within(journal).getByRole('button', { name: 'Your to-dos (2)' })).toBeInTheDocument();
-    expect(await within(journal).findByText('First page of many')).toBeInTheDocument();
+    // the last page is a quiet line, not the whole text; notes and the album are plain links into the journal
+    expect(await within(journal).findByRole('link', { name: /^Last page · / })).toHaveAttribute('href', '/journal?tab=notebook');
+    expect(within(journal).getByRole('link', { name: 'Your album' })).toHaveAttribute('href', '/journal?tab=album');
+    expect(within(journal).getByRole('link', { name: /^Your notes/ })).toHaveAttribute('href', '/journal?tab=notes');
+    const tabs = within(within(journal).getByRole('navigation', { name: 'Journal sections' }));
+    expect(tabs.getByRole('button', { name: 'Write in your notebook' })).toHaveAttribute('aria-pressed', 'true');
     // the order: you, then your people, then out there
     const order = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => ['note to self', 'your journal', 'from friends', 'on now: rooms and spaces'].includes(n ?? ''));
     expect(order).toEqual(['note to self', 'your journal', 'from friends', 'on now: rooms and spaces']);
   });
 
-  it('with no to-dos, your journal opens on the notebook and says so, with a way to add one', async () => {
+  it('with no to-dos, your journal opens on the notebook; the to-do ribbon has a way to add one', async () => {
     renderApp('/');
     const journal = await screen.findByRole('region', { name: 'your journal' });
     expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
-    expect(within(journal).getByText('No to-dos.')).toBeInTheDocument();
+    expect(within(journal).queryByRole('button', { name: 'Save to notebook' })).not.toBeInTheDocument(); // only once you write
+    await userEvent.click(within(journal).getByRole('button', { name: 'Your to-dos (0)' }));
+    expect(within(journal).getByText('Nothing on your list. A fresh page.')).toBeInTheDocument();
     expect(within(journal).getByRole('link', { name: '+ Add a to-do' })).toHaveAttribute('href', '/journal?tab=todo');
   });
 

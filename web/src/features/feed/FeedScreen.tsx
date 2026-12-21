@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, useToast, Hint, Sheet } from '@/ui';
+import { Button, useToast, Sheet } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
@@ -18,6 +18,7 @@ import { sharePage } from '@/features/spaces/sharePage';
 import { markFeedSeen } from './feedSeen';
 import { useOverscroll } from './useOverscroll';
 import { rememberPostOrder } from './postNav';
+import { SpacesForYou, SUGGEST_UNDER } from '@/features/spaces/SpacesForYou';
 
 /** Out there: everything from your spaces, or one space's page (its rooms, then its posts). */
 export function FeedScreen() {
@@ -25,7 +26,7 @@ export function FeedScreen() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { muted, markSeen } = useSpaces();
+  const { muted, markSeen, openPicker } = useSpaces();
   const { compose, startRoom } = useRoomUi();
   const editSpace = useCreate((s) => s.editSpace);
   useEffect(() => {
@@ -49,6 +50,7 @@ export function FeedScreen() {
     if (!space) markFeedSeen(newest);
   }, [space, newest]);
   const here = spaces.find((s) => s.id === space);
+  const joinedOpen = spaces.filter((s) => s.joined && s.status === 'open').length;
   const endRef = useRef<HTMLDivElement>(null);
   const edge = useOverscroll(endRef, { endReachable: !feed.hasNextPage });
 
@@ -120,8 +122,13 @@ export function FeedScreen() {
       ) : (
         <div className="mt-3">
           <h1 className="sr-only">Out there</h1>
+          <div className="flex justify-end">
+            <button type="button" onClick={openPicker} className="min-h-10 bg-transparent px-0 text-[14px] font-bold text-link">
+              Your spaces ▾
+            </button>
+          </div>
+          {joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
           <h2 className="sr-only">Posts</h2>
-          <Hint id="out-there" className="mt-0.5 text-[15px] leading-snug text-muted">New from people in your spaces. Pick a space above to go to one.</Hint>
         </div>
       )}
 

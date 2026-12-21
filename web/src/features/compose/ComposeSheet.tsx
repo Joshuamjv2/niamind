@@ -15,6 +15,7 @@ import { voiceRepo } from '@/data/device/db';
 import type { VoiceRef } from '@/data/api';
 import type { Media } from '@/data/api/dto';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
+import { useAuth } from '@/features/auth/store';
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
@@ -51,6 +52,8 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
   const [mood, setMood] = useState<string | undefined>(draft?.look.mood);
   const [photos, setPhotos] = useState<Media[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [commentsOff, setCommentsOff] = useState(false);
+  const othersMayShare = useAuth((s) => s.user?.profile.posts_shareable ?? true);
   const lines = items.split('\n').map((x) => x.trim()).filter(Boolean);
   const lineTooLong = kind === 'voice' && text.trim().length > 280;
   const ready =
@@ -75,13 +78,15 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
     try {
       await ensureJoined(spaceId, spaces);
       const s = wordsStyle(look);
-      await api.createPost(
-        kind === 'words'
+      const off = commentsOff ? { commentsOff: true } : {};
+      await api.createPost({
+        ...off,
+        ...(kind === 'words'
           ? { spaceId, kind, text: text.trim(), words: { bg: look.bg, fg: s.fg, font: look.font, size: look.size, align: look.align }, mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
           : kind === 'voice'
             ? { spaceId, kind, voice: await sendable(voice!), ...(text.trim() ? { text: text.trim() } : {}), mood, ...(photos.length ? { photos: photos.map((p) => p.id) } : {}) }
-            : { spaceId, kind, list: { title: title.trim(), items: lines }, mood },
-      );
+            : { spaceId, kind, list: { title: title.trim(), items: lines }, mood }),
+      });
       await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
       close();
       say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
@@ -136,7 +141,12 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
           </div>
         </>
       ) : null}
-      <p className="nm-muted m-0 mt-4 text-sm">Only people in {space?.title.split(',')[0] ?? 'this space'} see it. Hearts are private; nobody sees a total.</p>
+      <div className="mt-4 flex">
+        <Chip pressed={commentsOff} className="min-h-11 text-[15px]" onClick={() => setCommentsOff((v) => !v)}>Comments off</Chip>
+      </div>
+      <p className="nm-muted m-0 mt-3 text-sm">
+        People in {space?.title.split(',')[0] ?? 'this space'} see it{othersMayShare ? ', and can share it outside Niamind without your name' : ''}. Hearts are private; nobody sees a total.
+      </p>
       <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>{uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}</Button>
     </div>
   );

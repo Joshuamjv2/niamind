@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Comment } from '@/data/api';
-import { Avatar, Button, useToast } from '@/ui';
+import { Avatar, Button, QuickMenu, useToast } from '@/ui';
 import { CloseIcon, HeartIcon } from '@/app/shell/icons';
 import { every, useLive, watchPost } from '@/data/live';
+import { useSafety } from '@/features/safety/safetyStore';
 
 const thread = 'ml-[18px] border-l-2 border-ink/20 pl-3.5';
 const pill = 'rounded-full border-[1.5px] border-ink px-2 text-[11px] font-bold';
@@ -22,7 +23,58 @@ function CommentRow({ c, reply, postAuthorId }: { c: Comment; reply?: boolean; p
         <p className="m-0 mt-1 rounded-[4px_16px_16px_16px] border-[1.5px] border-ink bg-paper px-3 py-2 text-base leading-snug [overflow-wrap:anywhere]">{c.text}</p>
       </div>
       <CommentHeart c={c} />
+      <CommentMenu c={c} canRemove={you || postAuthorId === 'me'} />
     </div>
+  );
+}
+
+/**
+ * A comment's ⋮. Yours, or any on your post: take it down (its replies go with it), and nobody is told.
+ * Someone else's: report it, or block them.
+ */
+function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
+  const { openReport, openBlock } = useSafety();
+  const mine = c.authorId === 'me';
+  const about = { id: c.authorId, name: c.author.name };
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const [open, setOpen] = useState(false);
+  const remove = async () => {
+    try {
+      await api.removeComment(c.id);
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.comments(c.postId) }), qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.post(c.postId) })]);
+      say('Removed.');
+    } catch {
+      say('That did not work. Try again.');
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`More for ${c.authorId === 'me' ? 'your comment' : `${c.author.name}’s comment`}`}
+        title="More"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="-ml-2 grid min-h-11 w-8 flex-none place-items-start justify-center self-start bg-transparent pt-6 text-muted"
+      >
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+      </button>
+      <QuickMenu
+        open={open}
+        onClose={() => setOpen(false)}
+        title={mine ? 'Your comment' : `${c.author.name}’s comment`}
+        actions={[
+          ...(mine
+            ? []
+            : [
+                { label: 'Report this comment', onSelect: () => openReport({ kind: 'comment', id: c.id, about }) },
+                ...(c.authorId === 'left' ? [] : [{ label: `Block ${c.author.name}`, onSelect: () => openBlock(about) }]),
+              ]),
+          ...(canRemove ? [{ label: 'Remove', danger: true, onSelect: () => void remove() }] : []),
+        ]}
+      />
+    </>
   );
 }
 
@@ -63,7 +115,7 @@ function CommentHeart({ c }: { c: Comment }) {
  * A post's comments, under the post itself. Replies stay folded behind "Reply · 2 replies" until you open them;
  * opening shows every reply and the box to answer, in one tap. Hearts on comments are private like on posts.
  */
-export function CommentThread({ postId, postAuthorId }: { postId: string; postAuthorId: string }) {
+export function CommentThread({ postId, postAuthorId, commentsOff = false }: { postId: string; postAuthorId: string; commentsOff?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [openRoot, setOpenRoot] = useState<string | null>(null);
@@ -113,7 +165,9 @@ export function CommentThread({ postId, postAuthorId }: { postId: string; postAu
         return (
           <div key={r.id}>
             <CommentRow c={r} postAuthorId={postAuthorId} />
-            {!isOpen ? (
+            {commentsOff && !kids.length ? null : commentsOff ? (
+              <div className={thread}>{kids.map((k) => <CommentRow key={k.id} c={k} reply postAuthorId={postAuthorId} />)}</div>
+            ) : !isOpen ? (
               <div className={thread + ' pb-3'}>
                 <button
                   type="button"
@@ -137,10 +191,14 @@ export function CommentThread({ postId, postAuthorId }: { postId: string; postAu
           </div>
         );
       })}
-      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); void sendNew(); }}>
-        <input className="nm-field min-w-0 flex-1 !rounded-full !px-4" aria-label="Your comment" placeholder="Add a comment" value={newText} onChange={(e) => setNewText(e.target.value)} />
-        <Button type="submit" disabled={!newText.trim()} className="px-5">Post</Button>
-      </form>
+      {commentsOff ? (
+        <p className="m-0 mt-2 rounded-2xl border-[1.5px] border-dashed border-line px-4 py-3 text-center text-[15px] font-bold text-muted">Comments are off</p>
+      ) : (
+        <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); void sendNew(); }}>
+          <input className="nm-field min-w-0 flex-1 !rounded-full !px-4" aria-label="Your comment" placeholder="Add a comment" value={newText} onChange={(e) => setNewText(e.target.value)} />
+          <Button type="submit" disabled={!newText.trim()} className="px-5">Post</Button>
+        </form>
+      )}
     </section>
   );
 }

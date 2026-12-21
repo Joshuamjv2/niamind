@@ -29,8 +29,9 @@ from app.modules.circle.schemas import (
     RequestOut,
     StampsOut,
 )
+from app.modules.safety.rules import apart_ids, kept_apart
 from app.modules.spaces.models import Space, SpaceMember
-from app.search import like_safe
+from app.search import closeness, matches
 
 
 def _now() -> datetime:
@@ -133,7 +134,7 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
 async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCardOut:
     """Someone you can see: you share a space, you are friends, or one of you asked."""
     people = await people_by_id(db, {other})
-    if other not in people:
+    if other not in people or (other != me and other in await apart_ids(db, me)):
         raise not_found("We could not find that person.")
     relation, req = await _relation(db, me, other)
     shared = await shared_spaces(db, me, other) if relation != "me" else []
@@ -170,6 +171,8 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
         raise AppError("self", "That is you.", 422)
     if relation in ("friends", "asked"):
         return relation
+    if other in await apart_ids(db, me):
+        raise not_found("We could not find that person.")
     if theirs is not None:  # they asked first: that is a yes both ways
         await _befriend(db, me, other)
         await db.commit()
@@ -267,8 +270,9 @@ def _status(letter: Letter, now: datetime) -> Literal["sealed", "delivered", "re
 
 async def _outs(db: AsyncSession, me: uuid.UUID, letters: list[Letter]) -> list[LetterOut]:
     now = _now()
+    apart = await apart_ids(db, me)
     people = await people_by_id(
-        db, {(lt.to_id if lt.from_id == me else lt.from_id) for lt in letters}
+        db, {(lt.to_id if lt.from_id == me else lt.from_id) for lt in letters} - apart
     )
     out = []
     for lt in letters:
@@ -367,7 +371,6 @@ async def find_people(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[Pers
     t = q.strip().lstrip("@")
     if not t:
         return []
-    like = f"%{like_safe(t)}%"
     mine = (
         select(SpaceMember.space_id)
         .join(Space, Space.id == SpaceMember.space_id)
@@ -386,13 +389,93 @@ async def find_people(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[Pers
                 User.id != user_id,
                 User.status == "active",
                 or_(User.id.in_(shares), User.id.in_(friends)),
-                or_(
-                    User.display_name.ilike(like, escape="\\"), User.handle.ilike(like, escape="\\")
-                ),
+                ~kept_apart(user_id, User.id),
+                matches(t, User.display_name, User.handle),
             )
-            .order_by(User.display_name)
+            .order_by(closeness(t, User.display_name, User.handle).desc(), User.display_name)
             .limit(20)
         )
     )
     people = await people_by_id(db, set(ids))
     return [people[i] for i in ids if i in people]
+
+
+async def closest_friends(db: AsyncSession, user_id: uuid.UUID, limit: int = 6) -> list[PersonOut]:
+    """Your friends, the ones you've been in touch with most lately first: letters between you, comments
+    on each other's posts, and hearts, over the last 90 days. Friends you haven't been in touch with
+    still come after, by name. Nobody else ever shows here."""
+    from app.modules.posts.models import Comment, Post, PostHeart
+
+    friends = set(
+        await db.scalars(
+            select(Friendship.user_b)
+            .where(Friendship.user_a == user_id)
+            .union(select(Friendship.user_a).where(Friendship.user_b == user_id))
+        )
+    )
+    if not friends:
+        return []
+    since = datetime.now(UTC) - timedelta(days=90)
+    score: dict[uuid.UUID, int] = dict.fromkeys(friends, 0)
+
+    def add(rows: object, weight: int) -> None:
+        for other, n in rows:  # type: ignore[attr-defined]
+            if other in score:
+                score[other] += weight * int(n)
+
+    # letters, either way (3 each)
+    other_end = func.coalesce(
+        func.nullif(Letter.from_id, user_id), func.nullif(Letter.to_id, user_id)
+    )
+    add(
+        await db.execute(
+            select(other_end, func.count())
+            .where(
+                or_(Letter.from_id == user_id, Letter.to_id == user_id),
+                Letter.created_at >= since,
+            )
+            .group_by(other_end)
+        ),
+        3,
+    )
+    # comments: theirs on your posts, yours on theirs (2 each)
+    add(
+        await db.execute(
+            select(Comment.author_id, func.count())
+            .join(Post, Post.id == Comment.post_id)
+            .where(Post.author_id == user_id, Comment.created_at >= since)
+            .group_by(Comment.author_id)
+        ),
+        2,
+    )
+    add(
+        await db.execute(
+            select(Post.author_id, func.count())
+            .join(Comment, Comment.post_id == Post.id)
+            .where(Comment.author_id == user_id, Comment.created_at >= since)
+            .group_by(Post.author_id)
+        ),
+        2,
+    )
+    # hearts: theirs on your posts, yours on theirs (1 each)
+    add(
+        await db.execute(
+            select(PostHeart.user_id, func.count())
+            .join(Post, Post.id == PostHeart.post_id)
+            .where(Post.author_id == user_id, PostHeart.created_at >= since)
+            .group_by(PostHeart.user_id)
+        ),
+        1,
+    )
+    add(
+        await db.execute(
+            select(Post.author_id, func.count())
+            .join(PostHeart, PostHeart.post_id == Post.id)
+            .where(PostHeart.user_id == user_id, PostHeart.created_at >= since)
+            .group_by(Post.author_id)
+        ),
+        1,
+    )
+    people = await people_by_id(db, friends)
+    ranked = sorted(people.items(), key=lambda kv: (-score.get(kv[0], 0), kv[1].name.lower()))
+    return [p for _, p in ranked[:limit]]

@@ -1,3 +1,4 @@
+import { useSafety } from '@/features/safety/safetyStore';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Relation } from '@/data/api';
@@ -14,6 +15,7 @@ const said: Record<Exclude<Relation, 'me'>, string> = {
 /** Someone you share a space with: who they are to you, and one gentle action. No counts, no follower numbers. */
 export function PersonSheet() {
   const { id, close } = usePersonSheet();
+  const { openReport, openBlock } = useSafety();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { data: card, isPending } = useQuery({ queryKey: ['person', id], queryFn: () => api.personCard(id!), enabled: !!id });
@@ -63,6 +65,12 @@ export function PersonSheet() {
               </>
             ) : null}
           </div>
+          {card.relation !== 'me' ? (
+            <p className="m-0 mt-4 flex gap-5 text-sm">
+              <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => openReport({ kind: 'person', id: p.id, about: { id: p.id, name: p.name } })}>Report</button>
+              <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => openBlock({ id: p.id, name: p.name })}>Block</button>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </Sheet>

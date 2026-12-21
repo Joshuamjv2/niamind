@@ -3,14 +3,15 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { api, qk } from '@/data/api';
-import { Avatar, Button, Dot, useToast } from '@/ui';
+import { Avatar, Button, Dot, Tabs, useToast } from '@/ui';
 import { affirmRepo, draftRepo, journalRepo, quickRepo, todoRepo, type JournalPage, type Todo } from '@/data/device/db';
 import { SparkIcon, PauseIcon, PlayIcon, CheckIcon, CloseIcon } from '@/app/shell/icons';
-import { clip, pageDate, remText } from '@/features/journal/dates';
+import { pageDate, remText } from '@/features/journal/dates';
 import { toggleAffirmation, usePlayer } from '@/features/journal/affirmationAudio';
 import { useNoteToSelf, type NoteToSelf } from '@/features/journal/noteToSelf';
 import { FRESH, useWriting } from '@/features/journal/draftStore';
 import { keepLook } from '@/features/journal/look';
+import { momentsFor } from '@/features/journal/prompts';
 import { IDLE_MS, lastPlace } from '@/features/journal/lastPlace';
 import { LiveRooms } from '@/features/rooms/LiveRooms';
 import { SpaceTiles } from '@/features/spaces/SpaceTiles';
@@ -26,17 +27,6 @@ import { useFolds, type Fold } from './folds';
  * On wide screens the rooms on now also sit on the right.
  */
 
-type Moment = { label: string; prompt: string; hint: string };
-const momentsFor = (aff: string): Moment[] => [
-  { label: 'a blank page', prompt: 'Anything you want to put down?', hint: 'Start anywhere.' },
-  { label: 'a silly one', prompt: 'If your mood were a weather forecast, what would it say?', hint: 'Scattered showers, clearing by evening...' },
-  { label: 'a silly one', prompt: 'Which snack would you appoint as your emotional support animal?', hint: 'A very loyal biscuit, maybe.' },
-  { label: 'a silly one', prompt: 'If your phone could only tell the truth about today, what would it say?', hint: 'Be as honest as the phone.' },
-  { label: 'something to think about', prompt: 'What did you need today that you didn’t ask for?', hint: 'Take your time.' },
-  { label: 'something to think about', prompt: 'What’s one small thing you’re quietly proud of?', hint: 'It can be tiny.' },
-  { label: 'something to think about', prompt: 'Who would you like to hear from, and what would you want them to say?', hint: 'You don’t have to send it.' },
-  { label: 'with your note to self', prompt: `Your note to self says “${aff}”. Did today agree?`, hint: 'Write what you notice.' },
-];
 
 const linkBtn = 'min-h-11 bg-transparent p-0 text-[15px] font-bold text-link';
 
@@ -99,6 +89,10 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
  * Your journal on Home. Your to-dos when you have some; otherwise your notebook (with a line saying there are no
  * to-dos, and a way to add one). A page you walked away from always comes back first.
  */
+/**
+ * Your journal on Home: today's page to write on (or your to-dos) under two quiet tabs, then Notes and the
+ * album as plain links, and a clear way into the whole journal.
+ */
 function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
   const pending = todos.filter((t) => !t.done).length;
   const [pick, setPick] = useState<'todos' | 'notebook' | null>(null);
@@ -106,26 +100,47 @@ function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
   // a page you walked away from comes back first, even when you have to-dos
   const left = useLiveQuery(() => draftRepo.hasLeft(Date.now() - IDLE_MS), [], false);
   const writing = useWriting((s) => s.writing && !!s.text.trim());
+  const notes = useLiveQuery(() => quickRepo.list(), [], []).length;
+  const pages = useLiveQuery(() => journalRepo.recent(1), [], [] as JournalPage[]);
   const view = pick ?? (resumed || left || writing || pending === 0 ? 'notebook' : 'todos');
-  const place = lastPlace() ?? 'notebook';
+  // the big button opens the journal where you were (Note to self has its own card above)
+  const was = lastPlace();
+  const place = was && was !== 'line' ? was : 'notebook';
+  const quiet = 'inline-flex min-h-11 items-center text-[14px] font-bold text-link no-underline';
   return (
-    <div className="flex flex-col gap-2">
+    <div className="rounded-[22px] border-[1.5px] border-ink bg-paper px-4 pb-4 pt-1 shadow-[3px_3px_0_var(--color-shadow)]">
+      <Tabs
+        label="Journal sections"
+        className="mb-1"
+        items={[
+          { k: 'notebook', label: 'Page', name: 'Write in your notebook' },
+          { k: 'todos', label: pending ? `To-do · ${pending}` : 'To-do', name: `Your to-dos (${pending})` },
+        ]}
+        value={view}
+        onChange={setPick}
+      />
       {view === 'todos' ? <Today todos={todos} /> : <Notebook aff={aff} resumed={resumed} onResumed={setResumed} />}
-      <div className="flex flex-wrap items-center gap-x-4 px-1">
-        {view === 'notebook' ? (
-          pending ? (
-            <button type="button" className={linkBtn} onClick={() => setPick('todos')}>Your to-dos ({pending})</button>
-          ) : (
-            <>
-              <span className="text-[15px] text-muted">No to-dos.</span>
-              <Link to="/journal" search={{ tab: 'todo' }} className={`${linkBtn} inline-flex items-center`}>+ Add a to-do</Link>
-            </>
-          )
-        ) : (
-          <button type="button" className={linkBtn} onClick={() => setPick('notebook')}>Write in your notebook</button>
-        )}
-        <Link to="/journal" search={{ tab: place }} className={`${linkBtn} inline-flex items-center`}>Open your journal</Link>
+      <div className="mt-1 flex items-center gap-4">
+        <Link to="/journal" search={{ tab: 'notes' }} className={quiet} aria-label={`Your notes${notes ? ` (${notes})` : ''}`}>
+          Notes{notes ? ` · ${notes}` : ''}
+        </Link>
+        <Link to="/journal" search={{ tab: 'album' }} className={quiet} aria-label="Your album">
+          Album
+        </Link>
+        {view === 'notebook' && !writing && pages[0] ? (
+          <Link to="/journal" search={{ tab: 'notebook' }} className="ml-auto inline-flex min-h-11 items-center text-[13px] font-semibold text-muted no-underline">
+            Last page · {pageDate(pages[0].date)}
+          </Link>
+        ) : null}
       </div>
+      <Link
+        to="/journal"
+        search={{ tab: place }}
+        className="nm-press mt-2 flex min-h-11 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-ink px-4 text-[15px] font-bold text-paper no-underline"
+      >
+        Open your journal
+        <span aria-hidden="true">→</span>
+      </Link>
     </div>
   );
 }
@@ -136,7 +151,6 @@ function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; 
   const moments = useMemo(() => momentsFor(aff), [aff]);
   const [i, setI] = useState(() => Math.floor(Math.random() * moments.length));
   const { text, look, voice, set } = useWriting();
-  const pages = useLiveQuery(() => journalRepo.recent(1), [], [] as JournalPage[]);
   const m = moments[i]!;
 
   // pick up a page you walked away from, if it was recent; leaving Home keeps it the same way
@@ -161,52 +175,55 @@ function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; 
     set(FRESH);
     onResumed(false);
   };
+  const started = !!text.trim() || !!voice;
 
   return (
-    <div className="rounded-[22px] border-[1.5px] border-ink bg-paper p-4 shadow-[3px_3px_0_var(--color-shadow)]">
-      <p className="nm-heading first-letter:uppercase">{resumed ? 'where you left off' : m.label}</p>
-      {resumed ? null : <h2 className="mb-3 mt-1 font-display text-[23px] font-bold leading-[1.1] tracking-tight">{m.prompt}</h2>}
+    <div className="mt-3">
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <p className="nm-heading first-letter:uppercase">{resumed ? 'where you left off' : m.label}</p>
+          {resumed ? null : <h2 className="mb-1 mt-1 font-display text-[21px] font-bold leading-[1.15] tracking-tight">{m.prompt}</h2>}
+        </div>
+        {resumed || started ? null : (
+          <button
+            type="button"
+            aria-label="Another one"
+            title="Another one"
+            onClick={() => {
+              setI((n) => (n + 1) % moments.length);
+              set(FRESH);
+            }}
+            className="-mr-1 -mt-1 grid size-11 flex-none place-items-center rounded-full bg-transparent text-link"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+          </button>
+        )}
+      </div>
       <textarea
-        className={`nm-field nm-lined ${resumed ? 'mt-2' : ''}`}
+        className="nm-lined mt-1 block w-full border-0 bg-transparent p-0 text-[17px] text-ink placeholder:text-muted"
+        // no box around it while typing: the lines are enough
+        style={{ backgroundColor: 'transparent', outline: 'none' }}
         aria-label={resumed ? 'Your page' : 'Your answer'}
         rows={3}
         placeholder={m.hint}
         value={text}
         onChange={(e) => set({ writing: true, text: e.target.value })}
       />
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          disabled={!text.trim() && !voice}
-          onClick={async () => {
-            await journalRepo.add(resumed ? text : `${m.prompt}\n${text.trim()}`, null, keepLook(look), voice);
-            done();
-            say('Saved to your notebook. Private to you.');
-          }}
-        >
-          Save to notebook
-        </Button>
-        {resumed ? null : (
+      {started ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button
-            variant="secondary"
             onClick={async () => {
-              await quickRepo.add(m.prompt);
+              await journalRepo.add(resumed ? text : `${m.prompt}\n${text.trim()}`, null, keepLook(look), voice);
               done();
-              say('Saved in your notes for later.');
+              say('Saved to your notebook. Private to you.');
             }}
           >
-            Save for later
+            Save to notebook
           </Button>
-        )}
-      </div>
-      <div className="mt-1.5 flex flex-wrap gap-x-4">
-        {resumed ? null : <button type="button" className={linkBtn} onClick={() => { setI((n) => (n + 1) % moments.length); set(FRESH); }}>Another one</button>}
-        <Link to="/journal" search={{ tab: 'album' }} className={`${linkBtn} inline-flex items-center`}>Your album</Link>
-      </div>
-      {pages[0] ? (
-        <Link to="/journal" search={{ tab: 'notebook' }} className="mt-2 block border-t-2 border-ink/20 pt-2.5 text-left text-ink no-underline">
-          <span className="block text-[13px] font-bold text-muted">{pageDate(pages[0].date)} in your notebook</span>
-          <span className="mt-0.5 block truncate text-base leading-snug">{clip(pages[0].text || 'A voice note', 120)}</span>
-        </Link>
+          <button type="button" className={linkBtn} onClick={done}>
+            Clear
+          </button>
+        </div>
       ) : null}
     </div>
   );
@@ -224,9 +241,9 @@ function Today({ todos }: { todos: Todo[] }) {
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const shown = todayFirst(todos, today).slice(0, 4);
   return (
-    <div className="rounded-[22px] border-[1.5px] border-ink bg-peach px-4 py-2 shadow-[3px_3px_0_var(--color-shadow)]">
-      <div className="flex min-h-[30px] items-center justify-between pt-1">
-        <span className="text-[13px] font-bold uppercase tracking-wide text-muted">To-do</span>
+    <div className="mt-2">
+      <div className="flex min-h-[30px] items-center justify-between">
+        <span className="nm-heading">To-do</span>
         {todos.length ? <span className="nm-muted text-[13px] font-bold">{done} of {todos.length} done</span> : null}
       </div>
       {shown.map((t) => (

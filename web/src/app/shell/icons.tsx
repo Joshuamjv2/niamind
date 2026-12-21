@@ -20,3 +20,7 @@ export const PictureIcon = () => (<svg {...p} width={34} height={34} strokeWidth
 export const CommentIcon = () => (<svg {...p}><path d="M4 5h16v11H9l-5 4z" /></svg>);
 export const PlusIcon = ({ size = 26 }: { size?: number }) => (<svg {...p} width={size} height={size} strokeWidth={2.8}><path d="M12 5v14M5 12h14" /></svg>);
 export const BreatheIcon = () => (<svg {...p}><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3" /></svg>);
+export const ShareIcon = ({ size = 22 }: { size?: number }) => (<svg {...p} width={size} height={size}><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" /><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" /></svg>);
+export const LinkIcon = () => (<svg {...p} width={20} height={20}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>);
+export const SaveIcon = () => (<svg {...p} width={20} height={20}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" /><path d="M5 19h14" /></svg>);
+export const StopIcon = () => (<svg {...p} width={20} height={20}><circle cx="12" cy="12" r="8" /><path d="M6.5 17.5l11-11" /></svg>);

@@ -13,10 +13,12 @@ from sqlalchemy import Select, delete, exists, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
+from app.modules.accounts.models import Profile, User
 from app.modules.accounts.people import PersonOut, avatar_for, people_by_id
 from app.modules.media import service as media
-from app.modules.posts.models import Comment, CommentHeart, Post, PostHeart, PostKeep
+from app.modules.posts.models import Comment, CommentHeart, Post, PostHeart, PostKeep, PostShare
 from app.modules.posts.schemas import (
     CommentIn,
     CommentOut,
@@ -24,20 +26,25 @@ from app.modules.posts.schemas import (
     MyPostOut,
     NewPostIn,
     PostOut,
+    PostSettingsIn,
+    ShareIn,
+    ShareOut,
     VoiceRef,
     WordsStyle,
 )
+from app.modules.safety.rules import apart_ids, kept_apart, reported_by
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_member
 from app.modules.voice import service as voice
-from app.search import like_safe
+from app.search import matches
 
 FEED_LIMIT = 50
 
 
 def _visible(user_id: uuid.UUID) -> Select[Post, str]:
     """Posts this person may see, with their space's slug. Someone who leaves a space takes their posts in it
-    out of sight (not deleted: they come back if they rejoin), so a space only shows the people still in it."""
+    out of sight (not deleted: they come back if they rejoin), so a space only shows the people still in it.
+    Never anyone you blocked or who blocked you, nothing you reported, and nothing held for the team."""
     member = exists().where(SpaceMember.space_id == Post.space_id, SpaceMember.user_id == user_id)
     author_in = exists().where(
         SpaceMember.space_id == Post.space_id, SpaceMember.user_id == Post.author_id
@@ -47,7 +54,15 @@ def _visible(user_id: uuid.UUID) -> Select[Post, str]:
         .join(Space, Space.id == Post.space_id)
         .where(
             (Post.author_id == user_id)
-            | (~Post.private & (Space.status == "open") & member & author_in)
+            | (
+                ~Post.private
+                & (Space.status == "open")
+                & member
+                & author_in
+                & ~Post.held
+                & ~kept_apart(user_id, Post.author_id)
+                & ~reported_by(user_id, "post", Post.id)
+            )
         )
     )
 
@@ -81,7 +96,7 @@ async def _outs(
         (
             await db.execute(
                 select(Comment.post_id, func.count())
-                .where(Comment.post_id.in_(ids))
+                .where(Comment.post_id.in_(ids), ~Comment.held)
                 .group_by(Comment.post_id)
             )
         ).all()
@@ -97,6 +112,28 @@ async def _outs(
         hearts = dict((await db.execute(q)).all())
     people = await people_by_id(db, {p.author_id for p, _ in rows})
     photos = await media.for_posts(db, ids)
+    open_spaces = set(
+        await db.scalars(
+            select(Space.id).where(
+                Space.id.in_({p.space_id for p, _ in rows}), Space.status == "open"
+            )
+        )
+    )
+    lets_share = await _lets_share(db, {p.author_id for p, _ in rows})
+    shares: dict[uuid.UUID, int] = {}
+    if own:
+        q = (
+            select(PostShare.post_id, func.count())
+            .where(PostShare.post_id.in_(own))
+            .group_by(PostShare.post_id)
+        )
+        shares = {k: int(v) for k, v in (await db.execute(q)).all()}
+
+    def can_share(p: Post) -> bool:
+        if p.private or p.held or p.space_id not in open_spaces:
+            return False
+        return p.author_id == user_id or (p.share_open and lets_share.get(p.author_id, False))
+
     return [
         PostOut(
             id=p.id,
@@ -115,10 +152,33 @@ async def _outs(
             kept=p.id in kept,
             comment_count=counts.get(p.id, 0),
             like_count=hearts.get(p.id, 0) if p.author_id == user_id else None,
+            comments_off=p.comments_off,
+            can_share=can_share(p),
+            share_open=p.share_open if p.author_id == user_id else None,
+            share_named=p.share_named if p.author_id == user_id else None,
+            shared=_page_up(p, lets_share.get(p.author_id, False), shares.get(p.id, 0))
+            if p.author_id == user_id
+            else None,
+            share_count=shares.get(p.id, 0) if p.author_id == user_id else None,
             created_at=p.created_at,
         )
         for p, slug in rows
     ]
+
+
+async def _lets_share(db: AsyncSession, authors: set[uuid.UUID]) -> dict[uuid.UUID, bool]:
+    """Whose posts others may share outside Niamind (their setting; each post can still say no)."""
+    if not authors:
+        return {}
+    rows = await db.execute(
+        select(Profile.user_id, Profile.posts_shareable).where(Profile.user_id.in_(authors))
+    )
+    return {u: bool(ok) for u, ok in rows.all()}
+
+
+def _page_up(p: Post, author_lets: bool, share_count: int) -> bool:
+    """A post's shared page is up once it was shared, while the author still allows it."""
+    return p.author_shared or (p.share_open and author_lets and share_count > 0)
 
 
 async def feed(
@@ -187,6 +247,7 @@ async def create(db: AsyncSession, user_id: uuid.UUID, body: NewPostIn) -> uuid.
         voice=await _voice_in(db, user_id, body.voice)
         if body.kind == "voice" and body.voice
         else None,
+        comments_off=body.comments_off,
     )
     db.add(post)
     if body.photos:
@@ -210,15 +271,15 @@ async def set_heart(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on
 
 
 async def search(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PostOut]:
-    """Posts you can already see whose words match, newest first. Nothing new becomes visible by searching."""
+    """Posts you can already see whose words match (spelling forgiven), newest first. Nothing new becomes
+    visible by searching."""
     t = q.strip()
     if len(t) < 2:
         return []
-    like = f"%{like_safe(t)}%"
     rows = (
         await db.execute(
             _visible(user_id)
-            .where(~Post.private, Post.text.ilike(like, escape="\\"))
+            .where(~Post.private, matches(t, Post.text))
             .order_by(Post.created_at.desc(), Post.id.desc())
             .limit(20)
         )
@@ -256,10 +317,22 @@ async def comments(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> 
     rows = list(
         await db.scalars(
             select(Comment)
-            .where(Comment.post_id == post_id)
+            .where(
+                Comment.post_id == post_id,
+                # yours always; others' unless held, reported by you, or from someone kept apart from you
+                (Comment.author_id == user_id)
+                | (
+                    ~Comment.held
+                    & ~kept_apart(user_id, Comment.author_id)
+                    & ~reported_by(user_id, "comment", Comment.id)
+                ),
+            )
             .order_by(Comment.created_at, Comment.id)
         )
     )
+    # a reply under a comment you can't see goes with it
+    shown = {c.id for c in rows}
+    rows = [c for c in rows if c.parent_id is None or c.parent_id in shown]
     people = await people_by_id(db, {c.author_id for c in rows})
     still_in = set(
         await db.scalars(
@@ -330,7 +403,9 @@ async def set_comment_heart(
 async def add_comment(
     db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, body: CommentIn
 ) -> uuid.UUID:
-    await _visible_post(db, user_id, post_id)
+    post, _ = await _visible_post(db, user_id, post_id)
+    if post.comments_off:
+        raise forbidden("Comments are off on this post.")
     if body.parent is not None:
         parent = await db.get(Comment, body.parent)
         if parent is None or parent.post_id != post_id or parent.parent_id is not None:
@@ -385,6 +460,8 @@ async def my_posts(db: AsyncSession, user_id: uuid.UUID) -> list[MyPostOut]:
     )
     base = await _outs(db, rows, user_id)
     likers, others = await _activity(db, [p.id for p, _ in rows])
+    apart = await apart_ids(db, user_id)
+    likers = {k: [u for u in v if u not in apart] for k, v in likers.items()}
     people = await people_by_id(db, {u for ids in likers.values() for u in ids})
     out = []
     for (post, _), b in zip(rows, base, strict=True):
@@ -408,11 +485,103 @@ async def mark_seen(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) ->
     await db.commit()
 
 
-async def set_private(
-    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, private: bool
+async def update(
+    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, body: PostSettingsIn
 ) -> None:
-    (await _own(db, user_id, post_id)).private = private
+    """Your post's switches: private, comments off, others may share it."""
+    post = await _own(db, user_id, post_id)
+    if body.private is not None:
+        post.private = body.private
+    if body.comments_off is not None:
+        post.comments_off = body.comments_off
+    if body.share_open is not None:
+        post.share_open = body.share_open
     await db.commit()
+
+
+async def remove_comment(db: AsyncSession, user_id: uuid.UUID, comment_id: uuid.UUID) -> uuid.UUID:
+    """Take a comment down (with its replies): the one who wrote it, or the post's author. Nobody is told."""
+    c = await db.get(Comment, comment_id)
+    if c is None:
+        raise not_found("We could not find that comment.")
+    post = await db.get(Post, c.post_id)
+    if post is None or user_id not in (c.author_id, post.author_id):
+        raise not_found("We could not find that comment.")
+    await db.delete(c)
+    await db.commit()
+    return post.id
+
+
+def share_links(post_id: uuid.UUID) -> ShareOut:
+    s = get_settings()
+    return ShareOut(
+        url=f"{s.site_url}/posts/{post_id}",
+        image=f"{s.public_api_url}/p/posts/{post_id}/image.png",
+    )
+
+
+async def share(
+    db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, body: ShareIn
+) -> ShareOut:
+    """Share a post outside Niamind: anyone who can see it, unless its author said no. Its page goes up.
+
+    The page says "From someone in <space>" unless the author, sharing their own post, chose to show their name.
+    """
+    post, _ = await _visible_post(db, user_id, post_id)
+    out = (await _outs(db, [(post, "")], user_id))[0]
+    if not out.can_share:
+        raise forbidden("This post can't be shared outside Niamind.")
+    if post.author_id == user_id:
+        post.author_shared = True
+        if body.named is not None:
+            post.share_named = body.named
+    else:
+        await db.execute(
+            insert(PostShare).values(post_id=post_id, user_id=user_id).on_conflict_do_nothing()
+        )
+    await db.commit()
+    return share_links(post_id)
+
+
+async def stop_sharing(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:
+    """The author takes the shared page down, whoever shared it, and others can't share it again."""
+    post = await _own(db, user_id, post_id)
+    post.author_shared = False
+    post.share_open = False
+    await db.commit()
+
+
+async def public_post(
+    db: AsyncSession, post_id: uuid.UUID
+) -> tuple[Post, Space, str | None] | None:
+    """A post as its shared page shows it, with the space and the author's name if they chose to show it.
+
+    Only while it's up: shared, not private, its space open, its author still in it and still allowing it.
+    """
+    post = await db.get(Post, post_id)
+    if post is None or post.private or post.held:
+        return None
+    space = await db.get(Space, post.space_id)
+    author = await db.get(User, post.author_id)
+    if space is None or space.status != "open" or author is None or author.status != "active":
+        return None
+    if not await is_member(db, space.id, post.author_id):
+        return None
+    lets = (await _lets_share(db, {post.author_id})).get(post.author_id, False)
+    count = await db.scalar(select(func.count()).where(PostShare.post_id == post_id)) or 0
+    if not _page_up(post, lets, count):
+        return None
+    return post, space, author.display_name if post.share_named else None
+
+
+async def remove_for_team(db: AsyncSession, post_id: uuid.UUID) -> None:
+    """The team takes a reported post down: its photos and recording go too. The caller commits."""
+    post = await db.get(Post, post_id)
+    if post is None:
+        return
+    await media.purge_post_media(db, post_id)
+    await voice.drop_for_post(db, post.voice)
+    await db.delete(post)
 
 
 async def remove(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:

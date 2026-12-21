@@ -154,4 +154,8 @@ async def seed_spaces(db: AsyncSession) -> int:
         )
         added += result.rowcount or 0
     await db.commit()
+    # what the starter spaces are about (topics arrive with the spaces)
+    from app.modules.topics.seed import seed_topics
+
+    await seed_topics(db)
     return added

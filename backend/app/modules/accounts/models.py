@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -75,6 +76,19 @@ class User(Base):
         CheckConstraint(_in("status", UserStatus), name="status"),
         Index("uq_users_email", "email", unique=True),
         Index("uq_users_handle", "handle", unique=True),
+        # search forgives spelling (pg_trgm)
+        Index(
+            "users_display_name_trgm",
+            "display_name",
+            postgresql_using="gin",
+            postgresql_ops={"display_name": "gin_trgm_ops"},
+        ),
+        Index(
+            "users_handle_trgm",
+            "handle",
+            postgresql_using="gin",
+            postgresql_ops={"handle": "gin_trgm_ops"},
+        ),
     )
 
 
@@ -90,6 +104,8 @@ class Profile(Base):
         Text, server_default=""
     )  # one web address, shown on your profile
     avatar_drawn: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # others may share your posts outside Niamind (each post can still say no)
+    posts_shareable: Mapped[bool] = mapped_column(Boolean, server_default="true")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

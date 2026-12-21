@@ -14,7 +14,9 @@ from app.modules.posts.schemas import (
     MyPostOut,
     NewPostIn,
     PostOut,
-    PrivacyIn,
+    PostSettingsIn,
+    ShareIn,
+    ShareOut,
     ThreadOut,
 )
 from app.redis import Cache
@@ -162,10 +164,39 @@ async def seen(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
 
 
 @router.patch("/me/posts/{post_id}", status_code=204)
-async def set_private(
-    post_id: uuid.UUID, body: PrivacyIn, db: Session, user: CurrentUser
+async def update_post(
+    post_id: uuid.UUID, body: PostSettingsIn, db: Session, user: CurrentUser
 ) -> Response:
-    await service.set_private(db, user.id, post_id, body.private)
+    """Your post's switches: private, comments off, others may share it."""
+    await service.update(db, user.id, post_id, body)
+    await _post_changed(db, post_id, author_too=False)
+    return Response(status_code=204)
+
+
+@router.post("/posts/{post_id}/share", response_model=ShareOut)
+async def share(
+    post_id: uuid.UUID, body: ShareIn, db: Session, user: CurrentUser, redis: Cache
+) -> ShareOut:
+    """Share a post outside Niamind: its link and picture. Anyone who can see it, unless its author said no."""
+    await ratelimit.enforce(redis, f"rl:shares:{user.id}", 200, DAY)
+    out = await service.share(db, user.id, post_id, body)
+    await _post_changed(db, post_id, author_too=False)
+    return out
+
+
+@router.delete("/me/posts/{post_id}/share", status_code=204)
+async def stop_sharing(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Take your post's shared page down, whoever shared it."""
+    await service.stop_sharing(db, user.id, post_id)
+    await _post_changed(db, post_id, author_too=False)
+    return Response(status_code=204)
+
+
+@router.delete("/comments/{comment_id}", status_code=204)
+async def remove_comment(comment_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Take a comment down: the one who wrote it, or the post's author."""
+    pid = await service.remove_comment(db, user.id, comment_id)
+    await _post_changed(db, pid)
     return Response(status_code=204)
 
 

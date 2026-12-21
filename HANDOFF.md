@@ -66,6 +66,28 @@ The device's own shell (`device_bash`) often can't start because the disk is nea
 
 ## Already built (most recent first)
 
+- **21 Dec, block and report** (`app/modules/safety/`, `web/src/features/safety/`):
+  - Block (⋮ on someone's post or comment, their card, a letter from them): works both ways, they aren't told. Ends a friendship, drops friend requests, cancels letters on their way, hides posts, comments, room messages and rooms they host, and drops each other from search. Settings → Blocked people has Unblock (the friendship doesn't come back).
+  - Report posts, comments, room messages, letters and people: one reason (unkind, sexual, spam, someone may be in danger, something else) and an optional note. It's hidden for the reporter at once. Three people reporting a post or comment hide it for everyone except its writer until the team decides. "Someone may be in danger" shows 999 / 112 and emails the team (without what was said). 20 reports a day each.
+  - Only the team sees reports (team page → Reports, danger first), and never who reported. Keepers see nothing. Actions: Reach out (a short email from the team, wording in `safety/service.py` `reach_out_mail`, a draft for Josh), Remove, Put back / Dismiss, Suspend (asks twice; signs them out everywhere).
+  - Migration `a4c7e2f19b58`. Endpoints: `PUT/DELETE /v1/people/{id}/block`, `GET /v1/me/blocked`, `POST /v1/reports`, `GET /v1/admin/reports`, `POST /v1/admin/reports/{kind}/{id}/remove|keep|suspend|reach-out`.
+- **21 Dec, sharing posts and comment controls:**
+  - Anyone who can see a post can share it outside Niamind (Share…, Copy link, Save image) from the share icon on the post. Others' posts always show as "From someone in <space>". Authors tick "Show my name" when sharing their own post.
+  - Authors control sharing three ways: a Settings switch ("Let people share my posts outside Niamind", `profiles.posts_shareable`), a per-post "Let others share it" switch in the ⋮ menu, and Stop sharing (takes the page down whoever shared it). Private or deleted posts come down too.
+  - The shared page is niamind.com/posts/<id> (`/p/posts/<id>` in `pages/router.py`), never indexed, no comments, with a Join button. It's only up after someone shares the post.
+  - Its picture is drawn on the server (`pages/share_image.py`, fonts in `pages/fonts/`), 1200×630, for WhatsApp previews and Save image. A photo with no words uses the photo itself.
+  - The author's post page shows "Shared outside Niamind N times" (people, never who).
+  - Comments: turn off from the ⋮ or with "Comments off" when posting. What was said stays; the box becomes "Comments are off". The post's author can remove any comment on it, and people can remove their own (⋮ on the comment).
+  - New: migration `8e1b5d3c7a92`; endpoints `POST /v1/posts/{id}/share`, `DELETE /v1/me/posts/{id}/share`, `DELETE /v1/comments/{id}`; `PATCH /v1/me/posts/{id}` now takes `comments_off` and `share_open` too.
+  - `landing/vercel.json` passes `/posts/:id` and `/posts/:id/image.png` to the API, like space pages.
+- **20–21 Dec:**
+  - Search forgives spelling (pg_trgm, `app/search.py`) and shows suggestions before typing: live rooms, your spaces, the people you talk with most (`GET /v1/people/close`).
+  - Topics (`app/modules/topics/`): 22 topics the team keeps, up to 3 per space, people's interests. `GET /v1/spaces/for-you`. No screens for picking them yet (to be designed first).
+  - Quiet tabs (`ui/Tabs.tsx`, orange mark under the active one, no grey line) on the journal, the Home journal card, the profile and rooms.
+  - Kept posts moved to the profile (You → Kept).
+  - Out there: all your open spaces as tabs, a pinned yellow Find, "Spaces for you" when you're in fewer than 5, two-tap join with a "You joined X. Say hello?" toast.
+  - Migrations `6e2a8c4f1b07` and `7c4d2e9a1f35`.
+
 - **19 Dec, evening:**
   - Album: each of your photos has a ⋮ (Share/Just me, Put in a collection, Delete). It shows on hover with a mouse and always on phones.
   - Collections: tapping one (your own) opens a pop-up: its photos, See its photos, Add photos (from the album or the phone), Share/Just me, Rename, Delete (type the name). `CollectionSheet.tsx`.
@@ -129,7 +151,10 @@ Nothing from the last list. Done on 19 Dec 2026 (see "Already built").
   The server settings use `contact@niamind.com` through `smtp.niamind.com:587`. The mailbox password is weak and should be changed in the mailbox and in `.env.production`.
 - Check pop-ups on his iPhone 8 after the web app redeploys (close the tab fully first).
 - Check that the public space pages are styled after the API redeploys (for example https://niamind.com/spaces/niamind-testers).
-- Unused file he can delete: `web/src/features/feed/CommentsSheet.tsx`.
+- Unused files he can delete: `web/src/features/feed/CommentsSheet.tsx`, `web/src/features/home/JournalWidget.tsx`.
+- Deploy order: the API first (migrations `6e2a8c4f1b07`, `7c4d2e9a1f35`, `8e1b5d3c7a92`, `a4c7e2f19b58` run on deploy), then the web app, then the landing site (for the `/posts/` rewrites).
+- After deploying, share a post to WhatsApp and check the preview picture.
+- Read and adjust the "Reach out" email wording (`backend/app/modules/safety/service.py`, `reach_out_mail`).
 
 ## Pitching notes (from the conversation)
 

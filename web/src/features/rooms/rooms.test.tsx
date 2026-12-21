@@ -77,7 +77,7 @@ describe('a room', () => {
     const r = (await room())!;
     expect(within(r).getByText(/Chat starts from when you came in/)).toBeInTheDocument();
     // pins and shared notes live together in Kept
-    await userEvent.click(within(r).getByRole('button', { name: /^Kept \d+$/ }));
+    await userEvent.click(within(r).getByRole('button', { name: /^Kept · \d+$/ }));
     expect(within(r).getByText('House rule: no advice unless someone asks for it.')).toBeInTheDocument();
     expect(within(r).getByText(/three things that went fine/)).toBeInTheDocument();
   });

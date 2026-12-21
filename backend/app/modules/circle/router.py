@@ -98,6 +98,13 @@ async def find_people(
     return await service.find_people(db, user.id, q)
 
 
+@router.get("/v1/people/close", response_model=list[PersonOut])
+async def close_people(db: Session, user: CurrentUser) -> list[PersonOut]:
+    """Your friends you've been in touch with most lately (letters, comments, hearts): the search page
+    shows them before you type."""
+    return await service.closest_friends(db, user.id)
+
+
 @router.get("/v1/people/{person_id}", response_model=PersonCardOut)
 async def person(person_id: uuid.UUID, db: Session, user: CurrentUser) -> PersonCardOut:
     """Someone you share a space with (or a friend): who they are to you, and where you both are."""

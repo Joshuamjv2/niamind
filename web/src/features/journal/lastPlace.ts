@@ -4,7 +4,8 @@ import { useAuth } from '@/features/auth/store';
  * Where you were in your journal, so Home and the journal open there next time. It is forgotten after a long
  * while away (IDLE), so someone coming back after a break starts fresh. Kept on this device only.
  */
-export const JOURNAL_PLACES = ['notebook', 'notes', 'todo', 'album', 'kept', 'line'] as const;
+// (kept posts moved to your profile; a remembered 'kept' is simply forgotten)
+export const JOURNAL_PLACES = ['notebook', 'notes', 'todo', 'album', 'line'] as const;
 export type JournalPlace = (typeof JOURNAL_PLACES)[number];
 export const IDLE_MS = 12 * 60 * 60_000;
 

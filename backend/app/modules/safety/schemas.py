@@ -1,0 +1,37 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.accounts.people import PersonOut
+
+Kind = Literal["post", "comment", "message", "letter", "person"]
+
+
+class ReportIn(BaseModel):
+    kind: Kind
+    id: uuid.UUID
+    reason: Literal["unkind", "sexual", "spam", "danger", "other"]
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str) -> str:
+        return v.strip()
+
+
+class ReportGroupOut(BaseModel):
+    """One reported thing, for the team. Never who reported it."""
+
+    kind: Kind
+    id: uuid.UUID
+    reasons: list[str]
+    danger: bool
+    count: int  # how many people reported it
+    excerpt: str
+    place: str
+    person: PersonOut | None  # who wrote it, or who was reported
+    notes: list[str]
+    held: bool  # out of sight until the team decides
+    first_at: datetime

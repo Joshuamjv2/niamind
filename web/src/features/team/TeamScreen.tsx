@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { TeamReports } from './TeamReports';
 import { adminApi, type AdminSpace, type AppLimit, type TeamMember } from '@/data/api/admin';
 import { authApi } from '@/data/api/auth';
 import { BackIcon } from '@/app/shell/icons';
@@ -35,6 +36,7 @@ export function TeamScreen() {
       </header>
       <p className="m-0 text-[15px] leading-snug text-muted">Who runs Niamind, and every space on it. Only the team sees this page.</p>
 
+      <TeamReports />
       <TeamMembers />
       <TeamLimits />
 

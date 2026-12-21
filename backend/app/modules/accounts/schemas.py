@@ -105,6 +105,7 @@ class ProfilePatch(Strict):
     link: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
     about: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     avatar_drawn: dict[str, str] | None = None
+    posts_shareable: bool | None = None
 
     @field_validator("display_name", "bio", "about")
     @classmethod
@@ -143,6 +144,7 @@ class ProfileOut(BaseModel):
     link: str = ""
     avatar_drawn: dict[str, Any] | None
     avatar: AvatarOut  # the face shown to everyone: what they made, or their plain face until then
+    posts_shareable: bool = True  # others may share your posts outside Niamind
 
 
 class UserOut(BaseModel):

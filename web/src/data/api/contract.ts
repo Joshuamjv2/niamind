@@ -1,5 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput,
+  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, ShareLinks, ReportKind, ReportReason,
 } from './types';
 
 /**
@@ -13,9 +13,15 @@ export interface NiamindApi {
   // spaces
   spaces(): Promise<Space[]>;
   findSpaces(q?: string): Promise<Space[]>;
+  /** spaces you're not in yet: about your interests first, then the liveliest */
+  spacesForYou(): Promise<Space[]>;
+  /** what people and spaces can be about */
+  topics(): Promise<Topic[]>;
   /** Search: every space by name or description (yours too), people in your circle and spaces, posts you can see. */
   searchSpaces(q: string): Promise<Space[]>;
   findPeople(q: string): Promise<Person[]>;
+  /** your friends you've been in touch with most lately: the search page shows them before you type */
+  closePeople(): Promise<Person[]>;
   searchPosts(q: string): Promise<Post[]>;
   /** One space, joined or not: the page its link opens. */
   space(id: string): Promise<Space>;
@@ -51,6 +57,21 @@ export interface NiamindApi {
   markActivitySeen(id: string): Promise<unknown>;
   setPostPrivate(id: string, isPrivate: boolean): Promise<unknown>;
   removePost(id: string): Promise<unknown>;
+  /** Your post's switches: comments off, others may share it. */
+  updatePost(id: string, changes: { commentsOff?: boolean; shareOpen?: boolean }): Promise<unknown>;
+  /** Share a post outside Niamind. Your own post: `named` shows your name on its page (others' never do). */
+  sharePost(id: string, named?: boolean): Promise<ShareLinks>;
+  /** Take your post's shared page down, whoever shared it. */
+  stopSharing(id: string): Promise<unknown>;
+  /** Keep someone apart from you, both ways. They aren't told. */
+  blockPerson(id: string): Promise<unknown>;
+  unblockPerson(id: string): Promise<unknown>;
+  /** The people you blocked, most recent first. */
+  blocked(): Promise<Person[]>;
+  /** Report something to the Niamind team. It's hidden for you at once; nobody learns who reported it. */
+  report(kind: ReportKind, id: string, reason: ReportReason, note?: string): Promise<unknown>;
+  /** Take a comment down: one you wrote, or any on your post. */
+  removeComment(id: string): Promise<unknown>;
 
   // rooms (live: polled today, a websocket later)
   rooms(): Promise<Room[]>;

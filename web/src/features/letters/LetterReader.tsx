@@ -4,6 +4,8 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Button } from '@/ui';
+import { SafetySheets } from '@/features/safety/SafetySheets';
+import { useSafety } from '@/features/safety/safetyStore';
 import { Handwriting, Paper, Postmark, RuledText, Signature, Stamp, WaxSeal } from '@/paper';
 import { BackIcon } from '@/app/shell/icons';
 
@@ -14,6 +16,7 @@ export function LetterReader() {
   const qc = useQueryClient();
   const { data: letter, isPending } = useQuery({ queryKey: qk.letter(id), queryFn: () => api.letter(id) });
   const [broken, setBroken] = useState(false);
+  const safety = useSafety();
   const open = useMutation({
     mutationFn: () => api.markOpened(id),
     onSuccess: () => {
@@ -65,6 +68,13 @@ export function LetterReader() {
           <Link to="/letters/new" search={{ to: letter.personId }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">Write back</Link>
         </div>
       ) : null}
+      {!sealed && letter.dir === 'in' ? (
+        <p className="mt-6 flex gap-5 text-sm font-bold">
+          <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => safety.openReport({ kind: 'letter', id: letter.id, about: { id: letter.personId, name: from.name } })}>Report</button>
+          <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => safety.openBlock({ id: letter.personId, name: from.name })}>Block</button>
+        </p>
+      ) : null}
+      <SafetySheets />
     </main>
   );
 }

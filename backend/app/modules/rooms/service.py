@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, exists, false, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import audio, live
@@ -44,6 +44,7 @@ from app.modules.rooms.schemas import (
     RoomVoiceOut,
     TimeAskOut,
 )
+from app.modules.safety.rules import apart_ids, kept_apart
 from app.modules.spaces import service as spaces
 from app.modules.spaces.models import Space
 
@@ -93,8 +94,11 @@ def _can_add_time(r: Room, now: datetime) -> bool:
 
 
 async def _reachable(db: AsyncSession, user_id: uuid.UUID) -> ColumnElement[bool]:
+    """Rooms in your open spaces, and the porch. Never a room hosted by someone kept apart from you."""
     space_ids = await spaces.member_ids_open(db, user_id)
-    return or_(Room.porch, Room.space_id.in_(space_ids)) if space_ids else Room.porch.is_(True)
+    where = or_(Room.porch, Room.space_id.in_(space_ids)) if space_ids else Room.porch.is_(True)
+    apart_host = exists().where(RoomHost.room_id == Room.id, kept_apart(user_id, RoomHost.user_id))
+    return and_(where, ~apart_host)
 
 
 async def _room(
@@ -309,6 +313,12 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
             )
         ).all()
     )
+    # nothing from anyone kept apart from you
+    apart = await apart_ids(db, user_id)
+    chat = [x for x in chat if x.author_id not in apart]
+    pins = [x for x in pins if x.author_id not in apart]
+    asks = [x for x in asks if x.author_id not in apart]
+    notes = [n for n in notes if n.author_id not in apart]
     asker = room.time_asked_by if room.time_asked_minutes and joined else None
     people = await people_by_id(
         db,

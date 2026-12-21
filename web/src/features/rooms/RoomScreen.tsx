@@ -4,12 +4,13 @@ import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type RoomMessage } from '@/data/api';
 import { ROOM_CAP_MIN, ROOM_MORE_TIME } from '@/data/api/types';
-import { Avatar, Button, Chip, useToast } from '@/ui';
+import { Avatar, Button, Tabs, useToast } from '@/ui';
 import { useUi } from '@/lib/ui-store';
 import { journalRepo } from '@/data/device/db';
 import { BackIcon, PenIcon } from '@/app/shell/icons';
 import { useRefreshRooms, useRoomView } from './hooks';
 import { useRoomUi } from './roomStore';
+import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
@@ -35,6 +36,7 @@ export function RoomScreen() {
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const [tab, setTab] = useState<Tab>('chat');
   const [menu, setMenu] = useState<string | null>(null);
+  const openReport = useSafety((st) => st.openReport);
   const [draft, setDraft] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const room = view?.room;
@@ -101,7 +103,7 @@ export function RoomScreen() {
   const kept = view.pins.length + view.notes.length;
   // the host chose to approve added time: anyone else only asks
   const asks = !!room.hostApprovesTime && !view.isHost;
-  const tabs: [Tab, string][] = [['chat', 'Chat'], ['kept', `Kept${kept ? ' ' + kept : ''}`], ...(view.isHost ? ([['host', view.pinRequests.length ? `Host tools · ${view.pinRequests.length}` : 'Host tools']] as [Tab, string][]) : [])];
+  const tabs: [Tab, string][] = [['chat', 'Chat'], ['kept', `Kept${kept ? ` · ${kept}` : ''}`], ...(view.isHost ? ([['host', view.pinRequests.length ? `Host tools · ${view.pinRequests.length}` : 'Host tools']] as [Tab, string][]) : [])];
 
   return (
     <section aria-label={room.title} className="fixed inset-0 z-40 flex flex-col bg-cream md:sticky md:top-0 md:z-auto md:-mb-12 md:h-dvh md:border-x-2 md:border-ink">
@@ -129,11 +131,7 @@ export function RoomScreen() {
             </button>
           ))}
         </div>
-        <div className="nm-scroll flex gap-2 overflow-x-auto px-3 pb-2.5">
-          {tabs.map(([k, label]) => (
-            <Chip key={k} pressed={tab === k} className="!min-h-10 flex-none text-sm" onClick={() => setTab(k)}>{label}</Chip>
-          ))}
-        </div>
+        <Tabs label="Room" className="mx-4 mb-1" items={tabs.map(([k, label]) => ({ k, label }))} value={tab} onChange={setTab} />
         {view.joined && !closing && view.isHost && view.timeAsk ? (
           <div role="region" aria-label="Asked for more time" className="mx-3 mb-3 rounded-[14px] border-2 border-ink bg-butter px-3.5 py-3">
             <p className="m-0 mb-2 font-bold">{view.timeAsk.by ? (view.timeAsk.by.id === 'me' ? 'You' : view.timeAsk.by.name) : 'Someone'} asked for {lengthLabel(view.timeAsk.minutes)} more.</p>
@@ -215,6 +213,9 @@ export function RoomScreen() {
                         ) : (
                           <button type="button" className={ghost} disabled={m.pinned || m.suggested} onClick={() => { setMenu(null); void act(() => api.suggestPin(m.id), 'Suggested to the host.'); }}>{m.pinned ? 'Pinned' : m.suggested ? 'Suggested' : 'Suggest pin'}</button>
                         )}
+                        {!mine ? (
+                          <button type="button" className={ghost} onClick={() => { setMenu(null); openReport({ kind: 'message', id: m.id, about: { id: m.author.id, name: m.author.name } }); }}>Report</button>
+                        ) : null}
                       </div>
                     ) : null}
                   </div>

@@ -1,0 +1,51 @@
+"""The two checks every list of other people's things applies. Kept here, apart from the service, so posts,
+comments, letters and rooms can use them without importing each other."""
+
+import uuid
+
+from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
+
+from app.modules.safety.models import Block, Report
+
+
+def kept_apart(
+    viewer: uuid.UUID, other: ColumnElement[uuid.UUID] | InstrumentedAttribute[uuid.UUID]
+) -> ColumnElement[bool]:
+    """A block between the viewer and `other`, either way."""
+    return exists().where(
+        or_(
+            and_(Block.blocker_id == viewer, Block.blocked_id == other),
+            and_(Block.blocker_id == other, Block.blocked_id == viewer),
+        )
+    )
+
+
+def reported_by(
+    viewer: uuid.UUID,
+    kind: str,
+    target: ColumnElement[uuid.UUID] | InstrumentedAttribute[uuid.UUID],
+) -> ColumnElement[bool]:
+    """The viewer reported it: it's hidden for them straight away."""
+    return exists().where(
+        Report.reporter_id == viewer, Report.kind == kind, Report.target_id == target
+    )
+
+
+async def apart_ids(db: AsyncSession, viewer: uuid.UUID) -> set[uuid.UUID]:
+    """Everyone with a block between them and the viewer, either way."""
+    out = await db.scalars(
+        select(Block.blocked_id)
+        .where(Block.blocker_id == viewer)
+        .union(select(Block.blocker_id).where(Block.blocked_id == viewer))
+    )
+    return set(out)
+
+
+async def reported_ids(db: AsyncSession, viewer: uuid.UUID, kind: str) -> set[uuid.UUID]:
+    return set(
+        await db.scalars(
+            select(Report.target_id).where(Report.reporter_id == viewer, Report.kind == kind)
+        )
+    )

@@ -1,3 +1,4 @@
+import { splitPrompt } from './prompts';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Button, useToast } from '@/ui';
@@ -13,6 +14,17 @@ import { dropVoice } from '@/features/voice/drop';
 import { useRoomUi } from '@/features/rooms/roomStore';
 
 /** Pages you write: "New page", drafts waiting, and every page you have kept (newest first). */
+/** A page's words. One saved from Home shows the question it answered first, in bold, then the answer. */
+function PageText({ page: p }: { page: JournalPage }) {
+  const { prompt, rest } = splitPrompt(p.text);
+  return (
+    <div className="mt-1.5">
+      {prompt ? <p className="m-0 mb-2 text-[15px] font-bold leading-snug">{prompt}</p> : null}
+      {rest ? isDefaultLook(p.look) || !p.look ? <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{rest}</p> : <StyledPage text={rest} look={p.look} /> : null}
+    </div>
+  );
+}
+
 export function NotebookTab() {
   const say = useToast((s) => s.say);
   const compose = useRoomUi((s) => s.compose);
@@ -108,9 +120,7 @@ export function NotebookTab() {
             {editing === p.id ? (
               <PageEditor page={p} onDone={() => setEditing(null)} />
             ) : p.text ? (
-              <div className="mt-1.5">
-                {isDefaultLook(p.look) || !p.look ? <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{p.text}</p> : <StyledPage text={p.text} look={p.look} />}
-              </div>
+              <PageText page={p} />
             ) : null}
             {p.voice ? <div className="mt-2"><VoicePlayer voice={p.voice} /></div> : null}
             {editing === p.id ? null : (

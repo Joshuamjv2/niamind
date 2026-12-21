@@ -10,13 +10,21 @@
       "destination": "https://api.niamind.com/p/spaces/:slug"
     },
     {
+      "source": "/posts/:id/image.png",
+      "destination": "https://api.niamind.com/p/posts/:id/image.png"
+    },
+    {
+      "source": "/posts/:id",
+      "destination": "https://api.niamind.com/p/posts/:id"
+    },
+    {
       "source": "/sitemap-spaces.xml",
       "destination": "https://api.niamind.com/p/sitemap-spaces.xml"
     }
   ],
   "headers": [
     {
-      "source": "/((?!spaces/).*)",
+      "source": "/((?!spaces/|posts/).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",

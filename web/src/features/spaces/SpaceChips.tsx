@@ -1,38 +1,61 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Chip } from '@/ui';
-import { ChevronDown } from '@/app/shell/icons';
+import { Tabs } from '@/ui';
 import { useSpaces } from './store';
 import { spaceStatus } from './status';
 
-/** The feed's filter, as in the design: All, your favourites (a dot when something is new or live), and Spaces ▾. */
+/** The compass on Find: go looking. */
+export function CompassIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+    </svg>
+  );
+}
+
+/**
+ * Out there's row: All, then every space you're in (your favourites first), sliding sideways when it's long. A dot
+ * means something new. Find stays pinned on the right, so there's always a way to more spaces.
+ */
 export function SpaceChips({ selected }: { selected?: string }) {
   const navigate = useNavigate();
-  const { favourites, seen, muted, openPicker } = useSpaces();
+  const { favourites, seen, muted } = useSpaces();
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
-  const chips = spaces.filter((s) => favourites.includes(s.id) || s.id === selected);
+  const mine = spaces
+    .filter((s) => (s.joined && s.status === 'open') || s.id === selected)
+    .sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)) || a.title.localeCompare(b.title));
   const anyNew = spaces.some((s) => spaceStatus(s, seen, muted) !== 'caught-up');
-  const dot = <span aria-hidden="true" className="ml-1.5 inline-block size-2.5 rounded-full bg-rust align-middle" />;
 
   return (
-    <nav aria-label="Spaces" className="nm-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-2 md:mx-0 md:min-h-12 md:flex-wrap md:content-center md:items-center md:px-0">
-      <Chip pressed={!selected} className="min-h-11 text-[15px]" onClick={() => navigate({ to: '/out-there', search: {} })}>
-        All{selected && anyNew ? dot : null}
-      </Chip>
-      {chips.map((s) => {
-        const st = spaceStatus(s, seen, muted);
-        return (
-          <Chip key={s.id} pressed={selected === s.id} className="min-h-11 text-[15px]" onClick={() => navigate({ to: '/out-there', search: { space: s.id } })} aria-label={`${s.title}${st === 'caught-up' ? '' : st === 'live' ? ', a room is on' : ', new posts'}`}>
-            {s.title.split(',')[0]}
-            {st !== 'caught-up' && selected !== s.id ? dot : null}
-          </Chip>
-        );
-      })}
-      <Chip className="min-h-11 text-[15px]" onClick={openPicker}>
-        <span className="inline-flex items-center gap-1">Spaces <ChevronDown /></span>
-      </Chip>
-      <Link to="/spaces" className="inline-flex min-h-11 flex-none items-center rounded-full border-2 border-dashed border-ink bg-transparent px-3.5 text-[15px] font-semibold text-ink">Find a space</Link>
-    </nav>
+    <Tabs
+      label="Spaces"
+      className="pt-1"
+      value={selected ?? 'all'}
+      onChange={(k) => void navigate({ to: '/out-there', search: k === 'all' ? {} : { space: k } })}
+      items={[
+        { k: 'all', label: 'All', dot: !!selected && anyNew },
+        ...mine.map((s) => {
+          const st = spaceStatus(s, seen, muted);
+          return {
+            k: s.id,
+            label: s.title.split(',')[0],
+            name: `${s.title}${st === 'caught-up' ? '' : st === 'live' ? ', a room is on' : ', new posts'}`,
+            dot: st !== 'caught-up',
+          };
+        }),
+      ]}
+      end={
+        <Link
+          to="/spaces"
+          aria-label="Find spaces"
+          className="nm-press inline-flex min-h-10 items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-mustard px-3.5 text-[14px] font-bold text-ink no-underline shadow-[2px_2px_0_var(--color-shadow)]"
+        >
+          <CompassIcon />
+          Find
+        </Link>
+      }
+    />
   );
 }

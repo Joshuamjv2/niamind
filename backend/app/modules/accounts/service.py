@@ -455,6 +455,8 @@ async def update_profile(db: AsyncSession, user: User, patch: ProfilePatch) -> U
     fields = patch.model_dump(exclude_unset=True)
     if "display_name" in fields and fields["display_name"] is not None:
         user.display_name = fields["display_name"]
+    if fields.get("posts_shareable") is not None:
+        user.profile.posts_shareable = fields["posts_shareable"]
     for name in ("bio", "about", "link", "avatar_drawn"):
         if name in fields:
             setattr(

@@ -25,6 +25,14 @@ class Post(Base):
     voice: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     mood: Mapped[str | None] = mapped_column(Text)
     private: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    comments_off: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # reported by several people: out of sight (except to its author) until the team looks at it
+    held: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # sharing outside Niamind: others may share it (if the author's setting allows), the author shared it
+    # themselves, and whether the shared page shows the author's name (only they can choose that)
+    share_open: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    author_shared: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    share_named: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # what the author has already seen, so only new activity gets a dot
     seen_likes: Mapped[int] = mapped_column(Integer, server_default="0")
     seen_comments: Mapped[int] = mapped_column(Integer, server_default="0")
@@ -35,6 +43,13 @@ class Post(Base):
         CheckConstraint("char_length(text) <= 2000", name="text_length"),
         Index("ix_posts_space_created", "space_id", "created_at"),
         Index("ix_posts_author_created", "author_id", "created_at"),
+        # search forgives spelling (pg_trgm)
+        Index(
+            "posts_text_trgm",
+            "text",
+            postgresql_using="gin",
+            postgresql_ops={"text": "gin_trgm_ops"},
+        ),
     )
 
 
@@ -52,6 +67,20 @@ class PostKeep(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_post_keeps_user", "user_id", "created_at"),)
+
+
+class PostShare(Base):
+    """Someone (not the author) shared a post outside Niamind. The author sees how many, never who."""
+
+    __tablename__ = "post_shares"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class PostHeart(Base):
@@ -98,6 +127,7 @@ class Comment(Base):
         ForeignKey("comments.id", ondelete="CASCADE")
     )
     text: Mapped[str] = mapped_column(Text)
+    held: Mapped[bool] = mapped_column(Boolean, server_default="false")  # see Post.held
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (

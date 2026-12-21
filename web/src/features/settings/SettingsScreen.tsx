@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { Avatar, Button, Field, PasswordField, Sheet, resetHints, useToast } from '@/ui';
+import { Avatar, Button, Field, PasswordField, Sheet, Switch, resetHints, useToast } from '@/ui';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
@@ -10,6 +10,7 @@ import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
 import { LetterTestingCard } from './LetterTestingCard';
+import { BlockedCard } from '@/features/safety/BlockedCard';
 import { env } from '@/lib/env';
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -49,6 +50,8 @@ export function SettingsScreen() {
         </Card>
       ) : null}
       <AppearanceCard />
+      <SharingCard />
+      <BlockedCard />
       <TipsCard />
       <LetterTestingCard />
       <SignInMethods />
@@ -290,6 +293,33 @@ function SessionCard() {
         </Button>
       </div>
       <p className="m-0 mt-3 text-sm text-muted">Your journal and notes stay on this phone either way.</p>
+    </Card>
+  );
+}
+
+/** Whether others may share your posts outside Niamind (each post can still say no in its ⋮). */
+function SharingCard() {
+  const user = useAuth((s) => s.user);
+  const setUser = useAuth((s) => s.setUser);
+  const say = useToast((x) => x.say);
+  const [busy, setBusy] = useState(false);
+  if (!user) return null;
+  const on = user.profile.posts_shareable ?? true;
+  const flip = async (next: boolean) => {
+    setBusy(true);
+    try {
+      setUser(env.useMocks ? { ...user, profile: { ...user.profile, posts_shareable: next } } : await authApi.updateProfile({ posts_shareable: next }));
+    } catch {
+      say('That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Sharing">
+      <div className="mt-2">
+        <Switch on={on} disabled={busy} onChange={(v) => void flip(v)} label="Let people share my posts outside Niamind" />
+      </div>
     </Card>
   );
 }

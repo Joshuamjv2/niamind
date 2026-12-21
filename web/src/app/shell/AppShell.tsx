@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { PersonSheet } from '@/features/people/PersonSheet';
+import { SafetySheets } from '@/features/safety/SafetySheets';
 import { Outlet } from '@tanstack/react-router';
 import { TopBar } from './TopBar';
 import { TabIsland } from './TabIsland';
@@ -61,6 +62,7 @@ export function AppShell() {
       <SpacePicker />
       <LikersSheet />
       <PersonSheet />
+      <SafetySheets />
       <JoinRoomSheet />
       <OpenRoomSheet />
       <ComposeSheet />

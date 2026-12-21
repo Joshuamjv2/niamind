@@ -121,15 +121,24 @@ describe('Find a space and Start a space', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('already a space with that name');
   });
 
-  it('joins an open space and a waiting list', async () => {
-    renderApp('/spaces');
+  it('joins an open space and lands you in it, in its own tab', async () => {
+    const { router } = renderApp('/spaces');
     const money = (await screen.findByRole('heading', { name: 'Money worries' })).closest('article') as HTMLElement;
     await userEvent.click(within(money).getByRole('button', { name: 'Have a look' }));
     // you see what it's about first, then join
     const preview = await screen.findByRole('dialog', { name: 'Money worries' });
     await userEvent.click(within(preview).getByRole('button', { name: 'Join' }));
     await waitFor(async () => expect((await api.spaces()).some((s) => s.id === 'money')).toBe(true));
-    const morning = screen.getByRole('heading', { name: 'Slow mornings' }).closest('article') as HTMLElement;
+    await waitFor(() => expect(router.state.location.search).toEqual({ space: 'money' }));
+    expect(await screen.findByText('You joined Money worries. Say hello?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post' })).toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Spaces' });
+    expect(await within(tabs).findByRole('button', { name: /^Money worries/, pressed: true })).toBeInTheDocument();
+  });
+
+  it('joins a waiting list and stays on Find a space', async () => {
+    renderApp('/spaces');
+    const morning = (await screen.findByRole('heading', { name: 'Slow mornings' })).closest('article') as HTMLElement;
     await userEvent.click(within(morning).getByRole('button', { name: 'Join the waiting list' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Slow mornings' })).getByRole('button', { name: 'Join the waiting list' }));
     expect(await screen.findByText('Waiting to open')).toBeInTheDocument();
@@ -162,5 +171,34 @@ describe('Home shows spaces and rooms by how many there are', () => {
     expect(await screen.findByRole('button', { name: /Pitch practice.*Full/ })).toHaveTextContent('Full');
     await router.navigate({ to: '/out-there', search: { space: 'garden' } });
     expect(await screen.findByText('No rooms on right now. That’s fine too.')).toBeInTheDocument();
+  });
+});
+
+describe('Out there', () => {
+  it('every space you’re in is a tab, and Find is always there', async () => {
+    renderApp('/out-there');
+    const tabs = await screen.findByRole('navigation', { name: 'Spaces' });
+    await waitFor(() => expect(within(tabs).getAllByRole('button').length).toBe(11)); // All + your 10 spaces
+    expect(within(tabs).getByRole('button', { name: 'All', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Find spaces' })).toHaveAttribute('href', '/spaces');
+    // in plenty of spaces already: no suggestions
+    expect(screen.queryByRole('region', { name: 'Spaces for you' })).not.toBeInTheDocument();
+  });
+
+  it('in only a few spaces, suggests some; joining takes two taps and lands you in it', async () => {
+    const all = await api.spaces();
+    vi.spyOn(api, 'spaces').mockResolvedValue(all.filter((s) => s.joined).slice(0, 2));
+    const money = (await api.findSpaces('money'))[0]!;
+    const suggest = { ...money, rules: [{ title: 'Be kind' }, { title: 'No advice unless asked' }] };
+    vi.spyOn(api, 'spacesForYou').mockResolvedValue([suggest]);
+    const { router } = renderApp('/out-there');
+    const strip = await screen.findByRole('region', { name: 'Spaces for you' });
+    await userEvent.click(within(strip).getByRole('button', { name: 'Join Money worries' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Money worries' });
+    // house rules are folded so the button is right there
+    expect(within(sheet).getByText('2 house rules')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Agree and join' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ space: 'money' }));
+    vi.restoreAllMocks();
   });
 });

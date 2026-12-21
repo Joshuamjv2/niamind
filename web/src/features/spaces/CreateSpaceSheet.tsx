@@ -11,6 +11,8 @@ import { useAuth } from '@/features/auth/store';
 import { Avatar, Button, Sheet, useToast, Hint, TypeToConfirm } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
+import { TopicChips } from './TopicChips';
+import { useRoomUi } from '@/features/rooms/roomStore';
 
 /** Start a space: a name, what it's about, how it looks, its house rules. It forms until enough people are in. */
 export function CreateSpaceSheet() {
@@ -229,6 +231,8 @@ export function JoinSpaceSheet() {
 function JoinPreview({ space: s, then, close }: { space: Space; then: (() => void) | undefined; close: () => void }) {
   const qc = useQueryClient();
   const say = useToast((x) => x.say);
+  const navigate = useNavigate();
+  const compose = useRoomUi((x) => x.compose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rules = s.rules ?? [];
@@ -239,10 +243,17 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
     setError(null);
     try {
       await api.joinSpace(s.id, rules.length > 0);
-      say(forming ? `You’re on the waiting list. ${s.title} opens at ${SPACE_MIN_MEMBERS} people.` : `You joined ${s.title}.`);
       close();
-      then?.();
       void qc.invalidateQueries({ queryKey: ['spaces'] });
+      if (forming) say(`You’re on the waiting list. ${s.title} opens at ${SPACE_MIN_MEMBERS} people.`);
+      else if (then) {
+        say(`You joined ${s.title}.`);
+        then();
+      } else {
+        // land inside it, in its own tab, with a nudge to say hello
+        say(`You joined ${s.title}. Say hello?`, { label: 'Post', run: () => compose(s.id) });
+        void navigate({ to: '/out-there', search: { space: s.id } });
+      }
     } catch (e) {
       setError(spaceError(e));
       setBusy(false);
@@ -261,8 +272,18 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         <p className="m-0 text-[16px] leading-relaxed">{s.about}</p>
       </div>
       <SpacePhotos photos={s.photos ?? []} title={s.title} className="mt-4" />
+      <TopicChips ids={s.topics} className="mt-3" />
       {forming ? <p className="m-0 mt-3 text-[14px] font-semibold text-muted">Forming: it opens at {SPACE_MIN_MEMBERS} people.</p> : null}
-      <HouseRules rules={rules} className="mt-5" />
+      {rules.length ? (
+        // folded, so the button is right there; one tap opens them
+        <details className="mt-4 border-t-[1.5px] border-dashed border-line pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[16px] font-bold">
+            {rules.length} house {rules.length === 1 ? 'rule' : 'rules'}
+            <span className="text-[15px] text-link">Read ▾</span>
+          </summary>
+          <HouseRules rules={rules} className="mt-1" />
+        </details>
+      ) : null}
       {error ? <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">{error}</p> : null}
       <Button className="mt-5 w-full" disabled={busy} onClick={() => void join()}>
         {rules.length ? (forming ? 'Agree and join the waiting list' : 'Agree and join') : forming ? 'Join the waiting list' : 'Join'}

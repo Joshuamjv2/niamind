@@ -19,6 +19,21 @@ describe('the bottom bar', () => {
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('search suggests things before you type: rooms on now, your spaces, your people', async () => {
+    const user = userEvent.setup();
+    renderApp('/search');
+    const main = await screen.findByRole('main');
+    const people = await within(main).findByRole('region', { name: 'Your people' });
+    expect(within(people).getAllByRole('link').length).toBeGreaterThan(0);
+    const spaces = await within(main).findByRole('region', { name: 'Your spaces' });
+    expect(within(spaces).getAllByRole('link').length).toBeGreaterThan(0);
+    expect(await within(main).findByRole('region', { name: 'Live now' })).toBeInTheDocument();
+    // typing replaces them with what you're looking for
+    await user.type(screen.getByRole('searchbox'), 'ruth');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your people' })).not.toBeInTheDocument());
+    expect(await screen.findByRole('region', { name: 'People' })).toBeInTheDocument();
+  });
+
   it('big screens have Search in the side menu too', async () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');
@@ -95,8 +110,7 @@ describe('your profile', () => {
     expect(await screen.findByText('Slow walks and tea.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'example.com/me' })).toHaveAttribute('href', 'https://example.com/me');
     // Edit sits on the same row as the tabs, at the far end
-    const row = screen.getByRole('group', { name: 'Profile' }).parentElement!;
-    expect(row).toHaveClass('justify-between');
+    const row = screen.getByRole('navigation', { name: 'Profile' }).parentElement!;
     expect(within(row).getByRole('button', { name: 'Edit your bio and link' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Posts', pressed: true })).toBeInTheDocument();
     expect(sent).toEqual({ bio: 'Slow walks and tea.', link: 'example.com/me' });

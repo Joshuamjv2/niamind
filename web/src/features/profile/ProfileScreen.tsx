@@ -6,16 +6,18 @@ import { albumApi, albumKey } from '@/data/api/album';
 import { useAuth } from '@/features/auth/store';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
-import { Avatar, Chip } from '@/ui';
+import { Avatar, Tabs } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
 import { rememberPostOrder } from '@/features/feed/postNav';
+import { KeptPosts } from '@/features/feed/KeptPosts';
 
-export type ProfileTab = 'posts' | 'album';
+export type ProfileTab = 'posts' | 'album' | 'kept';
 
 /**
  * Someone's profile: their album (friends only) and their posts (only from spaces you're in too).
- * `who = 'me'` is your own profile exactly as a friend sees it.
+ * `who = 'me'` is your own profile exactly as a friend sees it, plus Kept: the posts you saved, which only you see
+ * (like saved posts elsewhere).
  */
 export function ProfileScreen({ who }: { who: string }) {
   const me = who === 'me';
@@ -24,7 +26,7 @@ export function ProfileScreen({ who }: { who: string }) {
   // posts first
   const search = useSearch({ strict: false }) as { tab?: ProfileTab };
   const navigate = useNavigate();
-  const tab: ProfileTab = search.tab === 'album' ? 'album' : 'posts';
+  const tab: ProfileTab = search.tab === 'album' ? 'album' : search.tab === 'kept' && me ? 'kept' : 'posts';
   const setTab = (t: ProfileTab) => void navigate({ to: '.', search: (s: Record<string, unknown>) => ({ ...s, tab: t === 'posts' ? undefined : t }), replace: true } as never);
   const [editing, setEditing] = useState(false);
   const card = useQuery({ queryKey: ['person', id], queryFn: () => api.personCard(id!), enabled: !me && !!id });
@@ -46,18 +48,38 @@ export function ProfileScreen({ who }: { who: string }) {
         </div>
       </header>
       {me ? <MyAbout editing={editing} onDone={() => setEditing(false)} /> : <AboutLine bio={card.data?.bio} link={card.data?.link} />}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <div role="group" aria-label="Profile" className="flex gap-2">
-          <Chip pressed={tab === 'posts'} onClick={() => setTab('posts')}>Posts</Chip>
-          <Chip pressed={tab === 'album'} onClick={() => setTab('album')}>Album</Chip>
-        </div>
-        {me ? (
-          <button type="button" onClick={() => setEditing(true)} aria-haspopup="dialog" aria-label="Edit your bio and link" className="inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink">
-            Edit
-          </button>
-        ) : null}
-      </div>
-      {tab === 'album' ? <AlbumScreen who={who} embedded preview={me} /> : id ? <Posts id={id} /> : null}
+      <Tabs
+        label="Profile"
+        className="mt-3"
+        items={[
+          { k: 'posts' as const, label: 'Posts' },
+          { k: 'album' as const, label: 'Album' },
+          ...(me
+            ? [
+                {
+                  k: 'kept' as const,
+                  name: 'Kept, only you see these',
+                  label: (
+                    <span className="inline-flex items-center gap-1" title="Only you see these">
+                      Kept
+                      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                    </span>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+        value={tab}
+        onChange={setTab}
+        end={
+          me ? (
+            <button type="button" onClick={() => setEditing(true)} aria-haspopup="dialog" aria-label="Edit your bio and link" className="min-h-11 bg-transparent px-1 text-[15px] font-bold text-link">
+              Edit
+            </button>
+          ) : undefined
+        }
+      />
+      {tab === 'album' ? <AlbumScreen who={who} embedded preview={me} /> : tab === 'kept' ? <KeptPosts /> : id ? <Posts id={id} /> : null}
     </div>
   );
 }
