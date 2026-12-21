@@ -28,6 +28,9 @@ class Post(Base):
     comments_off: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # reported by several people: out of sight (except to its author) until the team looks at it
     held: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # taken down by the team or the space's keepers: gone for everyone, its author too. The team can put it
+    # back for 30 days; after that the nightly tidy-up deletes it for good (photos and recording too)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # pinned to the top of its author's profile (two at most)
     pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # sharing outside Niamind: others may share it (if the author's setting allows), the author shared it
@@ -130,6 +133,9 @@ class Comment(Base):
     )
     text: Mapped[str] = mapped_column(Text)
     held: Mapped[bool] = mapped_column(Boolean, server_default="false")  # see Post.held
+    removed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )  # see Post.removed_at
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (

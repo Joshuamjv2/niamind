@@ -454,7 +454,12 @@ async def closest_friends(db: AsyncSession, user_id: uuid.UUID, limit: int = 6) 
         await db.execute(
             select(Comment.author_id, func.count())
             .join(Post, Post.id == Comment.post_id)
-            .where(Post.author_id == user_id, Comment.created_at >= since)
+            .where(
+                Post.author_id == user_id,
+                Comment.created_at >= since,
+                Comment.removed_at.is_(None),
+                Post.removed_at.is_(None),
+            )
             .group_by(Comment.author_id)
         ),
         2,
@@ -463,7 +468,12 @@ async def closest_friends(db: AsyncSession, user_id: uuid.UUID, limit: int = 6) 
         await db.execute(
             select(Post.author_id, func.count())
             .join(Comment, Comment.post_id == Post.id)
-            .where(Comment.author_id == user_id, Comment.created_at >= since)
+            .where(
+                Comment.author_id == user_id,
+                Comment.created_at >= since,
+                Comment.removed_at.is_(None),
+                Post.removed_at.is_(None),
+            )
             .group_by(Post.author_id)
         ),
         2,
@@ -473,7 +483,11 @@ async def closest_friends(db: AsyncSession, user_id: uuid.UUID, limit: int = 6) 
         await db.execute(
             select(PostHeart.user_id, func.count())
             .join(Post, Post.id == PostHeart.post_id)
-            .where(Post.author_id == user_id, PostHeart.created_at >= since)
+            .where(
+                Post.author_id == user_id,
+                PostHeart.created_at >= since,
+                Post.removed_at.is_(None),
+            )
             .group_by(PostHeart.user_id)
         ),
         1,

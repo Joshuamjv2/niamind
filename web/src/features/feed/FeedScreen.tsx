@@ -1,4 +1,5 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { KnownHere } from '@/features/spaces/KnownHere';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -85,6 +86,7 @@ export function FeedScreen() {
             <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{here.title}</h1>
           </div>
           <p className="m-0 mt-2.5 text-base leading-snug text-muted">{here.about}</p>
+          <KnownHere space={here} />
           <SpacePhotos photos={here.photos ?? []} title={here.title} className="mt-3" />
           {here.rules?.length ? (
             <FoldSection title={`House rules · ${here.rules.length}`} defaultOpen={false} className="mt-3">

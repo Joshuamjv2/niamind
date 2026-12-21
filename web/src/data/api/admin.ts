@@ -14,11 +14,15 @@ export type ReportGroup = {
   reporters?: { id: string; name: string; handle: string }[] | null;
   /** the team only: someone who looks after a space they're in reported it, so it comes first */
   from_keeper?: boolean;
+  /** only on the Handled list: what was decided, when, and what can still be undone */
+  status?: 'removed' | 'kept' | 'suspended' | 'reached';
+  handled_at?: string | null;
+  undo?: 'put_back' | 'lift' | null;
 };
 /** Someone a space's keepers took out of it, who asked the team to look. */
 export type Removal = {
   space: string; space_title: string; person: { id: string; name: string; handle: string }; by: { id: string; name: string; handle: string } | null;
-  note: string; appeal: string; removed_at: string; appealed_at: string;
+  note: string; appeal: string; removed_at: string; appealed_at: string; decided_at?: string | null;
 };
 export type ReportAction = 'remove' | 'keep' | 'suspend' | 'reach-out';
 /** A topic as the team sees it: hidden ones too, and how many spaces are about it. */
@@ -64,6 +68,13 @@ export const adminApi = {
     call<void>(`/v1/spaces/${enc(slug)}/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   actOnReport: (g: Pick<ReportGroup, 'kind' | 'id'>, action: ReportAction) => call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   removals: () => call<Removal[]>('/v1/admin/removals'),
+  /** kept out by the team in the last 60 days: Let them back still works */
+  decidedRemovals: () => call<Removal[]>('/v1/admin/removals/decided'),
+  /** what the team decided in the last 60 days, newest first */
+  handled: () => call<ReportGroup[]>('/v1/admin/reports/handled'),
+  /** put_back: a removed post or comment returns as it was (30 days); lift: a suspension ends */
+  undo: (g: Pick<ReportGroup, 'kind' | 'id'>, how: 'put_back' | 'lift') =>
+    call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${how === 'put_back' ? 'put-back' : 'lift'}`, { method: 'POST' }),
   /** undo: they can join again; uphold: they stay out */
   decideRemoval: (r: Pick<Removal, 'space' | 'person'>, action: 'undo' | 'uphold') => call<void>(`/v1/admin/removals/${enc(r.space)}/${enc(r.person.id)}/${action}`, { method: 'POST' }),
   findAccount: (handle: string) => call<AccountInfo>(`/v1/admin/people/${enc(handle.trim().replace(/^@/, ''))}`),

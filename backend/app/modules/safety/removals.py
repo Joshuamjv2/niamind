@@ -9,7 +9,7 @@
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
@@ -50,6 +50,7 @@ class RemovalOut(BaseModel):
     appeal: str  # their words
     removed_at: datetime
     appealed_at: datetime
+    decided_at: datetime | None = None  # when the team kept them out
 
 
 async def _looks_after(db: AsyncSession, space: Space, user: User) -> bool:
@@ -134,19 +135,17 @@ async def appeal(slug: str, body: AppealIn, db: Session, user: CurrentUser) -> R
     return Response(status_code=204)
 
 
-@admin.get("", response_model=list[RemovalOut])
-async def waiting(db: Session, _: StaffUser) -> list[RemovalOut]:
-    """Removals people asked the team to look at, oldest ask first."""
-    rows = list(
-        (
-            await db.execute(
-                select(SpaceRemoval, Space.slug, Space.title)
-                .join(Space, Space.id == SpaceRemoval.space_id)
-                .where(SpaceRemoval.appealed_at.is_not(None), SpaceRemoval.upheld_at.is_(None))
-                .order_by(SpaceRemoval.appealed_at)
-            )
-        ).all()
-    )
+async def _removals(db: AsyncSession, decided: bool) -> list[RemovalOut]:
+    q = select(SpaceRemoval, Space.slug, Space.title).join(Space, Space.id == SpaceRemoval.space_id)
+    if decided:  # kept out by the team in the last 60 days, newest first
+        q = q.where(SpaceRemoval.upheld_at >= datetime.now(UTC) - timedelta(days=60)).order_by(
+            SpaceRemoval.upheld_at.desc()
+        )
+    else:  # asked, not decided yet, oldest ask first
+        q = q.where(
+            SpaceRemoval.appealed_at.is_not(None), SpaceRemoval.upheld_at.is_(None)
+        ).order_by(SpaceRemoval.appealed_at)
+    rows = list((await db.execute(q)).all())
     people = await people_by_id(
         db, {r.user_id for r, _, _ in rows} | {r.by_id for r, _, _ in rows if r.by_id}
     )
@@ -160,10 +159,23 @@ async def waiting(db: Session, _: StaffUser) -> list[RemovalOut]:
             appeal=r.appeal or "",
             removed_at=r.created_at,
             appealed_at=r.appealed_at,
+            decided_at=r.upheld_at,
         )
         for r, slug, title in rows
         if r.user_id in people and r.appealed_at is not None
     ]
+
+
+@admin.get("", response_model=list[RemovalOut])
+async def waiting(db: Session, _: StaffUser) -> list[RemovalOut]:
+    """Removals people asked the team to look at, oldest ask first."""
+    return await _removals(db, decided=False)
+
+
+@admin.get("/decided", response_model=list[RemovalOut])
+async def decided(db: Session, _: StaffUser) -> list[RemovalOut]:
+    """Removals the team kept in the last 60 days. Let them back still works on these."""
+    return await _removals(db, decided=True)
 
 
 @admin.post("/{slug}/{person_id}/{action}", status_code=204)

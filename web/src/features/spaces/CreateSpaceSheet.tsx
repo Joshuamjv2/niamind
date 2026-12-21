@@ -1,4 +1,5 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { KnownHere } from './KnownHere';
 import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -276,6 +277,7 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         {s.cover ? null : <SpaceBadge space={s} size={52} />}
         <p className="m-0 text-[16px] leading-relaxed">{s.about}</p>
       </div>
+      <KnownHere space={s} full />
       <SpacePhotos photos={s.photos ?? []} title={s.title} className="mt-4" />
       <TopicChips ids={s.topics} className="mt-3" />
       {forming ? <p className="m-0 mt-3 text-[14px] font-semibold text-muted">Forming: it opens at {SPACE_MIN_MEMBERS} people.</p> : null}

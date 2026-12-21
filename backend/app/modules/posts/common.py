@@ -39,6 +39,7 @@ def _visible(user_id: uuid.UUID) -> Select[Post, str]:
     return (
         select(Post, Space.slug)
         .join(Space, Space.id == Post.space_id)
+        .where(Post.removed_at.is_(None))
         .where(
             (Post.author_id == user_id)
             | (
@@ -83,7 +84,7 @@ async def _outs(
         (
             await db.execute(
                 select(Comment.post_id, func.count())
-                .where(Comment.post_id.in_(ids), ~Comment.held)
+                .where(Comment.post_id.in_(ids), ~Comment.held, Comment.removed_at.is_(None))
                 .group_by(Comment.post_id)
             )
         ).all()
@@ -191,6 +192,6 @@ async def _voice_in(db: AsyncSession, user_id: uuid.UUID, v: VoiceRef) -> dict[s
 
 async def _own(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> Post:
     post = await db.get(Post, post_id)
-    if post is None or post.author_id != user_id:
+    if post is None or post.author_id != user_id or post.removed_at is not None:
         raise not_found("We could not find that post.")
     return post

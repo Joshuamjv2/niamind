@@ -47,7 +47,13 @@ export type Space = {
   canDelete?: boolean;
   /** only for someone its keepers took out of it: then asked the team, or the team kept it that way */
   removed?: 'removed' | 'asked' | 'kept';
+  /** people you know in it, friends first (at most three; never a count) */
+  known?: KnownPerson[];
+  /** there are others you know besides these */
+  knownMore?: boolean;
 };
+/** Someone you know in a space: a friend, or someone you're in another space with (`via` names it). */
+export type KnownPerson = { person: Person; friend: boolean; via?: string | null };
 export type Keeper = { name: string; handle: string };
 /** A house rule: a short title, and a line on what it means here if that helps. */
 export type Rule = { title: string; detail?: string };

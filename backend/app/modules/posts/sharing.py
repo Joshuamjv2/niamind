@@ -66,7 +66,7 @@ async def public_post(
     Only while it's up: shared, not private, its space open, its author still in it and still allowing it.
     """
     post = await db.get(Post, post_id)
-    if post is None or post.private or post.held:
+    if post is None or post.private or post.held or post.removed_at is not None:
         return None
     space = await db.get(Space, post.space_id)
     author = await db.get(User, post.author_id)

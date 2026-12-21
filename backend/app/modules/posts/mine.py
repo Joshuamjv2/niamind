@@ -30,7 +30,11 @@ async def _activity(
             await db.execute(
                 select(Comment.post_id, func.count())
                 .join(Post, Post.id == Comment.post_id)
-                .where(Comment.post_id.in_(post_ids), Comment.author_id != Post.author_id)
+                .where(
+                    Comment.post_id.in_(post_ids),
+                    Comment.author_id != Post.author_id,
+                    Comment.removed_at.is_(None),
+                )
                 .group_by(Comment.post_id)
             )
         ).all()
@@ -44,7 +48,7 @@ async def my_posts(db: AsyncSession, user_id: uuid.UUID) -> list[MyPostOut]:
             await db.execute(
                 select(Post, Space.slug)
                 .join(Space, Space.id == Post.space_id)
-                .where(Post.author_id == user_id)
+                .where(Post.author_id == user_id, Post.removed_at.is_(None))
                 .order_by(Post.created_at.desc())
                 .limit(100)
             )

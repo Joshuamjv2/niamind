@@ -91,6 +91,26 @@ async def open_reports(db: Session, _: StaffUser) -> list[ReportGroupOut]:
     return await service.open_reports(db)
 
 
+@admin.get("/handled", response_model=list[ReportGroupOut])
+async def handled(db: Session, _: StaffUser) -> list[ReportGroupOut]:
+    """What the team decided in the last 60 days, newest first."""
+    return await service.handled_reports(db)
+
+
+@admin.post("/{kind}/{target_id}/put-back", status_code=204)
+async def put_back(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+    """Undo a removal (posts and comments, for 30 days)."""
+    await service.put_back(db, kind, target_id)
+    return Response(status_code=204)
+
+
+@admin.post("/{kind}/{target_id}/lift", status_code=204)
+async def lift(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+    """Undo a suspension."""
+    await service.lift(db, kind, target_id)
+    return Response(status_code=204)
+
+
 @admin.post("/{kind}/{target_id}/remove", status_code=204)
 async def remove(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
     await service.remove(db, kind, target_id)

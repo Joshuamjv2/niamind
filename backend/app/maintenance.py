@@ -16,6 +16,7 @@ from app.db import SessionLocal, engine
 from app.modules.accounts.models import AuthChallenge, RefreshToken
 from app.modules.media import service as media
 from app.modules.rooms import service as rooms
+from app.modules.safety import service as safety
 from app.modules.voice import service as voice
 
 log = logging.getLogger("niamind.worker")
@@ -43,6 +44,8 @@ async def run_once() -> dict[str, Any]:
     async with SessionLocal() as db:
         result["rooms"] = await rooms.sweep(db)
         result["voice"] = await voice.sweep(db)
+    async with SessionLocal() as db:
+        result["taken_down"] = await safety.sweep_removed(db)
     if backup.enabled():
         try:  # once a day; a failed backup is logged and tried again next round
             result["backup"] = await asyncio.to_thread(backup.run)

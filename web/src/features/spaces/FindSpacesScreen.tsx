@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { KnownHere } from './KnownHere';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, SPACE_MIN_MEMBERS, type Space } from '@/data/api';
@@ -52,6 +53,7 @@ function Row({ s }: { s: Space }) {
             <span className="rounded-full border-2 px-2 text-[11px] font-bold" style={{ borderColor: '#1B2240', color: '#1B2240', background: forming ? '#FFF1C7' : '#CBEAE4' }}>{s.mine ? 'Yours · forming' : forming ? 'Forming' : 'Open'}</span>
           </div>
           <p className="m-0 mt-1 text-[15px] leading-snug" style={{ color: on.muted }}>{s.about}</p>
+          <KnownHere space={s} />
           {s.rules?.length ? <p className="m-0 mt-1.5 text-[13px] font-bold" style={{ color: on.muted }}>{s.rules.length} house {s.rules.length === 1 ? 'rule' : 'rules'}</p> : null}
         </div>
       </div>

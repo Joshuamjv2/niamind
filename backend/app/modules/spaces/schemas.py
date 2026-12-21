@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.modules.accounts.people import PersonOut
 from app.modules.media.schemas import MediaOut
 
 ABOUT_MIN = 40  # enough to tell someone what they would be joining
@@ -138,6 +139,14 @@ class Keeper(BaseModel):
     handle: str
 
 
+class KnownOut(BaseModel):
+    """Someone you know in a space: a friend, or someone you're in another space with (`via` names it)."""
+
+    person: PersonOut
+    friend: bool
+    via: str | None = None
+
+
 class SpaceOut(BaseModel):
     """A space as the app shows it. `id` is the slug. No member counts, except a forming space's progress."""
 
@@ -161,6 +170,9 @@ class SpaceOut(BaseModel):
     # only on one space, for someone its keepers took out of it: "removed", then "asked" once they asked the
     # team to look, or "kept" once the team kept them out
     removed: Literal["removed", "asked", "kept"] | None = None
+    # people you know in it, friends first; never a count, just whether there are others
+    known: list[KnownOut] = []
+    known_more: bool = False
     can_delete: bool = False
     topics: list[str] = []  # what it's about (topic slugs); public
     own_topics: list[

@@ -4,6 +4,7 @@ import { adminApi, type Removal, type ReportAction, type ReportGroup } from '@/d
 import { ago } from '@/data/api/http';
 import { useToast } from '@/ui';
 import { DeleteAccount } from './TeamAccounts';
+import { TeamHandled } from './TeamHandled';
 
 const pill = 'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
 const KIND: Record<ReportGroup['kind'], string> = { post: 'Post', comment: 'Comment', message: 'Room message', letter: 'Letter', person: 'Person' };
@@ -22,6 +23,7 @@ export function TeamReports() {
         <p className="m-0 mt-1 text-[15px] text-muted">Nothing reported.</p>
       )}
       <TeamRemovals />
+      <TeamHandled />
     </section>
   );
 }

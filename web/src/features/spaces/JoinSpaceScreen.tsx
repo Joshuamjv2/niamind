@@ -1,4 +1,5 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { KnownHere } from './KnownHere';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -57,6 +58,7 @@ export function JoinSpaceScreen() {
         <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{space.title}</h1>
       </div>
       <p className="m-0 mt-2.5 whitespace-pre-line text-base leading-snug text-muted">{space.about}</p>
+      <KnownHere space={space} full />
       <SpacePhotos photos={space.photos ?? []} title={space.title} className="mt-3" />
       {space.rules?.length ? (
         <div className="mt-4">

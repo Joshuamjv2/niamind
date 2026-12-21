@@ -41,3 +41,7 @@ class ReportGroupOut(BaseModel):
         None  # the team only, so it can reach out; keepers never see it
     )
     first_at: datetime
+    # only on the team's Handled list: what was decided, when, and what can still be undone
+    status: str | None = None
+    handled_at: datetime | None = None
+    undo: Literal["put_back", "lift"] | None = None

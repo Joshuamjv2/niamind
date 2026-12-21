@@ -10,7 +10,7 @@
 
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -188,10 +188,16 @@ async def open_reports(db: AsyncSession, space_id: uuid.UUID | None = None) -> l
     if space_id is not None:
         q = q.where(Report.space_id == space_id, Report.reason != "danger")
     rows = list(await db.scalars(q.order_by(Report.created_at).limit(1000)))
+    out = await _grouped(db, rows, team=space_id is None)
+    out.sort(key=lambda g: (not g.danger, not g.from_keeper, -g.count, g.first_at))
+    return out
+
+
+async def _grouped(db: AsyncSession, rows: list[Report], team: bool) -> list[ReportGroupOut]:
+    """Reports, one entry per reported thing (rows oldest first)."""
     groups: dict[tuple[str, uuid.UUID], list[Report]] = defaultdict(list)
     for r in rows:
         groups[(r.kind, r.target_id)].append(r)
-    team = space_id is None
     wanted = {r.subject_id for r in rows if r.subject_id}
     if team:
         wanted |= {r.reporter_id for r in rows}
@@ -232,7 +238,61 @@ async def open_reports(db: AsyncSession, space_id: uuid.UUID | None = None) -> l
                 first_at=rs[0].created_at,
             )
         )
-    out.sort(key=lambda g: (not g.danger, not g.from_keeper, -g.count, g.first_at))
+    return out
+
+
+HANDLED_FOR = timedelta(days=60)
+
+
+async def handled_reports(db: AsyncSession) -> list[ReportGroupOut]:
+    """For the team: what was decided in the last 60 days, newest first, with what can still be undone."""
+    rows = list(
+        await db.scalars(
+            select(Report)
+            .where(Report.status != "open", Report.handled_at >= _now() - HANDLED_FOR)
+            .order_by(Report.created_at)
+            .limit(1000)
+        )
+    )
+    out = await _grouped(db, rows, team=True)
+    last: dict[tuple[str, uuid.UUID], Report] = {}
+    for r in rows:
+        k = (r.kind, r.target_id)
+        if k not in last or (r.handled_at or r.created_at) > (
+            last[k].handled_at or last[k].created_at
+        ):
+            last[k] = r
+    taken_posts = set(
+        await db.scalars(
+            select(Post.id).where(
+                Post.id.in_([t for k, t in last if k == "post"]), Post.removed_at.is_not(None)
+            )
+        )
+    )
+    taken_comments = set(
+        await db.scalars(
+            select(Comment.id).where(
+                Comment.id.in_([t for k, t in last if k == "comment"]),
+                Comment.removed_at.is_not(None),
+            )
+        )
+    )
+    suspended = set(
+        await db.scalars(
+            select(User.id).where(
+                User.id.in_([r.subject_id for r in last.values() if r.subject_id]),
+                User.status == UserStatus.SUSPENDED,
+            )
+        )
+    )
+    for g in out:
+        r = last[(g.kind, g.id)]
+        g.status, g.handled_at = r.status, r.handled_at
+        if r.status == "removed" and (g.id in taken_posts or g.id in taken_comments):
+            g.undo = "put_back"
+        elif r.status == "suspended" and r.subject_id in suspended:
+            g.undo = "lift"
+    out.sort(key=lambda g: g.handled_at or g.first_at, reverse=True)
     return out
 
 
@@ -283,14 +343,19 @@ async def _close(
 async def remove(
     db: AsyncSession, kind: str, target: uuid.UUID, space_id: uuid.UUID | None = None
 ) -> None:
-    """Take the reported thing down for everyone."""
-    from app.modules.posts import service as posts
-
+    """Take the reported thing down for everyone. Posts and comments (with their replies) are only hidden at
+    first, so the team can put them back; the nightly tidy-up deletes them after KEEP_REMOVED."""
     await _close(db, kind, target, "removed", space_id)
+    now = _now()
     if kind == "post":
-        await posts.remove_for_team(db, target)
+        await db.execute(update(Post).where(Post.id == target).values(removed_at=now))
     elif kind == "comment":
-        await db.execute(delete(Comment).where(Comment.id == target))
+        await db.execute(
+            update(Comment)
+            .where(or_(Comment.id == target, Comment.parent_id == target))
+            .where(Comment.removed_at.is_(None))
+            .values(removed_at=now)
+        )
     elif kind == "message":
         await db.execute(delete(RoomMessage).where(RoomMessage.id == target))
     elif kind == "letter":
@@ -310,6 +375,73 @@ async def keep(
     elif kind == "comment":
         await db.execute(update(Comment).where(Comment.id == target).values(held=False))
     await db.commit()
+
+
+KEEP_REMOVED = timedelta(days=30)
+
+
+async def put_back(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
+    """Undo a removal: the post or comment (with the replies taken down with it) is back as it was."""
+    taken = await db.scalar(
+        select(Report.id).where(
+            Report.kind == kind, Report.target_id == target, Report.status == "removed"
+        )
+    )
+    if kind == "post":
+        post = await db.get(Post, target)
+        if taken is None or post is None or post.removed_at is None:
+            raise not_found("That can't be put back any more.")
+        post.removed_at = None
+    elif kind == "comment":
+        c = await db.get(Comment, target)
+        if taken is None or c is None or c.removed_at is None:
+            raise not_found("That can't be put back any more.")
+        await db.execute(
+            update(Comment)
+            .where(or_(Comment.id == target, Comment.parent_id == target))
+            .where(Comment.removed_at == c.removed_at)
+            .values(removed_at=None)
+        )
+    else:
+        raise not_found("That can't be put back.")
+    await db.execute(
+        update(Report)
+        .where(Report.kind == kind, Report.target_id == target, Report.status == "removed")
+        .values(status="kept", handled_at=_now())
+    )
+    await db.commit()
+
+
+async def lift(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
+    """Undo a suspension: they can sign in again, with everything of theirs where they left it."""
+    rs = list(
+        await db.scalars(
+            select(Report).where(
+                Report.kind == kind, Report.target_id == target, Report.status == "suspended"
+            )
+        )
+    )
+    who = rs[0].subject_id if rs else None
+    user = await db.get(User, who) if who else None
+    if user is None or user.status != UserStatus.SUSPENDED:
+        raise not_found("They aren't suspended any more.")
+    user.status = UserStatus.ACTIVE
+    for r in rs:
+        r.status, r.handled_at = "kept", _now()
+    await db.commit()
+
+
+async def sweep_removed(db: AsyncSession) -> int:
+    """Delete for good what the team took down more than KEEP_REMOVED ago."""
+    from app.modules.posts import service as posts
+
+    before = _now() - KEEP_REMOVED
+    ids = list(await db.scalars(select(Post.id).where(Post.removed_at < before)))
+    for pid in ids:
+        await posts.remove_for_team(db, pid)
+    gone = await db.execute(delete(Comment).where(Comment.removed_at < before))
+    await db.commit()
+    return len(ids) + int(getattr(gone, "rowcount", 0) or 0)
 
 
 async def suspend(db: AsyncSession, kind: str, target: uuid.UUID, by: uuid.UUID) -> None:

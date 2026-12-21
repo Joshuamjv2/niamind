@@ -15,6 +15,7 @@ from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.safety.models import SpaceRemoval
+from app.modules.spaces.known import known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -119,6 +120,7 @@ async def _out(
                 Post.space_id.in_(ids),
                 Post.author_id != user_id,
                 Post.private.is_(False),
+                Post.removed_at.is_(None),
                 Post.created_at > now - timedelta(days=1),
             )
         )
@@ -129,6 +131,7 @@ async def _out(
     keepers = await _keepers(db, ids)
     about = await topics.for_spaces(db, ids)
     own = await topics.space_own(db, ids)
+    knows = await known_in(db, user_id, ids)
     out = []
     for s in spaces:
         forming = s.status == "forming"
@@ -158,6 +161,8 @@ async def _out(
                 own_topics=own.get(s.id, [])
                 if staff or starter or any(u.id == user_id for u in kept_by)
                 else [],
+                known=knows.get(s.id, ([], False))[0],
+                known_more=knows.get(s.id, ([], False))[1],
             )
         )
     return out
@@ -209,7 +214,12 @@ async def for_you(
         (
             await db.execute(
                 select(Post.space_id, func.count())
-                .where(Post.space_id.in_(ids), ~Post.private, Post.created_at > since)
+                .where(
+                    Post.space_id.in_(ids),
+                    ~Post.private,
+                    Post.removed_at.is_(None),
+                    Post.created_at > since,
+                )
                 .group_by(Post.space_id)
             )
         )
@@ -445,7 +455,7 @@ async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut
         (
             await db.execute(
                 select(Post.space_id, func.count())
-                .where(Post.space_id.in_(ids))
+                .where(Post.space_id.in_(ids), Post.removed_at.is_(None))
                 .group_by(Post.space_id)
             )
         ).all()

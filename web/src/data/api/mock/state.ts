@@ -2,7 +2,7 @@
 import { COMMENTS, DISCOVER, FRIENDS, LETTERS, LIKES_ON, ME, PEOPLE, POSTS, REQUESTS, ROOMS, ROOM_CHATTER, ROOM_NOTES, ROOM_PINS, SEEN, SPACES } from '@/mocks/data';
 import { SPACE_MIN_MEMBERS } from '../types';
 import { postmarkOf } from '../postmark';
-import type { Letter, Person, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
+import type { KnownPerson, Letter, Person, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
 
 /** Sample posts are an hour apart, counting back from when the app loaded. */
 export const SAMPLE_START = Date.now();
@@ -14,7 +14,7 @@ const fresh = () => ({
   stamps: 3,
   asked: [] as string[],
   nextId: 100,
-  spaces: [...SPACES, ...DISCOVER].map((s) => ({ ...s, topics: s.topics ?? MOCK_SPACE_TOPICS[s.id] ?? [] })),
+  spaces: [...SPACES, ...DISCOVER].map((s) => ({ ...s, topics: s.topics ?? MOCK_SPACE_TOPICS[s.id] ?? [], ...(MOCK_KNOWN[s.id] ? { known: MOCK_KNOWN[s.id] } : {}) })),
   interests: { topics: [] as string[], own: [] as string[] },
   posts: POSTS.map((p) => ({ ...p })),
   liked: new Set<string>(),
@@ -56,6 +56,18 @@ const MOCK_SPACE_TOPICS: Record<string, string[]> = {
   night: ['sleep'], scared: ['work', 'making'], grief: ['missing'], work: ['work'], walks: ['walking', 'slowing'], garden: ['nature'],
   creative: ['making', 'drawing'], parents: ['parenting'], pets: ['animals'], moving: ['new-place', 'walking'], money: ['work'], faith: ['faith'],
   morning: ['slowing', 'sleep'], home: ['new-place', 'missing'],
+};
+
+/** People you know in a few sample spaces: friends first, then someone from another space. */
+const who = (id: string) => PEOPLE.find((p) => p.id === id)!;
+const MOCK_KNOWN: Record<string, KnownPerson[]> = {
+  money: [
+    { person: who('sam'), friend: true },
+    { person: who('amara'), friend: true },
+    { person: who('wanjiru'), friend: false, via: 'Night owls' },
+  ],
+  faith: [{ person: who('sam'), friend: true }],
+  night: [{ person: who('sam'), friend: true }, { person: who('amara'), friend: true }],
 };
 
 export const db = fresh();

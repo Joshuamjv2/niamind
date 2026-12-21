@@ -339,3 +339,120 @@ async def test_reports_from_keepers_come_first_for_the_team(client: httpx.AsyncC
     # the flag is for the team: a keeper's own list doesn't carry it
     mine = (await client.get("/v1/spaces/night-owls/reports", headers=k[0])).json()
     assert mine and not any(g["from_keeper"] for g in mine)
+
+
+async def test_the_team_can_put_back_what_it_took_down(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    pid = await post(client, a[0], "Not so bad after all.")
+    cid = (
+        await client.post(f"/v1/posts/{pid}/comments", headers=b[0], json={"text": "hmm"})
+    ).json()["id"]
+    reply = (
+        await client.post(
+            f"/v1/posts/{pid}/comments", headers=a[0], json={"text": "ok", "parent": cid}
+        )
+    ).json()["id"]
+    await report(client, b[0], "post", pid)
+    await report(client, a[0], "comment", cid)
+    team = await staff(client, 9)
+    await client.post(f"/v1/admin/reports/post/{pid}/remove", headers=team)
+    await client.post(f"/v1/admin/reports/comment/{cid}/remove", headers=team)
+
+    # gone for everyone, its author too
+    assert pid not in await feed_ids(client, a[0])
+    assert (await client.get(f"/v1/posts/{pid}", headers=a[0])).status_code == 404
+    done = (await client.get("/v1/admin/reports/handled", headers=team)).json()
+    assert [(g["kind"], g["status"], g["undo"]) for g in done] == [
+        ("comment", "removed", "put_back"),
+        ("post", "removed", "put_back"),
+    ]
+    assert (
+        await client.post(f"/v1/admin/reports/post/{pid}/put-back", headers=b[0])
+    ).status_code == 404
+
+    assert (
+        await client.post(f"/v1/admin/reports/post/{pid}/put-back", headers=team)
+    ).status_code == 204
+    assert (
+        await client.post(f"/v1/admin/reports/comment/{cid}/put-back", headers=team)
+    ).status_code == 204
+    assert pid in await feed_ids(client, a[0])  # back for its author, as it was
+    c3 = await someone(client, 4, "night-owls")  # someone who didn't report anything
+    thread = (await client.get(f"/v1/posts/{pid}/comments", headers=c3[0])).json()["comments"]
+    seen = {c["id"] for c in thread} | {r["id"] for c in thread for r in c.get("replies", [])}
+    assert {cid, reply} <= seen
+    done = (await client.get("/v1/admin/reports/handled", headers=team)).json()
+    assert {(g["status"], g["undo"]) for g in done} == {("kept", None)}
+    assert (
+        await client.post(f"/v1/admin/reports/post/{pid}/put-back", headers=team)
+    ).status_code == 404  # nothing left to undo
+
+
+async def test_what_was_taken_down_is_deleted_after_30_days(client: httpx.AsyncClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.modules.posts.models import Post
+    from app.modules.safety.service import sweep_removed
+
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    pid = await post(client, a[0])
+    await report(client, b[0], "post", pid)
+    team = await staff(client, 9)
+    await client.post(f"/v1/admin/reports/post/{pid}/remove", headers=team)
+    async with SessionLocal() as db:
+        assert await sweep_removed(db) == 0  # not yet
+        await db.execute(
+            update(Post)
+            .where(Post.id == uuid.UUID(pid))
+            .values(removed_at=datetime.now(UTC) - timedelta(days=31))
+        )
+        await db.commit()
+        assert await sweep_removed(db) == 1
+        assert await db.get(Post, uuid.UUID(pid)) is None
+    done = (await client.get("/v1/admin/reports/handled", headers=team)).json()
+    assert done[0]["undo"] is None
+
+
+async def test_the_team_can_lift_a_suspension(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    pid = await post(client, a[0])
+    await report(client, b[0], "person", a[1])
+    team = await staff(client, 9)
+    await client.post(f"/v1/admin/reports/person/{a[1]}/suspend", headers=team)
+    login = {"email": "person1@example.com", "password": "correct horse battery"}
+    assert (await client.post("/v1/auth/login", json=login)).status_code != 200
+    [g] = (await client.get("/v1/admin/reports/handled", headers=team)).json()
+    assert (g["status"], g["undo"]) == ("suspended", "lift")
+
+    assert (
+        await client.post(f"/v1/admin/reports/person/{a[1]}/lift", headers=team)
+    ).status_code == 204
+    back = await client.post("/v1/auth/login", json=login)
+    assert back.status_code == 200
+    again = {"Authorization": f"Bearer {back.json()['access_token']}"}
+    assert pid in await feed_ids(client, again)  # everything where they left it
+    assert (
+        await client.post(f"/v1/admin/reports/person/{a[1]}/lift", headers=team)
+    ).status_code == 404
+
+
+async def test_a_kept_out_removal_can_still_be_undone(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    k = await someone(client, 3, "night-owls")
+    await make_keeper(k)
+    await client.post(f"/v1/spaces/night-owls/members/{a[1]}/remove", headers=k[0], json={})
+    await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={"note": "please"})
+    team = await staff(client, 9)
+    await client.post(f"/v1/admin/removals/night-owls/{a[1]}/uphold", headers=team)
+    [d] = (await client.get("/v1/admin/removals/decided", headers=team)).json()
+    assert d["person"]["id"] == a[1] and d["decided_at"]
+    assert (
+        await client.post(f"/v1/admin/removals/night-owls/{a[1]}/undo", headers=team)
+    ).status_code == 204
+    assert (await client.get("/v1/admin/removals/decided", headers=team)).json() == []
+    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 200

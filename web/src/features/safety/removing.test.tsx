@@ -80,3 +80,44 @@ describe('the team', () => {
     await waitFor(() => expect(within(reports).queryByText('Removals to look at')).toBeNull());
   });
 });
+
+describe('the team’s Handled list', () => {
+  it('undoes a removal, a suspension and a kept-out', async () => {
+    const calls: string[] = [];
+    const base = { reasons: ['Unkind or bullying'], danger: false, count: 1, place: '', notes: [], held: false, first_at: '2026-12-19T10:00:00Z', reporters: [] };
+    let handled = [
+      { ...base, kind: 'post', id: 'p1', excerpt: 'A post that was fine', person: { id: 'a1', name: 'Amina', handle: '@amina' }, status: 'removed', handled_at: '2026-12-21T09:00:00Z', undo: 'put_back' },
+      { ...base, kind: 'person', id: 'k1', excerpt: 'Kito', person: { id: 'k1', name: 'Kito', handle: '@kito' }, status: 'suspended', handled_at: '2026-12-20T09:00:00Z', undo: 'lift' },
+      { ...base, kind: 'comment', id: 'c1', excerpt: 'old', person: { id: 'a1', name: 'Amina', handle: '@amina' }, status: 'kept', handled_at: '2026-12-18T09:00:00Z', undo: null },
+    ];
+    server.use(
+      ...signedInHandlers({ is_staff: true }),
+      http.get(`${API}/v1/admin/reports`, () => HttpResponse.json([])),
+      http.get(`${API}/v1/admin/removals`, () => HttpResponse.json([])),
+      http.get(`${API}/v1/admin/reports/handled`, () => HttpResponse.json(handled)),
+      http.get(`${API}/v1/admin/removals/decided`, () =>
+        HttpResponse.json([
+          { space: 'night', space_title: 'Night owls', person: { id: 'w1', name: 'Wanjiru', handle: '@wanjiru' }, by: null, note: '', appeal: '', removed_at: '2026-12-10T10:00:00Z', appealed_at: '2026-12-10T12:00:00Z', decided_at: '2026-12-19T12:00:00Z' },
+        ]),
+      ),
+      http.post(`${API}/v1/admin/reports/:kind/:id/:how`, ({ params }) => {
+        calls.push(`${String(params.how)} ${String(params.id)}`);
+        handled = handled.map((g) => (g.id === params.id ? { ...g, status: 'kept', undo: null } : g));
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${API}/v1/admin/removals/:space/:person/:action`, ({ params }) => {
+        calls.push(`${String(params.action)} ${String(params.person)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/team');
+    const box = await screen.findByRole('region', { name: 'Handled' });
+    const items = await within(box).findAllByRole('listitem');
+    expect(items.map((li) => li.textContent?.slice(0, 14))).toEqual(['RemovedPost · ', 'SuspendedPerso', 'Kept outWanjir', 'Nothing wrongC']);
+    await userEvent.click(within(box).getByRole('button', { name: 'Put it back' }));
+    await userEvent.click(within(box).getByRole('button', { name: 'Lift suspension' }));
+    await userEvent.click(within(box).getByRole('button', { name: 'Let them back' }));
+    await waitFor(() => expect(calls).toEqual(['put-back p1', 'lift k1', 'undo w1']));
+    await waitFor(() => expect(within(box).queryByRole('button', { name: 'Put it back' })).toBeNull());
+  });
+});
