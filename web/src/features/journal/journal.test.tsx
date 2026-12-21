@@ -151,11 +151,14 @@ describe('Notebook tab', () => {
 });
 
 describe('Notes tab', () => {
-  it('adds and removes a quick note', async () => {
+  it('adds, pins and deletes a quick note', async () => {
     renderApp('/journal?tab=notes');
     await userEvent.type(await screen.findByRole('textbox', { name: 'Quick note' }), 'Call Mum back{Enter}');
     expect(await screen.findByText('Call Mum back')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove note' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pin the note “Call Mum back”' }));
+    expect(await screen.findByRole('button', { name: 'Unpin the note “Call Mum back”' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Note: Call Mum back' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText('Call Mum back')).not.toBeInTheDocument());
   });
 });

@@ -45,7 +45,8 @@ export interface NiamindApi {
   /** Newest first, a page at a time (FEED_PAGE). Pass the last post's id as `before` for the next, older page. */
   feed(spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]>;
   /** someone's posts for their profile: only from spaces you're in too, never private ones */
-  personPosts(personId: string, before?: string): Promise<Post[]>;
+  /** `spaceId` narrows it to one space you share */
+  personPosts(personId: string, before?: string, spaceId?: string): Promise<Post[]>;
   post(id: string): Promise<Post | null>;
   createPost(input: NewPostInput): Promise<string>;
   likePost(id: string, on: boolean): Promise<unknown>;
@@ -67,6 +68,10 @@ export interface NiamindApi {
   /** Take your post's shared page down, whoever shared it. */
   stopSharing(id: string): Promise<unknown>;
   /** Keep someone apart from you, both ways. They aren't told. */
+  /** a space's keepers: take someone out of it, with a reason for the team only */
+  removeFromSpace(spaceId: string, personId: string, note?: string): Promise<unknown>;
+  /** someone taken out of a space: ask the team to look at it, once */
+  appealRemoval(spaceId: string, note?: string): Promise<unknown>;
   blockPerson(id: string): Promise<unknown>;
   unblockPerson(id: string): Promise<unknown>;
   /** The people you blocked, most recent first. */

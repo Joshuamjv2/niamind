@@ -12,12 +12,21 @@ export type ReportGroup = {
   excerpt: string; place: string; person: { id: string; name: string; handle: string } | null; notes: string[]; held: boolean; first_at: string;
   /** the team only: who reported, so it can reach out */
   reporters?: { id: string; name: string; handle: string }[] | null;
+  /** the team only: someone who looks after a space they're in reported it, so it comes first */
+  from_keeper?: boolean;
+};
+/** Someone a space's keepers took out of it, who asked the team to look. */
+export type Removal = {
+  space: string; space_title: string; person: { id: string; name: string; handle: string }; by: { id: string; name: string; handle: string } | null;
+  note: string; appeal: string; removed_at: string; appealed_at: string;
 };
 export type ReportAction = 'remove' | 'keep' | 'suspend' | 'reach-out';
 /** A topic as the team sees it: hidden ones too, and how many spaces are about it. */
 export type AdminTopic = { id: string; name: string; kind: 'enjoy' | 'life'; hidden: boolean; position: number; spaces: number };
 /** Words people wrote themselves, grouped when spelled nearly the same. */
 export type TopicSuggestion = { key: string; words: string; spellings: string[]; people: number; spaces: number };
+/** Someone the team looked up by handle, before deleting their account. */
+export type AccountInfo = { person: { id: string; name: string; handle: string }; joined: string; posts: number; on_team: boolean };
 /** Someone on the Niamind team. */
 export type TeamMember = { name: string; handle: string; you: boolean };
 
@@ -54,5 +63,11 @@ export const adminApi = {
   actOnSpaceReport: (slug: string, g: Pick<ReportGroup, 'kind' | 'id'>, action: 'remove' | 'keep') =>
     call<void>(`/v1/spaces/${enc(slug)}/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   actOnReport: (g: Pick<ReportGroup, 'kind' | 'id'>, action: ReportAction) => call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
+  removals: () => call<Removal[]>('/v1/admin/removals'),
+  /** undo: they can join again; uphold: they stay out */
+  decideRemoval: (r: Pick<Removal, 'space' | 'person'>, action: 'undo' | 'uphold') => call<void>(`/v1/admin/removals/${enc(r.space)}/${enc(r.person.id)}/${action}`, { method: 'POST' }),
+  findAccount: (handle: string) => call<AccountInfo>(`/v1/admin/people/${enc(handle.trim().replace(/^@/, ''))}`),
+  /** Their account and everything that is theirs, for good. Not someone on the team. */
+  deleteAccount: (handle: string) => call<void>(`/v1/admin/people/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
   removeKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
 };

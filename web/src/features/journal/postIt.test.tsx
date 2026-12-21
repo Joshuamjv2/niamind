@@ -37,7 +37,8 @@ describe('posting from your journal', () => {
     const create = vi.spyOn(api, 'createPost');
     const user = userEvent.setup();
     renderApp('/journal?tab=notes');
-    await user.click(await screen.findByRole('button', { name: 'Post the note “Call grandma” to a space' }));
+    await user.click(await screen.findByRole('button', { name: 'Note: Call grandma' }));
+    await user.click(await screen.findByRole('button', { name: 'Post it' }));
     const box = await screen.findByRole('textbox', { name: 'What you want to say' });
     expect(box).toHaveValue('Call grandma');
     const sheet = box.closest('dialog') as HTMLElement;

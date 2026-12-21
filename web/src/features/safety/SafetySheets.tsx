@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, type ReportReason } from '@/data/api';
 import { Button, Sheet, useToast } from '@/ui';
 import { usePersonSheet } from '@/features/people/personSheetStore';
-import { useSafety, WHAT, type About, type ReportTarget } from './safetyStore';
+import { spaceError } from '@/features/spaces/messages';
+import { useSafety, WHAT, type About, type RemoveTarget, type ReportTarget } from './safetyStore';
 
 const REASONS: { k: ReportReason; label: string }[] = [
   { k: 'unkind', label: 'Unkind or bullying' },
@@ -21,7 +22,7 @@ function useRefreshAll() {
 
 /** Report and Block, opened from anywhere (see safetyStore). */
 export function SafetySheets() {
-  const { report, block, close } = useSafety();
+  const { report, block, remove, close } = useSafety();
   return (
     <>
       <Sheet open={!!report} onClose={close} title={report ? (report.kind === 'person' ? `Report ${report.about.name}` : `Report ${WHAT[report.kind]}`) : 'Report'}>
@@ -29,6 +30,9 @@ export function SafetySheets() {
       </Sheet>
       <Sheet open={!!block} onClose={close} title={block ? `Block ${block.name}?` : 'Block'}>
         {block ? <BlockConfirm who={block} /> : null}
+      </Sheet>
+      <Sheet open={!!remove} onClose={close} title={remove ? `Remove ${remove.about.name} from ${remove.space.title}?` : 'Remove'}>
+        {remove ? <RemoveConfirm key={`${remove.space.id}:${remove.about.id}`} target={remove} /> : null}
       </Sheet>
     </>
   );
@@ -128,6 +132,49 @@ function BlockConfirm({ who }: { who: About }) {
       <div className="mt-4 flex gap-2.5">
         <Button variant="secondary" className="flex-1" onClick={close}>Cancel</Button>
         <Button className="flex-1 !bg-rust-deep" disabled={busy} onClick={() => void go()}>Block</Button>
+      </div>
+    </div>
+  );
+}
+
+/** A keeper taking someone out of their space. The person is told, never by whom; the reason is for the team. */
+function RemoveConfirm({ target }: { target: RemoveTarget }) {
+  const say = useToast((s) => s.say);
+  const close = useSafety((s) => s.close);
+  const closeCard = usePersonSheet((s) => s.close);
+  const refresh = useRefreshAll();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const who = target.about.name;
+  const go = async () => {
+    setBusy(true);
+    try {
+      await api.removeFromSpace(target.space.id, target.about.id, note);
+      close();
+      closeCard();
+      await refresh();
+      say(`${who} is out of ${target.space.title}.`);
+    } catch (e) {
+      say(spaceError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <p className="m-0 text-[15px] leading-relaxed">{who} will be told they were removed, not by whom, and can ask the Niamind team to look at it. Their posts there go out of sight.</p>
+      <textarea
+        className="nm-field mt-3"
+        rows={2}
+        maxLength={300}
+        aria-label="Why, for the Niamind team (optional)"
+        placeholder="Why, for the Niamind team (optional)"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <div className="mt-4 flex gap-2.5">
+        <Button variant="secondary" className="flex-1" onClick={close}>Cancel</Button>
+        <Button className="flex-1 !bg-rust-deep" disabled={busy} onClick={() => void go()}>Remove</Button>
       </div>
     </div>
   );

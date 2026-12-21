@@ -60,10 +60,12 @@ async def person_posts(
     db: Session,
     user: CurrentUser,
     before: uuid.UUID | None = Query(default=None),
+    space: str | None = Query(default=None, max_length=40),
 ) -> list[PostOut]:
     """Someone's posts for their profile: only from spaces you are in too, never ones they keep private, so
-    a profile never shows a post to anyone who couldn't already see it. Newest first, pages of 50."""
-    return await service.feed(db, user.id, None, [], before, author=person_id)
+    a profile never shows a post to anyone who couldn't already see it. Newest first, pages of 50.
+    `space` narrows it to one space you share."""
+    return await service.feed(db, user.id, space, [], before, author=person_id)
 
 
 @router.post("/posts", response_model=CreatedOut, status_code=201)

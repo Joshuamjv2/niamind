@@ -47,9 +47,13 @@ describe('only today can be changed', () => {
     const user = userEvent.setup();
     renderApp('/journal?tab=notes');
     expect(await screen.findByText('Yesterday’s thing')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit the note “Yesterday’s thing”' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Note: Yesterday’s thing' }));
+    expect(await screen.findByRole('button', { name: 'Post it' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
-    await user.click(screen.getByRole('button', { name: 'Edit the note “Buy bread”' }));
+    await user.click(screen.getByRole('button', { name: 'Note: Buy bread' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
     const box = screen.getByRole('textbox', { name: 'Change this note' });
     await user.clear(box);
     await user.type(box, 'Buy bread and eggs');

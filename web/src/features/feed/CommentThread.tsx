@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Comment } from '@/data/api';
 import { Avatar, Button, QuickMenu, useToast } from '@/ui';
 import { CloseIcon, HeartIcon } from '@/app/shell/icons';
 import { every, useLive, watchPost } from '@/data/live';
 import { useSafety } from '@/features/safety/safetyStore';
+
+/** The space this thread is in, when you look after it: its keepers can take a commenter out of it. */
+const KeptSpace = createContext<{ id: string; title: string } | null>(null);
 
 const thread = 'ml-[18px] border-l-2 border-ink/20 pl-3.5';
 const pill = 'rounded-full border-[1.5px] border-ink px-2 text-[11px] font-bold';
@@ -33,7 +36,8 @@ function CommentRow({ c, reply, postAuthorId }: { c: Comment; reply?: boolean; p
  * Someone else's: report it, or block them.
  */
 function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
-  const { openReport, openBlock } = useSafety();
+  const { openReport, openBlock, openRemove } = useSafety();
+  const kept = useContext(KeptSpace);
   const mine = c.authorId === 'me';
   const about = { id: c.authorId, name: c.author.name };
   const qc = useQueryClient();
@@ -70,6 +74,7 @@ function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
             : [
                 { label: 'Report this comment', onSelect: () => openReport({ kind: 'comment', id: c.id, about }) },
                 ...(c.authorId === 'left' ? [] : [{ label: `Block ${c.author.name}`, onSelect: () => openBlock(about) }]),
+                ...(kept && c.authorId !== 'left' ? [{ label: `Remove ${c.author.name} from ${kept.title}`, danger: true, onSelect: () => openRemove({ space: kept, about }) }] : []),
               ]),
           ...(canRemove ? [{ label: 'Remove', danger: true, onSelect: () => void remove() }] : []),
         ]}
@@ -115,7 +120,15 @@ function CommentHeart({ c }: { c: Comment }) {
  * A post's comments, under the post itself. Replies stay folded behind "Reply · 2 replies" until you open them;
  * opening shows every reply and the box to answer, in one tap. Hearts on comments are private like on posts.
  */
-export function CommentThread({ postId, postAuthorId, commentsOff = false }: { postId: string; postAuthorId: string; commentsOff?: boolean }) {
+export function CommentThread(props: { postId: string; postAuthorId: string; commentsOff?: boolean; keptSpace?: { id: string; title: string } | null }) {
+  return (
+    <KeptSpace.Provider value={props.keptSpace ?? null}>
+      <Thread {...props} />
+    </KeptSpace.Provider>
+  );
+}
+
+function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string; postAuthorId: string; commentsOff?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [openRoot, setOpenRoot] = useState<string | null>(null);

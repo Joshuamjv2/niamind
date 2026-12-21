@@ -82,6 +82,7 @@ async def test_asking_needs_a_shared_space_and_accepting_makes_friends(
     assert (
         seen["requests"][0]["via"] == "Night owls" and seen["requests"][0]["person"]["id"] == a[1]
     )
+    assert seen["requests"][0]["spaces"] == [{"slug": "night-owls", "title": "Night owls"}]
     card = (await client.get(f"/v1/people/{a[1]}", headers=b[0])).json()
     assert card["relation"] == "asking" and card["request_id"] == seen["requests"][0]["id"]
     assert (

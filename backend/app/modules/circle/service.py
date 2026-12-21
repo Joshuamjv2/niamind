@@ -27,6 +27,7 @@ from app.modules.circle.schemas import (
     PersonCardOut,
     Relation,
     RequestOut,
+    SpaceRefOut,
     StampsOut,
 )
 from app.modules.safety.rules import apart_ids, kept_apart
@@ -72,15 +73,20 @@ async def are_friends(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> bool:
     return await db.get(Friendship, (x, y)) is not None
 
 
-async def shared_spaces(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> list[str]:
+async def shared_space_refs(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> list[SpaceRefOut]:
+    """The open spaces both are in, by name."""
     mine = select(SpaceMember.space_id).where(SpaceMember.user_id == a)
     q = (
-        select(Space.title)
+        select(Space.slug, Space.title)
         .join(SpaceMember, SpaceMember.space_id == Space.id)
         .where(SpaceMember.user_id == b, Space.status == "open", Space.id.in_(mine))
         .order_by(Space.title)
     )
-    return list((await db.scalars(q)).all())
+    return [SpaceRefOut(slug=slug, title=title) for slug, title in (await db.execute(q)).all()]
+
+
+async def shared_spaces(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> list[str]:
+    return [s.title for s in await shared_space_refs(db, a, b)]
 
 
 async def _request_between(db: AsyncSession, frm: uuid.UUID, to: uuid.UUID) -> FriendRequest | None:
@@ -123,7 +129,12 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
     return CircleOut(
         friends=sorted((people[f] for f in friends if f in people), key=lambda p: p.name.lower()),
         requests=[
-            RequestOut(id=r.id, person=people[r.from_id], via=r.via)
+            RequestOut(
+                id=r.id,
+                person=people[r.from_id],
+                via=r.via,
+                spaces=await shared_space_refs(db, user_id, r.from_id),
+            )
             for r in incoming
             if r.from_id in people
         ],

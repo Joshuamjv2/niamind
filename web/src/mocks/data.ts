@@ -67,6 +67,7 @@ export const POSTS: Omit<Post, 'commentCount' | 'author'>[] = [
   { id: 'p6', spaceId: 'grief', authorId: 'ruth', kind: 'words', text: 'It has been a year. I still set two cups out, then put one back.', words: { bg: '#E4DDF5', fg: '#1B2240', font: 'plain' }, ago: '2 days ago' },
   { id: 'p7', spaceId: 'night', authorId: 'me', mine: true, kind: 'words', mood: 'Okay', text: 'Could not sleep, so I made tea and wrote this. Small wins count.', words: { bg: '#CBEAE4', fg: '#1B2240', font: 'hand' }, ago: '2 h ago' },
   { id: 'p8', spaceId: 'scared', authorId: 'me', mine: true, kind: 'list', list: { title: 'Before the interview', items: ['Water', 'Breathe out longer than in', 'Remember they need someone too'] }, ago: 'Yesterday' },
+  { id: 'p9', spaceId: 'walks', authorId: 'wanjiru', kind: 'words', text: 'Took the long way round the lake today. Nobody needed me for an hour.', words: { bg: '#D8ECF7', fg: '#1B2240', font: 'plain' }, ago: '3 days ago' },
 ];
 
 /** Who liked your posts (only you see this), and what you had already seen. */
@@ -86,7 +87,18 @@ export const COMMENTS: { id: string; postId: string; authorId: string; text: str
 ];
 
 export const FRIENDS = ['sam', 'amara', 'ruth', 'amber'];
-export const REQUESTS = [{ id: 'r1', personId: 'wanjiru', via: 'Night owls' }];
+export const REQUESTS = [
+  {
+    id: 'r1',
+    personId: 'wanjiru',
+    via: 'Night owls',
+    spaces: [
+      { id: 'night', title: 'Night owls' },
+      { id: 'walks', title: 'Slow walks' },
+      { id: 'garden', title: 'Small gardens' },
+    ],
+  },
+];
 
 export const LETTERS: Omit<Letter, 'person' | 'postmark'>[] = [
   {

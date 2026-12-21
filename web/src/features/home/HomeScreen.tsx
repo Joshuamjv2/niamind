@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -296,7 +297,7 @@ export function HomeScreen() {
                 <Avatar a={r.person.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{r.person.name} asked to be friends</span>
-                  <span className="nm-muted block text-[13px]">You are both in {r.via}</span>
+                  <span className="nm-muted block text-[13px]">{sharedLine(r)}</span>
                 </span>
               </Link>
             ))}

@@ -41,15 +41,12 @@ async def feed(
     if author is not None:  # a profile: its pinned posts first (on the first page), then the rest
         q = q.where(Post.pinned_at.is_(None))
         if before is None:
-            pinned = list(
-                (
-                    await db.execute(
-                        _visible(user_id)
-                        .where(~Post.private, Post.author_id == author, Post.pinned_at.is_not(None))
-                        .order_by(Post.pinned_at.desc())
-                    )
-                ).all()
+            pq = _visible(user_id).where(
+                ~Post.private, Post.author_id == author, Post.pinned_at.is_not(None)
             )
+            if space:
+                pq = pq.where(Space.slug == space)
+            pinned = list((await db.execute(pq.order_by(Post.pinned_at.desc()))).all())
     rows = (
         await db.execute(q.order_by(Post.created_at.desc(), Post.id.desc()).limit(FEED_LIMIT))
     ).all()

@@ -34,6 +34,9 @@ class ReportGroupOut(BaseModel):
     person: PersonOut | None  # who wrote it, or who was reported
     notes: list[str]
     held: bool  # out of sight until the team decides
+    from_keeper: bool = (
+        False  # the team only: someone who looks after a space they're in reported it
+    )
     reporters: list[PersonOut] | None = (
         None  # the team only, so it can reach out; keepers never see it
     )

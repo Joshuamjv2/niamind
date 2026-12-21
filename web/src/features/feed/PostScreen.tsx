@@ -15,6 +15,7 @@ export function PostScreen() {
   const router = useRouter();
   const { data: post, isPending } = useQuery({ queryKey: qk.post(id), queryFn: () => api.post(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const here = post ? spaces.find((s) => s.id === post.spaceId) : undefined;
   const navigate = useNavigate();
   const back = () => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/out-there' }));
   // step through the list you came from; replace, so Back still returns to that list
@@ -49,8 +50,8 @@ export function PostScreen() {
       {post ? (
         <>
           <h1 className="sr-only">{post.mine ? 'Your post' : `A post by ${post.author.name}`}</h1>
-          <PostCard key={post.id} post={post} author={post.author} space={spaces.find((s) => s.id === post.spaceId)} full />
-          <CommentThread key={`c-${post.id}`} postId={post.id} postAuthorId={post.authorId} commentsOff={!!post.commentsOff} />
+          <PostCard key={post.id} post={post} author={post.author} space={here} full />
+          <CommentThread key={`c-${post.id}`} postId={post.id} postAuthorId={post.authorId} commentsOff={!!post.commentsOff} keptSpace={here?.canEdit ? { id: here.id, title: here.title } : null} />
         </>
       ) : null}
     </div>

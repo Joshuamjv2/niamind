@@ -14,6 +14,7 @@ from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
+from app.modules.safety.models import SpaceRemoval
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -245,7 +246,12 @@ async def search(
 
 async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> SpaceOut:
     """One space, joined or not: what you see before deciding to join."""
-    return (await _out(db, [await get_by_slug(db, slug)], user_id, staff))[0]
+    space = await get_by_slug(db, slug)
+    out = (await _out(db, [space], user_id, staff))[0]
+    gone = await db.get(SpaceRemoval, (space.id, user_id))
+    if gone is not None:
+        out.removed = "kept" if gone.upheld_at else "asked" if gone.appealed_at else "removed"
+    return out
 
 
 async def join(
@@ -259,6 +265,8 @@ async def join(
     space = await get_by_slug(db, slug)
     if await is_member(db, space.id, user_id):
         return space.status
+    if await db.get(SpaceRemoval, (space.id, user_id)) is not None:
+        raise AppError("removed", "You were removed from this space.", 403)
     if space.rules and not agree_rules:
         raise conflict("rules_unagreed", "This space has house rules. Read them, then join.")
     if space.status == "open" and len(await member_ids_open(db, user_id)) >= settings.space_cap:

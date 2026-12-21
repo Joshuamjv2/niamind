@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type ReportAction, type ReportGroup } from '@/data/api/admin';
+import { adminApi, type Removal, type ReportAction, type ReportGroup } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
 import { useToast } from '@/ui';
+import { DeleteAccount } from './TeamAccounts';
 
 const pill = 'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
 const KIND: Record<ReportGroup['kind'], string> = { post: 'Post', comment: 'Comment', message: 'Room message', letter: 'Letter', person: 'Person' };
@@ -20,7 +21,54 @@ export function TeamReports() {
       ) : (
         <p className="m-0 mt-1 text-[15px] text-muted">Nothing reported.</p>
       )}
+      <TeamRemovals />
     </section>
+  );
+}
+
+/** People a space's keepers removed, who asked the team to look. Shows nothing when nobody is waiting. */
+function TeamRemovals() {
+  const qc = useQueryClient();
+  const say = useToast((x) => x.say);
+  const { data: list = [] } = useQuery({ queryKey: ['admin', 'removals'], queryFn: adminApi.removals, refetchInterval: 60_000 });
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!list.length) return null;
+  const decide = async (r: Removal, action: 'undo' | 'uphold') => {
+    setBusy(`${r.space}:${r.person.id}`);
+    try {
+      await adminApi.decideRemoval(r, action);
+      await qc.invalidateQueries({ queryKey: ['admin', 'removals'] });
+      say(action === 'undo' ? `${r.person.name} can join ${r.space_title} again.` : 'Kept out.');
+    } catch {
+      say('That did not work. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      <h3 className="nm-heading mb-0 mt-6 flex items-center gap-2">
+        Removals to look at<span className="rounded-full border-[1.5px] border-ink bg-mustard px-2 text-[13px] text-ink">{list.length}</span>
+      </h3>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+        {list.map((r) => (
+          <li key={`${r.space}:${r.person.id}`} className="rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
+            <p className="m-0 text-[15px]">
+              <b>{r.person.name}</b> <span className="text-muted">{r.person.handle}</span> out of <b>{r.space_title}</b>
+            </p>
+            <p className="m-0 mt-0.5 text-[13px] text-muted">
+              By {r.by ? `${r.by.name} (${r.by.handle})` : 'someone no longer here'} · {ago(r.removed_at)}
+            </p>
+            {r.note ? <p className="m-0 mt-2 text-[14px]"><span className="text-muted">Keeper:</span> “{r.note}”</p> : null}
+            {r.appeal ? <p className="m-0 mt-1 text-[14px]"><span className="text-muted">{r.person.name}:</span> “{r.appeal}”</p> : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={pill} disabled={busy === `${r.space}:${r.person.id}`} onClick={() => void decide(r, 'undo')}>Let them back</button>
+              <button type="button" className={pill} disabled={busy === `${r.space}:${r.person.id}`} onClick={() => void decide(r, 'uphold')}>Keep them out</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -45,6 +93,7 @@ function ReportRow({ g }: { g: ReportGroup }) {
   return (
     <li className="rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
       <p className="m-0 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+        {g.from_keeper ? <span className="rounded-full border-[1.5px] border-ink bg-mustard px-2 py-0.5 text-[12px] font-extrabold text-ink">From a keeper</span> : null}
         {g.reasons.map((r) => (
           <span key={r} className={['rounded-full border-[1.5px] border-ink px-2 py-0.5 text-[12px] font-extrabold text-ink', r.startsWith('Someone may') ? 'bg-peach' : 'bg-lavender'].join(' ')}>{r}</span>
         ))}
@@ -70,6 +119,7 @@ function ReportRow({ g }: { g: ReportGroup }) {
             {sure ? `Yes, suspend ${who}` : `Suspend ${who}`}
           </button>
         ) : null}
+        {g.person ? <DeleteAccount person={g.person} className="" /> : null}
       </div>
     </li>
   );

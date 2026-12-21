@@ -26,7 +26,7 @@ from app.modules.posts.models import Comment, Post
 from app.modules.rooms.models import RoomMessage
 from app.modules.safety.models import Block, Report
 from app.modules.safety.schemas import ReportGroupOut, ReportIn
-from app.modules.spaces.models import Space
+from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 
 # danger first, then the rest in the order they're offered
 ORDER = {"danger": 0, "unkind": 1, "sexual": 2, "spam": 3, "other": 4}
@@ -208,6 +208,7 @@ async def open_reports(db: AsyncSession, space_id: uuid.UUID | None = None) -> l
             )
         )
     )
+    keeps = await _keeps(db, rows) if team else {}
     out = []
     for (kind, target), rs in groups.items():
         reasons = sorted({r.reason for r in rs}, key=ORDER.__getitem__)
@@ -227,11 +228,39 @@ async def open_reports(db: AsyncSession, space_id: uuid.UUID | None = None) -> l
                 if team
                 else None,
                 held=target in held_posts or target in held_comments,
+                from_keeper=any(_by_keeper(r, keeps) for r in rs),
                 first_at=rs[0].created_at,
             )
         )
-    out.sort(key=lambda g: (not g.danger, -g.count, g.first_at))
+    out.sort(key=lambda g: (not g.danger, not g.from_keeper, -g.count, g.first_at))
     return out
+
+
+async def _keeps(db: AsyncSession, rows: list[Report]) -> dict[str, set[uuid.UUID]]:
+    """For keeper priority: the spaces each reporter looks after, and the spaces each reported person is in."""
+    reporters = {r.reporter_id for r in rows}
+    subjects = {r.subject_id for r in rows if r.subject_id}
+    out: dict[str, set[uuid.UUID]] = defaultdict(set)
+    for space_id, uid in await db.execute(
+        select(SpaceKeeper.space_id, SpaceKeeper.user_id).where(SpaceKeeper.user_id.in_(reporters))
+    ):
+        out[f"k{uid}"].add(space_id)
+    for space_id, starter in await db.execute(
+        select(Space.id, Space.created_by).where(Space.created_by.in_(reporters))
+    ):
+        out[f"k{starter}"].add(space_id)
+    for space_id, uid in await db.execute(
+        select(SpaceMember.space_id, SpaceMember.user_id).where(SpaceMember.user_id.in_(subjects))
+    ):
+        out[f"m{uid}"].add(space_id)
+    return out
+
+
+def _by_keeper(r: Report, keeps: dict[str, set[uuid.UUID]]) -> bool:
+    mine = keeps.get(f"k{r.reporter_id}", set())
+    if r.space_id is not None and r.space_id in mine:
+        return True
+    return bool(r.subject_id and mine & keeps.get(f"m{r.subject_id}", set()))
 
 
 async def _close(

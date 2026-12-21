@@ -220,3 +220,122 @@ async def test_you_can_only_report_what_you_can_see(client: httpx.AsyncClient) -
     c = await someone(client, 3, "animals")
     pid = await post(client, a[0])
     assert (await report(client, c[0], "post", pid)).status_code == 404
+
+
+async def test_the_team_can_delete_an_account(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    await friends(client, a, b)
+    pid = await post(client, a[0], "something unkind")
+    await client.post(f"/v1/posts/{pid}/comments", headers=b[0], json={"text": "hmm"})
+    assert (await report(client, b[0], "post", pid)).status_code == 204
+    team = await staff(client, 9)
+
+    # nobody else can look or delete
+    assert (await client.get("/v1/admin/people/quiet_fox1", headers=b[0])).status_code == 404
+    assert (await client.delete("/v1/admin/people/quiet_fox1", headers=b[0])).status_code == 404
+
+    found = (await client.get("/v1/admin/people/@Quiet_Fox1", headers=team)).json()
+    assert found["person"]["id"] == a[1] and found["posts"] == 1 and found["on_team"] is False
+    assert (await client.get("/v1/admin/people/nobody", headers=team)).status_code == 404
+    # the team can't be deleted from here, yourself included
+    assert (await client.delete("/v1/admin/people/quiet_fox9", headers=team)).status_code == 422
+
+    assert (await client.delete("/v1/admin/people/quiet_fox1", headers=team)).status_code == 204
+    assert (await client.get("/v1/me", headers=a[0])).status_code == 401  # signed out everywhere
+    assert pid not in await feed_ids(client, b[0])
+    assert (await client.get("/v1/circle", headers=b[0])).json()["friends"] == []
+    assert (await client.get("/v1/admin/reports", headers=team)).json() == []
+    assert (await client.get("/v1/admin/people/quiet_fox1", headers=team)).status_code == 404
+    # the handle is free again
+    await signup(client, 1, email="again@example.com")
+
+
+async def make_keeper(k: tuple[dict[str, str], str], slug: str = "night-owls") -> None:
+    async with SessionLocal() as db:
+        space = await db.scalar(select(Space).where(Space.slug == slug))
+        assert space is not None
+        db.add(SpaceKeeper(space_id=space.id, user_id=uuid.UUID(k[1])))
+        await db.commit()
+
+
+async def test_a_keeper_removes_someone_and_they_can_ask_the_team(
+    client: httpx.AsyncClient, mailer: ConsoleMailer
+) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    k = await someone(client, 3, "night-owls")
+    await make_keeper(k)
+    pid = await post(client, a[0], "Not nice.")
+    out = f"/v1/spaces/night-owls/members/{a[1]}/remove"
+
+    assert (await client.post(out, headers=b[0], json={})).status_code == 404  # not theirs to do
+    assert (
+        await client.post(f"/v1/spaces/night-owls/members/{k[1]}/remove", headers=k[0], json={})
+    ).status_code == 422  # nor themselves
+    r = await client.post(out, headers=k[0], json={"note": "Unkind to newcomers, three times."})
+    assert r.status_code == 204
+    told = mailer.outbox[-1]
+    assert told.subject == "You were removed from Night owls" and "quiet_fox3" not in told.body
+    assert pid not in await feed_ids(client, b[0])  # out of sight, like leaving
+    again = await client.post("/v1/spaces/night-owls/join", headers=a[0])
+    assert again.status_code == 403 and again.json()["error"]["code"] == "removed"
+    assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "removed"
+    assert (await client.get("/v1/spaces/night-owls", headers=b[0])).json()["removed"] is None
+
+    team = await staff(client, 9)
+    assert (await client.get("/v1/admin/removals", headers=team)).json() == []  # nothing asked yet
+    ask = "/v1/spaces/night-owls/appeal"
+    assert (await client.post(ask, headers=b[0], json={})).status_code == 404
+    assert (await client.post(ask, headers=a[0], json={"note": "I was joking."})).status_code == 204
+    assert (await client.post(ask, headers=a[0], json={})).status_code == 409  # once
+    assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "asked"
+    [w] = (await client.get("/v1/admin/removals", headers=team)).json()
+    assert (w["space"], w["person"]["id"], w["by"]["id"]) == ("night-owls", a[1], k[1])
+    assert (w["note"], w["appeal"]) == ("Unkind to newcomers, three times.", "I was joking.")
+
+    let_back = f"/v1/admin/removals/night-owls/{a[1]}/undo"
+    assert (await client.post(let_back, headers=k[0])).status_code == 404  # the team only
+    assert (await client.post(let_back, headers=team)).status_code == 204
+    assert (await client.get("/v1/admin/removals", headers=team)).json() == []
+    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 200
+
+
+async def test_the_team_can_keep_someone_out(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    k = await someone(client, 3, "night-owls")
+    await make_keeper(k)
+    await client.post(f"/v1/spaces/night-owls/members/{a[1]}/remove", headers=k[0], json={})
+    await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={})
+    team = await staff(client, 9)
+    assert (
+        await client.post(f"/v1/admin/removals/night-owls/{a[1]}/uphold", headers=team)
+    ).status_code == 204
+    assert (await client.get("/v1/admin/removals", headers=team)).json() == []
+    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 403
+    assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "kept"
+
+
+async def test_reports_from_keepers_come_first_for_the_team(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    c = await someone(client, 4, "night-owls")
+    k = await someone(client, 3, "night-owls")
+    await make_keeper(k)
+    first = await post(client, a[0], "One.")
+    second = await post(client, a[0], "Two.")
+    await report(client, b[0], "post", first)
+    await report(client, c[0], "post", first)
+    await report(client, k[0], "person", a[1])
+    await report(client, k[0], "post", second)
+    team = await staff(client, 9)
+    groups = (await client.get("/v1/admin/reports", headers=team)).json()
+    assert [(g["kind"], g["from_keeper"]) for g in groups] == [
+        ("person", True),
+        ("post", True),
+        ("post", False),
+    ]
+    assert groups[2]["id"] == first
+    # the flag is for the team: a keeper's own list doesn't carry it
+    mine = (await client.get("/v1/spaces/night-owls/reports", headers=k[0])).json()
+    assert mine and not any(g["from_keeper"] for g in mine)

@@ -71,3 +71,32 @@ class Report(Base):
         Index("ix_reports_target", "kind", "target_id"),
         Index("ix_reports_space", "space_id", "status"),
     )
+
+
+class SpaceRemoval(Base):
+    """Someone the people who look after a space took out of it. They can't join again unless the team lets
+    them back. They can ask the team to look at it once; the keeper's reason is for the team only, and the
+    person is never told who removed them."""
+
+    __tablename__ = "space_removals"
+
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    note: Mapped[str] = mapped_column(Text, server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # their side, when they ask the team to look at it (once)
+    appeal: Mapped[str | None] = mapped_column(Text)
+    appealed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # set when the team looked and kept them out
+    upheld_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("char_length(note) <= 300", name="note_length"),
+        CheckConstraint("char_length(appeal) <= 500", name="appeal_length"),
+        Index("ix_space_removals_appealed", "appealed_at"),
+    )

@@ -24,6 +24,10 @@ export function spaceError(e: unknown): string {
       return 'Let one of your forming spaces open before starting another.';
     case 'not_available':
       return 'Invites come with the circle, in the next update.';
+    case 'removed':
+      return 'You were removed from this space.';
+    case 'appealed':
+      return 'You already asked. The team will look at it.';
     case 'rate_limited':
       return 'That is a lot at once. Please wait a little and try again.';
     default:

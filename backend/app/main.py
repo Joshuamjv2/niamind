@@ -26,6 +26,9 @@ from app.modules.pages.router import router as pages
 from app.modules.posts.router import router as posts
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
+from app.modules.safety.removal import people_admin
+from app.modules.safety.removals import admin as removals_admin
+from app.modules.safety.removals import router as removals
 from app.modules.safety.router import admin as safety_admin
 from app.modules.safety.router import router as safety
 from app.modules.spaces.router import admin as space_admin
@@ -96,6 +99,9 @@ def create_app() -> FastAPI:
     app.include_router(my_room, dependencies=Limited)
     app.include_router(safety, dependencies=Limited)
     app.include_router(safety_admin, dependencies=Limited)
+    app.include_router(people_admin, dependencies=Limited)
+    app.include_router(removals, dependencies=Limited)
+    app.include_router(removals_admin, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
     app.include_router(voice, dependencies=Limited)

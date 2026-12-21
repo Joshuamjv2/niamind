@@ -18,9 +18,9 @@ const act = 'flex min-h-11 items-center gap-1.5 rounded-full bg-transparent px-2
 const opensPost = (e: MouseEvent) => !(e.target as HTMLElement).closest('button, a, input, audio, [role="button"]');
 
 /** The ⋮ on someone else's post: report it, or block them. */
-function OthersPostMenu({ post, name }: { post: Post; name: string }) {
+function OthersPostMenu({ post, name, space }: { post: Post; name: string; space?: Space }) {
   const [open, setOpen] = useState(false);
-  const { openReport, openBlock } = useSafety();
+  const { openReport, openBlock, openRemove } = useSafety();
   const about = { id: post.authorId, name };
   return (
     <span className="contents" onClick={(e) => e.stopPropagation()}>
@@ -34,6 +34,7 @@ function OthersPostMenu({ post, name }: { post: Post; name: string }) {
         actions={[
           { label: 'Report this post', onSelect: () => openReport({ kind: 'post', id: post.id, about }) },
           { label: `Block ${name}`, onSelect: () => openBlock(about) },
+          ...(space?.canEdit ? [{ label: `Remove ${name} from ${space.title}`, danger: true, onSelect: () => openRemove({ space: { id: space.id, title: space.title }, about }) }] : []),
         ]}
       />
     </span>
@@ -112,7 +113,7 @@ export function PostCard({ post, author, space, full = false, onProfile = false 
             onGone={full ? () => (window.history.length > 1 ? router.history.back() : void navigate({ to: '/' })) : undefined}
           />
         ) : (
-          <OthersPostMenu post={post} name={author.name} />
+          <OthersPostMenu post={post} name={author.name} space={space} />
         )}
       </header>
 

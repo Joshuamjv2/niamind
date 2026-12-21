@@ -344,6 +344,10 @@ async def test_a_profile_shows_only_posts_you_could_already_see(client: httpx.As
     # your own: everything you haven't made private, from all your spaces
     own = (await client.get(f"/v1/people/{me}/posts", headers=a)).json()
     assert len(own) == 2
+    # narrowed to one space
+    there = (await client.get(f"/v1/people/{me}/posts?space=animals", headers=a)).json()
+    assert [p["text"] for p in there] == ["In a space you are not in"]
+    assert (await client.get(f"/v1/people/{me}/posts?space=animals", headers=b)).json() == []
 
 
 async def test_leaving_a_space_takes_your_posts_out_of_sight_until_you_come_back(

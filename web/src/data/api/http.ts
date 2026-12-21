@@ -11,7 +11,7 @@ import { postmarkOf } from './postmark';
 
 type PersonDto = { id: string; name: string; handle: string; avatar: Person['avatar'] };
 type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean; rules?: { title: string; detail: string }[]; cover?: PostPhoto | null;
-  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; topics?: string[]; own_topics?: string[] };
+  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; removed?: 'removed' | 'asked' | 'kept' | null; topics?: string[]; own_topics?: string[] };
 type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
 type PostDto = {
   id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
@@ -32,7 +32,7 @@ type LetterDto = {
   id: string; dir: 'in' | 'out'; person: PersonDto; body: string; paper: Letter['paper']; style: Letter['style']; signature: string;
   sent_at: string; deliver_at: string; status: Letter['status']; opened: boolean;
 };
-type CircleDto = { friends: PersonDto[]; requests: { id: string; person: PersonDto; via: string }[]; asked: PersonDto[] };
+type CircleDto = { friends: PersonDto[]; requests: { id: string; person: PersonDto; via: string; spaces?: { slug: string; title: string }[] }[]; asked: PersonDto[] };
 type CommentDto = { id: string; post_id: string; author: PersonDto; text: string; parent: string | null; created_at: string; liked?: boolean; like_count?: number | null };
 
 const meId = () => useAuth.getState().user?.id;
@@ -57,6 +57,7 @@ const space = (s: SpaceDto): Space => ({
   photos: s.photos ?? [], keepers: s.keepers ?? [], canEdit: s.can_edit ?? s.mine, canDelete: s.can_delete ?? (s.mine && s.status === 'forming'),
   ...(s.topics?.length ? { topics: s.topics } : {}),
   ...(s.own_topics?.length ? { ownTopics: s.own_topics } : {}),
+  ...(s.removed ? { removed: s.removed } : {}),
 });
 export const spaceFromApi = space;
 export type { SpaceDto };
@@ -146,8 +147,12 @@ export const httpApi = {
     if (before) q.set('before', before);
     return (await call<PostDto[]>(`/v1/feed${q.size ? `?${q}` : ''}`)).map(post);
   },
-  personPosts: async (personId: string, before?: string) =>
-    (await call<PostDto[]>(`/v1/people/${enc(personId)}/posts${before ? `?before=${enc(before)}` : ''}`)).map(post),
+  personPosts: async (personId: string, before?: string, spaceId?: string) => {
+    const q = new URLSearchParams();
+    if (before) q.set('before', before);
+    if (spaceId) q.set('space', spaceId);
+    return (await call<PostDto[]>(`/v1/people/${enc(personId)}/posts${q.size ? `?${q}` : ''}`)).map(post);
+  },
   post: async (id: string) => {
     try {
       return post(await call<PostDto>(`/v1/posts/${enc(id)}`));
@@ -184,6 +189,9 @@ export const httpApi = {
   sharePost: (id: string, named?: boolean) => call<ShareLinks>(`/v1/posts/${enc(id)}/share`, { method: 'POST', body: named === undefined ? {} : { named } }),
   stopSharing: (id: string) => call<void>(`/v1/me/posts/${enc(id)}/share`, { method: 'DELETE' }),
   removeComment: (id: string) => call<void>(`/v1/comments/${enc(id)}`, { method: 'DELETE' }),
+  removeFromSpace: (spaceId: string, personId: string, note = '') =>
+    call<void>(`/v1/spaces/${enc(spaceId)}/members/${enc(personId)}/remove`, { method: 'POST', body: { note } }),
+  appealRemoval: (spaceId: string, note = '') => call<void>(`/v1/spaces/${enc(spaceId)}/appeal`, { method: 'POST', body: { note } }),
   blockPerson: (id: string) => call<void>(`/v1/people/${enc(id)}/block`, { method: 'PUT' }),
   unblockPerson: (id: string) => call<void>(`/v1/people/${enc(id)}/block`, { method: 'DELETE' }),
   blocked: async () => (await call<PersonDto[]>('/v1/me/blocked')).map(person),
@@ -240,7 +248,7 @@ export const httpApi = {
     const c = await call<CircleDto>('/v1/circle');
     return {
       friends: c.friends.map(person), asked: c.asked.map(person),
-      requests: c.requests.map((r) => ({ id: r.id, personId: who(r.person.id), person: person(r.person), via: r.via })),
+      requests: c.requests.map((r) => ({ id: r.id, personId: who(r.person.id), person: person(r.person), via: r.via, spaces: r.spaces ? r.spaces.map((x) => ({ id: x.slug, title: x.title })) : [] })),
     };
   },
   personCard: async (id: string): Promise<PersonCard | null> => {

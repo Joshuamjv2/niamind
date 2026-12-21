@@ -9,10 +9,16 @@ from app.modules.accounts.people import PersonOut
 Relation = Literal["me", "friends", "asked", "asking", "none"]
 
 
+class SpaceRefOut(BaseModel):
+    slug: str
+    title: str
+
+
 class RequestOut(BaseModel):
     id: uuid.UUID
     person: PersonOut
     via: str
+    spaces: list[SpaceRefOut] = []  # every open space you are both in now
 
 
 class CircleOut(BaseModel):

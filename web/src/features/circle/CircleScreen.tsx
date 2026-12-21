@@ -2,9 +2,10 @@ import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { useState } from 'react';
-import { Avatar, Button, Dot, FoldSection, Sheet, useToast, Hint } from '@/ui';
+import { Avatar, Dot, FoldSection, Sheet, useToast, Hint } from '@/ui';
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
+import { RequestCard } from './RequestCard';
 
 export function CircleScreen() {
   const qc = useQueryClient();
@@ -41,17 +42,7 @@ export function CircleScreen() {
       {circle && circle.requests.length > 0 ? (
         <FoldSection title="Asking to be friends">
           {circle.requests.map((r) => (
-            <div key={r.id} className="mt-2 flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3">
-              <Avatar a={r.person.avatar} label={r.person.name} />
-              <div className="min-w-0 flex-1">
-                <p className="m-0 font-bold">{r.person.name}</p>
-                <p className="m-0 text-sm text-muted">You are both in {r.via}</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="quiet" aria-label={`Not now, ${r.person.name}`} onClick={() => decline.mutate(r.id)}>Not now</Button>
-                <Button aria-label={`Accept ${r.person.name}`} onClick={() => accept.mutate(r.id)}>Accept</Button>
-              </div>
-            </div>
+            <RequestCard key={r.id} r={r} onAccept={() => accept.mutate(r.id)} onDecline={() => decline.mutate(r.id)} />
           ))}
         </FoldSection>
       ) : null}

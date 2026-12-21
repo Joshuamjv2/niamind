@@ -158,6 +158,9 @@ class SpaceOut(BaseModel):
     photos: list[MediaOut] = []
     keepers: list[Keeper] = []  # the people in charge, shown so everyone knows who looks after it
     can_edit: bool = False  # its starter, a keeper, or the Niamind team
+    # only on one space, for someone its keepers took out of it: "removed", then "asked" once they asked the
+    # team to look, or "kept" once the team kept them out
+    removed: Literal["removed", "asked", "kept"] | None = None
     can_delete: bool = False
     topics: list[str] = []  # what it's about (topic slugs); public
     own_topics: list[

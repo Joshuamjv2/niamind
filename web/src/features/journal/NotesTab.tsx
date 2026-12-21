@@ -1,9 +1,8 @@
 import { PinIcon } from '@/app/shell/icons';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Button } from '@/ui';
+import { Button, QuickMenu } from '@/ui';
 import { isToday, quickRepo, type QuickNote } from '@/data/device/db';
-import { RemoveButton } from './RemoveButton';
 import { useRoomUi } from '@/features/rooms/roomStore';
 
 const STICKY = ['#F5C242', '#CBEAE4', '#FBD8C4', '#E4DDF5'];
@@ -17,6 +16,7 @@ export function NotesTab() {
   const notes = useLiveQuery(() => quickRepo.list(), [], [] as QuickNote[]);
   // only today's notes can be changed; earlier days are kept as written
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [menu, setMenu] = useState<QuickNote | null>(null);
   const add = async () => {
     if (!draft.trim()) return;
     await quickRepo.add(draft);
@@ -60,45 +60,46 @@ export function NotesTab() {
                 </div>
               </form>
             ) : (
-              <>
-                {n.pinned ? (
-                  <p className="m-0 mb-1 flex items-center gap-1 text-[12px] font-extrabold text-rust-deep">
-                    <PinIcon size={12} />
-                    Pinned
-                  </p>
-                ) : null}
-                <p className="m-0 pr-6 text-base font-semibold leading-snug [overflow-wrap:anywhere]">{n.text}</p>
-              </>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`Note: ${n.text.slice(0, 60)}`}
+                onClick={() => setMenu(n)}
+                className="block min-h-[78px] w-full bg-transparent p-0 pr-7 text-left text-base font-semibold leading-snug text-inherit [overflow-wrap:anywhere]"
+              >
+                {n.text}
+              </button>
             )}
             {editing?.id === n.id ? null : (
-              <div className="mt-2 flex gap-3">
-                {isToday(n.date) ? (
-                  <button type="button" onClick={() => setEditing({ id: n.id, text: n.text })} aria-label={`Edit the note “${n.text.slice(0, 40)}”`} className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline">
-                    Edit
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => compose(null, { text: n.text, look: { font: 'plain', size: 'small', align: 'left', bg: colorOf(n.id)! } })}
-                  aria-label={`Post the note “${n.text.slice(0, 40)}” to a space`}
-                  className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline"
-                >
-                  Post it
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void quickRepo.pin(n.id, !n.pinned)}
-                  aria-label={`${n.pinned ? 'Unpin' : 'Pin'} the note “${n.text.slice(0, 40)}”`}
-                  className="min-h-9 bg-transparent p-0 text-[13px] font-bold underline"
-                >
-                  {n.pinned ? 'Unpin' : 'Pin'}
-                </button>
-              </div>
+              <button
+                type="button"
+                aria-pressed={!!n.pinned}
+                aria-label={`${n.pinned ? 'Unpin' : 'Pin'} the note “${n.text.slice(0, 40)}”`}
+                onClick={() => void quickRepo.pin(n.id, !n.pinned)}
+                className="absolute right-0 top-0 grid size-11 place-items-center bg-transparent p-0"
+              >
+                <span className={['grid size-7 place-items-center rounded-full', n.pinned ? 'border-[1.5px] border-[#1B2240] bg-white text-rust-deep' : 'text-[#1B2240]/45'].join(' ')}>
+                  <PinIcon size={14} />
+                </span>
+              </button>
             )}
-            <RemoveButton label="Remove note" onClick={() => quickRepo.remove(n.id)} className="absolute right-0.5 top-0.5 !text-[#1B2240]" />
           </div>
         ))}
       </div>
+      <QuickMenu
+        open={!!menu}
+        onClose={() => setMenu(null)}
+        title={menu ? menu.text.slice(0, 60) : ''}
+        actions={
+          menu
+            ? [
+                ...(isToday(menu.date) ? [{ label: 'Edit', onSelect: () => setEditing({ id: menu.id, text: menu.text }) }] : []),
+                { label: 'Post it', onSelect: () => compose(null, { text: menu.text, look: { font: 'plain', size: 'small', align: 'left', bg: colorOf(menu.id) } }) },
+                { label: 'Delete', danger: true, onSelect: () => void quickRepo.remove(menu.id) },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

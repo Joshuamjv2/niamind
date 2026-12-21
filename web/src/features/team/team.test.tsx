@@ -51,6 +51,40 @@ function teamHandlers(calls: string[]) {
 }
 
 describe('the team page', () => {
+  it('finds an account by handle and deletes it, once its handle is typed', async () => {
+    const calls: string[] = [];
+    server.use(
+      ...teamHandlers(calls),
+      http.get(`${API}/v1/admin/people/:handle`, ({ params }) =>
+        params.handle === 'kito'
+          ? HttpResponse.json({ person: { id: 'k', name: 'Kito', handle: '@kito' }, joined: '2026-03-02T10:00:00Z', posts: 4, on_team: false })
+          : HttpResponse.json({ error: { code: 'not_found', message: 'Nobody has that handle.', details: {} } }, { status: 404 }),
+      ),
+      http.delete(`${API}/v1/admin/people/:handle`, ({ params }) => {
+        calls.push(`delete ${String(params.handle)}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/team');
+    const box = await screen.findByRole('region', { name: 'Delete an account' });
+    const field = within(box).getByRole('textbox', { name: 'Handle of the account' });
+    await userEvent.type(field, 'nobody');
+    await userEvent.click(within(box).getByRole('button', { name: 'Find' }));
+    expect(await within(box).findByText('Nobody has that handle.')).toBeInTheDocument();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '@kito');
+    await userEvent.click(within(box).getByRole('button', { name: 'Find' }));
+    expect(await within(box).findByText(/4 posts/)).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('button', { name: 'Delete account' }));
+    const sure = within(box).getByRole('alertdialog', { name: 'Delete Kito’s account?' });
+    expect(within(sure).getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await userEvent.type(within(sure).getByRole('textbox'), '@kito');
+    await userEvent.click(within(sure).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(calls).toEqual(['delete kito']));
+    expect(within(box).queryByText(/4 posts/)).not.toBeInTheDocument();
+  });
+
   it('adds people to the team and takes them off', async () => {
     const calls: string[] = [];
     server.use(...teamHandlers(calls));

@@ -45,6 +45,8 @@ export type Space = {
   canEdit?: boolean;
   /** you may delete it: its starter while it forms, or the team */
   canDelete?: boolean;
+  /** only for someone its keepers took out of it: then asked the team, or the team kept it that way */
+  removed?: 'removed' | 'asked' | 'kept';
 };
 export type Keeper = { name: string; handle: string };
 /** A house rule: a short title, and a line on what it means here if that helps. */
@@ -208,7 +210,9 @@ export type Relation = 'me' | 'friends' | 'asked' | 'asking' | 'none';
 /** Someone you share a space with, as they are to you. */
 export type PersonCard = { person: Person; relation: Relation; requestId?: string; shared: string[]; bio?: string; link?: string };
 
-export type FriendRequest = { id: string; personId: string; via: string };
+/** `spaces`: every open space you are both in now (`via` is the one they asked from). */
+export type FriendRequest = { id: string; personId: string; via: string; spaces: SpaceRef[] };
+export type SpaceRef = { id: string; title: string };
 export type Circle = { friends: Person[]; requests: (FriendRequest & { person: Person })[]; /** people you asked, still waiting */ asked: Person[] };
 export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 

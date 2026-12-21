@@ -12,10 +12,10 @@ export const postsMock = {
     return wait((before && from === 0 ? [] : all.slice(from, from + FEED_PAGE)).map(withState));
   },
 
-  personPosts: (personId: string): Promise<Post[]> =>
+  personPosts: (personId: string, _before?: string, spaceId?: string): Promise<Post[]> =>
     wait(
       db.posts
-        .filter((p) => !p.private && !hiddenPost(p) && p.authorId === personId)
+        .filter((p) => !p.private && !hiddenPost(p) && p.authorId === personId && (!spaceId || p.spaceId === spaceId))
         .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
         .map(withState),
     ),
@@ -125,6 +125,16 @@ export const postsMock = {
     const p = ownPost(id);
     p.shared = false;
     p.shareOpen = false;
+    return wait(true, 60);
+  },
+  removeFromSpace: async (spaceId: string, personId: string) => {
+    db.posts = db.posts.filter((p) => !(p.spaceId === spaceId && p.authorId === personId));
+    return wait(true, 60);
+  },
+  appealRemoval: async (spaceId: string) => {
+    const s = db.spaces.find((x) => x.id === spaceId);
+    if (!s || s.removed !== 'removed') throw new Error('not_found');
+    s.removed = 'asked';
     return wait(true, 60);
   },
   blockPerson: async (id: string) => {
