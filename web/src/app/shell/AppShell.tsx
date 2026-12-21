@@ -52,7 +52,7 @@ export function AppShell() {
       <SideNav />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-[660px]">
         <TopBar />
-        <main className="nm-scroll nm-main min-h-0 flex-1 px-4 pb-24 pt-2 md:px-2 md:pb-12 md:pt-5">
+        <main className="nm-scroll nm-main relative min-h-0 flex-1 px-4 pb-24 pt-2 md:px-2 md:pb-12 md:pt-5">
           <Outlet />
         </main>
       </div>
