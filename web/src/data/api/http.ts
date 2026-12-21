@@ -1,6 +1,6 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
-import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason } from './types';
+import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason, Topic, Interests } from './types';
 import type { NiamindApi as Full } from './contract';
 import { postmarkOf } from './postmark';
 
@@ -11,12 +11,12 @@ import { postmarkOf } from './postmark';
 
 type PersonDto = { id: string; name: string; handle: string; avatar: Person['avatar'] };
 type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean; rules?: { title: string; detail: string }[]; cover?: PostPhoto | null;
-  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; topics?: string[] };
+  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; topics?: string[]; own_topics?: string[] };
 type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
 type PostDto = {
   id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
   mood: string | null; mine: boolean; private: boolean; liked: boolean; kept?: boolean; comment_count: number; like_count: number | null; created_at: string;
-  comments_off?: boolean; can_share?: boolean; share_open?: boolean | null; share_named?: boolean | null; shared?: boolean | null; share_count?: number | null;
+  comments_off?: boolean; pinned?: boolean; can_share?: boolean; share_open?: boolean | null; share_named?: boolean | null; shared?: boolean | null; share_count?: number | null;
 };
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
@@ -56,6 +56,7 @@ const space = (s: SpaceDto): Space => ({
   rules: (s.rules ?? []).map((r) => (r.detail ? { title: r.title, detail: r.detail } : { title: r.title })), cover: s.cover ?? null,
   photos: s.photos ?? [], keepers: s.keepers ?? [], canEdit: s.can_edit ?? s.mine, canDelete: s.can_delete ?? (s.mine && s.status === 'forming'),
   ...(s.topics?.length ? { topics: s.topics } : {}),
+  ...(s.own_topics?.length ? { ownTopics: s.own_topics } : {}),
 });
 export const spaceFromApi = space;
 export type { SpaceDto };
@@ -65,7 +66,7 @@ const post = (p: PostDto): Post => ({
   ...(p.words ? { words: { bg: p.words.bg, ...(p.words.fg ? { fg: p.words.fg } : {}), font: p.words.font, size: p.words.size, align: p.words.align } } : {}),
   ...(p.list ? { list: p.list } : {}), ...(p.voice ? { voice: p.voice } : {}), ...(p.photos?.length ? { photos: p.photos } : {}), ...(p.mood ? { mood: p.mood } : {}),
   mine: p.mine, private: p.private, liked: p.liked, kept: !!p.kept, commentCount: p.comment_count, ...(p.like_count != null ? { likeCount: p.like_count } : {}), ago: ago(p.created_at), createdAt: p.created_at,
-  commentsOff: !!p.comments_off, canShare: !!p.can_share,
+  commentsOff: !!p.comments_off, pinned: !!p.pinned, canShare: !!p.can_share,
   ...(p.share_open != null ? { shareOpen: p.share_open } : {}), ...(p.share_named != null ? { shareNamed: p.share_named } : {}),
   ...(p.shared != null ? { shared: p.shared } : {}), ...(p.share_count != null ? { shareCount: p.share_count } : {}),
 });
@@ -119,7 +120,9 @@ export const httpApi = {
   searchPosts: async (q: string) => (await call<PostDto[]>(`/v1/posts/search?q=${enc(q)}`)).map(post),
   findSpaces: async (q = '') => (await call<SpaceDto[]>(`/v1/spaces/discover?q=${enc(q)}`)).map(space),
   spacesForYou: async () => (await call<SpaceDto[]>('/v1/spaces/for-you')).map(space),
-  topics: () => call<{ id: string; name: string }[]>('/v1/topics'),
+  topics: () => call<Topic[]>('/v1/topics'),
+  interests: () => call<Interests>('/v1/me/interests'),
+  setInterests: (topics: string[], own?: string[]) => call<Interests>('/v1/me/interests', { method: 'PUT', body: { topics, ...(own ? { own } : {}) } }),
   space: async (id: string) => space(await call<SpaceDto>(`/v1/spaces/${enc(id)}`)),
   joinSpace: async (id: string, agreeRules = false, via?: 'page') => {
     const body = { ...(agreeRules ? { agree_rules: true } : {}), ...(via ? { via } : {}) };
@@ -169,8 +172,15 @@ export const httpApi = {
   markActivitySeen: (id: string) => call<void>(`/v1/me/posts/${enc(id)}/seen`, { method: 'POST' }),
   setPostPrivate: (id: string, isPrivate: boolean) => call<void>(`/v1/me/posts/${enc(id)}`, { method: 'PATCH', body: { private: isPrivate } }),
   removePost: (id: string) => call<void>(`/v1/me/posts/${enc(id)}`, { method: 'DELETE' }),
-  updatePost: (id: string, c: { commentsOff?: boolean; shareOpen?: boolean }) =>
-    call<void>(`/v1/me/posts/${enc(id)}`, { method: 'PATCH', body: { ...(c.commentsOff !== undefined ? { comments_off: c.commentsOff } : {}), ...(c.shareOpen !== undefined ? { share_open: c.shareOpen } : {}) } }),
+  updatePost: (id: string, c: { commentsOff?: boolean; shareOpen?: boolean; pinned?: boolean }) =>
+    call<void>(`/v1/me/posts/${enc(id)}`, {
+      method: 'PATCH',
+      body: {
+        ...(c.commentsOff !== undefined ? { comments_off: c.commentsOff } : {}),
+        ...(c.shareOpen !== undefined ? { share_open: c.shareOpen } : {}),
+        ...(c.pinned !== undefined ? { pinned: c.pinned } : {}),
+      },
+    }),
   sharePost: (id: string, named?: boolean) => call<ShareLinks>(`/v1/posts/${enc(id)}/share`, { method: 'POST', body: named === undefined ? {} : { named } }),
   stopSharing: (id: string) => call<void>(`/v1/me/posts/${enc(id)}/share`, { method: 'DELETE' }),
   removeComment: (id: string) => call<void>(`/v1/comments/${enc(id)}`, { method: 'DELETE' }),

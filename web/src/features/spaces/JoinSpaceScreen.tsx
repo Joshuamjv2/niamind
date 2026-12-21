@@ -1,9 +1,10 @@
+import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Button, useToast } from '@/ui';
-import { Photo } from '@/features/media/Photo';
+
 import { SpaceBadge } from './SpaceBadge';
 import { SpacePhotos } from './SpacePhotos';
 import { HouseRules } from './HouseRules';
@@ -48,7 +49,7 @@ export function JoinSpaceScreen() {
     <section aria-labelledby="space-title" className="nm-pop mt-2 pb-8">
       {space.cover ? (
         <div className="mb-4 overflow-hidden rounded-[20px] border-[1.5px] border-ink">
-          <Photo media={space.cover} ratio="16 / 7" frameless rounded="rounded-none" sizes="(min-width: 640px) 640px, 100vw" eager />
+          <SpaceCover cover={space.cover} title={space.title} />
         </div>
       ) : null}
       <div className="flex items-center gap-3">

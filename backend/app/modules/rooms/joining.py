@@ -1,0 +1,96 @@
+"""Coming and going: joining (one room at a time), leaving, stepping forward to speak, and saying you'll come to one that hasn't started."""
+
+import uuid
+
+from sqlalchemy import delete, false, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import AppError, not_found
+from app.modules.rooms.common import (
+    _closing_since,
+    _current,
+    _is_host,
+    _membership,
+    _now,
+    _room,
+    _started,
+)
+from app.modules.rooms.models import (
+    Room,
+    RoomGoing,
+    RoomLine,
+    RoomMember,
+)
+
+
+async def _step_out(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Leave whatever room you are in; mark it empty if you were the last one."""
+    m = await _membership(db, user_id)
+    if m is None:
+        return
+    await db.delete(m)
+    await db.flush()
+    left = await db.scalar(select(func.count()).where(RoomMember.room_id == m.room_id))
+    if not left:
+        await db.execute(
+            update(Room)
+            .where(Room.id == m.room_id, Room.porch == false())
+            .values(emptied_at=_now())
+        )
+
+
+async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None:
+    room = await _room(
+        db, user_id, room_id, lock=True
+    )  # the lock keeps two people from taking the last place
+    if _closing_since(room, _now()) is not None:
+        raise not_found("That room is closing.")
+    if not _started(room, _now()):
+        raise AppError("not_started", "This room has not started yet.", 409)
+    m = await _membership(db, user_id)
+    if m is not None and m.room_id == room.id:
+        return
+    host = await _is_host(db, room.id, user_id)
+    here = await db.scalar(select(func.count()).where(RoomMember.room_id == room.id)) or 0
+    if here >= room.cap and not host:
+        raise AppError("full", "This room is full right now.", 409)
+    await _step_out(db, user_id)
+    db.add(RoomMember(user_id=user_id, room_id=room.id, speaking=host))
+    room.emptied_at = None
+    await db.execute(
+        delete(RoomLine).where(RoomLine.room_id == room.id, RoomLine.user_id == user_id)
+    )
+    await db.commit()
+
+
+async def leave(db: AsyncSession, user_id: uuid.UUID) -> None:
+    await _step_out(db, user_id)
+    await db.commit()
+
+
+async def speak(db: AsyncSession, user_id: uuid.UUID) -> None:
+    _, m = await _current(db, user_id)
+    m.speaking = True
+    await db.commit()
+
+
+async def toggle_line(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
+    room = await _room(db, user_id, room_id)
+    row = await db.get(RoomLine, (room.id, user_id))
+    if row:
+        await db.delete(row)
+    else:
+        db.add(RoomLine(room_id=room.id, user_id=user_id))
+    await db.commit()
+    return row is None
+
+
+async def toggle_going(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
+    room = await _room(db, user_id, room_id)
+    row = await db.get(RoomGoing, (room.id, user_id))
+    if row:
+        await db.delete(row)
+    else:
+        db.add(RoomGoing(room_id=room.id, user_id=user_id))
+    await db.commit()
+    return row is None

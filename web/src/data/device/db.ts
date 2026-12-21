@@ -13,7 +13,8 @@ export type VoiceNote = { id: string; date: number; blob: Blob; secs: number };
 export type JournalPage = { id: string; date: number; text: string; ctx: { roomId: string; title: string } | null; shared?: boolean; look?: Look; voice?: VoiceRef };
 /** `left`: saved because you walked away mid-page (not with Save draft): Home picks it up where you left off. */
 export type Draft = { id: string; date: number; text: string; look?: Look; voice?: VoiceRef; left?: boolean };
-export type QuickNote = { id: string; date: number; text: string };
+/** `pinned`: when it was pinned; pinned notes come first */
+export type QuickNote = { id: string; date: number; text: string; pinned?: number };
 /** once: on `date` (YYYY-MM-DD, local) at `time` (HH:MM). daily: every day at `time`. */
 export type Reminder = { kind: 'once' | 'daily'; date: string; time: string } | null;
 export type Todo = { id: string; date: number; text: string; done: boolean; rem: Reminder; firedKey?: string };
@@ -115,7 +116,9 @@ export const quickRepo = {
     return true;
   },
   remove: (id: string) => deviceDb.quick.delete(id),
-  list: () => deviceDb.quick.orderBy('date').reverse().toArray(),
+  /** pinned first (newest pin first), then newest first */
+  list: async () => (await deviceDb.quick.orderBy('date').reverse().toArray()).sort((a, b) => (b.pinned ?? 0) - (a.pinned ?? 0)),
+  pin: (id: string, on: boolean) => deviceDb.quick.update(id, { pinned: on ? Date.now() : undefined }),
 };
 
 export const todoRepo = {

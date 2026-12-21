@@ -6,7 +6,7 @@ import { albumApi, albumKey } from '@/data/api/album';
 import { useAuth } from '@/features/auth/store';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
-import { Avatar, Tabs } from '@/ui';
+import { FaceButton, Tabs } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
 import { rememberPostOrder } from '@/features/feed/postNav';
@@ -41,7 +41,7 @@ export function ProfileScreen({ who }: { who: string }) {
         ) : (
           <Link to="/circle" aria-label="Back to your circle" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
         )}
-        {person ? <Avatar a={person.avatar} label={person.name} size={56} /> : null}
+        {person ? <FaceButton a={person.avatar} label={person.name} size={56} /> : null}
         <div className="min-w-0">
           <h1 className="m-0 truncate font-display text-2xl font-bold tracking-tight">{me ? 'Your profile' : (person?.name ?? 'Profile')}</h1>
           {person ? <p className="nm-muted m-0 truncate text-sm">{me ? `${person.name} · ${person.handle}` : person.handle}</p> : null}
@@ -97,7 +97,7 @@ function Posts({ id }: { id: string }) {
     <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
       {posts.map((p) => (
         <li key={p.id}>
-          <PostCard post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />
+          <PostCard post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} onProfile />
         </li>
       ))}
     </ul>

@@ -1,3 +1,4 @@
+
 import { useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -5,45 +6,23 @@ import { errorCode } from '@/data/api';
 import { albumApi, albumKey, type Album, type AlbumPhoto } from '@/data/api/album';
 import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
-import { Photo } from '@/features/media/Photo';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { Avatar, Dot, QuickMenu, useLongPress, useToast } from '@/ui';
-import { BackIcon } from '@/app/shell/icons';
+import { QuickMenu, useToast } from '@/ui';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
 import { PhonePictures } from './PhonePictures';
 import { CollectionSheet } from './CollectionSheet';
+import { AlbumHeader } from './AlbumHeader';
+import { PendingPhotos, PhotoSection } from './AlbumGrid';
+import { Shelves } from './AlbumShelves';
+import { OnThisDay } from './OnThisDay';
 
-type Filter = 'all' | 'just-me' | string;
+/** 'all', 'shared' (what friends can see), or a collection's id */
+type Filter = 'all' | 'shared' | string;
 type Pending = { key: string; url: string; percent: number };
 
-const LockIcon = ({ size = 12 }: { size?: number }) => (
-  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-    <rect x="4" y="11" width="16" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </svg>
-);
 
-/** A small fanned stack of up to three photos: how a collection looks on the shelf. */
-function Stack({ photos }: { photos: AlbumPhoto[] }) {
-  const tilt = [-7, 5, -2];
-  const top = photos.slice(0, 3).reverse();
-  return (
-    <span className="relative block h-[88px] w-[96px]" aria-hidden="true">
-      {top.length === 0 ? <span className="absolute inset-x-2 inset-y-1.5 grid place-items-center rounded-xl border-2 border-dashed border-line text-2xl text-muted">+</span> : null}
-      {top.map((p, i) => (
-        <span
-          key={p.id}
-          className="absolute left-3.5 top-1 block size-[66px] rounded-lg bg-paper p-1 shadow-[0_3px_8px_rgba(27,34,64,.18)]"
-          style={{ transform: `rotate(${tilt[3 - top.length + i]}deg)`, top: 4 + i * 2 }}
-        >
-          <Photo media={p.photo} ratio="1 / 1" sizes="66px" alt="" frameless rounded="rounded-md" />
-        </span>
-      ))}
-    </span>
-  );
-}
 
 /** Your album (who = 'me') or a friend's. Only friends see an album, and never the photos kept "just me". */
 /** `preview`: your own album exactly as a friend sees it (no photos kept just for you, no controls). */
@@ -64,12 +43,14 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   const mine = owner && !preview;
   const all = useMemo(() => (data?.photos ?? []).filter((p) => !preview || !p.private), [data, preview]);
   const shown = useMemo(
-    () => (filter === 'all' ? all : filter === 'just-me' ? all.filter((p) => p.private) : all.filter((p) => p.collections.includes(filter))),
+    () => (filter === 'all' ? all : filter === 'shared' ? all.filter((p) => !p.private) : all.filter((p) => p.collections.includes(filter))),
     [all, filter],
   );
-  const months = byMonth(shown);
+  // pinned photos sit in their own row at the top of the whole album, and not again in their month
+  const pinned = filter === 'all' ? shown.filter((p) => p.pinned) : [];
+  const months = byMonth(pinned.length ? shown.filter((p) => !p.pinned) : shown);
   const memory = mine && filter === 'all' ? onThisDay(all) : null;
-  const justMe = all.filter((p) => p.private);
+  const sharedOnes = all.filter((p) => !p.private);
 
   const put = (fn: (a: Album) => Album) => qc.setQueryData<Album>(albumKey(who), (a) => (a ? fn(a) : a));
   const [shelf, setShelf] = useState<string | null>(null);
@@ -108,7 +89,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
           limits: limits.data,
           onProgress: (p) => setPending((ps) => ps.map((x) => (x.key === key ? { ...x, percent: p.stage === 'uploading' ? p.percent : p.stage === 'processing' ? 100 : 0 } : x))),
         });
-        const collections = filter !== 'all' && filter !== 'just-me' ? [filter] : [];
+        const collections = filter !== 'all' && filter !== 'shared' ? [filter] : [];
         // new photos are just for you until you share them
         const added = await albumApi.add(media.id, { takenOn: dayOf(file.lastModified || Date.now()), private: true, collections });
         put((a) => ({ ...a, photos: [added, ...a.photos].sort((x, y) => (x.takenOn < y.takenOn ? 1 : x.takenOn > y.takenOn ? -1 : 0)) }));
@@ -130,22 +111,31 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
     const notFriends = errorCode(error) === 'not_friends';
     return (
       <div className="mt-6">
-        {embedded ? null : <Header who={who} album={data} />}
+        {embedded ? null : <AlbumHeader who={who} album={data} />}
         <p className="mt-4">{notFriends ? 'Only friends see each other’s albums.' : 'We could not open this album right now.'}</p>
       </div>
     );
   }
 
+  // how every photo in the grid behaves: open on tap; yours also open quick options (hold, or the ⋮)
+  const grid = {
+    mine,
+    fresh,
+    onOpen: (p: AlbumPhoto) => openPhoto(p.id),
+    onHold: owner ? (p: AlbumPhoto) => setHeld({ photo: p, sheet: 'menu' }) : undefined,
+    onMenu: mine ? (p: AlbumPhoto) => setHeld({ photo: p, sheet: 'menu', dots: true }) : undefined,
+  };
   const viewer: ViewerPhoto[] = shown.map((p) => ({ key: p.id, ...viewerSource(p.photo.variants), alt: p.photo.alt_text || p.words || `A photo from ${dayLabel(p.takenOn)}` }));
   const shelves = [
     { id: 'all', name: 'All photos', photos: all },
     ...data.collections.map((c) => ({ id: c.id, name: c.name, photos: all.filter((p) => p.collections.includes(c.id)) })).filter((c) => !preview || c.photos.length),
-    ...(mine && justMe.length ? [{ id: 'just-me', name: 'Just me', photos: justMe }] : []),
+    // your own album: the photos your friends can see, so one is easy to find and make just yours again
+    ...(mine && sharedOnes.length ? [{ id: 'shared', name: 'Shared', photos: sharedOnes }] : []),
   ];
 
   return (
     <div className="pb-8">
-      {embedded ? null : <Header who={who} album={data} />}
+      {embedded ? null : <AlbumHeader who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
           <Link to="/profile" search={{ tab: 'album' }} className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
@@ -175,18 +165,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       ) : null}
       {mine ? <PhonePictures /> : null}
 
-      {memory ? (
-        <section aria-label="On this day" className="mt-4 flex items-center gap-4 rounded-3xl border-[1.5px] border-ink bg-butter p-3.5 shadow-[3px_3px_0_var(--color-line)]">
-          <button type="button" onClick={() => openPhoto(memory.item.id)} aria-label="Open the photo from this day" className="w-[104px] flex-none -rotate-3 bg-paper p-1.5 pb-4 shadow-[0_6px_14px_rgba(27,34,64,.18)]">
-            <Photo media={memory.item.photo} ratio="1 / 1" sizes="96px" alt="" frameless rounded="rounded-none" />
-          </button>
-          <div className="min-w-0">
-            <p className="nm-label text-[26px]">{memory.years === 1 ? 'a year ago today' : `${memory.years} years ago today`}</p>
-            <p className="m-0 mt-1.5 text-sm text-muted">{dayLabel(memory.item.takenOn)}{memory.item.words ? ` · ${memory.item.words}` : ''}</p>
-            <button type="button" onClick={() => openPhoto(memory.item.id)} className="mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink">Have a look</button>
-          </div>
-        </section>
-      ) : null}
+      {memory ? <OnThisDay memory={memory} onOpen={() => openPhoto(memory.item.id)} /> : null}
 
       {all.length > 1 ? (
         <button
@@ -208,25 +187,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {all.length > 0 && shelves.length > 1 ? (
         <section aria-label="Collections" className="mt-4">
           <h2 className="nm-heading">Collections</h2>
-          <ul className="m-0 -mx-1 mt-1 flex list-none gap-3 overflow-x-auto px-1 pb-2 pt-1">
-            {shelves.map((c) => {
-              const on = filter === c.id;
-              return (
-                <li key={c.id} className="flex-none">
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => (owner && c.id !== 'all' && c.id !== 'just-me' ? setShelf(c.id) : setFilter(on && c.id !== 'all' ? 'all' : c.id))}
-                    className="block w-[96px] text-left text-ink"
-                  >
-                    <Stack photos={c.photos} />
-                    <span className={`mt-1 line-clamp-2 block text-sm font-extrabold leading-tight ${on ? 'underline decoration-mustard decoration-[3px] underline-offset-4' : ''}`}>{c.name}</span>
-                    <span className="block text-xs font-bold text-muted">{c.photos.length} {c.photos.length === 1 ? 'photo' : 'photos'}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <Shelves shelves={shelves} filter={filter} onPick={(c, on) => (owner && c.id !== 'all' && c.id !== 'shared' ? setShelf(c.id) : setFilter(on && c.id !== 'all' ? 'all' : c.id))} />
           {shelfCollection && owner ? (
             <CollectionSheet
               key={shelfCollection.id}
@@ -246,18 +207,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
         </section>
       ) : null}
 
-      {pending.length ? (
-        <div className="mt-4 grid grid-cols-3 gap-1 md:grid-cols-4">
-          {pending.map((p) => (
-            <div key={p.key} className="relative aspect-square overflow-hidden rounded-lg bg-sand" role="status" aria-label="Adding a photo">
-              <img src={p.url} alt="" className="size-full object-cover opacity-50" />
-              <span className="absolute inset-x-2 bottom-2 h-1.5 overflow-hidden rounded-full bg-paper/80">
-                <span className="block h-full bg-teal transition-[width]" style={{ width: `${p.percent}%` }} />
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <PendingPhotos pending={pending} />
 
       {all.length === 0 && !pending.length ? (
         <div className="mt-6 rounded-3xl border-[1.5px] border-dashed border-line p-6 text-center">
@@ -270,26 +220,10 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
         <p className="mt-4 text-center text-[15px] text-muted">Nothing in here yet.</p>
       ) : null}
 
+      {pinned.length ? <PhotoSection title="Pinned" photos={pinned} {...grid} /> : null}
+
       {months.map((m) => (
-        <section key={m.title} aria-label={m.title} className="mt-3">
-          <h2 className="sticky top-0 z-[2] m-0 -mx-1 flex items-baseline justify-between bg-cream/95 px-1 py-2 backdrop-blur">
-            <span className="font-display text-lg font-extrabold">{m.title}</span>
-            <span className="text-[13px] font-bold text-muted">{m.items.length} {m.items.length === 1 ? 'photo' : 'photos'}</span>
-          </h2>
-          <ul className="m-0 grid list-none grid-cols-3 gap-1 p-0 md:grid-cols-4">
-            {m.items.map((p) => (
-              <GridPhoto
-                key={p.id}
-                p={p}
-                mine={mine}
-                fresh={fresh.includes(p.id)}
-                onOpen={() => openPhoto(p.id)}
-                onHold={owner ? () => setHeld({ photo: p, sheet: 'menu' }) : undefined}
-                onMenu={mine ? () => setHeld({ photo: p, sheet: 'menu', dots: true }) : undefined}
-              />
-            ))}
-          </ul>
-        </section>
+        <PhotoSection key={m.title} title={m.title} photos={m.items} sticky {...grid} />
       ))}
 
       <PhotoViewer
@@ -321,6 +255,10 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
                 onSelect: () => void quickEdit(heldPhoto.id, { private: !heldPhoto.private }, heldPhoto.private ? 'Shared with your friends.' : 'Just for you now.'),
               },
               { label: 'Put it in a collection', onSelect: () => setHeld({ photo: heldPhoto, sheet: 'collect' }) },
+              {
+                label: heldPhoto.pinned ? 'Unpin' : 'Pin to the top',
+                onSelect: () => void quickEdit(heldPhoto.id, { pinned: !heldPhoto.pinned }, heldPhoto.pinned ? 'Unpinned.' : 'Pinned to the top.'),
+              },
               { label: 'Delete', danger: true, onSelect: () => setHeld({ photo: heldPhoto, sheet: 'delete' }) },
             ]}
           />
@@ -339,48 +277,4 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   );
 }
 
-/** One square in the grid. Tap to open; press and hold, or its ⋮ (your own), for quick options.
- *  The ⋮ shows on hover with a mouse, and always on a phone. */
-function GridPhoto({ p, mine, fresh, onOpen, onHold, onMenu }: { p: AlbumPhoto; mine: boolean; fresh: boolean; onOpen: () => void; onHold?: () => void; onMenu?: () => void }) {
-  const hold = useLongPress(onHold ?? (() => {}));
-  return (
-    <li className={`group relative ${fresh ? 'nm-pop' : ''}`}>
-      <button
-        type="button"
-        onClick={onOpen}
-        {...(onHold ? hold : {})}
-        aria-label={`Photo from ${dayLabel(p.takenOn)}${p.words ? `: ${p.words}` : ''}${p.private ? ', just for you' : ''}`}
-        className="relative block w-full"
-      >
-        <Photo media={p.photo} ratio="1 / 1" sizes="(min-width: 768px) 180px, 33vw" alt="" frameless rounded="rounded-lg" />
-        {p.private ? <span aria-hidden="true" className="absolute left-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-ink/75 text-paper"><LockIcon /></span> : null}
-        {p.words ? <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/75 px-2 text-xs font-extrabold text-paper">“…”</span> : null}
-        {p.newHearts ? <span className="absolute right-1.5 top-1.5"><Dot label="New hearts" /></span> : null}
-        {!mine && p.hearted ? <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-paper/90 text-[13px] text-rust">♥</span> : null}
-      </button>
-      {onMenu ? (
-        <button
-          type="button"
-          onClick={onMenu}
-          aria-label={`More for the photo from ${dayLabel(p.takenOn)}`}
-          className="absolute bottom-0 right-0 grid size-11 place-items-end p-1.5 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
-        >
-          <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-ink/75 text-paper">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-          </span>
-        </button>
-      ) : null}
-    </li>
-  );
-}
 
-function Header({ who, album }: { who: string; album: Album | undefined }) {
-  const mine = album?.mine ?? who === 'me';
-  return (
-    <header className="flex items-center gap-2 pt-3.5 md:min-h-12">
-      <Link to="/circle" aria-label="Back to your circle" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
-      {!mine && album ? <Avatar a={album.owner.avatar} label={album.owner.name} size={36} /> : null}
-      <h1 className="m-0 font-display text-2xl font-bold tracking-tight">{mine ? 'Your album' : album ? `${album.owner.name}’s album` : 'Album'}</h1>
-    </header>
-  );
-}

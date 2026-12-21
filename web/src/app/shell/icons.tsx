@@ -24,3 +24,4 @@ export const ShareIcon = ({ size = 22 }: { size?: number }) => (<svg {...p} widt
 export const LinkIcon = () => (<svg {...p} width={20} height={20}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>);
 export const SaveIcon = () => (<svg {...p} width={20} height={20}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" /><path d="M5 19h14" /></svg>);
 export const StopIcon = () => (<svg {...p} width={20} height={20}><circle cx="12" cy="12" r="8" /><path d="M6.5 17.5l11-11" /></svg>);
+export const PinIcon = ({ size = 16 }: { size?: number }) => (<svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 2.5l6 6-2.8 1.2-3.9 3.9.8 5.1-1.9 1.9-4.1-4.1-5.4 5.4-1.3-1.3 5.4-5.4-4.1-4.1 1.9-1.9 5.1.8 3.9-3.9z" /></svg>);

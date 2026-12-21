@@ -1,3 +1,4 @@
+import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import { PostCard } from './PostCard';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { SpacePhotos } from '@/features/spaces/SpacePhotos';
 import { HouseRules } from '@/features/spaces/HouseRules';
-import { Photo } from '@/features/media/Photo';
+
 import { useCreate } from '@/features/create/createStore';
 import { FoldSection } from '@/ui';
 import { sharePage } from '@/features/spaces/sharePage';
@@ -76,7 +77,7 @@ export function FeedScreen() {
         <section aria-labelledby="space-title" className="nm-pop mt-4">
           {here.cover ? (
             <div className="mb-4 overflow-hidden rounded-[20px] border-[1.5px] border-ink">
-              <Photo media={here.cover} ratio="16 / 7" frameless rounded="rounded-none" sizes="(min-width: 640px) 640px, 100vw" eager />
+              <SpaceCover cover={here.cover} title={here.title} />
             </div>
           ) : null}
           <div className="flex items-center gap-3">

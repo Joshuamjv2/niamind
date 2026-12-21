@@ -90,7 +90,7 @@ export function FindSpacesScreen() {
         <Link to="/out-there" aria-label="Back to your spaces" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Find a space</h1>
       </header>
-      <Hint id="find-spaces" className="mb-3 text-[15px] leading-snug text-muted">Small communities around everyday life. A new space opens once {SPACE_MIN_MEMBERS} people want it, so nobody walks into an empty room.</Hint>
+      <Hint id="find-spaces" className="mb-3 text-[15px] leading-snug text-muted">Small communities around everyday life. A new space opens once {SPACE_MIN_MEMBERS} people join it, so nobody walks into an empty room.</Hint>
       <input className="nm-field" type="search" aria-label="Search spaces" placeholder="Try cooking, walks, home" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="mt-3 rounded-[20px] border-2 border-dashed border-ink p-3.5">
         <p className="m-0 font-bold">Can’t find yours?</p>

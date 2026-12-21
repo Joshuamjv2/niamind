@@ -1,9 +1,14 @@
 """Blocking people and reporting things."""
 
+import uuid
+
 import httpx
 import pytest
+from sqlalchemy import select
 
+from app.db import SessionLocal
 from app.mailer import ConsoleMailer
+from app.modules.spaces.models import Space, SpaceKeeper
 from tests.api.test_circle import arrive_now, friends, letter
 from tests.api.test_circle import person as someone
 from tests.api.test_rooms import open_room
@@ -94,7 +99,7 @@ async def test_rooms_hosted_by_someone_kept_apart_disappear(client: httpx.AsyncC
     assert (await client.post(f"/v1/rooms/{rid}/join", headers=b[0])).status_code == 404
 
 
-async def test_reporting_hides_it_for_you_and_three_reports_hold_it(
+async def test_reporting_hides_it_only_for_you_until_someone_acts(
     client: httpx.AsyncClient,
 ) -> None:
     a = await someone(client, 1, "night-owls")
@@ -104,30 +109,63 @@ async def test_reporting_hides_it_for_you_and_three_reports_hold_it(
     assert (await report(client, a[0], "post", pid)).status_code == 422  # not your own
     assert (await report(client, others[0][0], "post", pid)).status_code == 204
     assert pid not in await feed_ids(client, others[0][0])  # hidden for the reporter at once
-    assert pid in await feed_ids(client, others[1][0])  # not for anyone else yet
     # and it's gone for them, so they can't report it again
     assert (await report(client, others[0][0], "post", pid)).status_code == 404
-
     await report(client, others[1][0], "post", pid)
-    await report(client, others[2][0], "post", pid, "sexual")
-    assert pid not in await feed_ids(client, others[3][0])  # held for everyone
-    assert pid in await feed_ids(client, a[0])  # its writer still sees it
+    await client.post(
+        "/v1/reports",
+        headers=others[2][0],
+        json={"kind": "post", "id": pid, "reason": "sexual", "note": "Not okay here."},
+    )
+    assert pid in await feed_ids(client, others[3][0])  # nothing comes down by itself
+    assert pid in await feed_ids(client, a[0])
 
     team = await staff(client, 9)
     groups = (await client.get("/v1/admin/reports", headers=team)).json()
     assert len(groups) == 1
     g = groups[0]
-    assert (g["kind"], g["count"], g["held"]) == ("post", 3, True)
+    assert (g["kind"], g["count"], g["held"]) == ("post", 3, False)
     assert g["reasons"] == ["Unkind or bullying", "Sexual or unwanted"]
     assert g["excerpt"] == "You're all overreacting." and g["place"] == "Night owls"
+    assert g["notes"] == ["Not okay here."]
     assert g["person"]["id"] == a[1]
-    assert "reporter" not in str(g)  # never who reported
+    # the team sees who reported, so it can reach out
+    assert {p["id"] for p in g["reporters"]} == {o[1] for o in others[:3]}
 
     assert (
         await client.post(f"/v1/admin/reports/post/{pid}/keep", headers=team)
     ).status_code == 204
-    assert pid in await feed_ids(client, others[3][0])  # put back
     assert (await client.get("/v1/admin/reports", headers=team)).json() == []
+
+
+async def test_keepers_see_their_spaces_reports_but_not_who_sent_them(
+    client: httpx.AsyncClient,
+) -> None:
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    k = await someone(client, 3, "night-owls")
+    async with SessionLocal() as db:
+        space = await db.scalar(select(Space).where(Space.slug == "night-owls"))
+        assert space is not None
+        db.add(SpaceKeeper(space_id=space.id, user_id=uuid.UUID(k[1])))
+        await db.commit()
+    unkind = await post(client, a[0], "Get over it.")
+    worried = await post(client, a[0], "I can't do this anymore.")
+    await report(client, b[0], "post", unkind)
+    await report(client, b[0], "post", worried, "danger")
+
+    seen = (await client.get("/v1/spaces/night-owls/reports", headers=k[0])).json()
+    assert [g["id"] for g in seen] == [unkind]  # danger reports go to the team only
+    assert seen[0]["reporters"] is None  # never who reported
+    # only its keepers
+    assert (await client.get("/v1/spaces/night-owls/reports", headers=b[0])).status_code == 404
+    r = await client.post(f"/v1/spaces/night-owls/reports/post/{worried}/remove", headers=k[0])
+    assert r.status_code == 404
+
+    r = await client.post(f"/v1/spaces/night-owls/reports/post/{unkind}/remove", headers=k[0])
+    assert r.status_code == 204
+    assert unkind not in await feed_ids(client, k[0])
+    assert (await client.get("/v1/spaces/night-owls/reports", headers=k[0])).json() == []
 
 
 async def test_the_team_removes_and_suspends(client: httpx.AsyncClient) -> None:

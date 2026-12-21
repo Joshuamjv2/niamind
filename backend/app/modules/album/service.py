@@ -130,12 +130,21 @@ async def _outs(
                 private=p.private,
                 taken_on=p.taken_on,
                 collections=in_sets.get(p.id, []),
+                pinned=p.pinned_at is not None,
                 hearted=p.id in my_hearts,
                 hearts=n if mine else None,
                 new_hearts=max(0, n - p.seen_hearts) if mine else None,
             )
         )
     return out
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _coll(c: AlbumCollection) -> CollectionOut:
+    return CollectionOut(id=c.id, name=c.name, shared=c.shared, pinned=c.pinned_at is not None)
 
 
 async def album(db: AsyncSession, viewer: uuid.UUID, owner: uuid.UUID) -> AlbumOut:
@@ -158,7 +167,7 @@ async def album(db: AsyncSession, viewer: uuid.UUID, owner: uuid.UUID) -> AlbumO
             await db.scalars(
                 select(AlbumCollection)
                 .where(AlbumCollection.owner_id == owner)
-                .order_by(AlbumCollection.created_at)
+                .order_by(AlbumCollection.pinned_at.desc().nulls_last(), AlbumCollection.created_at)
             )
         ).all()
     )
@@ -169,7 +178,7 @@ async def album(db: AsyncSession, viewer: uuid.UUID, owner: uuid.UUID) -> AlbumO
         owner=people[owner],
         mine=mine,
         photos=photos,
-        collections=[CollectionOut(id=c.id, name=c.name, shared=c.shared) for c in sets],
+        collections=[_coll(c) for c in sets],
         new_hearts=sum(p.new_hearts or 0 for p in photos) if mine else None,
     )
 
@@ -213,6 +222,8 @@ async def edit(
         p.taken_on = body.taken_on
     if body.collections is not None:
         await _set_collections(db, owner, p, body.collections)
+    if body.pinned is not None:
+        p.pinned_at = (p.pinned_at or _now()) if body.pinned else None
     await db.commit()
     return (await _outs(db, owner, owner, [p]))[0]
 
@@ -289,6 +300,8 @@ async def edit_collection(
     c = await _collection(db, owner, cid)
     if body.name is not None:
         c.name = body.name
+    if body.pinned is not None:
+        c.pinned_at = (c.pinned_at or _now()) if body.pinned else None
     if body.shared is not None:
         c.shared = body.shared
         inside = select(AlbumCollectionPhoto.photo_id).where(
@@ -300,7 +313,7 @@ async def edit_collection(
             .values(private=not body.shared)
         )
     await db.commit()
-    return CollectionOut(id=c.id, name=c.name, shared=c.shared)
+    return _coll(c)
 
 
 async def remove_collection(db: AsyncSession, owner: uuid.UUID, cid: uuid.UUID) -> None:

@@ -19,6 +19,7 @@ class AlbumPhotoOut(BaseModel):
     private: bool
     taken_on: date
     collections: list[uuid.UUID]
+    pinned: bool = False  # shows first, in its own row
     hearted: bool  # your own heart
     # only ever filled in for the album's owner
     hearts: int | None = None
@@ -29,6 +30,7 @@ class CollectionOut(BaseModel):
     id: uuid.UUID
     name: str
     shared: bool = False
+    pinned: bool = False  # first on the shelf
 
 
 class AlbumOut(BaseModel):
@@ -57,6 +59,7 @@ class EditIn(BaseModel):
     private: bool | None = None
     taken_on: date | None = None
     collections: list[uuid.UUID] | None = Field(default=None, max_length=20)
+    pinned: bool | None = None
 
     @field_validator("words")
     @classmethod
@@ -80,6 +83,7 @@ class CollectionEditIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=40)
     # on: every photo in it is shared with friends (and ones added later); off: they are all just for you
     shared: bool | None = None
+    pinned: bool | None = None
 
     @field_validator("name")
     @classmethod

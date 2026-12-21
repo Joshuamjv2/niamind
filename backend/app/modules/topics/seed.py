@@ -35,6 +35,9 @@ TOPICS: list[tuple[str, str]] = [
     ("recovery", "Recovery"),
 ]
 
+# the second group: what's going on in someone's life
+LIFE = {s for s, _ in TOPICS[TOPICS.index(("parenting", "Parenting")) :]}
+
 # what each starter space is about
 STARTER: dict[str, list[str]] = {
     "night-owls": ["sleep", "alone"],
@@ -61,7 +64,13 @@ async def seed_topics(db: AsyncSession) -> None:
     for n, (slug, name) in enumerate(TOPICS):
         await db.execute(
             insert(Topic)
-            .values(id=uuid7(), slug=slug, name=name, position=n)
+            .values(
+                id=uuid7(),
+                slug=slug,
+                name=name,
+                position=n,
+                kind="life" if slug in LIFE else "enjoy",
+            )
             .on_conflict_do_nothing(index_elements=["slug"])
         )
     ids = dict((await db.execute(select(Topic.slug, Topic.id))).tuples().all())

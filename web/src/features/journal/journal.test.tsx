@@ -228,7 +228,7 @@ describe('Home', () => {
     expect(within(journal).getAllByRole('button', { name: /^Mark done/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Mark done: Call mum', 'Mark done: Book the clinic']);
     expect(within(journal).getByRole('link', { name: 'Open your journal' })).toHaveAttribute('href', '/journal?tab=notebook');
     await userEvent.click(within(journal).getByRole('button', { name: 'Write in your notebook' }));
-    expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
+    expect(within(journal).getByRole('textbox', { name: 'Your page' })).toBeInTheDocument();
     expect(within(journal).getByRole('button', { name: 'Your to-dos (2)' })).toBeInTheDocument();
     // the last page is a quiet line, not the whole text; notes and the album are plain links into the journal
     expect(await within(journal).findByRole('link', { name: /^Last page · / })).toHaveAttribute('href', '/journal?tab=notebook');
@@ -244,7 +244,7 @@ describe('Home', () => {
   it('with no to-dos, your journal opens on the notebook; the to-do ribbon has a way to add one', async () => {
     renderApp('/');
     const journal = await screen.findByRole('region', { name: 'your journal' });
-    expect(within(journal).getByRole('textbox', { name: 'Your answer' })).toBeInTheDocument();
+    expect(within(journal).getByRole('textbox', { name: 'Your page' })).toBeInTheDocument();
     expect(within(journal).queryByRole('button', { name: 'Save to notebook' })).not.toBeInTheDocument(); // only once you write
     await userEvent.click(within(journal).getByRole('button', { name: 'Your to-dos (0)' }));
     expect(within(journal).getByText('Nothing on your list. A fresh page.')).toBeInTheDocument();
@@ -276,17 +276,17 @@ describe('Home', () => {
     expect((await affirmRepo.list()).map((a) => a.text)).toEqual([text]);
   });
 
-  it('keeps an answer from your journal on Home in the notebook', async () => {
+  it('keeps a page written on Home in the notebook', async () => {
     const { router } = renderApp('/');
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Tea helped.');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Your page' }), 'Tea helped.');
     await userEvent.click(screen.getByRole('button', { name: 'Save to notebook' }));
-    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.text).toMatch(/\nTea helped\.$/));
+    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.text).toBe('Tea helped.'));
     expect(router.state.location.pathname).toBe('/');
   });
 
   it('picks up the page you walked away from', async () => {
     const { router } = renderApp('/');
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Half a thought');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Your page' }), 'Half a thought');
     await router.navigate({ to: '/circle' });
     await router.navigate({ to: '/' });
     expect(await screen.findByText('where you left off')).toBeInTheDocument();

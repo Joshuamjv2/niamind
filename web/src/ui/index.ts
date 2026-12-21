@@ -19,3 +19,5 @@ export { useLongPress } from './useLongPress';
 export { TypeToConfirm } from './TypeToConfirm';
 export { Tabs, type TabItem } from './Tabs';
 export { Switch } from './Switch';
+export { FaceButton } from './FaceButton';
+export { usePhotoViewer, toViewer } from './usePhotoViewer';

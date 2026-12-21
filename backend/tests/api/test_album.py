@@ -248,10 +248,17 @@ async def test_sharing_a_collection_shares_every_photo_in_it_and_new_ones_too(
     r = await client.patch(
         f"/v1/album/collections/{walks['id']}", json={"shared": True}, headers=a[0]
     )
-    assert r.status_code == 200 and r.json() == {"id": walks["id"], "name": "Walks", "shared": True}
+    assert r.status_code == 200 and r.json() == {
+        "id": walks["id"],
+        "name": "Walks",
+        "shared": True,
+        "pinned": False,
+    }
     seen = (await album(client, b, of=a)).json()
     assert {p["id"] for p in seen["photos"]} == {one["id"], two["id"]}
-    assert seen["collections"] == [{"id": walks["id"], "name": "Walks", "shared": True}]
+    assert seen["collections"] == [
+        {"id": walks["id"], "name": "Walks", "shared": True, "pinned": False}
+    ]
 
     # a photo added to it later is shared with it, whether new or moved in
     pic = await upload(client, a[0], make_image(size=(300, 300)))

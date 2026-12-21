@@ -1,8 +1,10 @@
+import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, SPACE_MIN_MEMBERS, type Space } from '@/data/api';
-import { Photo } from '@/features/media/Photo';
+
 import { SpaceEditor, draftOf, type SpaceDraft } from './SpaceEditor';
 import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
@@ -51,7 +53,7 @@ function CreateForm() {
           setBusy(true);
           try {
             const cover = coverId(d);
-            const id = await api.createSpace({ title: d.title, about: d.about, colour: d.colour, ...(d.mark ? { mark: d.mark } : {}), ...(cover ? { cover } : {}), rules: d.rules, ...(d.photos.length ? { photos: d.photos.map((p) => p.id) } : {}) });
+            const id = await api.createSpace({ title: d.title, about: d.about, colour: d.colour, ...(d.mark ? { mark: d.mark } : {}), ...(cover ? { cover } : {}), rules: d.rules, ...(d.photos.length ? { photos: d.photos.map((p) => p.id) } : {}), ...(d.topics.length ? { topics: d.topics } : {}), ...(d.ownTopics.length ? { own_topics: d.ownTopics } : {}) });
             await qc.invalidateQueries({ queryKey: ['spaces'] });
             void qc.invalidateQueries({ queryKey: ['admin'] });
             if (team) {
@@ -130,6 +132,8 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
             colour: d.colour,
             mark: d.mark ?? (d.title.trim()[0] ?? 'S').toUpperCase(),
             rules: d.rules,
+            topics: d.topics,
+            own_topics: d.ownTopics,
             ...(after !== before ? { cover: after ?? null } : {}),
             ...(photosChanged ? { photos } : {}),
           });
@@ -145,6 +149,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
       }}
       footer={
         <>
+        {space.status === 'open' ? <SpaceReports slug={space.id} /> : null}
         <Keepers space={space} />
         {canDelete ? (
           <div className="mt-6 border-t border-line pt-4">
@@ -264,7 +269,7 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
     <div>
       {s.cover ? (
         <div className="-mx-1 mb-4 overflow-hidden rounded-[20px] border-[1.5px] border-ink">
-          <Photo media={s.cover} ratio="16 / 9" frameless rounded="rounded-none" sizes="(min-width: 640px) 560px, 100vw" eager />
+          <SpaceCover cover={s.cover} title={s.title} ratio="16 / 9" sizes="(min-width: 640px) 560px, 100vw" />
         </div>
       ) : null}
       <div className="flex items-start gap-3">

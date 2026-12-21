@@ -21,13 +21,13 @@ async def test_topics_are_one_list_and_starter_spaces_have_some(client: httpx.As
 
 async def test_interests_are_private_and_order_spaces_for_you(client: httpx.AsyncClient) -> None:
     me = bearer(await signup(client, 1))
-    assert (await client.get("/v1/me/interests", headers=me)).json() == []
+    assert (await client.get("/v1/me/interests", headers=me)).json() == {"topics": [], "own": []}
     # with nothing picked, spaces for you are still there (the liveliest)
     plain = (await client.get("/v1/spaces/for-you", headers=me)).json()
     assert plain and all(not s["joined"] for s in plain)
 
     r = await client.put("/v1/me/interests", headers=me, json={"topics": ["cooking", "parenting"]})
-    assert r.json() == ["cooking", "parenting"]  # in the list's order
+    assert r.json()["topics"] == ["cooking", "parenting"]  # in the list's order
     first = [s["id"] for s in (await client.get("/v1/spaces/for-you", headers=me)).json()][:2]
     assert set(first) == {"learning-to-cook", "tired-parents"}
     # spaces you're in are never suggested
@@ -39,7 +39,9 @@ async def test_interests_are_private_and_order_spaces_for_you(client: httpx.Asyn
     # unknown topics are refused; none is fine
     bad = await client.put("/v1/me/interests", headers=me, json={"topics": ["astrology"]})
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "unknown_topic"
-    assert (await client.put("/v1/me/interests", headers=me, json={"topics": []})).json() == []
+    assert (await client.put("/v1/me/interests", headers=me, json={"topics": []})).json()[
+        "topics"
+    ] == []
 
 
 async def test_a_space_says_what_it_is_about(client: httpx.AsyncClient) -> None:
@@ -88,3 +90,62 @@ async def test_the_team_keeps_the_list(client: httpx.AsyncClient) -> None:
     assert "board-games" not in offered
     listed = {t["id"]: t for t in (await client.get("/v1/admin/topics", headers=me)).json()}
     assert listed["board-games"]["hidden"] is True and listed["sleep"]["spaces"] >= 2
+
+
+async def test_people_write_their_own_and_the_team_sorts_them(client: httpx.AsyncClient) -> None:
+    team_data = await signup(client, 9)
+    await make_staff(team_data)
+    team = bearer(team_data)
+    a = bearer(await signup(client, 1))
+    b = bearer(await signup(client, 2))
+    c = bearer(await signup(client, 3))
+
+    topics = (await client.get("/v1/topics", headers=a)).json()
+    assert {t["kind"] for t in topics} == {"enjoy", "life"}
+    assert next(t for t in topics if t["id"] == "sleep")["kind"] == "life"
+
+    r = await client.put(
+        "/v1/me/interests", headers=a, json={"topics": ["reading"], "own": [" Chess ", "Writing"]}
+    )
+    # words that already name a topic become that topic
+    assert r.json() == {"topics": ["reading", "writing"], "own": ["Chess"]}
+    await client.put("/v1/me/interests", headers=b, json={"topics": [], "own": ["chess club"]})
+    await client.put("/v1/me/interests", headers=c, json={"topics": [], "own": ["Pottery"]})
+    # a space's starter can add their own words too
+    made = await client.post(
+        "/v1/spaces",
+        headers=c,
+        json={"title": "Board game nights", "colour": "#F5C242", "own_topics": ["Chess"]},
+    )
+    assert made.status_code == 201, made.text
+    slug = made.json()["id"]
+    mine = (await client.get(f"/v1/spaces/{slug}", headers=c)).json()
+    assert mine["own_topics"] == ["Chess"]
+    assert (await client.get(f"/v1/spaces/{slug}", headers=a)).json()["own_topics"] == []
+
+    assert (await client.get("/v1/admin/topics/suggestions", headers=a)).status_code == 404
+    waiting = (await client.get("/v1/admin/topics/suggestions", headers=team)).json()
+    chess = waiting[0]
+    assert (chess["words"], chess["people"], chess["spaces"]) == ("Chess", 2, 1)
+    assert set(chess["spellings"]) == {"chess", "chess club"}
+    assert [w["words"] for w in waiting[1:]] == ["Pottery"]
+
+    r = await client.post(
+        "/v1/admin/topics/suggestions/add",
+        headers=team,
+        json={"spellings": chess["spellings"], "name": "Chess & board games"},
+    )
+    assert r.status_code == 201
+    new = r.json()["id"]
+    assert new in (await client.get("/v1/me/interests", headers=b)).json()["topics"]
+    assert (await client.get("/v1/me/interests", headers=a)).json()["own"] == []
+    assert new in (await client.get(f"/v1/spaces/{slug}", headers=c)).json()["topics"]
+
+    r = await client.post(
+        "/v1/admin/topics/suggestions/merge",
+        headers=team,
+        json={"spellings": ["pottery"], "into": "making"},
+    )
+    assert r.status_code == 204
+    assert "making" in (await client.get("/v1/me/interests", headers=c)).json()["topics"]
+    assert (await client.get("/v1/admin/topics/suggestions", headers=team)).json() == []

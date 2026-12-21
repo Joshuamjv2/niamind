@@ -29,13 +29,14 @@ export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: ()
     }
   };
 
-  const change = async (c: { commentsOff?: boolean; shareOpen?: boolean }, done: string) => {
+  const change = async (c: { commentsOff?: boolean; shareOpen?: boolean; pinned?: boolean }, done: string) => {
     try {
       await api.updatePost(post.id, c);
       await refresh();
+      void qc.invalidateQueries({ queryKey: ['person-posts'] });
       say(done);
-    } catch {
-      say('That did not work. Try again.');
+    } catch (e) {
+      say((e as { code?: string; message?: string })?.code === 'too_many_pins' || (e as Error)?.message === 'too_many_pins' ? 'You can pin 2 posts. Unpin one first.' : 'That did not work. Try again.');
     }
   };
 
@@ -74,6 +75,13 @@ export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: ()
         title="Your post"
         actions={[
           ...(onShare && post.canShare ? [{ label: 'Share…', onSelect: onShare }] : []),
+          ...(post.private
+            ? []
+            : [
+                post.pinned
+                  ? { label: 'Unpin from your profile', onSelect: () => void change({ pinned: false }, 'Unpinned.') }
+                  : { label: 'Pin to your profile', onSelect: () => void change({ pinned: true }, 'Pinned to your profile.') },
+              ]),
           post.commentsOff
             ? { label: 'Turn on comments', onSelect: () => void change({ commentsOff: false }, 'Comments are on.') }
             : { label: 'Turn off comments', onSelect: () => void change({ commentsOff: true }, 'Comments are off. What was said stays.') },

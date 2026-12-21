@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -11,7 +11,6 @@ import { toggleAffirmation, usePlayer } from '@/features/journal/affirmationAudi
 import { useNoteToSelf, type NoteToSelf } from '@/features/journal/noteToSelf';
 import { FRESH, useWriting } from '@/features/journal/draftStore';
 import { keepLook } from '@/features/journal/look';
-import { momentsFor } from '@/features/journal/prompts';
 import { IDLE_MS, lastPlace } from '@/features/journal/lastPlace';
 import { LiveRooms } from '@/features/rooms/LiveRooms';
 import { SpaceTiles } from '@/features/spaces/SpaceTiles';
@@ -93,7 +92,7 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
  * Your journal on Home: today's page to write on (or your to-dos) under two quiet tabs, then Notes and the
  * album as plain links, and a clear way into the whole journal.
  */
-function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
+function Journal({ todos }: { todos: Todo[] }) {
   const pending = todos.filter((t) => !t.done).length;
   const [pick, setPick] = useState<'todos' | 'notebook' | null>(null);
   const [resumed, setResumed] = useState(false);
@@ -113,13 +112,13 @@ function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
         label="Journal sections"
         className="mb-1"
         items={[
-          { k: 'notebook', label: 'Page', name: 'Write in your notebook' },
+          { k: 'notebook', label: 'Notebook', name: 'Write in your notebook' },
           { k: 'todos', label: pending ? `To-do · ${pending}` : 'To-do', name: `Your to-dos (${pending})` },
         ]}
         value={view}
         onChange={setPick}
       />
-      {view === 'todos' ? <Today todos={todos} /> : <Notebook aff={aff} resumed={resumed} onResumed={setResumed} />}
+      {view === 'todos' ? <Today todos={todos} /> : <Notebook resumed={resumed} onResumed={setResumed} />}
       <div className="mt-1 flex items-center gap-4">
         <Link to="/journal" search={{ tab: 'notes' }} className={quiet} aria-label={`Your notes${notes ? ` (${notes})` : ''}`}>
           Notes{notes ? ` · ${notes}` : ''}
@@ -145,13 +144,10 @@ function Journal({ aff, todos }: { aff: string; todos: Todo[] }) {
   );
 }
 
-/** A page to write on: the one you walked away from, or a gentle prompt. */
-function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; onResumed: (on: boolean) => void }) {
+/** A blank page to write on, or the one you walked away from. */
+function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: boolean) => void }) {
   const say = useToast((s) => s.say);
-  const moments = useMemo(() => momentsFor(aff), [aff]);
-  const [i, setI] = useState(() => Math.floor(Math.random() * moments.length));
   const { text, look, voice, set } = useWriting();
-  const m = moments[i]!;
 
   // pick up a page you walked away from, if it was recent; leaving Home keeps it the same way
   useEffect(() => {
@@ -179,33 +175,14 @@ function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; 
 
   return (
     <div className="mt-3">
-      <div className="flex items-start gap-1">
-        <div className="min-w-0 flex-1">
-          <p className="nm-heading first-letter:uppercase">{resumed ? 'where you left off' : m.label}</p>
-          {resumed ? null : <h2 className="mb-1 mt-1 font-display text-[21px] font-bold leading-[1.15] tracking-tight">{m.prompt}</h2>}
-        </div>
-        {resumed || started ? null : (
-          <button
-            type="button"
-            aria-label="Another one"
-            title="Another one"
-            onClick={() => {
-              setI((n) => (n + 1) % moments.length);
-              set(FRESH);
-            }}
-            className="-mr-1 -mt-1 grid size-11 flex-none place-items-center rounded-full bg-transparent text-link"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
-          </button>
-        )}
-      </div>
+      {resumed ? <p className="nm-heading">where you left off</p> : null}
       <textarea
         className="nm-lined mt-1 block w-full border-0 bg-transparent p-0 text-[17px] text-ink placeholder:text-muted"
         // no box around it while typing: the lines are enough
         style={{ backgroundColor: 'transparent', outline: 'none' }}
-        aria-label={resumed ? 'Your page' : 'Your answer'}
+        aria-label="Your page"
         rows={3}
-        placeholder={m.hint}
+        placeholder="Start anywhere."
         value={text}
         onChange={(e) => set({ writing: true, text: e.target.value })}
       />
@@ -213,7 +190,7 @@ function Notebook({ aff, resumed, onResumed }: { aff: string; resumed: boolean; 
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button
             onClick={async () => {
-              await journalRepo.add(resumed ? text : `${m.prompt}\n${text.trim()}`, null, keepLook(look), voice);
+              await journalRepo.add(text, null, keepLook(look), voice);
               done();
               say('Saved to your notebook. Private to you.');
             }}
@@ -298,7 +275,7 @@ export function HomeScreen() {
           {note ? <AffirmationCard n={note} /> : <div aria-hidden="true" className="min-h-[148px]" />}
         </HomeSection>
         <HomeSection label="your journal" marker={<Marker colour="var(--color-mint)" />} {...fold('journal')} badge={openTodos ? `${openTodos} to do` : undefined}>
-          <Journal aff={note?.note.text ?? 'your note to self'} todos={todos} />
+          <Journal todos={todos} />
         </HomeSection>
         {mineNew ? posts : null}
         <HomeSection label="from friends" marker={<Marker colour="var(--color-mustard)" />} {...fold('friends')} badge={waiting.length + asking.length || undefined} dot={waiting.length > 0}>

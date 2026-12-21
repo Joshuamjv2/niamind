@@ -2,7 +2,7 @@ import { useSafety } from '@/features/safety/safetyStore';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Relation } from '@/data/api';
-import { Avatar, Button, Sheet, useToast } from '@/ui';
+import { Button, FaceButton, Sheet, useToast } from '@/ui';
 import { usePersonSheet } from './personSheetStore';
 
 const said: Record<Exclude<Relation, 'me'>, string> = {
@@ -41,7 +41,7 @@ export function PersonSheet() {
       {card && p ? (
         <div>
           <div className="flex items-center gap-3">
-            <Avatar a={p.avatar} label={p.name} size={56} />
+            <FaceButton a={p.avatar} label={p.name} size={56} />
             <div className="min-w-0">
               <p className="m-0 text-lg font-bold">{p.name}</p>
               <p className="nm-muted m-0 text-sm">{p.handle}</p>

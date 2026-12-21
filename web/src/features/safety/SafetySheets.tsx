@@ -62,7 +62,7 @@ function ReportForm({ target }: { target: ReportTarget }) {
 
   return (
     <div>
-      <p className="nm-muted m-0 mb-1 text-sm">{name} won’t know who reported it.{target.kind !== 'person' ? ' It’s hidden for you straight away.' : ''}</p>
+      <p className="nm-muted m-0 mb-1 text-sm">{name} won’t know who reported it. Only the Niamind team can see that.{target.kind !== 'person' ? ' It’s hidden for you straight away.' : ''}</p>
       <div role="radiogroup" aria-label="Why">
         {REASONS.map((r) => (
           <button
@@ -87,8 +87,8 @@ function ReportForm({ target }: { target: ReportTarget }) {
         className="nm-field mt-2.5"
         rows={2}
         maxLength={500}
-        aria-label="Anything we should know? (optional)"
-        placeholder="Anything we should know? (optional)"
+        aria-label="Add a short description (optional)"
+        placeholder="Add a short description (optional)"
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />

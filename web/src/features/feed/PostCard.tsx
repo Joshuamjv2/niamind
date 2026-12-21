@@ -5,7 +5,7 @@ import { api, qk, type Person, type Post, type Space } from '@/data/api';
 import { Avatar, QuickMenu, useToast } from '@/ui';
 import { useSafety } from '@/features/safety/safetyStore';
 import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
-import { BookmarkIcon, CommentIcon, HeartIcon, ShareIcon } from '@/app/shell/icons';
+import { BookmarkIcon, CommentIcon, HeartIcon, PinIcon, ShareIcon } from '@/app/shell/icons';
 import { PostBody } from './PostBody';
 import { usePostSheets } from './postSheets';
 import { OwnPostMenu } from './OwnPostMenu';
@@ -40,7 +40,7 @@ function OthersPostMenu({ post, name }: { post: Post; name: string }) {
   );
 }
 
-export function PostCard({ post, author, space, full = false }: { post: Post; author: Person; space?: Space; full?: boolean }) {
+export function PostCard({ post, author, space, full = false, onProfile = false }: { post: Post; author: Person; space?: Space; full?: boolean; onProfile?: boolean }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -84,6 +84,12 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
 
   return (
     <article className={['mt-3 rounded-[20px] border border-line bg-paper px-4 pb-1.5 pt-4', full ? '' : 'cursor-pointer'].join(' ')} onClick={full ? undefined : (e) => opensPost(e) && open()}>
+      {onProfile && post.pinned ? (
+        <p className="m-0 mb-1.5 flex items-center gap-1.5 text-[12px] font-extrabold text-rust">
+          <PinIcon size={13} />
+          Pinned
+        </p>
+      ) : null}
       <header className="flex items-center gap-3">
         <button type="button" onClick={() => openPerson(post.authorId)} aria-label={post.mine ? 'You' : `About ${author.name}`} className="flex-none rounded-full bg-transparent p-0">
           <Avatar a={author.avatar} label={name} />
@@ -123,19 +129,19 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
         <button type="button" aria-pressed={liked} aria-label={liked ? 'Liked. Tap to undo' : 'Like this post'} title={liked ? 'Liked' : 'Like'} onClick={() => void like()} className={act}>
           <HeartIcon filled={liked} />
         </button>
-        {post.mine ? (
+        {post.mine && likes > 0 ? (
           // your own post: the number of likes, which opens who liked it
           <button
             type="button"
-            disabled={likes === 0}
-            aria-label={likes === 0 ? 'No likes yet' : `${likes === 1 ? '1 like' : `${likes} likes`}. See who`}
-            title={likes === 0 ? undefined : 'See who liked it'}
+            aria-label={`${likes === 1 ? '1 like' : `${likes} likes`}. See who`}
+            title="See who liked it"
             onClick={() => openLikers(post.id)}
-            className={`${act} -ml-2 min-w-7 !px-1.5 disabled:opacity-100`}
+            className={`${act} -ml-2 min-w-7 !px-1.5`}
           >
-            {likes > 0 ? <span>{likes}</span> : null}
+            <span>{likes}</span>
           </button>
         ) : null}
+        {post.commentsOff ? null : (
         <button
           type="button"
           aria-label={`Comments${post.commentCount ? ', ' + post.commentCount : ''}`}
@@ -146,6 +152,7 @@ export function PostCard({ post, author, space, full = false }: { post: Post; au
           <CommentIcon />
           {post.commentCount ? <span>{post.commentCount}</span> : null}
         </button>
+        )}
         {!post.mine ? (
           <button type="button" aria-pressed={kept} aria-label={kept ? 'Kept. Tap to let go' : 'Keep'} title={kept ? 'Kept' : 'Keep'} onClick={() => void keep()} className={act}>
             <BookmarkIcon filled={kept} />

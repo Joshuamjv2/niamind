@@ -50,6 +50,8 @@ class Report(Base):
     subject_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # the space a reported post or comment is in: its keepers see the report (never who sent it)
+    space_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("spaces.id", ondelete="SET NULL"))
     reason: Mapped[str] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text, server_default="")
     # a copy of what was reported and where, so the team can read it even after a room closes
@@ -67,4 +69,5 @@ class Report(Base):
         CheckConstraint("char_length(note) <= 500", name="note_length"),
         Index("ix_reports_status_created", "status", "created_at"),
         Index("ix_reports_target", "kind", "target_id"),
+        Index("ix_reports_space", "space_id", "status"),
     )

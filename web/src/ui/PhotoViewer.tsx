@@ -9,6 +9,8 @@ export type ViewerPhoto = {
   /** the same copies as AVIF (smaller), for browsers that show it */
   avifSet?: string;
   alt: string;
+  /** a drawn picture (someone's face) instead of a photo file: shown large in its place */
+  node?: ReactNode;
 };
 
 type Props = {
@@ -134,6 +136,11 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
               setDrag(0);
             }}
           >
+            {photo.node ? (
+              <div key={photo.key} role="img" aria-label={photo.alt} className="grid aspect-square w-[min(80vw,70vh,560px)] select-none place-items-center [&>svg]:size-full">
+                {photo.node}
+              </div>
+            ) : (
             <picture key={photo.key} className="contents">
               {photo.avifSet ? <source type="image/avif" srcSet={photo.avifSet} sizes="100vw" /> : null}
               <img
@@ -145,6 +152,7 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
                 style={{ transform: drag ? `translateX(${drag}px)` : undefined }}
               />
             </picture>
+            )}
             {many ? (
               <>
                 <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute left-2 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-2xl text-white sm:grid">

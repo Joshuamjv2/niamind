@@ -127,6 +127,7 @@ async def _out(
     photos = await media.galleries(db, ids)
     keepers = await _keepers(db, ids)
     about = await topics.for_spaces(db, ids)
+    own = await topics.space_own(db, ids)
     out = []
     for s in spaces:
         forming = s.status == "forming"
@@ -153,6 +154,9 @@ async def _out(
                 can_edit=staff or starter or any(u.id == user_id for u in kept_by),
                 can_delete=staff or (starter and forming),
                 topics=about.get(s.id, []),
+                own_topics=own.get(s.id, [])
+                if staff or starter or any(u.id == user_id for u in kept_by)
+                else [],
             )
         )
     return out
@@ -325,6 +329,8 @@ async def create(
     db.add(SpaceKeeper(space_id=space.id, user_id=user_id, added_by=user_id))
     if body.topics:
         await topics.set_for_space(db, space.id, body.topics)
+    if body.own_topics:
+        await topics.set_space_own(db, user_id, space.id, body.own_topics)
     if body.cover:
         await media.attach(db, user_id, [body.cover], space_id=space.id)
     if body.photos:
@@ -375,6 +381,8 @@ async def update(
         space.rules = [r.model_dump() for r in body.rules]
     if body.topics is not None:
         await topics.set_for_space(db, space.id, body.topics)
+    if body.own_topics is not None:
+        await topics.set_space_own(db, user_id, space.id, body.own_topics)
     new_cover = "cover" in sent and body.cover is not None
     if new_cover:
         assert body.cover is not None

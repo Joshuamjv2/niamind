@@ -307,25 +307,23 @@ async def test_lists_cannot_carry_photos(client: httpx.AsyncClient) -> None:
     assert r.status_code == 422
 
 
-async def test_the_feed_pages_back_through_older_posts(client: httpx.AsyncClient) -> None:
-    from app.modules.posts import service as posts_service
+async def test_the_feed_pages_back_through_older_posts(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.posts import reading  # where the feed reads its page size
 
     a = await person(client, 1, "night-owls")
     made = [await post(client, a, text=f"post {i}") for i in range(7)]  # oldest first
-    old_limit = posts_service.FEED_LIMIT
-    posts_service.FEED_LIMIT = 3
-    try:
-        seen: list[str] = []
-        before: str | None = None
-        while True:
-            url = "/v1/feed" + (f"?before={before}" if before else "")
-            page = [p["id"] for p in (await client.get(url, headers=a)).json()]
-            seen += page
-            if len(page) < 3:
-                break
-            before = page[-1]
-    finally:
-        posts_service.FEED_LIMIT = old_limit
+    monkeypatch.setattr(reading, "FEED_LIMIT", 3)
+    seen: list[str] = []
+    before: str | None = None
+    while True:
+        url = "/v1/feed" + (f"?before={before}" if before else "")
+        page = [p["id"] for p in (await client.get(url, headers=a)).json()]
+        seen += page
+        if len(page) < 3:
+            break
+        before = page[-1]
     assert seen == list(reversed(made))  # every post once, newest first
     gone = (await client.get(f"/v1/feed?before={uuid.uuid4()}", headers=a)).json()
     assert gone == []

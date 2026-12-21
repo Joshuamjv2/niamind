@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
 import { LetterTestingCard } from './LetterTestingCard';
 import { BlockedCard } from '@/features/safety/BlockedCard';
+import { InterestsCard } from '@/features/interests/InterestsCard';
 import { env } from '@/lib/env';
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -50,6 +51,7 @@ export function SettingsScreen() {
         </Card>
       ) : null}
       <AppearanceCard />
+      <InterestsCard />
       <SharingCard />
       <BlockedCard />
       <TipsCard />

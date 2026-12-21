@@ -10,8 +10,14 @@ export type AppLimit = { key: string; label: string; hint: string; value: number
 export type ReportGroup = {
   kind: 'post' | 'comment' | 'message' | 'letter' | 'person'; id: string; reasons: string[]; danger: boolean; count: number;
   excerpt: string; place: string; person: { id: string; name: string; handle: string } | null; notes: string[]; held: boolean; first_at: string;
+  /** the team only: who reported, so it can reach out */
+  reporters?: { id: string; name: string; handle: string }[] | null;
 };
 export type ReportAction = 'remove' | 'keep' | 'suspend' | 'reach-out';
+/** A topic as the team sees it: hidden ones too, and how many spaces are about it. */
+export type AdminTopic = { id: string; name: string; kind: 'enjoy' | 'life'; hidden: boolean; position: number; spaces: number };
+/** Words people wrote themselves, grouped when spelled nearly the same. */
+export type TopicSuggestion = { key: string; words: string; spellings: string[]; people: number; spaces: number };
 /** Someone on the Niamind team. */
 export type TeamMember = { name: string; handle: string; you: boolean };
 
@@ -36,6 +42,17 @@ export const adminApi = {
   /** Change some limits; they apply at once. Answers with all of them. */
   setLimits: (values: Record<string, number>) => call<AppLimit[]>('/v1/admin/limits', { method: 'PUT', body: { values } }),
   reports: () => call<ReportGroup[]>('/v1/admin/reports'),
+  topics: () => call<AdminTopic[]>('/v1/admin/topics'),
+  addTopic: (name: string, kind: 'enjoy' | 'life') => call<{ id: string }>('/v1/admin/topics', { method: 'POST', body: { name, kind } }),
+  editTopic: (slug: string, e: { name?: string; hidden?: boolean; kind?: 'enjoy' | 'life' }) => call<void>(`/v1/admin/topics/${enc(slug)}`, { method: 'PATCH', body: e }),
+  suggestions: () => call<TopicSuggestion[]>('/v1/admin/topics/suggestions'),
+  mergeSuggestion: (spellings: string[], into: string) => call<void>('/v1/admin/topics/suggestions/merge', { method: 'POST', body: { spellings, into } }),
+  addSuggestion: (spellings: string[], name: string, kind: 'enjoy' | 'life') => call<{ id: string }>('/v1/admin/topics/suggestions/add', { method: 'POST', body: { spellings, name, kind } }),
+  dismissSuggestion: (spellings: string[]) => call<void>('/v1/admin/topics/suggestions/dismiss', { method: 'POST', body: { spellings } }),
+  /** a space's keepers: reported posts and comments in it (never who reported) */
+  spaceReports: (slug: string) => call<ReportGroup[]>(`/v1/spaces/${enc(slug)}/reports`),
+  actOnSpaceReport: (slug: string, g: Pick<ReportGroup, 'kind' | 'id'>, action: 'remove' | 'keep') =>
+    call<void>(`/v1/spaces/${enc(slug)}/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   actOnReport: (g: Pick<ReportGroup, 'kind' | 'id'>, action: ReportAction) => call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   removeKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
 };

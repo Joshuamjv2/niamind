@@ -7,7 +7,7 @@ import { useToast } from '@/ui';
 const pill = 'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
 const KIND: Record<ReportGroup['kind'], string> = { post: 'Post', comment: 'Comment', message: 'Room message', letter: 'Letter', person: 'Person' };
 
-/** What people reported, danger first. Only the team sees it, and never who reported. */
+/** What people reported, danger first, and who reported it (so the team can reach out). Only the team sees this. */
 export function TeamReports() {
   const { data: groups = [] } = useQuery({ queryKey: ['admin', 'reports'], queryFn: adminApi.reports, refetchInterval: 60_000 });
   return (
@@ -55,6 +55,11 @@ function ReportRow({ g }: { g: ReportGroup }) {
       </p>
       {g.kind !== 'person' ? <p className="m-0 mt-2 whitespace-pre-wrap rounded-2xl bg-sand px-3.5 py-2.5 text-[15px] [overflow-wrap:anywhere]">{g.excerpt}</p> : null}
       {g.notes.map((n, i) => <p key={i} className="m-0 mt-1.5 text-[14px] italic text-muted">“{n}”</p>)}
+      {g.reporters?.length ? (
+        <p className="m-0 mt-2 text-[13px] text-muted">
+          Reported by {g.reporters.map((r) => `${r.name} (${r.handle})`).join(', ')}
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {g.danger ? <button type="button" className={pill} disabled={busy} onClick={() => void act('reach-out', `A note is on its way to ${who}.`)}>Reach out</button> : null}
         {g.kind !== 'person' ? <button type="button" className={pill + ' !text-rust-deep'} disabled={busy} onClick={() => void act('remove', 'Removed.')}>Remove</button> : null}
@@ -67,5 +72,52 @@ function ReportRow({ g }: { g: ReportGroup }) {
         ) : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * For a space's keepers, inside its Edit sheet: reported posts and comments in this space. No danger reports
+ * (those go to the team) and never who reported. Shows nothing for anyone who isn't a keeper.
+ */
+export function SpaceReports({ slug }: { slug: string }) {
+  const qc = useQueryClient();
+  const say = useToast((x) => x.say);
+  const key = ['space-reports', slug];
+  const { data: groups = [] } = useQuery({ queryKey: key, queryFn: () => adminApi.spaceReports(slug), retry: false });
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!groups.length) return null;
+  const act = async (g: ReportGroup, action: 'remove' | 'keep') => {
+    setBusy(g.id);
+    try {
+      await adminApi.actOnSpaceReport(slug, g, action);
+      await qc.invalidateQueries({ queryKey: key });
+      void qc.invalidateQueries({ queryKey: ['feed'] });
+      say(action === 'remove' ? 'Removed.' : 'Left up.');
+    } catch {
+      say('That did not work. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section aria-labelledby="space-reports" className="mt-6 border-t border-line pt-4">
+      <h3 id="space-reports" className="m-0 text-[15px] font-bold">Reports · {groups.length}</h3>
+      <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0">
+        {groups.map((g) => (
+          <li key={`${g.kind}:${g.id}`} className="rounded-2xl border-[1.5px] border-line p-3">
+            <p className="m-0 text-[13px] text-muted">
+              {g.reasons.join(' · ')} · {g.count === 1 ? '1 report' : `${g.count} reports`}
+            </p>
+            <p className="m-0 mt-1 text-[14px]">{KIND[g.kind]} by <b>{g.person?.name ?? 'Someone who left'}</b></p>
+            <p className="m-0 mt-1.5 whitespace-pre-wrap rounded-xl bg-sand px-3 py-2 text-[15px] [overflow-wrap:anywhere]">{g.excerpt}</p>
+            {g.notes.map((n, i) => <p key={i} className="m-0 mt-1 text-[14px] italic text-muted">“{n}”</p>)}
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button type="button" className={pill + ' !text-rust-deep'} disabled={busy === g.id} onClick={() => void act(g, 'remove')}>Remove</button>
+              <button type="button" className={pill} disabled={busy === g.id} onClick={() => void act(g, 'keep')}>Leave it up</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

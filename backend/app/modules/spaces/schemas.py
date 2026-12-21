@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -59,6 +59,10 @@ class SpaceFields(BaseModel):
     mark: str | None = Field(default=None, max_length=8)
     cover: uuid.UUID | None = None
     topics: list[str] = Field(default=[], max_length=3)  # what it's about, from the team's list
+    # its starter's own words for what it's about, when the list has nothing that fits (the team sorts them)
+    own_topics: list[Annotated[str, Field(min_length=2, max_length=40)]] = Field(
+        default=[], max_length=3
+    )
     rules: list[Rule] = Field(default_factory=list, max_length=RULES_MAX)
     photos: list[uuid.UUID] = Field(default_factory=list, max_length=PHOTOS_MAX)
 
@@ -92,6 +96,9 @@ class UpdateSpaceIn(BaseModel):
     cover: uuid.UUID | None = None
     rules: list[Rule] | None = Field(default=None, max_length=RULES_MAX)
     topics: list[str] | None = Field(default=None, max_length=3)  # the whole set
+    own_topics: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
+        default=None, max_length=3
+    )
     # the whole set, in order: photos left out are removed
     photos: list[uuid.UUID] | None = Field(default=None, max_length=PHOTOS_MAX)
 
@@ -153,6 +160,9 @@ class SpaceOut(BaseModel):
     can_edit: bool = False  # its starter, a keeper, or the Niamind team
     can_delete: bool = False
     topics: list[str] = []  # what it's about (topic slugs); public
+    own_topics: list[
+        str
+    ] = []  # its starter's own words, waiting for the team: only for those who can edit
 
 
 class KeeperIn(BaseModel):

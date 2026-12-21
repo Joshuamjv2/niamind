@@ -32,6 +32,8 @@ export type Space = {
   /** house rules, shown before anyone joins */
   /** what it's about: topic ids from the team's list (public) */
   topics?: string[];
+  /** its starter's own words for what it's about, waiting for the team (only for those who can edit) */
+  ownTopics?: string[];
   rules?: Rule[];
   /** a cover photo the starter chose */
   cover?: PostPhoto | null;
@@ -65,6 +67,10 @@ export type CreateSpaceInput = {
   rules?: Rule[];
   /** photos uploaded through the media API, in order; when editing, the whole set (left out = removed) */
   photos?: string[];
+  /** up to 3 from the team's list */
+  topics?: string[];
+  /** your own words, when the list has nothing that fits */
+  own_topics?: string[];
 };
 /** Only the fields given change. cover: null removes the photo. */
 export type UpdateSpaceInput = Partial<Omit<CreateSpaceInput, 'cover'>> & { cover?: string | null };
@@ -101,6 +107,8 @@ export type Post = {
   likeCount?: number;
   /** the author turned comments off: what was said stays, nobody adds more */
   commentsOff?: boolean;
+  /** first on its author's profile */
+  pinned?: boolean;
   /** you may share it outside Niamind (its link and picture) */
   canShare?: boolean;
   /** Only on your own posts: others may share it, your name shows on its shared page, its page is up, and how many people shared it. */
@@ -205,4 +213,7 @@ export type Circle = { friends: Person[]; requests: (FriendRequest & { person: P
 export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 
 /** Something people and spaces can be about, from one list the team keeps. */
-export type Topic = { id: string; name: string };
+/** `kind`: its group, things people enjoy or what's going on in their life */
+export type Topic = { id: string; name: string; kind?: 'enjoy' | 'life' };
+/** What you picked from the list, and words you wrote yourself (waiting for the team to sort). Private. */
+export type Interests = { topics: string[]; own: string[] };

@@ -10,7 +10,11 @@ const ring = 'grid size-9 flex-none place-items-center rounded-full border-[1.5p
 
 /** Where a shared post lives: niamind.com/posts/<id>, and its picture (from the API, so the app may fetch it). */
 export const shareUrl = (id: string) => `${env.siteUrl}/posts/${id}`;
-const imageUrl = (id: string) => `${env.apiUrl}/p/posts/${id}/image.png`;
+/** the biggest size of a post's first photo */
+const photoUrl = (post: Post) => {
+  const v = [...(post.photos?.[0]?.variants ?? [])].sort((a, b) => b.width - a.width)[0];
+  return v?.url ?? null;
+};
 
 /**
  * Share a post outside Niamind: the phone's own share sheet, the link, or its picture.
@@ -56,18 +60,24 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
     setBusy(true);
     try {
       await record();
-      const res = await fetch(imageUrl(post.id));
-      if (!res.ok) throw new Error('image');
-      const blob = await res.blob();
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'niamind-post.png';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      const src = photoUrl(post);
+      if (!src) throw new Error('no photo');
+      try {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error('photo');
+        const blob = await res.blob();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `niamind-photo.${blob.type.split('/')[1] ?? 'jpg'}`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+        say('Saved.');
+      } catch {
+        window.open(src, '_blank', 'noopener'); // the photo's host may not allow fetching it: open it to save from there
+      }
       onClose();
-      say('Saved.');
     } catch {
-      say('Could not save the picture. Try again.');
+      say('Could not save the photo. Try again.');
     } finally {
       setBusy(false);
     }
@@ -103,9 +113,11 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
         <button type="button" className={row + ' text-ink'} onClick={() => void copy()}>
           <span aria-hidden="true" className={ring}><LinkIcon /></span>Copy link
         </button>
-        <button type="button" className={row + ' text-ink'} disabled={busy} onClick={() => void saveImage()}>
-          <span aria-hidden="true" className={ring}><SaveIcon /></span>{busy ? 'Saving…' : 'Save image'}
-        </button>
+        {photoUrl(post) ? (
+          <button type="button" className={row + ' text-ink'} disabled={busy} onClick={() => void saveImage()}>
+            <span aria-hidden="true" className={ring}><SaveIcon /></span>{busy ? 'Saving…' : 'Save photo'}
+          </button>
+        ) : null}
         {post.mine && post.shared ? (
           <button type="button" className={row + ' text-rust-deep'} onClick={() => void stop()}>
             <span aria-hidden="true" className={ring}><StopIcon /></span>Stop sharing

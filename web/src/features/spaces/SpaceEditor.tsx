@@ -1,3 +1,4 @@
+import { TopicPicker } from '@/features/interests/TopicPicker';
 import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { SPACE_ABOUT_MAX, SPACE_ABOUT_MIN, SPACE_PHOTOS_MAX, SPACE_RULES_MAX, type PostPhoto, type Rule, type Space } from '@/data/api';
@@ -39,12 +40,12 @@ const STARTER_RULES: Rule[] = [
   { title: 'Ask before sharing a photo of someone' },
 ];
 
-export type SpaceDraft = { title: string; about: string; colour: string; mark: string | null; cover: Media | Space['cover'] | null; rules: Rule[]; photos: PostPhoto[] };
+export type SpaceDraft = { title: string; about: string; colour: string; mark: string | null; cover: Media | Space['cover'] | null; rules: Rule[]; photos: PostPhoto[]; topics: string[]; ownTopics: string[] };
 
 export function draftOf(s?: Space): SpaceDraft {
-  if (!s) return { title: '', about: '', colour: SPACE_COLOURS[0]!.hex, mark: null, cover: null, rules: [], photos: [] };
+  if (!s) return { title: '', about: '', colour: SPACE_COLOURS[0]!.hex, mark: null, cover: null, rules: [], photos: [], topics: [], ownTopics: [] };
   const letter = s.title[0]?.toUpperCase();
-  return { title: s.title, about: s.about, colour: s.colour, mark: s.initial === letter ? null : s.initial, cover: s.cover ?? null, rules: s.rules ?? [], photos: s.photos ?? [] };
+  return { title: s.title, about: s.about, colour: s.colour, mark: s.initial === letter ? null : s.initial, cover: s.cover ?? null, rules: s.rules ?? [], photos: s.photos ?? [], topics: s.topics ?? [], ownTopics: s.ownTopics ?? [] };
 }
 
 type Look = 'letter' | 'emoji' | 'photo';
@@ -169,6 +170,13 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
         <legend className="p-0 text-[13px] font-bold text-muted">Photos <span className="font-semibold">(optional, up to {photosMax})</span></legend>
         <p className="m-0 mt-1 text-[14px] leading-snug text-muted">A few pictures of what happens here. People see them before they join.</p>
         <ComposePhotos what="space" max={photosMax} kept={kept} value={d.photos} onChange={(photos) => set({ photos })} onBusy={setSendingPhotos} />
+      </fieldset>
+
+      <fieldset className="m-0 mt-6 border-0 p-0">
+        <legend className="p-0 text-[13px] font-bold text-muted">Topics <span className="font-semibold">(up to 3)</span></legend>
+        <div className="mt-2">
+          <TopicPicker label="Topics" grouped={false} max={3} ownMax={3} picked={d.topics} onPicked={(topics) => set({ topics })} own={d.ownTopics} onOwn={(ownTopics) => set({ ownTopics })} />
+        </div>
       </fieldset>
 
       <RulesEditor rules={d.rules} onChange={(rules) => set({ rules })} />

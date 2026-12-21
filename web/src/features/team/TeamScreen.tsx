@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TeamReports } from './TeamReports';
+import { TeamTopics } from './TeamTopics';
 import { adminApi, type AdminSpace, type AppLimit, type TeamMember } from '@/data/api/admin';
 import { authApi } from '@/data/api/auth';
 import { BackIcon } from '@/app/shell/icons';
@@ -38,6 +39,7 @@ export function TeamScreen() {
 
       <TeamReports />
       <TeamMembers />
+      <TeamTopics />
       <TeamLimits />
 
       <h2 className="nm-heading mb-2 mt-9">Spaces</h2>

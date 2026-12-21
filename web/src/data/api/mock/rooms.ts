@@ -1,0 +1,160 @@
+/** Rooms: joining, chat, pins, hosting and time, on the pretend server. */
+import type { OpenRoomInput, Room, RoomView, VoiceRef } from '../types';
+import { db, mockTiming, startChatter, wait, person, roomOut, msgOut, inRoom, roomMsg, leave } from './state';
+
+export const roomsMock = {
+  sendRoomVoice: async (blob: Blob, secs: number) => {
+    const { deviceTransport } = await import('@/features/voice/transport');
+    return roomsMock.sendRoomMessage('', await deviceTransport.send(blob, secs));
+  },
+
+  rooms: (): Promise<Room[]> =>
+    wait(
+      db.rooms
+        .map(roomOut)
+        .sort((a, b) => Number(a.spaceId !== 'open') - Number(b.spaceId !== 'open') || Number(!!a.startsAt) - Number(!!b.startsAt)),
+    ),
+  currentRoom: (): Promise<string | null> => wait(db.inRoom, 20),
+  roomView: async (id: string): Promise<RoomView | null> => {
+    const r = db.rooms.find((x) => x.id === id);
+    if (!r) return wait(null, 20);
+    const here = db.inRoom === id;
+    const isHost = r.hosts.includes('me');
+    const msgs = db.roomMsgs[id] ?? [];
+    return wait({
+      room: roomOut(r),
+      joined: here,
+      speaking: here && db.speaking,
+      isHost,
+      // chat starts from when you came in; earlier lines reach you only if pinned
+      messages: here ? msgs.filter((m) => m.at >= db.joinedAt).map(msgOut) : [],
+      pins: msgs.filter((m) => m.pinned).map(msgOut),
+      notes: (db.roomNotes[id] ?? []).map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
+      pinRequests: isHost ? msgs.filter((m) => m.suggested && !m.pinned).map(msgOut) : [],
+      ...(here && r.timeAsk ? { timeAsk: { minutes: r.timeAsk.minutes, by: person(r.timeAsk.by) } } : {}),
+    }, 40);
+  },
+  /** You come in as a listener. Being in a room moves you out of any other. */
+  joinRoom: async (id: string) => {
+    const r = db.rooms.find((x) => x.id === id);
+    if (!r || r.closing) throw new Error('not_found');
+    if (r.startsAt) throw new Error('not_started');
+    if (db.inRoom === id) return wait(true, 20);
+    if (r.here >= r.cap) throw new Error('full');
+    leave();
+    db.inRoom = id;
+    db.joinedAt = Date.now();
+    db.speaking = r.hosts.includes('me');
+    r.here += 1;
+    r.inLine = false;
+    startChatter(id);
+    return wait(true, 60);
+  },
+  leaveRoom: async () => {
+    leave();
+    return wait(true, 40);
+  },
+  /** "Join the conversation": people can see you now, and you can write. */
+  speak: async () => {
+    const r = inRoom();
+    db.speaking = true;
+    if (!r.faces.includes('me')) r.faces.push('me');
+    return wait(true, 40);
+  },
+  sendRoomMessage: async (text: string, voice?: VoiceRef) => {
+    const r = inRoom();
+    if (!db.speaking) throw new Error('listening');
+    const t = text.trim();
+    if (!t && !voice) throw new Error('empty');
+    db.nextId += 1;
+    db.roomMsgs[r.id]!.push({ id: 'm' + db.nextId, author: 'me', text: t, at: Date.now(), pinned: false, suggested: false, ...(voice ? { voice } : {}) });
+    return wait(true, 40);
+  },
+  /** Anyone can suggest a pin; only hosts pin. */
+  suggestPin: async (msgId: string) => {
+    const m = roomMsg(msgId);
+    m.suggested = true;
+    return wait(true, 40);
+  },
+  setPinned: async (msgId: string, pinned: boolean) => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    const m = roomMsg(msgId);
+    m.pinned = pinned;
+    m.suggested = false;
+    return wait(true, 40);
+  },
+  dismissPin: async (msgId: string) => {
+    roomMsg(msgId).suggested = false;
+    return wait(true, 40);
+  },
+  shareRoomNote: async (text: string) => {
+    const r = inRoom();
+    db.nextId += 1;
+    db.roomNotes[r.id] = [...(db.roomNotes[r.id] ?? []), { id: 'n' + db.nextId, author: 'me', text: text.trim() }];
+    return wait(true, 40);
+  },
+  toggleLine: async (id: string) => {
+    const r = db.rooms.find((x) => x.id === id)!;
+    r.inLine = !r.inLine;
+    return wait(r.inLine, 40);
+  },
+  toggleGoing: async (id: string) => {
+    const r = db.rooms.find((x) => x.id === id)!;
+    r.going = !r.going;
+    return wait(r.going, 40);
+  },
+  openRoom: async (input: OpenRoomInput) => {
+    const title = input.title.trim();
+    if (!title) throw new Error('empty');
+    if (input.cap < 2 || input.cap > 30) throw new Error('cap');
+    db.nextId += 1;
+    const id = 'r' + db.nextId;
+    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false, endsAt: Date.now() + (input.minutes ?? 60) * 60_000, ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}) });
+    db.roomMsgs[id] = [];
+    db.roomNotes[id] = [];
+    await roomsMock.joinRoom(id);
+    db.speaking = true;
+    return id;
+  },
+  setRoomCap: async (cap: number) => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    r.cap = Math.max(2, Math.min(30, Math.max(cap, r.here)));
+    return wait(r.cap, 40);
+  },
+  moreRoomTime: async (minutes: number) => {
+    const r = inRoom();
+    if (!r.endsAt || r.endsAt - Date.now() > 10 * 60_000) throw new Error('not_yet');
+    if (r.hostApprovesTime && !r.hosts.includes('me')) {
+      r.timeAsk = { minutes, by: 'me' };
+      return wait({ endsAt: r.endsAt, asked: true }, 40);
+    }
+    r.endsAt = Math.min(r.endsAt + minutes * 60_000, Date.now() + 2 * 3_600_000);
+    delete r.timeAsk;
+    return wait({ endsAt: r.endsAt, asked: false }, 40);
+  },
+  answerRoomTime: async (yes: boolean) => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    if (!r.timeAsk || !r.endsAt) throw new Error('no_ask');
+    if (yes) r.endsAt = Math.min(r.endsAt + r.timeAsk.minutes * 60_000, Date.now() + 2 * 3_600_000);
+    delete r.timeAsk;
+    return wait(undefined, 40);
+  },
+  /** Everyone gets a heads-up; then nothing is kept. */
+  closeRoom: async () => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    r.closing = true;
+    r.closesAt = Date.now() + mockTiming.closeMs;
+    setTimeout(() => {
+      db.rooms = db.rooms.filter((x) => x.id !== r.id);
+      delete db.roomMsgs[r.id];
+      delete db.roomNotes[r.id];
+      if (db.inRoom === r.id) leave();
+    }, mockTiming.closeMs);
+    return wait(true, 40);
+  },
+
+};

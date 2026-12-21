@@ -119,7 +119,7 @@ describe('saving your face', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
     expect(screen.getByRole('heading', { name: 'Now, your face.' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'This is me' }));
-    expect(await screen.findByText('Step 3 of 4')).toBeInTheDocument();
+    expect(await screen.findByText('Step 3 of 5')).toBeInTheDocument();
     expect(saved).toBe(true);
   });
 });

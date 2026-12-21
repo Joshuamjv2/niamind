@@ -27,7 +27,7 @@ describe('someone new', () => {
     seen.observe(document.body, { childList: true, subtree: true });
     const { router } = renderApp('/');
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
-    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    expect(await screen.findByText('Step 1 of 5')).toBeInTheDocument();
     seen.disconnect();
     expect(drawn).toEqual([]);
     empty.mockRestore();
@@ -44,13 +44,16 @@ describe('someone new', () => {
 describe('the welcome', () => {
   it('pick spaces, join them, then step into a room that is on', async () => {
     const { router } = renderApp('/welcome');
-    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    expect(await screen.findByText('Step 1 of 5')).toBeInTheDocument();
     expect(screen.getByText('Your circle')).toBeInTheDocument(); // the four ideas, once
     await userEvent.click(screen.getByRole('button', { name: 'Make my face' }));
-    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 5')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Give me one' })); // keeps the plain face
-    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
-    const go = screen.getByRole('button', { name: 'Pick at least one' });
+    expect(screen.getByText('Step 3 of 5')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' })); // no interests
+    expect(screen.getByText('Step 4 of 5')).toBeInTheDocument();
+    expect(screen.queryByText('Picked for you')).not.toBeInTheDocument();
+    const go = screen.getByRole('button', { name: 'Tick a space to join' });
     expect(go).toBeDisabled();
     // pretend the late-night room is on in Money worries, a space this account has not joined yet
     const real = await api.rooms();
@@ -72,6 +75,7 @@ describe('the welcome', () => {
     const { router } = renderApp('/welcome');
     await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
     await userEvent.click(screen.getByRole('button', { name: 'Give me one' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
     await userEvent.click(await screen.findByRole('button', { name: /Faith and doubt/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
@@ -84,6 +88,7 @@ describe('the welcome', () => {
     const { router } = renderApp('/welcome');
     await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
     await userEvent.click(screen.getByRole('button', { name: 'Give me one' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
     const first = (await screen.findAllByRole('button', { pressed: true }))[0]!;
     expect(first).toHaveAccessibleName(/Faith and doubt/);
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
@@ -97,6 +102,27 @@ describe('the welcome', () => {
     const { router } = renderApp('/welcome');
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/space/morning'));
+  });
+
+  it('what brings you here: picks and your own words, then spaces that fit come first, nothing ticked', async () => {
+    renderApp('/welcome');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make my face' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Give me one' }));
+    expect(screen.getByRole('heading', { name: 'What brings you here?' })).toBeInTheDocument();
+    expect(await screen.findByText('What’s going on')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Faith' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add your own' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your own' }), 'Chess{Enter}');
+    expect(screen.getByRole('button', { name: /Chess, your own/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Show me spaces' }));
+
+    expect(await screen.findByText('Picked for you')).toBeInTheDocument();
+    expect(screen.getByText('More spaces')).toBeInTheDocument();
+    const faith = screen.getByRole('button', { name: /Faith and doubt/ });
+    expect(faith).toHaveAttribute('aria-pressed', 'false'); // nothing ticked for you
+    expect(within(faith).getByText('Faith')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tick a space to join' })).toBeDisabled();
+    await waitFor(async () => expect(await api.interests()).toEqual({ topics: ['faith'], own: ['Chess'] }));
   });
 
   it('can be skipped', async () => {

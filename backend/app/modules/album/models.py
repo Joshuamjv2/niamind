@@ -36,6 +36,9 @@ class AlbumPhoto(Base):
     taken_on: Mapped[date] = mapped_column(Date, server_default=func.current_date())
     # how many hearts its owner has already seen, so only new ones get a dot
     seen_hearts: Mapped[int] = mapped_column(Integer, server_default="0")
+    pinned_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )  # first in the album
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
@@ -70,6 +73,9 @@ class AlbumCollection(Base):
     name: Mapped[str] = mapped_column(Text)
     # shared with friends: every photo in it is shared, including ones added later
     shared: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    pinned_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )  # first on the shelf
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (

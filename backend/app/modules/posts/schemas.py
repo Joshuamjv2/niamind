@@ -107,6 +107,7 @@ class PostOut(BaseModel):
     # how many hearts: only ever filled in for the post's author, null for everyone else
     like_count: int | None = None
     comments_off: bool = False
+    pinned: bool = False  # first on its author's profile
     # you may share it outside Niamind (its link and picture)
     can_share: bool = False
     # the author's sharing choices and how many people shared it: only ever filled in for the author
@@ -158,6 +159,7 @@ class PostSettingsIn(BaseModel):
     private: bool | None = None
     comments_off: bool | None = None
     share_open: bool | None = None  # others may share it outside Niamind
+    pinned: bool | None = None  # to the top of your profile (two at most)
 
 
 class ShareIn(BaseModel):

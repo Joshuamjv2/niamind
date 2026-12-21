@@ -28,6 +28,8 @@ class Post(Base):
     comments_off: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # reported by several people: out of sight (except to its author) until the team looks at it
     held: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # pinned to the top of its author's profile (two at most)
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # sharing outside Niamind: others may share it (if the author's setting allows), the author shared it
     # themselves, and whether the shared page shows the author's name (only they can choose that)
     share_open: Mapped[bool] = mapped_column(Boolean, server_default="true")

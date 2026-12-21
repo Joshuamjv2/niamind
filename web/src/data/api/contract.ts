@@ -1,5 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, ShareLinks, ReportKind, ReportReason,
+  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason,
 } from './types';
 
 /**
@@ -17,6 +17,9 @@ export interface NiamindApi {
   spacesForYou(): Promise<Space[]>;
   /** what people and spaces can be about */
   topics(): Promise<Topic[]>;
+  /** what you're interested in: private, only used to suggest spaces */
+  interests(): Promise<Interests>;
+  setInterests(topics: string[], own?: string[]): Promise<Interests>;
   /** Search: every space by name or description (yours too), people in your circle and spaces, posts you can see. */
   searchSpaces(q: string): Promise<Space[]>;
   findPeople(q: string): Promise<Person[]>;
@@ -58,7 +61,7 @@ export interface NiamindApi {
   setPostPrivate(id: string, isPrivate: boolean): Promise<unknown>;
   removePost(id: string): Promise<unknown>;
   /** Your post's switches: comments off, others may share it. */
-  updatePost(id: string, changes: { commentsOff?: boolean; shareOpen?: boolean }): Promise<unknown>;
+  updatePost(id: string, changes: { commentsOff?: boolean; shareOpen?: boolean; pinned?: boolean }): Promise<unknown>;
   /** Share a post outside Niamind. Your own post: `named` shows your name on its page (others' never do). */
   sharePost(id: string, named?: boolean): Promise<ShareLinks>;
   /** Take your post's shared page down, whoever shared it. */

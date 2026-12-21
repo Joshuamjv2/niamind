@@ -13,6 +13,8 @@ export type AlbumPhoto = {
   /** the day it belongs to, YYYY-MM-DD */
   takenOn: string;
   collections: string[];
+  /** shows first, in its own row */
+  pinned?: boolean;
   /** your own heart */
   hearted: boolean;
   /** your own album only: how many hearts, and how many you have not looked at */
@@ -20,13 +22,13 @@ export type AlbumPhoto = {
   newHearts?: number;
 };
 /** `shared`: every photo in it is shared with friends, including ones added later. */
-export type AlbumCollection = { id: string; name: string; shared?: boolean };
+export type AlbumCollection = { id: string; name: string; shared?: boolean; pinned?: boolean };
 export type Album = { owner: Person; mine: boolean; photos: AlbumPhoto[]; collections: AlbumCollection[]; newHearts: number };
-export type AlbumEdit = { words?: string; private?: boolean; takenOn?: string; collections?: string[] };
+export type AlbumEdit = { words?: string; private?: boolean; takenOn?: string; collections?: string[]; pinned?: boolean };
 
 type PersonDto = Person;
 type PhotoDto = {
-  id: string; photo: Media; words: string; private: boolean; taken_on: string; collections: string[]; hearted: boolean;
+  id: string; photo: Media; words: string; private: boolean; taken_on: string; collections: string[]; hearted: boolean; pinned?: boolean;
   hearts: number | null; new_hearts: number | null;
 };
 type AlbumDto = { owner: PersonDto; mine: boolean; photos: PhotoDto[]; collections: AlbumCollection[]; new_hearts: number | null };
@@ -35,7 +37,7 @@ const enc = encodeURIComponent;
 const me = () => useAuth.getState().user?.id;
 
 const photo = (p: PhotoDto): AlbumPhoto => ({
-  id: p.id, photo: p.photo, words: p.words, private: p.private, takenOn: p.taken_on, collections: p.collections, hearted: p.hearted,
+  id: p.id, photo: p.photo, words: p.words, private: p.private, takenOn: p.taken_on, collections: p.collections, hearted: p.hearted, pinned: !!p.pinned,
   ...(p.hearts !== null ? { hearts: p.hearts } : {}),
   ...(p.new_hearts !== null ? { newHearts: p.new_hearts } : {}),
 });
@@ -47,6 +49,7 @@ const edits = (e: AlbumEdit) => ({
   ...(e.private !== undefined ? { private: e.private } : {}),
   ...(e.takenOn !== undefined ? { taken_on: e.takenOn } : {}),
   ...(e.collections !== undefined ? { collections: e.collections } : {}),
+  ...(e.pinned !== undefined ? { pinned: e.pinned } : {}),
 });
 
 export const albumKey = (who: string) => ['album', who] as const;
@@ -66,6 +69,6 @@ export const albumApi = {
   hearters: async (id: string): Promise<Person[]> => (await call<{ people: Person[] }>(`/v1/album/${enc(id)}/hearts`)).people,
   addCollection: (name: string) => call<AlbumCollection>('/v1/album/collections', { method: 'POST', body: { name } }),
   /** rename it, or share it with friends (every photo in it) / keep it just for you (every photo in it) */
-  editCollection: (id: string, e: { name?: string; shared?: boolean }) => call<AlbumCollection>(`/v1/album/collections/${enc(id)}`, { method: 'PATCH', body: e }),
+  editCollection: (id: string, e: { name?: string; shared?: boolean; pinned?: boolean }) => call<AlbumCollection>(`/v1/album/collections/${enc(id)}`, { method: 'PATCH', body: e }),
   removeCollection: (id: string) => call<void>(`/v1/album/collections/${enc(id)}`, { method: 'DELETE' }),
 };

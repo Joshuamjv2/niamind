@@ -59,6 +59,19 @@ export function CollectionSheet({
     }
   };
 
+  const pin = async (on: boolean) => {
+    try {
+      const c = await albumApi.editCollection(collection.id, { pinned: on });
+      put((a) => {
+        const rest = a.collections.filter((x) => x.id !== c.id);
+        // pinned ones first on the shelf, as the server keeps them
+        return { ...a, collections: on ? [c, ...rest] : [...rest.filter((x) => x.pinned), c, ...rest.filter((x) => !x.pinned)] };
+      });
+      close();
+    } catch {
+      /* the shelf stays as it was */
+    }
+  };
   const share = (on: boolean) =>
     run(async () => {
       const c = await albumApi.editCollection(collection.id, { shared: on });
@@ -130,6 +143,7 @@ export function CollectionSheet({
               { label: showing ? 'Show all photos' : 'See its photos', onSelect: () => { onShow(!showing); close(); } },
               { label: 'Add photos', onSelect: () => setView('add') },
               { label: collection.shared ? 'Make it just me' : 'Share with friends', onSelect: () => void share(!collection.shared) },
+              { label: collection.pinned ? 'Unpin' : 'Pin to the front', onSelect: () => void pin(!collection.pinned) },
               { label: 'Rename', onSelect: () => setView('rename') },
               { label: 'Delete', danger: true, onSelect: () => setView('delete') },
             ].map((a) => (

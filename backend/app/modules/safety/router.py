@@ -1,13 +1,15 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 
+from app.errors import not_found
 from app.mailer import Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import CurrentUser, Session, StaffUser
 from app.modules.accounts.people import PersonOut
 from app.modules.safety import service
 from app.modules.safety.schemas import Kind, ReportGroupOut, ReportIn
+from app.modules.spaces.service import get_by_slug, is_keeper
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -50,6 +52,37 @@ async def report(
     if await service.report(db, user.id, body):
         for to in await service.team_emails(db):
             tasks.add_task(send_quietly, mailer, service.danger_mail(to))
+    return Response(status_code=204)
+
+
+async def _keeper_of(db: Session, slug: str, user_id: uuid.UUID) -> uuid.UUID:
+    space = await get_by_slug(db, slug)
+    if not await is_keeper(db, space.id, user_id):
+        raise not_found("We could not find that space.")
+    return space.id
+
+
+@router.get("/spaces/{slug}/reports", response_model=list[ReportGroupOut])
+async def space_reports(slug: str, db: Session, user: CurrentUser) -> list[ReportGroupOut]:
+    """For a space's keepers: reported posts and comments in it. Never who reported."""
+    return await service.open_reports(db, await _keeper_of(db, slug, user.id))
+
+
+@router.post("/spaces/{slug}/reports/{kind}/{target_id}/{action}", status_code=204)
+async def keeper_act(
+    slug: str,
+    kind: Literal["post", "comment"],
+    target_id: uuid.UUID,
+    action: Literal["remove", "keep"],
+    db: Session,
+    user: CurrentUser,
+) -> Response:
+    """A keeper takes a reported post or comment down, or leaves it up."""
+    space_id = await _keeper_of(db, slug, user.id)
+    if action == "remove":
+        await service.remove(db, kind, target_id, space_id)
+    else:
+        await service.keep(db, kind, target_id, space_id)
     return Response(status_code=204)
 
 

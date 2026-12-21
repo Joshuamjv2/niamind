@@ -1,3 +1,4 @@
+import { colorOf } from './NotesTab';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
@@ -44,7 +45,8 @@ describe('posting from your journal', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     await waitFor(() => expect(useRoomUi.getState().composeSpace).toBeUndefined()); // posted and closed
-    expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'words', text: 'Call grandma', words: { bg: '#F5C242', font: 'plain' } });
+    const note = (await quickRepo.list())[0]!;
+    expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'words', text: 'Call grandma', words: { bg: colorOf(note.id), font: 'plain' } });
   });
 
   it('your kept posts live on your profile, for you alone; old journal links go there', async () => {
