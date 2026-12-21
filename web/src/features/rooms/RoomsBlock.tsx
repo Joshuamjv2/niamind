@@ -68,7 +68,7 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
               {live ? <span className="nm-livedot" /> : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-bold leading-tight">{r.title}</span>
+              <span className="line-clamp-2 text-base font-bold leading-tight [overflow-wrap:anywhere]">{r.title}</span>
               <span className="mt-0.5 block truncate text-[13px] text-muted">{r.startsAt ? `Starts ${r.startsAt}${r.going ? ' · you’re going' : ''}` : `${r.here} here · ${r.topic || 'whatever comes up'}`}</span>
             </span>
             <span className="flex min-h-9 flex-none items-center rounded-full border-[1.5px] border-ink bg-mustard px-3.5 text-sm font-bold text-ink">{cta}</span>

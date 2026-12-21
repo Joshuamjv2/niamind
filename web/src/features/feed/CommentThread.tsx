@@ -168,7 +168,7 @@ function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string;
 
   return (
     <section aria-labelledby="comments-title" id="comments" className="mt-5">
-      <h2 id="comments-title" className="nm-label m-0 text-[24px] font-semibold">
+      <h2 id="comments-title" className="nm-heading">
         {roots.length === 0 ? 'comments' : roots.length === 1 ? '1 comment' : `${roots.length} comments`}
       </h2>
       {roots.map((r) => {

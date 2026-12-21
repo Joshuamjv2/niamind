@@ -47,7 +47,7 @@ function Words({ post }: { post: Post }) {
     );
   }
   return (
-    <p className={['mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]', s.paper ? 'border border-line' : ''].join(' ')} style={{ background: s.bg, color: w.fg ?? s.fg, fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: s.lh, padding: s.pad }}>
+    <p className={['mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]', s.paper ? 'border border-line' : 'nm-postcolour'].join(' ')} style={{ background: s.bg, color: w.fg ?? s.fg, fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: s.lh, padding: s.pad }}>
       {post.text}
     </p>
   );
@@ -71,13 +71,14 @@ export function Photos({ photos, onOpen }: { photos: PostPhoto[]; onOpen?: (i: n
             media={m}
             frameless
             rounded="rounded-none"
+            className={one ? 'w-full md:max-h-[440px]' : undefined}
             eager={i === 0}
             {...(ratio ? { ratio } : {})}
             sizes={one || wide ? '(min-width: 640px) 560px, 100vw' : '(min-width: 640px) 280px, 50vw'}
           />
         );
         return onOpen ? (
-          <button key={m.id} type="button" onClick={() => onOpen(i)} aria-label={photos.length > 1 ? `Open photo ${i + 1} of ${photos.length}` : 'Open the photo'} className={['block bg-transparent p-0', wide ? 'col-span-2' : ''].join(' ')}>
+          <button key={m.id} type="button" onClick={() => onOpen(i)} aria-label={photos.length > 1 ? `Open photo ${i + 1} of ${photos.length}` : 'Open the photo'} className={['block w-full bg-transparent p-0', wide ? 'col-span-2' : ''].join(' ')}>
             {pic}
           </button>
         ) : (

@@ -31,6 +31,10 @@ async def test_anyone_who_can_see_a_post_can_share_it_without_the_authors_name(
     assert "quiet_fox1" not in page.text  # never the author's name: only they can choose that
     assert '<meta name="robots" content="noindex">' in page.text
     assert 'property="og:image"' in page.text
+    # the words themselves, where it's from with one way in, and what Niamind is
+    assert "Some nights the quiet is a kindness." in page.text
+    assert "Where it’s from" in page.text and "Join Night owls" in page.text
+    assert "New to Niamind?" in page.text
 
     pic = await client.get(f"/p/posts/{pid}/image.png")
     assert pic.status_code == 200

@@ -79,6 +79,8 @@ body {
   /* The handwritten voice, kept for a few moments (the notebook, a room you step into), not for every heading. */
   .nm-label { margin: 0; font-family: var(--font-hand); font-size: 22px; line-height: 1; color: var(--color-rust); }
   /* A plain section heading: small, bold capitals. Used for most section names. */
+  /* the Night owl theme: a post's own bright colour, softened so it doesn't glare in the dark */
+  [data-theme='night'] .nm-postcolour { filter: brightness(.8) saturate(.85); }
   .nm-heading { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
 }
 .nm-line { border: 0; border-bottom: 2px dashed rgba(27, 34, 64, .25); }

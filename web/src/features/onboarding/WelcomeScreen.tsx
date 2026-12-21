@@ -18,10 +18,10 @@ const short = (t: string) => t.split(',')[0];
 
 /** The whole app in four words, said once, right at the start. */
 const HOW = [
-  { word: 'Spaces', mark: 'S', line: 'Small groups around a feeling or a thing you share. Post there, and see what others shared.', bg: 'var(--color-mint)' },
-  { word: 'Rooms', mark: 'R', line: 'Live chats inside a space, from two people up. Nothing is kept when they close.', bg: 'var(--color-mustard)' },
-  { word: 'Your circle', mark: 'C', line: 'Friends you write letters to. Letters are slow on purpose and take a stamp.', bg: 'var(--color-peach)' },
-  { word: 'Your journal', mark: 'J', line: 'Notes, to-dos and voice notes that stay on your phone. Only you see them.', bg: 'var(--color-lavender)' },
+  { word: 'Your journal', mark: 'J', line: 'Notes and to-dos, just for you.', bg: 'var(--color-lavender)' },
+  { word: 'Spaces', mark: 'S', line: 'Small groups around something you share.', bg: 'var(--color-mint)' },
+  { word: 'Rooms', mark: 'R', line: 'Live chats in a space. Nothing is kept.', bg: 'var(--color-mustard)' },
+  { word: 'Your circle', mark: 'C', line: 'Friends you write letters to.', bg: 'var(--color-peach)' },
 ];
 
 /** Calm steps: how it fits together, your face, what brings you here, spaces that fit, then who is around right now. All can be skipped. */
@@ -111,8 +111,7 @@ export function WelcomeScreen() {
       <p className="m-0 text-sm font-bold text-muted">Step {{ how: 1, face: 2, interests: 3, spaces: 4, room: 5 }[step]} of 5</p>
       {step === 'how' ? (
         <section aria-labelledby="welcome-how">
-          <h1 id="welcome-how" className="mb-2 mt-1 font-display text-[26px] font-bold leading-tight tracking-tight">Welcome{name ? `, ${name}` : ''}. Here’s how Niamind fits together.</h1>
-          <p className="mb-5 mt-0 text-muted">Four ideas. That’s all there is.</p>
+          <h1 id="welcome-how" className="mb-5 mt-1 font-display text-[26px] font-bold leading-tight tracking-tight">Welcome{name ? `, ${name}` : ''}. Four things to know.</h1>
           <ul className="m-0 grid list-none gap-2.5 p-0">
             {HOW.map((h) => (
               <li key={h.word} className="flex items-start gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3.5">

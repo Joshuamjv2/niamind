@@ -50,13 +50,50 @@ h2 { font-size: 26px; font-weight: 800; }
 .rules li { margin-top: 10px; }
 .rules li span { display: block; color: var(--muted); }
 
-/* a shared post (niamind.com/posts/<id>): its picture, the space it's from, one way in */
-.shared .kicker { margin-top: 6px; font-family: var(--body); font-size: 16px; font-weight: 700; color: var(--ink); }
-.shot { width: 100%; margin-top: 14px; border: 1.5px solid var(--ink); border-radius: 20px; box-shadow: 3px 3px 0 var(--ink); }
-.said { color: var(--ink); }
-.shared .photos { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin-top: 18px; }
-.from { margin: 18px 0 0; color: var(--muted); font-size: 16px; }
-.from b { color: var(--ink); }
+/* a shared post (niamind.com/posts/<id>): the post in its own look, where it's from, and what Niamind is */
+.label { margin: 6px 0 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.postcard { margin: 10px 0 0; padding: 26px 24px 18px; border: 1.5px solid var(--ink); border-radius: 22px; background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
+.postcard.coloured { background: var(--bg); color: var(--fg); }
+.postcard.paper { background: var(--paper) repeating-linear-gradient(transparent 0 33px, rgba(31, 138, 125, .3) 33px 35px); }
+.postcard .words p { margin: 0 0 .4em; overflow-wrap: anywhere; }
+.postcard .words p:last-child { margin-bottom: 0; }
+.w-plain .words { font-size: 22px; line-height: 1.4; font-weight: 600; }
+.w-hand .words { font-family: var(--hand); font-size: 34px; line-height: 1.18; font-weight: 600; }
+.w-display .words { font-family: var(--display); font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+.postcard.big .words { font-size: 1.3em; }
+.postcard.center .words { text-align: center; }
+.postcard .list-title { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 800; }
+.postcard .list { margin: 10px 0 0; padding-left: 22px; font-size: 18px; }
+.postcard .voice { margin: 0 0 8px; font-weight: 800; }
+.postcard .photos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 16px; }
+.by { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 12px; border-top: 1.5px dashed currentColor;
+  font-size: 14px; font-weight: 700; }
+.by span { font-weight: 500; opacity: .75; }
+
+.from-space { margin-top: 34px; }
+.box { margin-top: 10px; padding: 20px; border: 1.5px solid var(--ink); border-radius: 22px; background: var(--paper); }
+.sp { display: flex; gap: 14px; align-items: center; }
+.badge.small { width: 56px; height: 56px; font-size: 28px; border-radius: 18px; box-shadow: 2px 2px 0 var(--ink); flex: none; }
+.sp h2 { font-size: 30px; line-height: 1.05; }
+.status { display: inline-block; margin-top: 6px; padding: 1px 10px; border: 1.5px solid var(--ink); border-radius: 999px; background: #cbeae4;
+  font-size: 12px; font-weight: 800; }
+.about-short { margin: 14px 0 0; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.chips li { padding: 3px 11px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--cream); font-size: 13px; font-weight: 700; }
+.rules-short { margin: 16px 0 0; font-size: 16px; line-height: 1.4; }
+.rules-short b, .rules-short span { display: block; }
+.rules-short span { color: var(--muted); }
+.box .cta { margin-top: 20px; }
+.btn.wide { width: 100%; }
+
+.new-here { margin-top: 34px; padding: 22px; border: 1.5px dashed var(--ink); border-radius: 22px; }
+.new-here h2 { font-size: 24px; }
+.new-here .lede { margin: 4px 0 0; color: var(--muted); }
+.facts { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.facts b, .facts span { display: block; }
+.facts span { color: var(--muted); font-size: 16px; }
+.more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-weight: 700; color: var(--ink); }
 
 .foot { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-wrap: wrap; gap: 8px 20px;
   border-top: 1.5px dashed var(--sand); font-size: 15px; }

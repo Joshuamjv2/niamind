@@ -46,7 +46,6 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
   // from your journal: the same words, looking the way they do there
   const [text, setText] = useState(draft?.text ?? '');
   const [look, setLook] = useState<Look>(draft ? { ...draft.look, mood: undefined } : PLAIN_POST);
-  const [styling, setStyling] = useState(false);
   const [title, setTitle] = useState('');
   const [items, setItems] = useState('');
   const [mood, setMood] = useState<string | undefined>(draft?.look.mood);
@@ -109,12 +108,9 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
       {kind === 'words' ? (
         <div className="mt-3">
           <StyledTextarea look={look} aria-label="What you want to say" placeholder="What would you like to share?" value={text} onChange={(e) => setText(e.target.value)} rows={photos.length ? 3 : 5} />
+          {/* the style choices sit right under the words, always there, so every change shows as you tap */}
+          <LookPicker look={{ ...look, mood }} onChange={(l) => { setLook({ ...l, mood: undefined }); setMood(l.mood); }} />
           <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
-          <button type="button" aria-expanded={styling} onClick={() => setStyling((v) => !v)} className="mt-2 flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink">
-            <span aria-hidden="true" className="font-display text-[17px] font-extrabold">Aa</span>
-            {styling ? 'Done' : 'Style'}
-          </button>
-          {styling ? <LookPicker look={{ ...look, mood }} onChange={(l) => { setLook({ ...l, mood: undefined }); setMood(l.mood); }} /> : null}
         </div>
       ) : kind === 'voice' ? (
         <div className="mt-3">
@@ -133,7 +129,7 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
           <textarea className="nm-field nm-lined mt-2.5" aria-label="List items, one per line" placeholder={'One per line'} rows={5} value={items} onChange={(e) => setItems(e.target.value)} />
         </div>
       )}
-      {kind === 'list' || !styling ? (
+      {kind !== 'words' ? (
         <>
           <p className={label}>How are you feeling? (optional)</p>
           <div className="flex flex-wrap gap-2">

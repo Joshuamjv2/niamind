@@ -40,7 +40,7 @@ export function Photo({ media, sizes = '100vw', alt, eager = false, className, r
 
   return (
     <div className={['overflow-hidden', frameless ? '' : 'border-[1.5px] border-ink', rounded, className].filter(Boolean).join(' ')} style={frame}>
-      <picture>
+      <picture className="block h-full">
       {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
       <img
         src={fallback.url}

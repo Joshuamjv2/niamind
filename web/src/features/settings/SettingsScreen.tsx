@@ -34,9 +34,8 @@ export function SettingsScreen() {
           <Avatar a={myFace(user)} size={64} label="Your face" />
           <div className="min-w-0">
             <p className="m-0 font-bold">{user.display_name}</p>
-            <p className="m-0 break-all text-muted">
-              @{user.handle} · {user.email}
-            </p>
+            <p className="m-0 text-muted">@{user.handle}</p>
+            <p className="m-0 truncate text-muted" title={user.email}>{user.email}</p>
           </div>
         </div>
         <ChangeFace />

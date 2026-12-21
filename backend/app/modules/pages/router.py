@@ -6,7 +6,7 @@ and no names or counts: who is in a space and what they say stays inside the app
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from html import escape
 from urllib.parse import urlsplit
 
@@ -26,6 +26,7 @@ from app.modules.posts import service as posts
 from app.modules.posts.models import Post
 from app.modules.spaces.models import Space
 from app.modules.spaces.service import get_by_slug
+from app.modules.topics import service as topics
 
 router = APIRouter(prefix="/p", tags=["pages"], include_in_schema=False)
 
@@ -235,6 +236,109 @@ def _summary(post: Post) -> str:
     return post.text or "A photo"
 
 
+def _ago(t: datetime) -> str:
+    days = (datetime.now(UTC).date() - t.astimezone(UTC).date()).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < 14:
+        return f"{days} days ago"
+    return t.strftime("%-d %B %Y")
+
+
+# the post's own look, as in the app: its colour, its writing, its size
+DARK = {"#c2410c", "#1b2240", "#1f8a7d"}
+WRITING = {"hand": "hand", "display": "display", "plain": "plain"}
+
+
+def _post_card(post: Post, photos: list[MediaOut], where: str, title: str) -> str:
+    style = post.words or {}
+    bg = str(style.get("bg", "none"))
+    words = "".join(f"<p>{escape(line)}</p>" for line in post.text.split("\n") if line.strip())
+    look = ["postcard"]
+    css = ""
+    if post.kind == "list" and post.list:
+        items = "".join(f"<li>{escape(str(i))}</li>" for i in post.list.get("items", []))
+        inner = f'<p class="list-title">{escape(str(post.list.get("title", "")))}</p><ul class="list">{items}</ul>'
+    elif post.kind == "voice":
+        secs = int((post.voice or {}).get("secs", 0))
+        length = f" · {secs // 60}:{secs % 60:02d}" if secs else ""
+        inner = f'<p class="voice">A voice note{length}</p><div class="words">{words}</div>'
+    else:
+        if bg.startswith("#"):
+            fg = str(style.get("fg") or ("#FFFDF8" if bg.lower() in DARK else "#1B2240"))
+            css = f' style="--bg:{escape(bg)};--fg:{escape(fg)}"'
+            look.append("coloured")
+        elif bg == "paper":
+            look.append("paper")
+        look.append(f"w-{WRITING.get(str(style.get('font', 'plain')), 'plain')}")
+        if style.get("size") == "big":
+            look.append("big")
+        if style.get("align") == "center":
+            look.append("center")
+        inner = f'<div class="words">{words}</div>' if words else ""
+    shown = ""
+    if photos:
+        tiles = "".join(
+            f"<li>{_picture(p, f'A photo shared in {title}', '(min-width: 760px) 360px, 100vw', 'tile', eager=i == 0)}</li>"
+            for i, p in enumerate(photos)
+        )
+        shown = f'<ul class="photos" aria-label="Photos">{tiles}</ul>'
+    return (
+        f'<figure class="{" ".join(look)}"{css}>{inner}{shown}'
+        f'<figcaption class="by">{escape(where)}<span>on Niamind</span></figcaption></figure>'
+    )
+
+
+def _from_space(space: Space, topics: list[str], join: str) -> str:
+    forming = space.status == "forming"
+    status = (
+        f"Forming · opens at {get_settings().space_min_members} people"
+        if forming
+        else "Open · anyone can join"
+    )
+    chips = "".join(f"<li>{escape(t)}</li>" for t in topics)
+    rules = ""
+    if space.rules:
+        titles = " · ".join(escape(str(r.get("title", ""))) for r in space.rules)
+        n = len(space.rules)
+        rules = (
+            f'<p class="rules-short"><b>{n} house {"rule" if n == 1 else "rules"}</b>'
+            f"<span>{titles}</span></p>"
+        )
+    cta = "Join the waiting list" if forming else f"Join {escape(space.title)}"
+    return f"""
+      <section class="from-space" aria-labelledby="from">
+        <p class="label">Where it’s from</p>
+        <div class="box">
+          <div class="sp">
+            <span class="badge small" style="--c:{escape(space.colour)}" aria-hidden="true">{escape(space.initial)}</span>
+            <div><h2 id="from">{escape(space.title)}</h2><span class="status">{status}</span></div>
+          </div>
+          <p class="about-short">{escape(_clip(space.about, 220))}</p>
+          {f'<ul class="chips" aria-label="Topics">{chips}</ul>' if chips else ""}
+          {rules}
+          <p class="cta"><a class="btn wide" href="{escape(join)}">{cta}</a></p>
+        </div>
+      </section>"""
+
+
+def _new_here() -> str:
+    site = get_settings().site_url
+    return f"""
+      <section class="new-here" aria-labelledby="new">
+        <h2 id="new">New to Niamind?</h2>
+        <p class="lede">A calmer place to be online.</p>
+        <ul class="facts">
+          <li><b>A journal that’s just yours</b><span>Pages, notes and to-dos that stay on your phone.</span></li>
+          <li><b>Small spaces, not one big feed</b><span>No like counts. Hearts are private.</span></li>
+          <li><b>Letters to friends</b><span>They arrive later, like real post.</span></li>
+        </ul>
+        <a class="more" href="{site}/">Find out more →</a>
+      </section>"""
+
+
 @router.get("/posts/{post_id}")
 async def post_page(post_id: uuid.UUID, db: Session) -> Response:
     found = await posts.public_post(db, post_id)
@@ -264,25 +368,13 @@ async def post_page(post_id: uuid.UUID, db: Session) -> Response:
   <meta property="og:image:height" content="{h}">
   <meta property="og:image:alt" content="{escape(_clip(text, 120))}">
   <meta name="twitter:card" content="summary_large_image">"""
-    if photos:
-        shown = "".join(
-            f"<li>{_picture(p, f'A photo shared in {space.title}', '(min-width: 760px) 360px, 100vw', 'tile', eager=i == 0)}</li>"
-            for i, p in enumerate(photos)
-        )
-        words = "".join(f"<p>{escape(line)}</p>" for line in post.text.split("\n") if line.strip())
-        main = f'<div class="about said">{words}</div><ul class="photos" aria-label="Photos">{shown}</ul>'
-    else:
-        main = (
-            f'<img class="shot" src="/posts/{post.id}/image.png" width="{share_image.W}" '
-            f'height="{share_image.H}" alt="{escape(_clip(text, 300))}" fetchpriority="high">'
-        )
-    about = _clip(space.about, 140)
+    names = await topics.names(db, (await topics.for_spaces(db, [space.id])).get(space.id, []))
     body = f"""
     <article class="space shared">
-      <p class="kicker">{escape(where)}</p>
-      {main}
-      <p class="from"><b>{escape(space.title)}</b>{f" · {escape(about)}" if about else ""}</p>
-      <p class="cta"><a class="btn" href="{escape(join)}">Join {escape(space.title)} on Niamind</a></p>
+      <p class="label">Shared from {escape(space.title)} · {_ago(post.created_at)}</p>
+      {_post_card(post, photos, where, space.title)}
+      {_from_space(space, names, join)}
+      {_new_here()}
     </article>"""
     return Response(
         _shell(f"{where} · Niamind", head, body), media_type="text/html", headers=_headers()

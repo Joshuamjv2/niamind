@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { useAuth } from '@/features/auth/store';
+import { myFace } from '@/features/face/myFace';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
 import { FaceButton, Tabs } from '@/ui';
@@ -31,7 +32,9 @@ export function ProfileScreen({ who }: { who: string }) {
   const [editing, setEditing] = useState(false);
   const card = useQuery({ queryKey: ['person', id], queryFn: () => api.personCard(id!), enabled: !me && !!id });
   const mine = useQuery({ queryKey: albumKey('me'), queryFn: () => albumApi.get('me'), enabled: me });
-  const person = me ? mine.data?.owner : card.data?.person;
+  const user = useAuth((s) => s.user);
+  // your own face and name come from your account, so they show even before the album loads
+  const person = me ? (user ? { name: user.display_name, handle: `@${user.handle}`, avatar: myFace(user) } : mine.data?.owner) : card.data?.person;
 
   return (
     <div className="pb-8">
@@ -41,12 +44,21 @@ export function ProfileScreen({ who }: { who: string }) {
         ) : (
           <Link to="/circle" aria-label="Back to your circle" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
         )}
-        {person ? <FaceButton a={person.avatar} label={person.name} size={56} /> : null}
+        {person && !me ? <FaceButton a={person.avatar} label={person.name} size={56} /> : null}
         <div className="min-w-0">
           <h1 className="m-0 truncate font-display text-2xl font-bold tracking-tight">{me ? 'Your profile' : (person?.name ?? 'Profile')}</h1>
-          {person ? <p className="nm-muted m-0 truncate text-sm">{me ? `${person.name} · ${person.handle}` : person.handle}</p> : null}
+          {person && !me ? <p className="nm-muted m-0 truncate text-sm">{person.handle}</p> : null}
         </div>
       </header>
+      {me && person ? (
+        <div className="mt-2 flex items-center gap-3.5">
+          <FaceButton a={person.avatar} label={person.name} size={64} />
+          <div className="min-w-0">
+            <p className="m-0 truncate font-display text-[22px] font-extrabold leading-tight">{person.name}</p>
+            <p className="nm-muted m-0 truncate text-[15px]">{person.handle}</p>
+          </div>
+        </div>
+      ) : null}
       {me ? <MyAbout editing={editing} onDone={() => setEditing(false)} /> : <AboutLine bio={card.data?.bio} link={card.data?.link} />}
       <Tabs
         label="Profile"

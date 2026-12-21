@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, useToast, Sheet } from '@/ui';
+import { Button, QuickMenu, useToast, Sheet } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
@@ -57,6 +57,7 @@ export function FeedScreen() {
   const edge = useOverscroll(endRef, { endReachable: !feed.hasNextPage });
 
   const [leaving, setLeaving] = useState(false);
+  const [more, setMore] = useState(false);
   const leave = async () => {
     if (!here) return;
     setLeaving(false);
@@ -96,20 +97,29 @@ export function FeedScreen() {
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <Button onClick={() => compose(here.id)}>Post here</Button>
             <Button variant="secondary" onClick={() => startRoom(here.id)}>Open a room</Button>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                try {
-                  if ((await sharePage(here)) === 'copied') say('Link to its page copied.');
-                } catch {
-                  say('Could not share just now.');
-                }
-              }}
-            >
-              Share
-            </Button>
             {(here.canEdit ?? here.mine) ? <Button variant="secondary" onClick={() => editSpace(here)}>Edit</Button> : null}
-            <button type="button" onClick={() => setLeaving(true)} aria-haspopup="dialog" className="min-h-11 bg-transparent px-1.5 text-sm font-semibold text-muted underline">Leave</button>
+            {/* Share and Leave sit in here, so Leave is never one slip away from Post here */}
+            <Button variant="secondary" className="!px-0 min-w-11" aria-label={`More for ${here.title}`} aria-haspopup="dialog" onClick={() => setMore(true)}>
+              <span aria-hidden="true" className="text-xl leading-none">⋯</span>
+            </Button>
+            <QuickMenu
+              open={more}
+              onClose={() => setMore(false)}
+              title={here.title}
+              actions={[
+                {
+                  label: 'Share',
+                  onSelect: async () => {
+                    try {
+                      if ((await sharePage(here)) === 'copied') say('Link to its page copied.');
+                    } catch {
+                      say('Could not share just now.');
+                    }
+                  },
+                },
+                { label: `Leave ${here.title}`, danger: true, onSelect: () => setLeaving(true) },
+              ]}
+            />
             <Sheet open={leaving} onClose={() => setLeaving(false)} title={`Leave ${here.title}?`}>
               <p className="m-0 text-[15px] text-muted">Your posts here are hidden until you come back.</p>
               <div className="mt-4 flex gap-2.5">
@@ -118,9 +128,9 @@ export function FeedScreen() {
               </div>
             </Sheet>
           </div>
-          <h2 className="m-0 mt-7 text-[13px] font-extrabold uppercase tracking-wider text-muted">Rooms</h2>
+          <h2 className="nm-heading mt-7">Rooms</h2>
           <RoomsBlock spaceId={here.id} />
-          <h2 className="m-0 mt-7 text-[13px] font-extrabold uppercase tracking-wider text-muted">Posts</h2>
+          <h2 className="nm-heading mt-7">Posts</h2>
         </section>
       ) : (
         <div className="mt-3">

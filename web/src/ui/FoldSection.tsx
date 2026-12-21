@@ -11,7 +11,7 @@ export function FoldSection({ title, defaultOpen = true, hint, className, childr
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'none' : 'rotate(-90deg)', transition: 'transform .15s' }}>
           <polyline points="6 9 12 15 18 9" />
         </svg>
-        <h2 className="m-0 font-display text-lg font-semibold tracking-tight">{title}</h2>
+        <h2 className="nm-heading">{title}</h2>
         {hint ? <span className="font-hand text-2xl leading-none text-rust">{hint}</span> : null}
       </button>
       {open ? <div id={id}>{children}</div> : null}

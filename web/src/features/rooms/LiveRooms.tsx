@@ -84,7 +84,7 @@ function Rows({ shown, current, now, go }: { shown: Room[]; current: string | nu
           <li key={r.id} className="border-t border-dashed border-line first:border-t-0">
             <button type="button" onClick={() => go(r)} className="flex min-h-14 w-full items-center gap-2.5 bg-transparent py-2 text-left text-ink">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-bold leading-tight">{r.title}</span>
+                <span className="line-clamp-2 text-[15px] font-bold leading-tight [overflow-wrap:anywhere]">{r.title}</span>
                 <span className="mt-0.5 block truncate text-[13px] text-muted">{liveLine(r, here, now)}</span>
               </span>
               {on ? <span aria-hidden="true" className="size-2 flex-none rounded-full bg-teal" /> : null}

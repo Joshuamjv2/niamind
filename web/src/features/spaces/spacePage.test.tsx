@@ -56,7 +56,8 @@ describe('a space’s public page link', () => {
     const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     renderApp('/out-there?space=night');
     const head = await screen.findByRole('region', { name: 'Night owls' });
-    await user.click(within(head).getByRole('button', { name: 'Share' }));
+    await user.click(within(head).getByRole('button', { name: 'More for Night owls' }));
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
     expect(copy).toHaveBeenCalledWith('https://niamind.com/spaces/night');
     expect(await screen.findByText('Link to its page copied.')).toBeInTheDocument();
   });
@@ -68,12 +69,16 @@ describe('leaving and looking after a space', () => {
     const leave = vi.spyOn(api, 'leaveSpace');
     const user = userEvent.setup();
     const { router } = renderApp('/out-there?space=night');
-    await user.click(await screen.findByRole('button', { name: 'Leave' }));
+    // Leave lives in the ⋯ menu, never right under Post here
+    expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'More for Night owls' }));
+    await user.click(await screen.findByRole('button', { name: 'Leave Night owls' }));
     const ask = await screen.findByRole('dialog', { name: 'Leave Night owls?' });
     expect(within(ask).getByText('Your posts here are hidden until you come back.')).toBeInTheDocument();
     await user.click(within(ask).getByRole('button', { name: 'Stay' }));
     expect(leave).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await user.click(screen.getByRole('button', { name: 'More for Night owls' }));
+    await user.click(await screen.findByRole('button', { name: 'Leave Night owls' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Leave Night owls?' })).getByRole('button', { name: 'Leave' }));
     await waitFor(() => expect(leave).toHaveBeenCalledWith('night'));
     await waitFor(() => expect(router.state.location.search).toEqual({}));

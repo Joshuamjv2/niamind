@@ -177,7 +177,8 @@ describe('your album', () => {
     renderApp('/journal?tab=album');
     await user.click(await screen.findByRole('link', { name: 'Your profile' }));
     expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument();
-    expect(await screen.findByText('Quiet Fox · @quiet_fox')).toBeInTheDocument();
+    expect(await screen.findByText('Quiet Fox')).toBeInTheDocument();
+    expect(screen.getByText('@quiet_fox')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Album', pressed: true })).toBeInTheDocument();
     const squares = await screen.findAllByRole('button', { name: /^Photo from/ });
     expect(squares).toHaveLength(1);

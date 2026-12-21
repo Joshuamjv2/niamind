@@ -26,7 +26,7 @@ const spaceRow = (s: Space) => (
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-4">
-      <h2 className="nm-label m-0 text-[22px] font-semibold">{title.toLowerCase()}</h2>
+      <h2 className="nm-heading mb-1">{title.toLowerCase()}</h2>
       <ul className="m-0 list-none p-0">{children}</ul>
     </section>
   );

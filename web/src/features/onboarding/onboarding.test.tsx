@@ -138,7 +138,7 @@ describe('choosing a space', () => {
     useRoomUi.getState().startRoom(null);
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Money talk');
-    await userEvent.click(await within(sheet).findByRole('button', { name: 'Another space' }));
+    await userEvent.selectOptions(await within(sheet).findByRole('combobox', { name: 'In which space' }), 'Another space…');
     await userEvent.click(await within(sheet).findByRole('button', { name: /Money worries/ }));
     expect(within(sheet).getByText('You’ll join Money worries when you do this.')).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
@@ -153,8 +153,9 @@ describe('choosing a space', () => {
     renderApp('/');
     useRoomUi.getState().compose(null);
     const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
-    expect(await within(sheet).findByRole('button', { name: 'Animals' })).toBeInTheDocument(); // every space you are in, not only favourites
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Animals' }));
+    const which = await within(sheet).findByRole('combobox', { name: 'In which space' });
+    expect(within(which).getByRole('option', { name: 'Animals' })).toBeInTheDocument(); // every space you are in, not only favourites
+    await userEvent.selectOptions(which, 'Animals');
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'The cat approves.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     await waitFor(async () => expect((await api.feed('pets', [])).some((p) => p.text === 'The cat approves.')).toBe(true));

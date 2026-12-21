@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
-import { Chip } from '@/ui';
 import { useSpaces } from './store';
 import { useCreate } from '@/features/create/createStore';
 
 const short = (s: Space) => s.title.split(',')[0];
+const MORE = '__another__';
 
 /** The space to use when none is picked yet: a favourite, else the first one you are in. */
 export function useDefaultSpace(initial: string | null): { spaces: Space[]; fallback: string | null } {
@@ -42,12 +42,26 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
   return (
     <fieldset className="m-0 border-0 p-0">
       <legend className="nm-muted mb-1.5 p-0 text-[13px] font-bold">{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {sorted.map((s) => (
-          <Chip key={s.id} pressed={value === s.id} className="min-h-11 text-[15px]" onClick={() => onChange(s.id)}>{short(s)}</Chip>
-        ))}
-        {pickedOther ? <Chip pressed className="min-h-11 text-[15px]" onClick={() => setMore(true)}>{short(pickedOther)}</Chip> : null}
-        <Chip pressed={more} className="min-h-11 text-[15px]" onClick={() => setMore((m) => !m)}>{more ? 'Fewer' : mine.length ? 'Another space' : 'Choose a space'}</Chip>
+      {/* one dropdown, not a wall of buttons: your spaces (favourites first), then "Another space…" to find one */}
+      <div className="relative">
+        <select
+          className="nm-field appearance-none pr-10 font-bold"
+          aria-label={label}
+          value={more ? MORE : (value ?? '')}
+          onChange={(e) => {
+            if (e.target.value === MORE) setMore(true);
+            else {
+              setMore(false);
+              onChange(e.target.value);
+            }
+          }}
+        >
+          {!value && !more ? <option value="" disabled>Choose a space</option> : null}
+          {sorted.map((s) => <option key={s.id} value={s.id}>{short(s)}</option>)}
+          {pickedOther ? <option value={pickedOther.id}>{short(pickedOther)}</option> : null}
+          <option value={MORE}>Another space…</option>
+        </select>
+        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink">▾</span>
       </div>
       {pickedOther ? <p className="nm-muted mb-0 mt-1.5 text-[13px]">You’ll join {short(pickedOther)} when you do this.</p> : null}
       {more ? (
