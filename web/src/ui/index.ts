@@ -1,5 +1,6 @@
 export { Button } from './Button';
 export { IconButton } from './IconButton';
+export { CodeBoxes } from './CodeBoxes';
 export { Chip } from './Chip';
 export { Dot } from './Dot';
 export { EmptyPage, emptyLink, emptyLinkQuiet } from './EmptyPage';

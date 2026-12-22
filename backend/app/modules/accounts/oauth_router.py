@@ -21,6 +21,7 @@ from app.modules.accounts.schemas import (
     PendingOut,
     ProviderOut,
 )
+from app.modules.accounts.two_step import TICKET_SECONDS
 from app.redis import get_redis
 from app.security import oidc, ratelimit
 
@@ -151,6 +152,10 @@ async def _callback(
     cookies.clear_oauth_cookie(response, cookies.OAUTH_STATE_COOKIE, samesite=_samesite(p))
     if result.session:
         cookies.set_refresh_cookie(response, result.session.refresh_token)
+    if result.code_ticket:
+        cookies.set_two_step_cookie(
+            response, cookies.TICKET_COOKIE, result.code_ticket, max_age=TICKET_SECONDS
+        )
     if result.pending_ticket:
         cookies.set_oauth_cookie(
             response,

@@ -29,7 +29,7 @@ export type AccountInfo = { person: { id: string; name: string; handle: string }
 /** Someone on the Niamind team. */
 /** One of Niamind's own accounts. ready: someone can sign in to it. */
 export type OwnAccount = { handle: string; name: string; ready: boolean };
-export type TeamMember = { name: string; handle: string; you: boolean };
+export type TeamMember = { name: string; handle: string; you: boolean; /** they have two-step sign-in set up */ two_step?: boolean };
 
 const enc = encodeURIComponent;
 

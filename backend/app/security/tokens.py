@@ -22,11 +22,16 @@ class AccessClaims:
     user_id: uuid.UUID
     jti: str
     version: int
+    two_step_at: datetime | None
     expires_at: datetime
 
 
 def create_access_token(
-    user_id: uuid.UUID, token_version: int = 0, *, now: datetime | None = None
+    user_id: uuid.UUID,
+    token_version: int = 0,
+    *,
+    now: datetime | None = None,
+    two_step_at: datetime | None = None,
 ) -> tuple[str, int]:
     s = get_settings()
     issued = now or datetime.now(UTC)
@@ -39,6 +44,8 @@ def create_access_token(
         "ver": token_version,
         "typ": "access",
     }
+    if two_step_at:
+        payload["ts2"] = int(two_step_at.timestamp())
     token = jwt.encode(payload, s.secret_key, algorithm=s.jwt_algorithm)
     return token, s.access_token_minutes * 60
 
@@ -58,6 +65,7 @@ def decode_access_token(token: str) -> AccessClaims:
             user_id=uuid.UUID(data["sub"]),
             jti=data["jti"],
             version=int(data.get("ver", 0)),
+            two_step_at=datetime.fromtimestamp(data["ts2"], UTC) if data.get("ts2") else None,
             expires_at=datetime.fromtimestamp(data["exp"], UTC),
         )
     except (jwt.PyJWTError, ValueError, KeyError) as exc:

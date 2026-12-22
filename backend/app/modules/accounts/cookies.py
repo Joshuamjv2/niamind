@@ -65,3 +65,38 @@ def clear_oauth_cookie(response: Response, name: str, *, samesite: SameSite = "l
         httponly=True,
         samesite=samesite,
     )
+
+
+TRUSTED_COOKIE = "niamind_trusted"  # "don't ask here for 30 days"
+TICKET_COOKIE = "niamind_two_step"  # the password was right, the code comes next
+
+
+def _two_step_samesite(name: str) -> SameSite:
+    # Apple comes back with a cross-site POST, where a "lax" cookie would not travel (see OAuth above)
+    return "none" if name == TRUSTED_COOKIE and get_settings().cookie_secure else "lax"
+
+
+def set_two_step_cookie(response: Response, name: str, value: str, *, max_age: int) -> None:
+    s = get_settings()
+    response.set_cookie(
+        name,
+        value,
+        max_age=max_age,
+        path=s.auth_path,
+        domain=s.cookie_domain,
+        secure=s.cookie_secure,
+        httponly=True,
+        samesite=_two_step_samesite(name),
+    )
+
+
+def clear_two_step_cookie(response: Response, name: str) -> None:
+    s = get_settings()
+    response.delete_cookie(
+        name,
+        path=s.auth_path,
+        domain=s.cookie_domain,
+        secure=s.cookie_secure,
+        httponly=True,
+        samesite=_two_step_samesite(name),
+    )

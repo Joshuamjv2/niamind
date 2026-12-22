@@ -24,7 +24,7 @@ async def list_spaces(
     db: Session, user: CurrentUser, joined: bool = Query(default=False)
 ) -> list[SpaceOut]:
     """Open spaces: all of them, or (joined=true) the ones you are in. No member counts, by design."""
-    return await service.list_spaces(db, user.id, joined=joined, staff=user.is_staff)
+    return await service.list_spaces(db, user.id, joined=joined, staff=user.acts_as_staff)
 
 
 @router.get("/discover", response_model=list[SpaceOut])
@@ -32,7 +32,7 @@ async def discover(
     db: Session, user: CurrentUser, q: str = Query(default="", max_length=60)
 ) -> list[SpaceOut]:
     """Spaces you could join, plus forming ones you are waiting on."""
-    return await service.discover(db, user.id, q, staff=user.is_staff)
+    return await service.discover(db, user.id, q, staff=user.acts_as_staff)
 
 
 @router.post("", response_model=CreatedOut, status_code=201)
@@ -40,17 +40,17 @@ async def create_space(
     body: CreateSpaceIn, db: Session, user: CurrentUser, redis: Cache
 ) -> CreatedOut:
     """Start a space. It forms until enough people are in, then opens by itself. The team's opens now."""
-    if not user.is_staff:
+    if not user.acts_as_staff:
         await ratelimit.enforce(
             redis, f"rl:space-create:{user.id}", get_settings().spaces_created_per_day, 86_400
         )
-    return CreatedOut(id=await service.create(db, user.id, body, staff=user.is_staff))
+    return CreatedOut(id=await service.create(db, user.id, body, staff=user.acts_as_staff))
 
 
 @router.get("/for-you", response_model=list[SpaceOut])
 async def for_you(db: Session, user: CurrentUser) -> list[SpaceOut]:
     """Spaces you're not in yet: the ones about your interests first, then the liveliest."""
-    return await service.for_you(db, user.id, staff=user.is_staff)
+    return await service.for_you(db, user.id, staff=user.acts_as_staff)
 
 
 @router.get("/search", response_model=list[SpaceOut])
@@ -58,13 +58,13 @@ async def search(
     db: Session, user: CurrentUser, q: str = Query("", max_length=60)
 ) -> list[SpaceOut]:
     """Spaces by name or description, including the ones you're in."""
-    return await service.search(db, user.id, q, staff=user.is_staff)
+    return await service.search(db, user.id, q, staff=user.acts_as_staff)
 
 
 @router.get("/{slug}", response_model=SpaceOut)
 async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
     """One space, whether you are in it or not (the page you land on from its link)."""
-    return await service.one(db, user.id, slug, staff=user.is_staff)
+    return await service.one(db, user.id, slug, staff=user.acts_as_staff)
 
 
 @router.post("/{slug}/join", response_model=JoinOut)
@@ -79,14 +79,14 @@ async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = 
 @router.patch("/{slug}", status_code=204)
 async def update_space(slug: str, body: UpdateSpaceIn, db: Session, user: CurrentUser) -> Response:
     """Its starter, a keeper or the team changes the name, about, look, photos or house rules."""
-    await service.update(db, user.id, slug, body, staff=user.is_staff)
+    await service.update(db, user.id, slug, body, staff=user.acts_as_staff)
     return Response(status_code=204)
 
 
 @router.delete("/{slug}", status_code=204)
 async def delete_space(slug: str, db: Session, user: CurrentUser) -> Response:
     """The starter deletes it while it is still forming; the team can delete any space."""
-    await service.remove(db, user.id, slug, staff=user.is_staff)
+    await service.remove(db, user.id, slug, staff=user.acts_as_staff)
     return Response(status_code=204)
 
 
@@ -99,14 +99,14 @@ async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
 @router.post("/{slug}/keepers", status_code=204)
 async def share_keeping(slug: str, body: KeeperIn, db: Session, user: CurrentUser) -> Response:
     """Those who look after a space can ask another member to look after it too. `not_member`, `not_yours`."""
-    await service.share_keeping(db, user.id, slug, body.handle, staff=user.is_staff)
+    await service.share_keeping(db, user.id, slug, body.handle, staff=user.acts_as_staff)
     return Response(status_code=204)
 
 
 @router.delete("/{slug}/keepers/{handle}", status_code=204)
 async def stop_keeping(slug: str, handle: str, db: Session, user: CurrentUser) -> Response:
     """Step down, or take another keeper off. `starter_keeper`, `not_yours`."""
-    await service.stop_keeping(db, user.id, slug, handle, staff=user.is_staff)
+    await service.stop_keeping(db, user.id, slug, handle, staff=user.acts_as_staff)
     return Response(status_code=204)
 
 

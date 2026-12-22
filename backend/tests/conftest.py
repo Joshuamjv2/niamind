@@ -46,6 +46,7 @@ os.environ.update(
     EMAIL_BACKEND="console",
     COOKIE_SECURE="false",
     LOG_LEVEL="WARNING",
+    TEAM_TWO_STEP="false",  # test_two_step.py turns it on
 )
 
 import fakeredis  # noqa: E402

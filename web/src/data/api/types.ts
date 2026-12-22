@@ -243,7 +243,7 @@ export type Interests = { topics: string[]; own: string[] };
 export type Update = {
   id: string;
   kind: 'letter' | 'letter_arrived' | 'asked_back' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back' | 'post_sent';
-  data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string; send?: string; line?: SendLine };
+  data: { who?: string; via?: string; space?: string; title?: string; have?: number; need?: number; post?: string; send?: string; line?: SendLine };
   at: string;
   /** since you last looked */
   new: boolean;

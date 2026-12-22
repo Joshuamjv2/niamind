@@ -4,6 +4,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -67,6 +68,20 @@ class User(Base):
     )  # bump to kill all access tokens
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    def signed_in(self, two_step_at: datetime | None, team_open: bool) -> None:
+        """Set for this request only: when this session last gave a two-step code, and whether what the team
+        can do is open to it."""
+        self._two_step_at, self._team_open = two_step_at, team_open
+
+    @property
+    def two_step_at(self) -> datetime | None:
+        return getattr(self, "_two_step_at", None)
+
+    @property
+    def acts_as_staff(self) -> bool:
+        """On the team, and this session has given its second step. Use this, not is_staff, to allow anything."""
+        return self.is_staff and getattr(self, "_team_open", False)
 
     profile: Mapped["Profile"] = relationship(back_populates="user", uselist=False, lazy="selectin")
 
@@ -177,12 +192,56 @@ class RefreshToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # when a two-step code was last given in this session (the team only)
+    two_step_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         Index("uq_refresh_tokens_token_hash", "token_hash", unique=True),
         Index("ix_refresh_tokens_user_id", "user_id"),
         Index("ix_refresh_tokens_family_id", "family_id"),
     )
+
+
+class TwoStep(Base):
+    """Someone on the team's authenticator app: its secret, locked with a key only the server has."""
+
+    __tablename__ = "two_step"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    secret: Mapped[str | None] = mapped_column(Text)  # null until they prove the app works
+    on_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_step: Mapped[int] = mapped_column(BigInteger, server_default="0")  # a code works once
+    # a new one being set up, while the old one (if any) keeps working
+    pending: Mapped[str | None] = mapped_column(Text)
+    pending_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BackupCode(Base):
+    """One of ten codes that stand in for the 6 digits when a phone is lost. Hashed; each works once."""
+
+    __tablename__ = "backup_codes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    code_hash: Mapped[str] = mapped_column(Text)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("uq_backup_codes_user_code", "user_id", "code_hash", unique=True),)
+
+
+class TrustedDevice(Base):
+    """ "Don't ask here for 30 days": a cookie on that device, stored hashed."""
+
+    __tablename__ = "trusted_devices"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_trusted_devices_user", "user_id"),)
 
 
 class OAuthIdentity(Base):

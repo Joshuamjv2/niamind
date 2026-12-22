@@ -6,7 +6,8 @@ const none = { auth: 'none' } as const;
 
 export const authApi = {
   signup: (body: SignupInput) => api<AuthResponse>('/v1/auth/signup', { method: 'POST', body, ...none }),
-  login: (body: LoginInput) => api<AuthResponse>('/v1/auth/login', { method: 'POST', body, ...none }),
+  /** `two_step`: the password was right, and the 6 digits come next (the team only) */
+  login: (body: LoginInput) => api<AuthResponse | { two_step: true }>('/v1/auth/login', { method: 'POST', body, ...none }),
   logout: () => api<void>('/v1/auth/logout', { method: 'POST', ...none }),
   logoutAll: () => api<void>('/v1/auth/logout-all', { method: 'POST' }),
   forgot: (email: string, turnstile_token?: string) =>

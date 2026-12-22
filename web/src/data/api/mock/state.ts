@@ -11,7 +11,7 @@ const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const fresh = () => ({
   /** a few sample updates for the bell */
   updates: [
-    { id: 'u1', kind: 'letter', data: { who: 'Sam', arrives: ago(-2) }, at: ago(0.2), new: true },
+    { id: 'u1', kind: 'letter', data: { who: 'Sam' }, at: ago(0.2), new: true },
     { id: 'u2', kind: 'space_opened', data: { space: 'walks', title: 'Slow walks' }, at: ago(0.1), new: true },
     { id: 'u5', kind: 'letter_arrived', data: { who: 'Amina' }, at: ago(28), new: false },
     { id: 'u3', kind: 'space_waitlist', data: { who: 'Ruth', space: 'far', title: 'Far from home', have: 6, need: 8 }, at: ago(30), new: false },

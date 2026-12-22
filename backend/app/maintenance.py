@@ -14,6 +14,7 @@ from app import backup
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.http import close_http, get_http
+from app.modules.accounts import two_step
 from app.modules.accounts.models import AuthChallenge, RefreshToken
 from app.modules.media import service as media
 from app.modules.posts import service as posts
@@ -52,6 +53,7 @@ async def run_once() -> dict[str, Any]:
         result["taken_down"] = await safety.sweep_removed(db)
     async with SessionLocal() as db:
         result["updates"] = await updates.sweep(db)
+        result["trusted_devices"] = await two_step.sweep(db)
         result["sends"] = await posts.sweep_sends(db)
     if backup.enabled():
         try:  # once a day; a failed backup is logged and tried again next round

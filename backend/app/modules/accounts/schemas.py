@@ -166,6 +166,42 @@ class AuthOut(BaseModel):
     user: UserOut
 
 
+class CodeNextOut(BaseModel):
+    """The password was right. This account also needs the 6 digits: POST /v1/auth/two-step/sign-in."""
+
+    two_step: bool = True
+
+
+class TwoStepOut(BaseModel):
+    on: bool
+    open: bool  # this session gave its code in the last 30 days
+    codes_left: int
+
+
+class TwoStepStartIn(Strict):
+    code: Annotated[str, Field(max_length=20)] | None = None  # when it's on already (a new phone)
+
+
+class TwoStepStartOut(BaseModel):
+    secret: str
+    uri: str
+    qr: list[str]  # the square code, a row of 0s and 1s per line
+
+
+class TwoStepCodeIn(Strict):
+    code: Annotated[str, Field(min_length=6, max_length=20)]
+    trust: bool = False  # don't ask on this device for 30 days
+
+
+class TwoStepConfirmOut(BaseModel):
+    auth: AuthOut
+    codes: list[str]  # only the first time; shown once
+
+
+class BackupCodesOut(BaseModel):
+    codes: list[str]
+
+
 class MessageOut(BaseModel):
     message: str
 

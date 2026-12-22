@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.errors import not_found
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.circle.models import Letter
+from app.modules.updates.models import Update
 
 
 def _development_only() -> None:
@@ -83,6 +84,12 @@ async def deliver_now(db: Session, user: CurrentUser) -> Delivered:
         update(Letter)
         .where(or_(Letter.from_id == user.id, Letter.to_id == user.id), Letter.deliver_at > now)
         .values(deliver_at=now)
+    )
+    # and what the bell says about them
+    await db.execute(
+        update(Update)
+        .where(Update.user_id == user.id, Update.created_at > now)
+        .values(created_at=now)
     )
     await db.commit()
     return Delivered(delivered=r.rowcount or 0)  # type: ignore[attr-defined]

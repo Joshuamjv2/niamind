@@ -366,15 +366,8 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
     )
     db.add(lt)
     await db.flush()
-    updates.tell(
-        db,
-        body.to,
-        "letter",
-        who=user.display_name,
-        arrives=lt.deliver_at.isoformat(),
-        letter=str(lt.id),
-    )
-    # their phone hears when it lands; so does the writer
+    # nobody hears anything until it lands: then their bell, their phone, and the writer's bell
+    updates.tell(db, body.to, "letter", at=lt.deliver_at, who=user.display_name, letter=str(lt.id))
     push.later(db, body.to, "letter", lt.id, user.display_name, lt.deliver_at)
     updates.tell(
         db,

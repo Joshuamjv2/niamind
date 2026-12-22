@@ -1,4 +1,4 @@
-"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | backup | staff EMAIL [--remove] | push-key
+"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | backup | staff EMAIL [--remove] | two-step-off EMAIL | push-key
 
 seed adds the 16 starter spaces and the porch (and puts back any starter space that was deleted).
 push-key prints a new key for phone notifications, to put in .env once (it saves nothing itself).
@@ -66,6 +66,28 @@ async def _staff(email: str, remove: bool) -> None:
     await engine.dispose()
 
 
+async def _two_step_off(email: str) -> None:
+    """The last way back in: a lost phone, no backup codes, and nobody on the team to reset it."""
+    from sqlalchemy import func, select
+
+    from app.modules.accounts import two_step
+    from app.modules.accounts.models import User
+    from app.modules.accounts.service import revoke_all
+
+    async with SessionLocal() as db:
+        user = await db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
+        if user is None:
+            print(f"two-step-off: no account with the email {email}")
+        else:
+            await two_step.turn_off(db, user.id)
+            await revoke_all(db, user)
+            await db.commit()
+            print(
+                f"two-step-off: @{user.handle} signs in with their password, then sets it up again"
+            )
+    await engine.dispose()
+
+
 async def _sweep() -> None:
     from app.maintenance import run_once
 
@@ -127,6 +149,7 @@ def main() -> None:
             "worker",
             "backup",
             "staff",
+            "two-step-off",
             "email-test",
             "push-key",
         ],
@@ -164,6 +187,10 @@ def main() -> None:
         if not args.email:
             parser.error("staff needs the account's email: python -m app.cli staff you@example.com")
         asyncio.run(_staff(args.email, args.remove))
+    elif args.command == "two-step-off":
+        if not args.email:
+            parser.error("two-step-off needs the account's email")
+        asyncio.run(_two_step_off(args.email))
     elif args.command == "email-test":
         if not args.email:
             parser.error(

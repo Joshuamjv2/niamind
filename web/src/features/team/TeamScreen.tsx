@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { twoStepApi } from '@/data/api/twoStep';
+import { CodeForm } from '@/features/twoStep/CodeForm';
+import { MyTwoStep } from '@/features/twoStep/MyTwoStep';
+import { TeamGate } from '@/features/twoStep/TeamGate';
 import { TeamReports } from './TeamReports';
 import { TeamTopics } from './TeamTopics';
 import { TeamAccounts } from './TeamAccounts';
@@ -13,7 +17,7 @@ import { useCreate } from '@/features/create/createStore';
 import { describeError } from '@/features/auth/messages';
 import { spaceError } from '@/features/spaces/messages';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
-import { Button, useToast, TypeToConfirm } from '@/ui';
+import { Button, Sheet, useToast, TypeToConfirm } from '@/ui';
 
 /**
  * The Niamind team's page: who is on the team, and every space, open and forming. Start spaces that open
@@ -22,13 +26,7 @@ import { Button, useToast, TypeToConfirm } from '@/ui';
  */
 export function TeamScreen() {
   const staff = useAuth((s) => !!s.user?.is_staff);
-  const startSpace = useCreate((s) => s.startSpace);
-  const spaces = useQuery({ queryKey: ['admin', 'spaces'], queryFn: adminApi.spaces, enabled: staff });
   if (!staff) return <Navigate to="/" />;
-  const list = spaces.data ?? [];
-  const open = list.filter((s) => s.status === 'open');
-  const forming = list.filter((s) => s.status === 'forming');
-
   return (
     <div className="pb-8">
       <header className="flex items-center gap-1.5 pb-1 pt-3.5">
@@ -37,10 +35,27 @@ export function TeamScreen() {
         </Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Niamind team</h1>
       </header>
+      <TeamGate>
+        <TeamTools />
+      </TeamGate>
+    </div>
+  );
+}
+
+function TeamTools() {
+  const startSpace = useCreate((s) => s.startSpace);
+  const spaces = useQuery({ queryKey: ['admin', 'spaces'], queryFn: adminApi.spaces });
+  const list = spaces.data ?? [];
+  const open = list.filter((s) => s.status === 'open');
+  const forming = list.filter((s) => s.status === 'forming');
+
+  return (
+    <div>
       <p className="m-0 text-[15px] leading-snug text-muted">Who runs Niamind, and every space on it. Only the team sees this page.</p>
 
       <TeamReports />
       <TeamMembers />
+      <MyTwoStep />
       <TeamOwn />
       <TeamAccounts />
       <TeamTopics />
@@ -160,6 +175,7 @@ function TeamMembers() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<TeamMember | null>(null);
+  const [resetting, setResetting] = useState<TeamMember | null>(null);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -210,7 +226,13 @@ function TeamMembers() {
             <span className="min-w-0 flex-1">
               <span className="font-bold">{m.name}</span> <span className="text-muted">{m.handle}</span>
               {m.you ? <span className="ml-1.5 rounded-full bg-mint px-2 py-0.5 text-[12px] font-bold">you</span> : null}
+              <span className={['block text-[14px] font-semibold', m.two_step ? 'text-link' : 'text-rust-deep'].join(' ')}>{m.two_step ? 'Two-step sign-in is on' : 'Not set up yet'}</span>
             </span>
+            {m.two_step && !m.you ? (
+              <button type="button" disabled={busy} onClick={() => setResetting(m)} aria-label={`Reset two-step sign-in for ${m.name}`} className="min-h-11 bg-transparent px-1.5 text-[14px] font-bold text-ink underline">
+                Reset
+              </button>
+            ) : null}
             {(members.data?.length ?? 0) > 1 ? (
               <button type="button" disabled={busy} onClick={() => setLeaving(m)} className="min-h-11 bg-transparent px-1.5 text-[14px] font-bold text-rust-deep underline">
                 {m.you ? 'Leave the team' : 'Remove'}
@@ -231,6 +253,22 @@ function TeamMembers() {
           </div>
         </div>
       ) : null}
+      <Sheet open={!!resetting} onClose={() => setResetting(null)} title={resetting ? `Reset ${resetting.name}’s two-step sign-in?` : 'Reset'}>
+        {resetting ? (
+          <>
+            <p className="m-0 mb-4 text-muted">For a lost phone with no backup codes. They’re signed out everywhere and set it up again. Your own 6 digits first.</p>
+            <CodeForm
+              button="Reset"
+              onCode={async (code) => {
+                await twoStepApi.reset(resetting.handle, code);
+                setResetting(null);
+                say(`Reset. We emailed ${resetting.name}.`);
+                await qc.invalidateQueries({ queryKey: ['admin', 'team'] });
+              }}
+            />
+          </>
+        ) : null}
+      </Sheet>
       <form onSubmit={(e) => void add(e)} className="mt-3 flex gap-2">
         <input className="nm-field !min-h-11 min-w-0 flex-1 !py-2" aria-label="Handle of someone to add to the team" placeholder="@handle" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={21} value={handle} onChange={(e) => setHandle(e.target.value)} />
         <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>

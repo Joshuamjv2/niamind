@@ -14,6 +14,7 @@ from app.http import close_http
 from app.modules.accounts.oauth_router import oauth
 from app.modules.accounts.router import auth, me
 from app.modules.accounts.team import team
+from app.modules.accounts.two_step_router import router as two_step
 from app.modules.album.router import router as album
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(live.router)  # the app's live connection (WebSocket)
     app.include_router(auth, dependencies=Limited)
     app.include_router(oauth, dependencies=Limited)
+    app.include_router(two_step, dependencies=Limited)
     app.include_router(me, dependencies=Limited)
     app.include_router(topics, dependencies=Limited)
     app.include_router(spaces, dependencies=Limited)

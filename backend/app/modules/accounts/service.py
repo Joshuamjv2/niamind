@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.errors import AppError, conflict, forbidden, unauthenticated
 from app.ids import uuid7
 from app.mailer import Mail
+from app.modules.accounts import two_step
 from app.modules.accounts.deps import ClientInfo
 from app.modules.accounts.models import (
     AuthChallenge,
@@ -24,6 +25,7 @@ from app.modules.accounts.models import (
     ConsentKind,
     Profile,
     RefreshToken,
+    TrustedDevice,
     User,
     UserStatus,
 )
@@ -61,7 +63,12 @@ class Session_:
 
 
 async def open_session(
-    db: AsyncSession, user: User, client: ClientInfo, *, family_id: uuid.UUID | None = None
+    db: AsyncSession,
+    user: User,
+    client: ClientInfo,
+    *,
+    family_id: uuid.UUID | None = None,
+    two_step_at: datetime | None = None,
 ) -> Session_:
     s = get_settings()
     raw, hashed = tokens.new_refresh_token()
@@ -74,12 +81,32 @@ async def open_session(
             token_hash=hashed,
             user_agent=(client.user_agent or "")[:256] or None,
             expires_at=_now() + timedelta(days=s.refresh_token_days),
+            two_step_at=two_step_at,
         )
     )
-    access, ttl = tokens.create_access_token(user.id, user.token_version)
+    access, ttl = tokens.create_access_token(user.id, user.token_version, two_step_at=two_step_at)
     return Session_(
         user=user, access_token=access, expires_in=ttl, refresh_token=raw, refresh_id=token_id
     )
+
+
+@dataclass(frozen=True)
+class CodeNext:
+    """Right so far, but this account has two-step sign-in and this device isn't trusted: the code comes next."""
+
+    ticket: str
+
+
+async def finish_sign_in(
+    db: AsyncSession, redis: Redis, user: User, client: ClientInfo
+) -> Session_ | CodeNext:
+    """However they proved who they are (password, Google, Apple): a session, or the second step first."""
+    since: datetime | None = None
+    if await two_step.is_on(db, user.id):
+        since = await two_step.trusted_since(db, user.id, client.trusted)
+        if since is None:
+            return CodeNext(await two_step.new_ticket(redis, user))
+    return await open_session(db, user, client, two_step_at=since)
 
 
 async def revoke_family(db: AsyncSession, family_id: uuid.UUID) -> None:
@@ -99,6 +126,8 @@ async def revoke_all(db: AsyncSession, user: User) -> None:
     )
     # and no more notifications there; a device that's still signed in asks for them again by itself
     await db.execute(delete(PushDevice).where(PushDevice.user_id == user.id))
+    # and every device gives its two-step code again
+    await db.execute(delete(TrustedDevice).where(TrustedDevice.user_id == user.id))
     user.token_version += 1
 
 
@@ -225,7 +254,7 @@ async def login(
     password: str,
     client: ClientInfo,
     turnstile_token: str | None = None,
-) -> Session_:
+) -> Session_ | CodeNext:
     s = get_settings()
     fail_key, ip_key = _login_keys(email, client.ip)
     acct_key = f"rl:login:acct:{email}"
@@ -257,7 +286,7 @@ async def login(
     if passwords.needs_rehash(user.password_hash):
         user.password_hash = await passwords.hash_password(password)
     user.last_seen_at = _now()
-    session = await open_session(db, user, client)
+    session = await finish_sign_in(db, redis, user, client)
     await db.commit()
     return session
 
@@ -288,7 +317,9 @@ async def refresh(db: AsyncSession, raw_token: str | None, client: ClientInfo) -
         raise unauthenticated()
     check_can_sign_in(user)
 
-    session = await open_session(db, user, client, family_id=row.family_id)
+    session = await open_session(
+        db, user, client, family_id=row.family_id, two_step_at=row.two_step_at
+    )
     row.revoked_at = _now()
     row.replaced_by = session.refresh_id
     await db.commit()
@@ -354,7 +385,8 @@ async def change_password(
     user.password_changed_at = _now()
     await drop_spare_key(db, user)
     await revoke_all(db, user)
-    session = await open_session(db, user, client)  # this device stays signed in
+    # this device stays signed in, its second step included
+    session = await open_session(db, user, client, two_step_at=user.two_step_at)
     await db.commit()
     return session, password_changed_mail(user)
 

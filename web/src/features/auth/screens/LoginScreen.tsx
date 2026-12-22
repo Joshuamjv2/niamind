@@ -30,6 +30,7 @@ export function LoginScreen({ next }: { next?: string }) {
     setFields({});
     try {
       const auth = await authApi.login({ email: email.trim(), password, turnstile_token: token ?? undefined });
+      if ('two_step' in auth) return void router.navigate({ to: '/auth/two-step', search: next ? { next } : {} });
       accept(auth);
       router.history.push(safeNext(next));
     } catch (err) {

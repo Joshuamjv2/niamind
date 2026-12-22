@@ -17,6 +17,7 @@ dependencies = [
   "redis>=5.2",
   "uuid-utils>=0.10",
   "aiosmtplib>=3.0",
+  "segno>=1.6",
   "pillow>=11.0",
   "pillow-heif>=0.21",
   "boto3>=1.35",

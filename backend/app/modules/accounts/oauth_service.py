@@ -53,6 +53,7 @@ class Outcome(StrEnum):
     LOGGED_IN = "ok"
     NEEDS_SIGNUP = "signup"
     LINKED = "linked"
+    CODE_NEXT = "code"
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class CallbackResult:
     return_to: str | None
     session: service.Session_ | None = None
     pending_ticket: str | None = None
+    code_ticket: str | None = None  # two-step sign-in: the code comes next
     mail: Mail | None = None
 
 
@@ -174,9 +176,9 @@ async def _sign_in(
             raise oidc.OidcError("oauth_failed", "identity without a user")
         service.check_can_sign_in(user)
         known.last_login_at = _now()
-        session = await service.open_session(db, user, client)
+        session = await service.finish_sign_in(db, redis, user, client)
         await db.commit()
-        return CallbackResult(Outcome.LOGGED_IN, return_to, session=session)
+        return _signed_in(session, return_to)
 
     # Everything below trusts the email, so the provider must vouch for it.
     if not identity.email or not identity.email_verified:
@@ -185,7 +187,7 @@ async def _sign_in(
     # 2. same email as an existing account
     local = await service.get_user_by_email(db, identity.email)
     if local is not None:
-        return await _link_by_email(db, local, identity, client, return_to)
+        return await _link_by_email(db, redis, local, identity, client, return_to)
 
     # 3. brand new: park the verified facts and let them finish sign-up
     ticket = oidc.new_secret()
@@ -198,6 +200,7 @@ async def _sign_in(
 
 async def _link_by_email(
     db: AsyncSession,
+    redis: Redis,
     local: User,
     identity: oidc.Identity,
     client: ClientInfo,
@@ -232,13 +235,21 @@ async def _link_by_email(
             last_login_at=_now(),
         )
     )
-    session = await service.open_session(db, local, client)
+    session = await service.finish_sign_in(db, redis, local, client)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise oidc.OidcError("oauth_failed", "link raced with another request") from None
     mail = _linked_mail(local.email, identity.provider)
+    return _signed_in(session, return_to, mail)
+
+
+def _signed_in(
+    session: service.Session_ | service.CodeNext, return_to: str | None, mail: Mail | None = None
+) -> CallbackResult:
+    if isinstance(session, service.CodeNext):
+        return CallbackResult(Outcome.CODE_NEXT, return_to, code_ticket=session.ticket, mail=mail)
     return CallbackResult(Outcome.LOGGED_IN, return_to, session=session, mail=mail)
 
 

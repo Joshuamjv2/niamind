@@ -11,6 +11,7 @@ from app.modules.accounts.models import User
 from app.modules.accounts.schemas import (
     AuthOut,
     ChangePasswordIn,
+    CodeNextOut,
     ForgotIn,
     HandleCheckOut,
     IdentitiesOut,
@@ -24,6 +25,7 @@ from app.modules.accounts.schemas import (
     UserOut,
     VerifyEmailIn,
 )
+from app.modules.accounts.two_step import TICKET_SECONDS
 from app.redis import Cache
 from app.security import passwords, ratelimit
 
@@ -90,11 +92,16 @@ async def signup(
     return _auth_out(sess, response)
 
 
-@auth.post("/login", response_model=AuthOut)
+@auth.post("/login", response_model=AuthOut | CodeNextOut)
 async def login(
     body: LoginIn, response: Response, db: Session, redis: Cache, client: Client
-) -> AuthOut:
+) -> AuthOut | CodeNextOut:
     sess = await service.login(db, redis, body.email, body.password, client, body.turnstile_token)
+    if isinstance(sess, service.CodeNext):
+        cookies.set_two_step_cookie(
+            response, cookies.TICKET_COOKIE, sess.ticket, max_age=TICKET_SECONDS
+        )
+        return CodeNextOut()
     return _auth_out(sess, response)
 
 

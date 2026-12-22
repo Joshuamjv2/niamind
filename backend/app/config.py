@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     auth_path: str = "/v1/auth"  # the refresh cookie is only sent here
 
+    # the Niamind team signs in with a second step (an authenticator app) before anything team-only opens
+    team_two_step: bool = True
+
     # argon2id. Spec target: 64 MiB, 3 passes, tune to ~150 ms on the real server.
     argon2_memory_kib: int = 65536
     argon2_time_cost: int = 3

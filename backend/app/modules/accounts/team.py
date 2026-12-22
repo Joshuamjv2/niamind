@@ -1,15 +1,21 @@
 """The Niamind team, managed from the app: who is on it, and Niamind's own accounts (@niamind and the like). The command line (python -m app.cli staff) is
 only for the first member, or for getting back in if nobody on the team can sign in."""
 
-from fastapi import APIRouter, Response
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.errors import conflict, not_found
+from app.mailer import Mailer, get_mailer, send_quietly
+from app.modules.accounts import two_step
 from app.modules.accounts.deps import Session, StaffUser
-from app.modules.accounts.models import OAuthIdentity, Profile, User, UserStatus
-from app.modules.accounts.service import field_error
+from app.modules.accounts.models import OAuthIdentity, Profile, TwoStep, User, UserStatus
+from app.modules.accounts.schemas import TwoStepCodeIn
+from app.modules.accounts.service import field_error, revoke_all
+from app.redis import Cache
 from app.security import passwords
 
 team = APIRouter(prefix="/v1/admin/team", tags=["admin"])
@@ -19,6 +25,7 @@ class TeamMemberOut(BaseModel):
     name: str
     handle: str
     you: bool
+    two_step: bool  # they have two-step sign-in set up
 
 
 class TeamAddIn(BaseModel):
@@ -31,9 +38,17 @@ def _clean(handle: str) -> str:
 
 @team.get("", response_model=list[TeamMemberOut])
 async def list_team(db: Session, user: StaffUser) -> list[TeamMemberOut]:
-    rows = await db.scalars(select(User).where(User.is_staff.is_(True)).order_by(User.display_name))
+    rows = await db.execute(
+        select(User, TwoStep.secret.is_not(None))
+        .outerjoin(TwoStep, TwoStep.user_id == User.id)
+        .where(User.is_staff.is_(True))
+        .order_by(User.display_name)
+    )
     return [
-        TeamMemberOut(name=u.display_name, handle=f"@{u.handle}", you=u.id == user.id) for u in rows
+        TeamMemberOut(
+            name=u.display_name, handle=f"@{u.handle}", you=u.id == user.id, two_step=bool(on)
+        )
+        for u, on in rows
     ]
 
 
@@ -45,6 +60,31 @@ async def add_to_team(body: TeamAddIn, db: Session, user: StaffUser) -> Response
         raise not_found("Nobody has that handle.")
     person.is_staff = True
     await db.commit()
+    return Response(status_code=204)
+
+
+@team.post("/{handle}/two-step/reset", status_code=204)
+async def reset_two_step(
+    handle: str,
+    body: TwoStepCodeIn,
+    db: Session,
+    redis: Cache,
+    user: StaffUser,
+    tasks: BackgroundTasks,
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+) -> Response:
+    """A teammate lost their phone and their backup codes. Your own 6 digits first; they're emailed, and
+    signed out everywhere."""
+    person = await db.scalar(
+        select(User).where(User.handle == _clean(handle), User.is_staff.is_(True))
+    )
+    if person is None or person.id == user.id:
+        raise not_found("That person is not on the team.")
+    await two_step.check(db, redis, user, body.code, backup_ok=False)
+    await two_step.turn_off(db, person.id)
+    await revoke_all(db, person)
+    await db.commit()
+    tasks.add_task(send_quietly, mailer, two_step.reset_mail(person, user.display_name))
     return Response(status_code=204)
 
 
@@ -140,5 +180,6 @@ async def remove_from_team(handle: str, db: Session, user: StaffUser) -> Respons
     if len(members) < 2:
         raise conflict("last_on_team", "Someone has to stay on the team. Add another person first.")
     person.is_staff = False
+    await two_step.turn_off(db, person.id)
     await db.commit()
     return Response(status_code=204)

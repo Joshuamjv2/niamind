@@ -44,8 +44,6 @@ export function UpdatesScreen() {
 /** `go` makes the link: the whole row (no label), or a button with `label` under the words */
 type Said = { mark: string; bg: string; line: string; sub?: string; label?: string; go?: (props: { className: string; children?: ReactNode; 'aria-label'?: string }) => ReactNode };
 
-const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '');
-
 function said(u: Update): Said {
   const d = u.data;
   const space = d.space ?? '';
@@ -53,8 +51,7 @@ function said(u: Update): Said {
   switch (u.kind) {
     case 'letter':
       return {
-        mark: '✉', bg: 'var(--color-peach)', line: `${d.who ?? 'A friend'} sent you a letter`,
-        sub: d.arrives && new Date(d.arrives) > new Date() ? `It arrives at ${time(d.arrives)}` : 'It’s here',
+        mark: '✉', bg: 'var(--color-peach)', line: d.who ? `A letter from ${d.who} is here` : 'A letter is here',
         go: (p) => <Link to="/circle" {...p} />,
       };
     case 'letter_arrived':

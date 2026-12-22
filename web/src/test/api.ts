@@ -27,6 +27,8 @@ export const signedInHandlers = (user: Partial<ApiUser> = {}) => [
   http.post(`${API}/v1/auth/refresh`, () => HttpResponse.json(authBody({}, user))),
   http.get(`${API}/v1/me`, () => HttpResponse.json({ ...USER, ...user })),
   http.get(`${API}/v1/auth/oauth/providers`, () => HttpResponse.json([])),
+  // on the team: two-step sign-in is on, and this session gave its code
+  http.get(`${API}/v1/auth/two-step`, () => HttpResponse.json({ on: true, open: true, codes_left: 10 })),
 ];
 
 /** "Not signed in": the refresh cookie is missing or dead. */

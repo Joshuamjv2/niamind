@@ -9,7 +9,7 @@ import { useAuth } from '../store';
 type Search = { status?: string; code?: string; return_to?: string };
 
 /**
- * Where Google/Apple send people back to. The address only says what happened (ok, signup, linked, error):
+ * Where Google/Apple send people back to. The address only says what happened (ok, signup, code, linked, error):
  * the sign-in itself arrived as a cookie, which the app turns into a session exactly as on any page load.
  */
 export function CallbackScreen({ status, code, return_to }: Search) {
@@ -23,6 +23,10 @@ export function CallbackScreen({ status, code, return_to }: Search) {
     ran.current = true;
     if (status === 'signup') {
       router.history.replace('/auth/finish');
+      return;
+    }
+    if (status === 'code') {
+      void router.navigate({ to: '/auth/two-step', search: return_to ? { next: return_to } : {}, replace: true });
       return;
     }
     void useAuth

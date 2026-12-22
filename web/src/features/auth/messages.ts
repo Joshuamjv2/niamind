@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   bot_check_required: 'Please complete the quick check below.',
   bot_check_failed: 'That check did not pass. Please try again.',
   account_pending_deletion: 'This account is being deleted.',
+  two_step_wrong: 'That code did not match. Try the newest one.',
   forbidden: 'That is not available to you right now.',
   no_password: 'This account signs in with Google or Apple. Use "Forgot password" to add a password.',
   network: "We couldn't reach Niamind. Please check your connection and try again.",

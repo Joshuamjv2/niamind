@@ -39,7 +39,9 @@ class AppealIn(BaseModel):
 
 
 async def _looks_after(db: AsyncSession, space: Space, user: User) -> bool:
-    return user.is_staff or space.created_by == user.id or await is_keeper(db, space.id, user.id)
+    return (
+        user.acts_as_staff or space.created_by == user.id or await is_keeper(db, space.id, user.id)
+    )
 
 
 def removed_mail(to: str, name: str, space: str) -> Mail:

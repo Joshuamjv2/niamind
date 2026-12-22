@@ -342,5 +342,14 @@ async def test_cleanup_removes_only_long_expired_sessions_and_codes(
 
 async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
     out = await run_once()
-    assert set(out) == {"cleanup", "media", "rooms", "voice", "taken_down", "updates", "sends"}
+    assert set(out) == {
+        "cleanup",
+        "media",
+        "rooms",
+        "voice",
+        "taken_down",
+        "updates",
+        "sends",
+        "trusted_devices",
+    }
     assert out["media"]["abandoned"] == 0

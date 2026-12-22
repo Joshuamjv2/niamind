@@ -30,6 +30,10 @@ async def test_requests_and_letters_and_the_dot(client: httpx.AsyncClient) -> No
 
     r = await client.post("/v1/letters", headers=a[0], json={"to": b[1], "body": "Hello you."})
     assert r.status_code in (200, 201)
+    # still on its way: she isn't told a thing
+    assert await kinds(client, b[0]) == ["friend_request"]
+    assert (await client.get("/v1/updates/new", headers=b[0])).json() == {"new": False}
+    assert (await client.post("/v1/dev/letters/deliver", headers=b[0])).status_code == 200
     assert await kinds(client, b[0]) == ["letter", "friend_request"]
     assert (await client.get("/v1/updates/new", headers=b[0])).json() == {"new": True}
 
