@@ -11,6 +11,7 @@ import { NotebookTab } from './NotebookTab';
 import { NotesTab } from './NotesTab';
 import { TodoTab } from './TodoTab';
 import { AffirmationTab } from './AffirmationTab';
+import { LockedNote } from '@/features/journalCopy/CopyCard';
 
 // the five sections (Note to self also opens from its card on Home)
 export const JOURNAL_TABS = [
@@ -23,8 +24,8 @@ export const JOURNAL_TABS = [
 export type JournalTab = (typeof JOURNAL_TABS)[number]['k'];
 
 /**
- * Your journal: notebook, notes, to-dos, album and notes to self. All of it stays on this device except the
- * album, which your friends can see. It opens where you left off, unless you have been away a long while.
+ * Your journal: notebook, notes, to-dos, album and notes to self. All of it stays on this device (with a locked
+ * copy in your account, if you chose one) except the album, which your friends can see. It opens where you left off, unless you have been away a long while.
  */
 export function JournalScreen() {
   const { tab: asked } = useSearch({ from: '/_app/journal' });
@@ -62,6 +63,7 @@ export function JournalScreen() {
         value={tab}
         onChange={(k) => void navigate({ to: '/journal', search: { tab: k }, replace: true })}
       />
+      {tab === 'album' ? null : <LockedNote />}
       {tab === 'album' ? null : <Hint id="journal" className="nm-muted mb-3 text-[15px]">Private to you, unless you post it.</Hint>}
       {tab === 'notebook' ? <NotebookTab /> : null}
       {tab === 'notes' ? <NotesTab /> : null}

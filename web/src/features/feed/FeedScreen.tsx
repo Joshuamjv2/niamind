@@ -1,5 +1,6 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { KnownHere } from '@/features/spaces/KnownHere';
+import { AskingBack } from '@/features/spaces/AskingBack';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -128,6 +129,7 @@ export function FeedScreen() {
               </div>
             </Sheet>
           </div>
+          <AskingBack space={here} />
           <h2 className="nm-heading mt-7">Rooms</h2>
           <RoomsBlock spaceId={here.id} />
           <h2 className="nm-heading mt-7">Posts</h2>

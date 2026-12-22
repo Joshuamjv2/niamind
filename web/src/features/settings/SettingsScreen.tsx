@@ -10,6 +10,9 @@ import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
 import { LetterTestingCard } from './LetterTestingCard';
+import { CopyCard } from '@/features/journalCopy/CopyCard';
+import { PushCard } from '@/features/push/PushCard';
+import { usePush } from '@/data/push/push';
 import { BlockedCard } from '@/features/safety/BlockedCard';
 import { InterestsCard } from '@/features/interests/InterestsCard';
 import { env } from '@/lib/env';
@@ -24,6 +27,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function SettingsScreen() {
+  const push = usePush((s) => !!s.key); // only when the server can send them
   const user = useAuth((s) => s.user);
   if (!user) return null;
   return (
@@ -51,6 +55,8 @@ export function SettingsScreen() {
       ) : null}
       <AppearanceCard />
       <InterestsCard />
+      <Card title="Your journal"><CopyCard /></Card>
+      {push ? <Card title="Notifications"><PushCard /></Card> : null}
       <SharingCard />
       <BlockedCard />
       <TipsCard />

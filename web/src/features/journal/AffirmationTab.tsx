@@ -102,14 +102,14 @@ export function AffirmationTab() {
 
       <div className="mt-5 rounded-2xl border-2 border-dashed border-ink px-4 py-3.5">
         <p className="m-0 text-base font-bold">Say it in your own voice</p>
-        <p className="nm-muted mb-2.5 mt-1 text-sm">{shown ? 'Record the one that’s showing. It stays on your device and plays from Home.' : 'Pin one of yours first, then record it. It stays on your device and plays from Home.'}</p>
+        <p className="nm-muted mb-2.5 mt-1 text-sm">{shown ? 'Record the one that’s showing. It plays from Home.' : 'Pin one of yours first, then record it. It plays from Home.'}</p>
         <VoiceRecorder
           label={shown?.voice ? 'Record again' : 'Record your note to self'}
           disabled={!shown}
           onRecorded={async (blob, secs) => {
             if (!shown) return;
             await affirmRepo.setVoice(shown.id, blob, secs);
-            say('Your voice is saved on this device.');
+            say('Your voice is saved.');
           }}
         />
         {shown?.voice ? (

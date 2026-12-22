@@ -69,8 +69,10 @@ export interface NiamindApi {
   /** Keep someone apart from you, both ways. They aren't told. */
   /** a space's keepers: take someone out of it, with a reason for the team only */
   removeFromSpace(spaceId: string, personId: string, note?: string): Promise<unknown>;
-  /** someone taken out of a space: ask the team to look at it, once */
+  /** someone taken out of a space: ask its keepers to let you back, once */
   appealRemoval(spaceId: string, note?: string): Promise<unknown>;
+  /** keepers only: yes, they can join again; no, final (the space is gone for them) */
+  answerAsking(spaceId: string, personId: string, yes: boolean): Promise<unknown>;
   /** your updates from the last 60 days, newest first */
   updates(): Promise<Update[]>;
   /** anything since you last looked (the dot on the bell) */

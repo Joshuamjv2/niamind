@@ -3,8 +3,8 @@ import type { Look } from '@/features/journal/look';
 import type { VoiceRef } from '@/data/api/types';
 
 /**
- * Everything in this file stays on the person's phone or computer. It is never sent to the server.
- * (Backup to their own storage comes later; see "Your data and backup" in the design.)
+ * Everything in this file stays on the person's phone or computer. Nothing here sends it anywhere: if they choose
+ * to keep a copy in their account, data/journal/sync.ts locks each thing first, so the server can't read it.
  */
 
 /** A voice note, as handed around the app: where it lives and how long it is. `device:<id>` lives in this browser only. */
@@ -21,6 +21,8 @@ export type Todo = { id: string; date: number; text: string; done: boolean; rem:
 export type Picture = { id: string; date: number; blob: Blob; w: number; h: number };
 export type Affirmation = { id: string; date: number; text: string; voice?: Blob; voiceSecs?: number };
 type Kv = { key: string; value: unknown };
+/** What the copy in their account already has: which thing, a fingerprint of it as last copied, and its number there. */
+export type Copied = { id: string; t: string; print: string; seq: number };
 
 class NiamindDB extends Dexie {
   journal!: Table<JournalPage, string>;
@@ -31,6 +33,7 @@ class NiamindDB extends Dexie {
   affirmations!: Table<Affirmation, string>;
   kv!: Table<Kv, string>;
   voices!: Table<VoiceNote, string>;
+  copied!: Table<Copied, string>;
   constructor() {
     super('niamind');
     this.version(1).stores({ journal: 'id, date' });
@@ -44,6 +47,7 @@ class NiamindDB extends Dexie {
       kv: 'key',
     });
     this.version(3).stores({ voices: 'id, date' });
+    this.version(4).stores({ copied: 'id' });
   }
 }
 

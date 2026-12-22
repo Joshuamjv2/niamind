@@ -27,7 +27,7 @@ export function spaceError(e: unknown): string {
     case 'removed':
       return 'You were removed from this space.';
     case 'appealed':
-      return 'You already asked. The team will look at it.';
+      return 'You already asked. The keepers will answer.';
     case 'rate_limited':
       return 'That is a lot at once. Please wait a little and try again.';
     default:

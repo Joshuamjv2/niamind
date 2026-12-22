@@ -5,6 +5,7 @@ import { broadcast, listen } from '@/data/http/crossTab';
 import { refreshAccessToken } from '@/data/http/refresh';
 import { clearAccessToken, getExpiry, setAccessToken, setAccessTokenUntil, setSessionLostHandler } from '@/data/http/session';
 import { isApiError } from '@/data/http/errors';
+import { forgetPush, pushOff, usePush } from '@/data/push/push';
 import { env } from '@/lib/env';
 
 /** loading: finding out. unreachable: the server could not be reached at start-up (not the same as signed out). */
@@ -47,7 +48,10 @@ export const useAuth = create<AuthState>((set, get) => ({
         return;
       }
       const out = await refreshAccessToken({ force: true });
-      if (out.status === 'expired') return void set({ status: 'signedOut', user: null });
+      if (out.status === 'expired') {
+        forgetPush();
+        return void set({ status: 'signedOut', user: null });
+      }
       if (out.status === 'unavailable') return void set({ status: 'unreachable', user: null });
       try {
         const user = out.user ?? (await authApi.me());
@@ -76,6 +80,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   setUser: (user) => set({ user }),
 
   async signOut() {
+    // tell the server while we still can, but never keep someone waiting to sign out
+    if (usePush.getState().on) await Promise.race([pushOff().catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
     try {
       await authApi.logout(); // ends this session on the server and clears the cookie
     } catch {
@@ -91,6 +97,7 @@ export const useAuth = create<AuthState>((set, get) => ({
 }));
 
 function endSession(tellOtherTabs: boolean) {
+  forgetPush();
   clearAccessToken();
   if (tellOtherTabs) broadcast({ type: 'signed_out' });
   booting = Promise.resolve();

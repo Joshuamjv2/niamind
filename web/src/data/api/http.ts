@@ -11,8 +11,9 @@ import { postmarkOf } from './postmark';
 
 type PersonDto = { id: string; name: string; handle: string; avatar: Person['avatar'] };
 type SpaceDto = { id: string; title: string; initial: string; colour: string; about: string; status: 'open' | 'forming'; joined: boolean; mine: boolean; members: number | null; live: boolean; fresh: boolean; rules?: { title: string; detail: string }[]; cover?: PostPhoto | null;
-  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; removed?: 'removed' | 'asked' | 'kept' | null; topics?: string[]; own_topics?: string[];
-  known?: { person: PersonDto; friend: boolean; via?: string | null }[]; known_more?: boolean };
+  photos?: PostPhoto[]; keepers?: { name: string; handle: string }[]; can_edit?: boolean; can_delete?: boolean; removed?: 'removed' | 'asked' | null; topics?: string[]; own_topics?: string[];
+  known?: { person: PersonDto; friend: boolean; via?: string | null }[]; known_more?: boolean;
+  asking?: { person: PersonDto; words: string; reason: string; removed_at: string }[] };
 type WordsDto = { bg: string; fg: string | null; font: 'hand' | 'plain' | 'display'; size: 'big' | 'small'; align: 'center' | 'left' };
 type PostDto = {
   id: string; space_id: string; author: PersonDto; kind: Post['kind']; text: string; words: WordsDto | null; list: Post['list'] | null; voice: VoiceRef | null; photos?: PostPhoto[];
@@ -59,6 +60,7 @@ const space = (s: SpaceDto): Space => ({
   ...(s.topics?.length ? { topics: s.topics } : {}),
   ...(s.own_topics?.length ? { ownTopics: s.own_topics } : {}),
   ...(s.removed ? { removed: s.removed } : {}),
+  ...(s.asking?.length ? { asking: s.asking.map((a) => ({ person: person(a.person), words: a.words, reason: a.reason, removedAt: a.removed_at })) } : {}),
   ...(s.known?.length ? { known: s.known.map((k) => ({ ...k, person: person(k.person) })), knownMore: !!s.known_more } : {}),
 });
 export const spaceFromApi = space;
@@ -194,6 +196,8 @@ export const httpApi = {
   removeFromSpace: (spaceId: string, personId: string, note = '') =>
     call<void>(`/v1/spaces/${enc(spaceId)}/members/${enc(personId)}/remove`, { method: 'POST', body: { note } }),
   appealRemoval: (spaceId: string, note = '') => call<void>(`/v1/spaces/${enc(spaceId)}/appeal`, { method: 'POST', body: { note } }),
+  answerAsking: (spaceId: string, personId: string, yes: boolean) =>
+    call<void>(`/v1/spaces/${enc(spaceId)}/asking/${enc(personId)}/${yes ? 'yes' : 'no'}`, { method: 'POST' }),
   updates: async () => (await call<{ items: Update[] }>('/v1/updates')).items,
   updatesNew: async () => (await call<{ new: boolean }>('/v1/updates/new')).new,
   seenUpdates: () => call<void>('/v1/updates/seen', { method: 'POST' }),

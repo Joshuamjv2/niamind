@@ -21,6 +21,11 @@ import { useReminders } from '@/features/journal/useReminders';
 import { useQueryClient } from '@tanstack/react-query';
 import { startLive, stopLive } from '@/data/live';
 import { env } from '@/lib/env';
+import { PushSheet } from '@/features/push/PushSheet';
+import { usePushHere } from '@/features/push/usePushHere';
+import { CopySheet } from '@/features/journalCopy/CopySheet';
+import { watchJournal } from '@/data/journal/sync';
+import { useAuth } from '@/features/auth/store';
 import { useNavigate } from '@tanstack/react-router';
 import { pendingJoin } from '@/features/spaces/pendingJoin';
 
@@ -47,6 +52,10 @@ export function AppShell() {
     startLive(qc);
     return () => stopLive();
   }, [qc]);
+  // your journal and its locked copy, if you keep one
+  const me = useAuth((s) => s.user?.id);
+  useEffect(() => (me ? watchJournal(me) : undefined), [me]);
+  usePushHere(me);
   return (
     <div className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <SideNav />
@@ -72,6 +81,8 @@ export function AppShell() {
       <InviteSheet />
       <EditSpaceSheet />
       <JoinSpaceSheet />
+      <CopySheet />
+      <PushSheet />
       <PauseOverlay />
     </div>
   );

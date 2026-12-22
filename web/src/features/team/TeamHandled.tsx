@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type Removal, type ReportGroup } from '@/data/api/admin';
+import { adminApi, type ReportGroup } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
 import { useToast } from '@/ui';
 
@@ -16,7 +16,6 @@ export function TeamHandled() {
   const qc = useQueryClient();
   const say = useToast((x) => x.say);
   const { data: reports = [] } = useQuery({ queryKey: ['admin', 'reports', 'handled'], queryFn: adminApi.handled });
-  const { data: removals = [] } = useQuery({ queryKey: ['admin', 'removals', 'decided'], queryFn: adminApi.decidedRemovals });
   const [busy, setBusy] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
@@ -24,7 +23,7 @@ export function TeamHandled() {
     setBusy(key);
     try {
       await run();
-      await Promise.all([qc.invalidateQueries({ queryKey: ['admin', 'reports'] }), qc.invalidateQueries({ queryKey: ['admin', 'removals'] })]);
+      await qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
       say(done);
     } catch {
       say('That did not work. Try again.');
@@ -59,24 +58,6 @@ export function TeamHandled() {
                 {g.undo === 'put_back' ? 'Put it back' : 'Lift suspension'}
               </button>
             ) : null}
-          </>
-        ),
-      };
-    }),
-    ...removals.map((r: Removal): Row => {
-      const key = `removal:${r.space}:${r.person.id}`;
-      return {
-        key,
-        at: r.decided_at ?? r.removed_at,
-        node: (
-          <>
-            <p className="m-0 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
-              <span className="rounded-full border-[1.5px] border-ink bg-paper px-2 py-0.5 text-[12px] font-extrabold text-ink">Kept out</span>
-              {r.person.name} · {r.space_title} · {r.decided_at ? ago(r.decided_at) : ''}
-            </p>
-            <button type="button" className={`${pill} mt-3`} disabled={busy === key} onClick={() => void act(key, () => adminApi.decideRemoval(r, 'undo'), `${r.person.name} can join ${r.space_title} again.`)}>
-              Let them back
-            </button>
           </>
         ),
       };

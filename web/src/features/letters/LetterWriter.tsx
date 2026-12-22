@@ -8,6 +8,7 @@ import { Handwriting, LETTER_STYLES, Paper, PAPER_TINTS, PAPER_TINT_KEYS, Postma
 import { BackIcon } from '@/app/shell/icons';
 import { StampRow } from './StampRow';
 import { savedSignature, saveSignature } from './savedSignature';
+import { offerAfterLetter } from '@/features/push/pushSteps';
 import { useAuth } from '@/features/auth/store';
 
 const MAX = 1500;
@@ -48,7 +49,7 @@ export function LetterWriter() {
       void qc.invalidateQueries({ queryKey: qk.letters });
       void qc.invalidateQueries({ queryKey: qk.stamps });
       say('Sealed. It goes out with the next post.');
-      void navigate({ to: '/circle' });
+      void navigate({ to: '/circle' }).then(() => offerAfterLetter(userId, to_?.name ?? ''));
     },
     onError: (e) => {
       const code = errorCode(e);

@@ -54,8 +54,8 @@ async function send(path: string, o: Options, token: string | null): Promise<Res
   }
 }
 
-/** Call the API. Adds the token, refreshes it before it runs out, and retries once if the server still says 401. */
-export async function api<T>(path: string, o: Options = {}): Promise<T> {
+/** Call the API and get its raw answer. Adds the token, refreshes it before it runs out, and retries once on a 401. */
+async function request(path: string, o: Options): Promise<Response> {
   const needsAuth = (o.auth ?? 'required') === 'required';
   let token: string | null = null;
   if (needsAuth) {
@@ -78,6 +78,17 @@ export async function api<T>(path: string, o: Options = {}): Promise<T> {
     }
   }
   if (!r.ok) throw await parseError(r);
+  return r;
+}
+
+/** Call the API for JSON. */
+export async function api<T>(path: string, o: Options = {}): Promise<T> {
+  const r = await request(path, o);
   if (r.status === 204) return undefined as T;
   return (await r.json()) as T;
+}
+
+/** Call the API for a file's bytes (a locked recording from your journal). */
+export async function apiBytes(path: string, o: Options = {}): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await (await request(path, { timeoutMs: 180_000, ...o })).arrayBuffer());
 }

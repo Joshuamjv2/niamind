@@ -67,7 +67,7 @@ export function JoinSpaceScreen() {
       ) : null}
       <div className="mt-5">
         {space.removed ? (
-          <Removed slug={space.id} state={space.removed} />
+          <Removed slug={space.id} title={space.title} state={space.removed} />
         ) : space.joined ? (
           <p className="m-0 font-bold">You’re on the waiting list.</p>
         ) : (
@@ -80,8 +80,9 @@ export function JoinSpaceScreen() {
   );
 }
 
-/** Taken out of this space by the people who look after it: never by whom. They can ask the team to look, once. */
-function Removed({ slug, state }: { slug: string; state: 'removed' | 'asked' | 'kept' }) {
+/** Taken out of this space by the people who look after it: never by whom. They can ask its keepers to let
+ * them back, once. After a no the space is gone for them, so it never shows here. */
+function Removed({ slug, title, state }: { slug: string; title: string; state: 'removed' | 'asked' }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [asking, setAsking] = useState(false);
@@ -93,7 +94,7 @@ function Removed({ slug, state }: { slug: string; state: 'removed' | 'asked' | '
       await api.appealRemoval(slug, note);
       setAsking(false);
       await qc.invalidateQueries({ queryKey: qk.space(slug) });
-      say('Sent. The Niamind team will look at it.');
+      say('Sent. The keepers will answer.');
     } catch (e) {
       say(spaceError(e));
     } finally {
@@ -103,12 +104,11 @@ function Removed({ slug, state }: { slug: string; state: 'removed' | 'asked' | '
   return (
     <div className="rounded-2xl border-[1.5px] border-ink bg-paper p-3.5">
       <p className="m-0 font-bold">You were removed from this space.</p>
-      {state === 'asked' ? <p className="m-0 mt-1 text-[15px] text-muted">The Niamind team is looking at it.</p> : null}
-      {state === 'kept' ? <p className="m-0 mt-1 text-[15px] text-muted">The Niamind team looked at it and kept it that way.</p> : null}
+      {state === 'asked' ? <p className="m-0 mt-1 text-[15px] text-muted">You asked to come back. The keepers will answer.</p> : null}
       {state === 'removed' ? (
-        <Button variant="secondary" className="mt-3" onClick={() => setAsking(true)}>Ask the team to look at this</Button>
+        <Button className="mt-3" onClick={() => setAsking(true)}>Ask to come back</Button>
       ) : null}
-      <Sheet open={asking} onClose={() => setAsking(false)} title="Ask the team to look at this">
+      <Sheet open={asking} onClose={() => setAsking(false)} title={`Ask the keepers of ${title}`}>
         <textarea
           className="nm-field"
           rows={3}

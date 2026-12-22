@@ -10,6 +10,7 @@ import { mockTiming, resetMockDb } from '@/data/api/mockDb';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { useUi } from '@/lib/ui-store';
+import { mockJournal } from '@/data/api/journal';
 
 // Under a full parallel run the default 1s wait is too tight; real failures still fail, just a little later.
 configure({ asyncUtilTimeout: 3000 });
@@ -25,6 +26,7 @@ afterEach(() => {
   // where you left off in your journal: each test starts fresh
   for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.journal.place') || k.startsWith('niamind.home.folds')) localStorage.removeItem(k);
   resetMockDb();
+  Object.assign(mockJournal, { held: null, offline: false });
   Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 });
   useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, composeDraft: null, seen: {} });
   useUi.setState({ notebookOpen: false, notebookRoom: null });

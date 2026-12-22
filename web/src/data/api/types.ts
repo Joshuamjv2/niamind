@@ -12,6 +12,8 @@ export const SPACE_CAP = 12;
  * A space. Open spaces never show how many people are in them. A forming space shows its progress toward
  * SPACE_MIN_MEMBERS, because that number is the point: it opens when enough people want it.
  */
+/** Someone removed from a space, asking its keepers to let them back. `reason` is the keeper's own. */
+export type AskingBack = { person: Person; words: string; reason: string; removedAt: string };
 export type Space = {
   id: string;
   title: string;
@@ -45,8 +47,10 @@ export type Space = {
   canEdit?: boolean;
   /** you may delete it: its starter while it forms, or the team */
   canDelete?: boolean;
-  /** only for someone its keepers took out of it: then asked the team, or the team kept it that way */
-  removed?: 'removed' | 'asked' | 'kept';
+  /** only for someone its keepers took out of it: then asked them to come back */
+  removed?: 'removed' | 'asked';
+  /** only for its starter and keepers: people they removed who asked to come back */
+  asking?: AskingBack[];
   /** people you know in it, friends first (at most three; never a count) */
   known?: KnownPerson[];
   /** there are others you know besides these */
@@ -231,7 +235,7 @@ export type Interests = { topics: string[]; own: string[] };
 /** Something worth telling you about, under the bell. Calm on purpose: never likes or comments. */
 export type Update = {
   id: string;
-  kind: 'letter' | 'letter_arrived' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
+  kind: 'letter' | 'letter_arrived' | 'asked_back' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
   data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string };
   at: string;
   /** since you last looked */

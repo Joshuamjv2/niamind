@@ -167,8 +167,8 @@ function RemoveConfirm({ target }: { target: RemoveTarget }) {
         className="nm-field mt-3"
         rows={2}
         maxLength={300}
-        aria-label="Why, for the Niamind team (optional)"
-        placeholder="Why, for the Niamind team (optional)"
+        aria-label="Why, just for the keepers (optional)"
+        placeholder="Why, just for the keepers (optional)"
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />

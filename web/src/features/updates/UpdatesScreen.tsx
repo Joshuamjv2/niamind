@@ -64,10 +64,12 @@ function said(u: Update): Said {
       return { mark: title[0]!.toUpperCase(), bg: 'var(--color-mint)', line: `${title} opened`, sub: 'Everyone on the waiting list is in', label: `Go to ${title}`, go: (p) => <Link to="/out-there" search={{ space } as never} {...p} /> };
     case 'space_waitlist':
       return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mustard)', line: `${d.who ?? 'Someone'} joined the waiting list for ${title}`, sub: d.have && d.need ? `${d.have} of ${d.need} · opens at ${d.need}` : undefined, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
+    case 'asked_back':
+      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-peach)', line: `${d.who ?? 'Someone'} asked to come back to ${title}`, label: `See ${title}`, go: (p) => <Link to="/out-there" search={{ space } as never} {...p} /> };
     case 'removed':
       return { mark: title[0]!.toUpperCase(), bg: 'var(--color-lavender)', line: `You were removed from ${title}`, label: `See ${title}`, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
     case 'let_back':
-      return { mark: title[0]!.toUpperCase(), bg: 'var(--color-lavender)', line: `You can join ${title} again`, label: `Go to ${title}`, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
+      return { mark: title[0]!.toUpperCase(), bg: 'var(--color-lavender)', line: `The keepers of ${title} let you back in`, label: `Go to ${title}`, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
     case 'report_handled':
       return { mark: '✓', bg: 'var(--color-butter)', line: 'Your report was looked at', sub: 'Thank you for telling us' };
     case 'post_back':

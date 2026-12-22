@@ -153,6 +153,7 @@ jobs:
           # keep the last few images for a quick rollback, clear older ones
           docker image ls niamind-api --format '{{.Tag}}' | grep -v -e '^local$' | tail -n +4 \
             | xargs -r -I{} docker image rm niamind-api:{} >/dev/null 2>&1 || true
+          docker tag "niamind-api:$TAG" niamind-api:local
           echo "deployed $TAG"
           EOF
 

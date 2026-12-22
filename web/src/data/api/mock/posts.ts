@@ -137,6 +137,11 @@ export const postsMock = {
     s.removed = 'asked';
     return wait(true, 60);
   },
+  answerAsking: async (spaceId: string, personId: string) => {
+    const s = db.spaces.find((x) => x.id === spaceId);
+    if (s) s.asking = (s.asking ?? []).filter((a) => a.person.id !== personId);
+    return wait(true, 60);
+  },
   updates: async (): Promise<Update[]> => wait([...db.updates].sort((a, b) => b.at.localeCompare(a.at)).map((u) => ({ ...u, new: db.updatesSeen === null || u.at > db.updatesSeen }))),
   updatesNew: async () => wait(db.updates.some((u) => db.updatesSeen === null || u.at > db.updatesSeen)),
   seenUpdates: async () => {
