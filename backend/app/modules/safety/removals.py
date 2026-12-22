@@ -18,6 +18,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, conflict, not_found
+from app.mail_look import Button, app_url, write
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.accounts.models import User
@@ -44,19 +45,19 @@ async def _looks_after(db: AsyncSession, space: Space, user: User) -> bool:
     )
 
 
-def removed_mail(to: str, name: str, space: str) -> Mail:
+def removed_mail(to: str, name: str, space: str, slug: str) -> Mail:
     """Tells them they were taken out of a space, never by whom. The words are a draft for Josh."""
     first = name.split(" ")[0] if name else "there"
-    return Mail(
-        to=to,
-        subject=f"You were removed from {space}",
-        body=(
-            f"Hi {first},\n\n"
-            f"The people who look after {space} on Niamind have removed you from it.\n\n"
-            "If you'd like to come back, open the space in the app and choose "
-            "“Ask to come back”. The people who look after it will decide.\n\n"
-            "The Niamind team\n"
-        ),
+    return write(
+        to,
+        f"You were removed from {space}",
+        f"You were removed from {space}",
+        f"The people who look after {space} on Niamind have removed you from it.",
+        "If you'd like to come back, open the space in the app and choose “Ask to come back”. "
+        "The people who look after it will decide.",
+        Button(f"Open {space}", app_url(f"/space/{slug}")),
+        hi=first,
+        sign="The Niamind team",
     )
 
 
@@ -103,7 +104,9 @@ async def remove(
     updates.tell(db, person.id, "removed", space=space.slug, title=space.title)
     await db.commit()
     tasks.add_task(
-        send_quietly, mailer, removed_mail(person.email, person.display_name, space.title)
+        send_quietly,
+        mailer,
+        removed_mail(person.email, person.display_name, space.title, space.slug),
     )
     return Response(status_code=204)
 

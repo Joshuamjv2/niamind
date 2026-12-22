@@ -1,10 +1,11 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Query, Response, status
 
 from app.config import get_settings
 from app.mailer import Mailer, get_mailer, send_quietly
-from app.modules.accounts import cookies, oauth_service, service
+from app.modules.accounts import cookies, devices, oauth_service, service
 from app.modules.accounts.avatar import resolve as resolve_face
 from app.modules.accounts.deps import Client, CurrentUser, Session
 from app.modules.accounts.models import User
@@ -21,6 +22,7 @@ from app.modules.accounts.schemas import (
     ProfileOut,
     ProfilePatch,
     ResetIn,
+    SessionOut,
     SignupIn,
     UserOut,
     VerifyEmailIn,
@@ -61,6 +63,7 @@ def user_out(user: User) -> UserOut:
 
 def _auth_out(sess: service.Session_, response: Response) -> AuthOut:
     cookies.set_refresh_cookie(response, sess.refresh_token)
+    cookies.set_device_cookie(response, sess.device)
     return AuthOut(
         access_token=sess.access_token, expires_in=sess.expires_in, user=user_out(sess.user)
     )
@@ -94,14 +97,22 @@ async def signup(
 
 @auth.post("/login", response_model=AuthOut | CodeNextOut)
 async def login(
-    body: LoginIn, response: Response, db: Session, redis: Cache, client: Client
+    body: LoginIn,
+    response: Response,
+    db: Session,
+    redis: Cache,
+    client: Client,
+    tasks: BackgroundTasks,
+    mailer: MailerDep,
 ) -> AuthOut | CodeNextOut:
     sess = await service.login(db, redis, body.email, body.password, client, body.turnstile_token)
     if isinstance(sess, service.CodeNext):
-        cookies.set_two_step_cookie(
+        cookies.set_sign_in_cookie(
             response, cookies.TICKET_COOKIE, sess.ticket, max_age=TICKET_SECONDS
         )
         return CodeNextOut()
+    if sess.mail:
+        tasks.add_task(send_quietly, mailer, sess.mail)
     return _auth_out(sess, response)
 
 
@@ -127,6 +138,30 @@ async def logout(response: Response, db: Session, token: RefreshCookie = None) -
 async def logout_all(response: Response, db: Session, user: CurrentUser) -> None:
     await service.logout_everywhere(db, user)
     _clear_cookie(response)
+
+
+@auth.get("/sessions", response_model=list[SessionOut])
+async def sessions(db: Session, user: CurrentUser, token: RefreshCookie = None) -> list[SessionOut]:
+    """Where you're signed in: one per phone or browser, this one first."""
+    out = []
+    for t, here in await service.sessions(db, user, token):
+        name, kind = devices.describe(t.user_agent)
+        out.append(
+            SessionOut(id=t.family_id, name=name, kind=kind, last_at=t.created_at, here=here)
+        )
+    return out
+
+
+@auth.post("/sessions/end-others", status_code=status.HTTP_204_NO_CONTENT)
+async def end_other_sessions(db: Session, user: CurrentUser, token: RefreshCookie = None) -> None:
+    await service.end_sessions(db, user, token, None)
+
+
+@auth.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def end_session(
+    session_id: uuid.UUID, db: Session, user: CurrentUser, token: RefreshCookie = None
+) -> None:
+    await service.end_sessions(db, user, token, session_id)
 
 
 @auth.post("/password/change", response_model=AuthOut)
@@ -164,9 +199,17 @@ async def forgot_password(
 
 @auth.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
 async def reset_password(
-    body: ResetIn, db: Session, tasks: BackgroundTasks, mailer: MailerDep
+    body: ResetIn,
+    response: Response,
+    db: Session,
+    client: Client,
+    tasks: BackgroundTasks,
+    mailer: MailerDep,
 ) -> None:
-    mail = await service.reset_password(db, body.email, body.code, body.new_password)
+    mail, device = await service.reset_password(
+        db, body.email, body.code, body.new_password, client
+    )
+    cookies.set_device_cookie(response, device)
     tasks.add_task(send_quietly, mailer, mail)
 
 

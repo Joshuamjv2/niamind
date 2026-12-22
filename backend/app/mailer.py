@@ -17,7 +17,8 @@ log = logging.getLogger("niamind.mail")
 class Mail:
     to: str
     subject: str
-    body: str
+    body: str  # plain words
+    html: str | None = None  # the same, designed (see mail_look.py)
 
 
 class Mailer(Protocol):
@@ -43,6 +44,8 @@ class SmtpMailer:
         msg["To"] = mail.to
         msg["Subject"] = mail.subject
         msg.set_content(mail.body)
+        if mail.html:
+            msg.add_alternative(mail.html, subtype="html")
         await aiosmtplib.send(
             msg,
             hostname=s.smtp_host,

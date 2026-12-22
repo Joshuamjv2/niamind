@@ -252,7 +252,7 @@ describe('settings', () => {
     const user = userEvent.setup();
     const { router, queryClient } = renderApp('/settings');
     queryClient.setQueryData(['private', 'thing'], { secret: 1 });
-    await user.click(await screen.findByRole('button', { name: 'Sign out here' }));
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/login'));
     expect(queryClient.getQueryData(['private', 'thing'])).toBeUndefined(); // nothing of theirs stays in memory
   });

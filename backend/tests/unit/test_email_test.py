@@ -24,6 +24,6 @@ async def test_every_email_is_tried_and_failures_are_reported(
     assert await cli._email_test("joshua@example.com") == 1
     out = capsys.readouterr().out
     assert "FAILED  Your Niamind password was changed: ConnectionRefusedError: smtp said no" in out
-    assert "1 of 4 failed" in out
-    assert len(flaky.sent) == 3 and all(m.subject.startswith("[test] ") for m in flaky.sent)
+    assert "1 of 12 failed" in out
+    assert len(flaky.sent) == 11 and all(m.subject.startswith("[test] ") for m in flaky.sent)
     assert all(m.to == "joshua@example.com" for m in flaky.sent)

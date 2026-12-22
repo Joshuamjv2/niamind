@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, conflict
 from app.ids import uuid7
+from app.mail_look import Button, app_url, write
 from app.mailer import Mail
 from app.modules.accounts import service
 from app.modules.accounts.deps import ClientInfo
@@ -255,11 +256,13 @@ def _signed_in(
 
 def _linked_mail(to: str, provider: str) -> Mail:
     name = provider.capitalize()
-    return Mail(
+    return write(
         to,
         f"{name} was added to your Niamind account",
-        f"You can now sign in to Niamind with {name}.\n\n"
-        "If this was not you, sign in, remove it under Settings, and change your password.",
+        f"{name} was added",
+        f"You can now sign in to Niamind with {name}.",
+        "If this wasn't you, change your password, then remove it under Settings.",
+        Button("It wasn't me", app_url("/auth/forgot")),
     )
 
 

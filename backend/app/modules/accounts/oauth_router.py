@@ -152,8 +152,11 @@ async def _callback(
     cookies.clear_oauth_cookie(response, cookies.OAUTH_STATE_COOKIE, samesite=_samesite(p))
     if result.session:
         cookies.set_refresh_cookie(response, result.session.refresh_token)
+        cookies.set_device_cookie(response, result.session.device)
+        if result.session.mail and not result.mail:  # "Google was added" already says it
+            tasks.add_task(send_quietly, mailer, result.session.mail)
     if result.code_ticket:
-        cookies.set_two_step_cookie(
+        cookies.set_sign_in_cookie(
             response, cookies.TICKET_COOKIE, result.code_ticket, max_age=TICKET_SECONDS
         )
     if result.pending_ticket:

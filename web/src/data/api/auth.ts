@@ -1,6 +1,6 @@
 import { env } from '@/lib/env';
 import { api } from '../http/client';
-import type { ApiIdentities, ApiUser, AuthResponse, HandleCheck, LoginInput, OAuthCompleteInput, OAuthPending, OAuthProvider, OAuthProviderId, SignupInput } from './dto';
+import type { ApiIdentities, ApiSession, ApiUser, AuthResponse, HandleCheck, LoginInput, OAuthCompleteInput, OAuthPending, OAuthProvider, OAuthProviderId, SignupInput } from './dto';
 
 const none = { auth: 'none' } as const;
 
@@ -9,6 +9,9 @@ export const authApi = {
   /** `two_step`: the password was right, and the 6 digits come next (the team only) */
   login: (body: LoginInput) => api<AuthResponse | { two_step: true }>('/v1/auth/login', { method: 'POST', body, ...none }),
   logout: () => api<void>('/v1/auth/logout', { method: 'POST', ...none }),
+  sessions: () => api<ApiSession[]>('/v1/auth/sessions'),
+  endSession: (id: string) => api<void>(`/v1/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  endOtherSessions: () => api<void>('/v1/auth/sessions/end-others', { method: 'POST' }),
   logoutAll: () => api<void>('/v1/auth/logout-all', { method: 'POST' }),
   forgot: (email: string, turnstile_token?: string) =>
     api<{ message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email, turnstile_token }, ...none }),

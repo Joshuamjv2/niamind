@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import AppError, forbidden, unauthenticated
 from app.modules.accounts import two_step
-from app.modules.accounts.cookies import TRUSTED_COOKIE
+from app.modules.accounts.cookies import DEVICE_COOKIE, TRUSTED_COOKIE
 from app.modules.accounts.models import User, UserStatus
 from app.net import resolve_client_ip
 from app.security.tokens import InvalidToken, decode_access_token
@@ -24,6 +24,7 @@ class ClientInfo:
     ip: str
     user_agent: str | None
     trusted: str | None = None  # the "don't ask here for 30 days" cookie
+    device: str | None = None  # which browser this is
 
 
 def client_info(request: Request) -> ClientInfo:
@@ -39,6 +40,7 @@ def client_info(request: Request) -> ClientInfo:
         ip=ip,
         user_agent=request.headers.get("user-agent"),
         trusted=request.cookies.get(TRUSTED_COOKIE),
+        device=request.cookies.get(DEVICE_COOKIE),
     )
 
 

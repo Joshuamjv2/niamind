@@ -98,11 +98,14 @@ async def _sweep() -> None:
 async def _email_test(to: str) -> int:
     """Send one of every email Niamind sends, through the real mail settings, and say which went.
     Codes in these are made up and work nowhere."""
-    from types import SimpleNamespace
-
     from app.mailer import Mail, get_mailer
+    from app.modules.accounts import devices, two_step
+    from app.modules.accounts.deps import ClientInfo
+    from app.modules.accounts.models import User
     from app.modules.accounts.oauth_service import _linked_mail
-    from app.modules.accounts.service import password_changed_mail
+    from app.modules.accounts.service import code_mail, password_changed_mail, reset_code_mail
+    from app.modules.safety.removals import removed_mail
+    from app.modules.safety.service import danger_mail, reach_out_mail
 
     s = get_settings()
     print(
@@ -110,25 +113,26 @@ async def _email_test(to: str) -> int:
     )
     if s.email_backend != "smtp":
         print("  EMAIL_BACKEND is not smtp, so these only print here and nothing is sent.")
-    someone = SimpleNamespace(email=to, display_name="there")
+    someone = User(email=to, display_name="there", timezone="Africa/Kampala")
+    windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36"
     mails = [
-        Mail(
-            to,
-            "Your Niamind code",
-            "Your code is 123456.\n\n(A test from the Niamind team. This code works nowhere.)",
-        ),
-        Mail(
-            to,
-            "Reset your Niamind password",
-            "Your reset code is 123456.\n\n(A test. This code works nowhere.)",
-        ),
-        password_changed_mail(someone),  # type: ignore[arg-type]
+        code_mail(to, "123456"),
+        reset_code_mail(to, "123456"),
+        password_changed_mail(someone),
         _linked_mail(to, "google"),
+        devices.new_device_mail(someone, ClientInfo(ip="", user_agent=windows)),
+        two_step.on_mail(someone, moved=False),
+        two_step.backup_used_mail(someone, 9),
+        two_step.new_codes_mail(someone),
+        two_step.reset_mail(someone, "Someone"),
+        removed_mail(to, "there", "Night owls", "night-owls"),
+        reach_out_mail(to, "there"),
+        danger_mail(to),
     ]
     failed = 0
     for mail in mails:
         try:
-            await get_mailer().send(Mail(mail.to, f"[test] {mail.subject}", mail.body))
+            await get_mailer().send(Mail(mail.to, f"[test] {mail.subject}", mail.body, mail.html))
             print(f"  sent    {mail.subject}")
         except Exception as e:  # report every failure, then carry on with the rest
             failed += 1

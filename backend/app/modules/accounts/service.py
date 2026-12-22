@@ -15,14 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, conflict, forbidden, unauthenticated
 from app.ids import uuid7
+from app.mail_look import Button, Code, Small, app_url, write
 from app.mailer import Mail
-from app.modules.accounts import two_step
+from app.modules.accounts import devices, two_step
 from app.modules.accounts.deps import ClientInfo
 from app.modules.accounts.models import (
     AuthChallenge,
     ChallengePurpose,
     Consent,
     ConsentKind,
+    KnownDevice,
     Profile,
     RefreshToken,
     TrustedDevice,
@@ -57,6 +59,8 @@ class Session_:
     expires_in: int
     refresh_token: str
     refresh_id: uuid.UUID
+    device: str  # its cookie: which browser this is
+    mail: Mail | None = None  # "was this you?", for a sign-in on a new one
 
 
 # ---------------------------------------------------------------- sessions
@@ -69,7 +73,9 @@ async def open_session(
     *,
     family_id: uuid.UUID | None = None,
     two_step_at: datetime | None = None,
+    signing_in: bool = False,
 ) -> Session_:
+    device, new = await devices.remember(db, user, client)
     s = get_settings()
     raw, hashed = tokens.new_refresh_token()
     token_id = uuid7()
@@ -82,11 +88,18 @@ async def open_session(
             user_agent=(client.user_agent or "")[:256] or None,
             expires_at=_now() + timedelta(days=s.refresh_token_days),
             two_step_at=two_step_at,
+            device_hash=tokens.hash_refresh_token(device),
         )
     )
     access, ttl = tokens.create_access_token(user.id, user.token_version, two_step_at=two_step_at)
     return Session_(
-        user=user, access_token=access, expires_in=ttl, refresh_token=raw, refresh_id=token_id
+        user=user,
+        access_token=access,
+        expires_in=ttl,
+        refresh_token=raw,
+        refresh_id=token_id,
+        device=device,
+        mail=devices.new_device_mail(user, client) if new and signing_in else None,
     )
 
 
@@ -106,7 +119,7 @@ async def finish_sign_in(
         since = await two_step.trusted_since(db, user.id, client.trusted)
         if since is None:
             return CodeNext(await two_step.new_ticket(redis, user))
-    return await open_session(db, user, client, two_step_at=since)
+    return await open_session(db, user, client, two_step_at=since, signing_in=True)
 
 
 async def revoke_family(db: AsyncSession, family_id: uuid.UUID) -> None:
@@ -170,17 +183,14 @@ async def password_issue(password: str, *, email: str, handle: str) -> str | Non
 
 
 def password_changed_mail(user: User) -> Mail:
-    return Mail(
-        to=user.email,
-        subject="Your Niamind password was changed",
-        body=(
-            f"Hi {user.display_name},\n\n"
-            "The password for your Niamind account was just changed, and you were signed out "
-            "everywhere else.\n\n"
-            'If this was you, nothing more to do. If it was not, use "Forgot password" on the '
-            "sign-in page right away to take your account back.\n\n"
-            "Niamind"
-        ),
+    return write(
+        user.email,
+        "Your Niamind password was changed",
+        "Your password was changed",
+        "You were signed out everywhere else. If this was you, nothing more to do.",
+        'If it wasn\'t, use "Forgot password" right away to take your account back.',
+        Button("It wasn't me", app_url("/auth/forgot")),
+        hi=user.display_name,
     )
 
 
@@ -341,6 +351,76 @@ async def logout(db: AsyncSession, raw_token: str | None) -> None:
         await db.commit()
 
 
+# ---------------------------------------------------------------- where you're signed in
+
+
+async def _live(db: AsyncSession, user: User) -> list[RefreshToken]:
+    q = select(RefreshToken).where(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None),
+        RefreshToken.expires_at > _now(),
+    )
+    return list(await db.scalars(q.order_by(RefreshToken.created_at.desc())))
+
+
+async def _this_one(db: AsyncSession, user: User, raw_token: str | None) -> RefreshToken | None:
+    if not raw_token:
+        return None
+    hashed = tokens.hash_refresh_token(raw_token)
+    return await db.scalar(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == hashed, RefreshToken.user_id == user.id
+        )
+    )
+
+
+def _same_device(a: RefreshToken, b: RefreshToken | None) -> bool:
+    return b is not None and (
+        a.family_id == b.family_id or (a.device_hash is not None and a.device_hash == b.device_hash)
+    )
+
+
+async def sessions(
+    db: AsyncSession, user: User, raw_token: str | None
+) -> list[tuple[RefreshToken, bool]]:
+    """One per phone or browser, last used first, and which is this one (always at the top)."""
+    here = await _this_one(db, user, raw_token)
+    out: list[tuple[RefreshToken, bool]] = []
+    for t in await _live(db, user):
+        if not any(_same_device(t, kept) for kept, _ in out):
+            out.append((t, _same_device(t, here)))
+    return sorted(out, key=lambda x: not x[1])
+
+
+async def end_sessions(
+    db: AsyncSession, user: User, raw_token: str | None, only: uuid.UUID | None
+) -> None:
+    """Sign out one phone or browser, or all but this one. It stops at once, not when its token runs out:
+    every access token dies, and the ones still signed in quietly get a new one."""
+    here = await _this_one(db, user, raw_token)
+    live = await _live(db, user)
+    if only is None:
+        going = [t for t in live if not _same_device(t, here)]
+    else:
+        one = next((t for t in live if t.family_id == only), None)
+        if one is None:
+            raise AppError("not_found", "It's already signed out.", 404)
+        going = [t for t in live if _same_device(t, one)]
+    for t in going:
+        await revoke_family(db, t.family_id)
+    # if it comes back, that's a new sign-in and worth an email
+    gone = {t.device_hash for t in going if t.device_hash and not _same_device(t, here)}
+    await db.execute(
+        delete(KnownDevice).where(KnownDevice.user_id == user.id, KnownDevice.device_hash.in_(gone))
+    )
+    # notifications and "don't ask here" aren't tied to one sign-in, so they go for all; the devices still
+    # signed in ask for notifications again by themselves
+    await db.execute(delete(PushDevice).where(PushDevice.user_id == user.id))
+    await db.execute(delete(TrustedDevice).where(TrustedDevice.user_id == user.id))
+    user.token_version += 1
+    await db.commit()
+
+
 async def logout_everywhere(db: AsyncSession, user: User) -> None:
     await revoke_all(db, user)
     await db.commit()
@@ -385,6 +465,7 @@ async def change_password(
     user.password_changed_at = _now()
     await drop_spare_key(db, user)
     await revoke_all(db, user)
+    await devices.forget_all(db, user.id)  # all but this one, which open_session puts back
     # this device stays signed in, its second step included
     session = await open_session(db, user, client, two_step_at=user.two_step_at)
     await db.commit()
@@ -392,6 +473,28 @@ async def change_password(
 
 
 # ---------------------------------------------------------------- emailed codes
+
+
+def code_mail(to: str, code: str) -> Mail:
+    return write(
+        to,
+        "Your Niamind code",
+        "Your code",
+        Code(code),
+        f"It works for {get_settings().code_ttl_minutes} minutes.",
+        Small("If this wasn't you, you can ignore this email."),
+    )
+
+
+def reset_code_mail(to: str, code: str) -> Mail:
+    return write(
+        to,
+        "Reset your Niamind password",
+        "Your reset code",
+        Code(code),
+        f"It works for {get_settings().code_ttl_minutes} minutes.",
+        Small("If you didn't ask for this, ignore this email. Your password hasn't changed."),
+    )
 
 
 async def _new_code_mail(db: AsyncSession, email: str, purpose: ChallengePurpose) -> Mail:
@@ -414,16 +517,8 @@ async def _new_code_mail(db: AsyncSession, email: str, purpose: ChallengePurpose
         )
     )
     if purpose == ChallengePurpose.VERIFY_EMAIL:
-        return Mail(
-            email,
-            "Your Niamind code",
-            f"Your code is {code}.\n\nIt works for {s.code_ttl_minutes} minutes. If this was not you, you can ignore this email.",
-        )
-    return Mail(
-        email,
-        "Reset your Niamind password",
-        f"Your reset code is {code}.\n\nIt works for {s.code_ttl_minutes} minutes. If you did not ask for this, ignore this email; your password has not changed.",
-    )
+        return code_mail(email, code)
+    return reset_code_mail(email, code)
 
 
 async def _consume_code(db: AsyncSession, email: str, purpose: ChallengePurpose, code: str) -> None:
@@ -487,7 +582,11 @@ async def forgot_password(
     return mail
 
 
-async def reset_password(db: AsyncSession, email: str, code: str, new_password: str) -> Mail:
+async def reset_password(
+    db: AsyncSession, email: str, code: str, new_password: str, client: ClientInfo
+) -> tuple[Mail, str]:
+    """Returns the email to send, and the cookie for this browser: they just proved the inbox is theirs, so
+    signing in here next isn't news. Everywhere else is."""
     user = await get_user_by_email(db, email)
     if user is None:
         await passwords.burn_verify(new_password)
@@ -503,8 +602,10 @@ async def reset_password(db: AsyncSession, email: str, code: str, new_password: 
     if user.email_verified_at is None:
         user.email_verified_at = _now()  # they just proved they own the inbox
     await revoke_all(db, user)
+    await devices.forget_all(db, user.id)
+    device, _ = await devices.remember(db, user, client)
     await db.commit()
-    return password_changed_mail(user)
+    return password_changed_mail(user), device
 
 
 # ---------------------------------------------------------------- profile

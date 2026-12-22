@@ -4,6 +4,7 @@ import { Button, Field, PasswordField, useToast } from '@/ui';
 import { authApi } from '@/data/api/auth';
 import { AuthLayout, FormError } from '../AuthLayout';
 import { Turnstile } from '../Turnstile';
+import { useAuth } from '../store';
 import { describeError, fieldErrors } from '../messages';
 
 /** Two steps on one screen: ask for a code, then use it. */
@@ -45,6 +46,7 @@ export function ForgotScreen() {
     setFields({});
     try {
       await authApi.reset({ email: email.trim(), code: code.trim(), new_password: password });
+      if (useAuth.getState().status === 'signedIn') await useAuth.getState().signOut(); // the reset ended this session
       say('Password changed. Please sign in with it.');
       router.history.push('/auth/login');
     } catch (err) {

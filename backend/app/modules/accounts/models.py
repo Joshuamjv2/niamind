@@ -67,6 +67,8 @@ class User(Base):
         Integer, server_default="0"
     )  # bump to kill all access tokens
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # since when we know which phones and browsers they sign in on (see devices.py)
+    devices_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     def signed_in(self, two_step_at: datetime | None, team_open: bool) -> None:
@@ -192,6 +194,7 @@ class RefreshToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    device_hash: Mapped[str | None] = mapped_column(Text)  # which browser (KnownDevice)
     # when a two-step code was last given in this session (the team only)
     two_step_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -200,6 +203,18 @@ class RefreshToken(Base):
         Index("ix_refresh_tokens_user_id", "user_id"),
         Index("ix_refresh_tokens_family_id", "family_id"),
     )
+
+
+class KnownDevice(Base):
+    """A phone or browser this person has signed in on: a hash of its cookie, and when it was last used."""
+
+    __tablename__ = "known_devices"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    device_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class TwoStep(Base):

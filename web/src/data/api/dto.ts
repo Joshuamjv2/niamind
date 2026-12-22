@@ -20,6 +20,9 @@ export type ApiUser = {
 
 export type AuthResponse = { access_token: string; token_type: string; expires_in: number; user: ApiUser };
 
+/** One phone or browser you're signed in on. `here`: this one. */
+export type ApiSession = { id: string; name: string; kind: 'phone' | 'tablet' | 'computer'; last_at: string; here: boolean };
+
 export type SignupInput = {
   email: string;
   password: string;

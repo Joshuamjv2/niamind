@@ -30,7 +30,7 @@ async def _trust(db: Session, response: Response, user: User, wanted: bool) -> N
     if wanted:
         raw = await two_step.trust(db, user.id)
         age = int(two_step.ASK_AGAIN.total_seconds())
-        cookies.set_two_step_cookie(response, cookies.TRUSTED_COOKIE, raw, max_age=age)
+        cookies.set_sign_in_cookie(response, cookies.TRUSTED_COOKIE, raw, max_age=age)
 
 
 @router.get("", response_model=TwoStepOut)
@@ -112,11 +112,15 @@ async def _open(
 ) -> AuthOut:
     backup = await two_step.check(db, redis, user, body.code)
     await _trust(db, response, user, body.trust)
-    sess = await service.open_session(db, user, client, two_step_at=two_step._now())
+    sess = await service.open_session(
+        db, user, client, two_step_at=two_step._now(), signing_in=True
+    )
     left = await two_step.codes_left(db, user.id)
     await db.commit()
     if backup:
         tasks.add_task(send_quietly, mailer, two_step.backup_used_mail(user, left))
+    if sess.mail:
+        tasks.add_task(send_quietly, mailer, sess.mail)
     return _auth_out(sess, response)
 
 
@@ -136,7 +140,7 @@ async def sign_in(
     service.check_can_sign_in(user)
     out = await _open(body, response, db, redis, user, client, tasks, mailer)
     await two_step.drop_ticket(redis, ticket)
-    cookies.clear_two_step_cookie(response, cookies.TICKET_COOKIE)
+    cookies.clear_sign_in_cookie(response, cookies.TICKET_COOKIE)
     return out
 
 

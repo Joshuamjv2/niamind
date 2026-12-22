@@ -15,6 +15,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError
+from app.mail_look import Button, app_url, write
 from app.mailer import Mail
 from app.modules.accounts.models import BackupCode, TrustedDevice, TwoStep, User
 from app.security import ratelimit, tokens, totp
@@ -218,14 +219,15 @@ async def sweep(db: AsyncSession) -> int:
 
 
 def _mail(user: User, subject: str, what: str) -> Mail:
-    return Mail(
-        to=user.email,
-        subject=subject,
-        body=(
-            f"Hi {user.display_name},\n\n{what}\n\n"
-            "If this was you, nothing more to do. If it was not, change your password right away and "
-            "tell someone on the Niamind team.\n\nNiamind"
-        ),
+    return write(
+        user.email,
+        subject,
+        subject,
+        what,
+        "If this was you, nothing more to do. If it wasn't, change your password right away and tell "
+        "someone on the Niamind team.",
+        Button("It wasn't me", app_url("/auth/forgot")),
+        hi=user.display_name,
     )
 
 

@@ -1,11 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Avatar, Button, Field, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { OAuthProviderId } from '@/data/api/dto';
+import { SignedInCard } from './SignedIn';
 import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
@@ -64,7 +65,7 @@ export function SettingsScreen() {
       <LetterTestingCard />
       <SignInMethods />
       <ChangePassword />
-      <SessionCard />
+      <SignedInCard />
     </div>
   );
 }
@@ -269,40 +270,6 @@ function ChangePassword() {
           {change.isPending ? 'Saving…' : 'Change password'}
         </Button>
       </form>
-    </Card>
-  );
-}
-
-function SessionCard() {
-  const router = useRouter();
-  const signOut = useAuth((s) => s.signOut);
-  const everywhere = useAuth((s) => s.signOutEverywhere);
-  const say = useToast((s) => s.say);
-  const [busy, setBusy] = useState(false);
-
-  async function out(all: boolean) {
-    setBusy(true);
-    try {
-      await (all ? everywhere() : signOut());
-      router.history.push('/auth/login');
-    } catch (e) {
-      say(describeError(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card title="Sign out">
-      <div className="mt-3 flex flex-wrap gap-3">
-        <Button variant="secondary" disabled={busy} onClick={() => out(false)}>
-          Sign out here
-        </Button>
-        <Button variant="secondary" disabled={busy} onClick={() => out(true)}>
-          Sign out everywhere
-        </Button>
-      </div>
-      <p className="m-0 mt-3 text-sm text-muted">Your journal and notes stay on this phone either way.</p>
     </Card>
   );
 }

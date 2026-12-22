@@ -16,8 +16,8 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.errors import AppError, not_found
+from app.mail_look import Button, app_url, write
 from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
@@ -173,13 +173,12 @@ async def team_emails(db: AsyncSession) -> list[str]:
 
 def danger_mail(to: str) -> Mail:
     """Says only that a report is waiting: what it's about stays in the app."""
-    return Mail(
-        to=to,
-        subject="Niamind: someone may be in danger",
-        body=(
-            "Someone on Niamind reported that a person may be in danger.\n\n"
-            f"Open the team page to see it: {get_settings().frontend_url}/team\n"
-        ),
+    return write(
+        to,
+        "Niamind: someone may be in danger",
+        "Someone may be in danger",
+        "Someone on Niamind reported that a person may be in danger.",
+        Button("Open the Team page", app_url("/team")),
     )
 
 
@@ -472,16 +471,16 @@ async def suspend(db: AsyncSession, kind: str, target: uuid.UUID, by: uuid.UUID)
 def reach_out_mail(to: str, name: str) -> Mail:
     """A gentle note from the team to someone others were worried about. The words are a draft for Josh."""
     first = name.split(" ")[0] if name else "there"
-    return Mail(
-        to=to,
-        subject="Checking in from Niamind",
-        body=(
-            f"Hi {first},\n\n"
-            "Someone on Niamind was thinking of you and wanted to make sure you're okay. "
-            "You don't have to reply, but we're here if you'd like to.\n\n"
-            "If you're in danger right now, please call 999 or 112, or go to the nearest hospital.\n\n"
-            "Take care,\nThe Niamind team\n"
-        ),
+    return write(
+        to,
+        "Checking in from Niamind",
+        "Checking in",
+        "Someone on Niamind was thinking of you and wanted to make sure you're okay. "
+        "You don't have to reply, but we're here if you'd like to.",
+        "If you're in danger right now, please call 999 or 112, or go to the nearest hospital.",
+        "Take care.",
+        hi=first,
+        sign="The Niamind team",
     )
 
 

@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
@@ -170,6 +170,14 @@ class CodeNextOut(BaseModel):
     """The password was right. This account also needs the 6 digits: POST /v1/auth/two-step/sign-in."""
 
     two_step: bool = True
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    name: str  # "Chrome on Windows"
+    kind: Literal["phone", "tablet", "computer"]
+    last_at: datetime
+    here: bool
 
 
 class TwoStepOut(BaseModel):
