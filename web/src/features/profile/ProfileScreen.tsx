@@ -7,7 +7,7 @@ import { useAuth } from '@/features/auth/store';
 import { myFace } from '@/features/face/myFace';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
-import { FaceButton, Tabs } from '@/ui';
+import { FaceButton, Tabs, PersonName } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
 import { rememberPostOrder } from '@/features/feed/postNav';
@@ -46,7 +46,7 @@ export function ProfileScreen({ who }: { who: string }) {
         )}
         {person && !me ? <FaceButton a={person.avatar} label={person.name} size={56} /> : null}
         <div className="min-w-0">
-          <h1 className="m-0 truncate font-display text-2xl font-bold tracking-tight">{me ? 'Your profile' : (person?.name ?? 'Profile')}</h1>
+          <h1 className="m-0 truncate font-display text-2xl font-bold tracking-tight">{me ? 'Your profile' : person ? <PersonName p={person} /> : 'Profile'}</h1>
           {person && !me ? <p className="nm-muted m-0 truncate text-sm">{person.handle}</p> : null}
         </div>
       </header>
@@ -54,7 +54,7 @@ export function ProfileScreen({ who }: { who: string }) {
         <div className="mt-2 flex items-center gap-3.5">
           <FaceButton a={person.avatar} label={person.name} size={64} />
           <div className="min-w-0">
-            <p className="m-0 truncate font-display text-[22px] font-extrabold leading-tight">{person.name}</p>
+            <p className="m-0 truncate font-display text-[22px] font-extrabold leading-tight"><PersonName p={person} /></p>
             <p className="nm-muted m-0 truncate text-[15px]">{person.handle}</p>
           </div>
         </div>

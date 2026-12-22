@@ -91,6 +91,7 @@ describe('the team page', () => {
     server.use(
       ...teamHandlers([]),
       http.get(`${API}/v1/admin/team/accounts`, () => HttpResponse.json([{ handle: '@niamind', name: 'Niamind team', ready }, { handle: '@niamindhq', name: 'Niamind', ready: true }])),
+      http.get(`${API}/v1/admin/team/accounts/pretending`, () => HttpResponse.json([{ handle: '@john_22', name: 'Niamind Team' }])),
       http.post(`${API}/v1/admin/team/accounts`, async ({ request }) => {
         const body = (await request.json()) as { email: string };
         calls.push(body);
@@ -104,6 +105,7 @@ describe('the team page', () => {
     await userEvent.click(await within(box).findByRole('button', { name: 'Set up @niamind' }));
     expect(within(box).queryByRole('button', { name: 'Set up @niamindhq' })).toBeNull();
     expect(box.querySelector('input[type=password]')).toBeNull();
+    expect(await within(box).findByText('@john_22')).toBeInTheDocument();
     const email = within(box).getByRole('textbox', { name: 'Email' });
     await userEvent.type(email, 'used@niamind.com');
     await userEvent.click(within(box).getByRole('button', { name: 'Save' }));

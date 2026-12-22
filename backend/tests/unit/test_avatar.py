@@ -15,7 +15,7 @@ def test_resolve_keeps_choices_and_drops_anything_else() -> None:
     )
     assert (face.hair, face.bg) == ("locs_up", "#FFF1C7")
     assert face.top == plain(uid)["top"]  # "red" is not a colour we store
-    assert set(face.model_dump()) == AVATAR_KEYS
+    assert set(face.model_dump()) == AVATAR_KEYS | {"ours"}
 
 
 def test_plain_face_is_the_same_every_time() -> None:

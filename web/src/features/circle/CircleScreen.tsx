@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { useState } from 'react';
-import { Avatar, Dot, FoldSection, Sheet, useToast, Hint } from '@/ui';
+import { Avatar, Dot, FoldSection, Sheet, useToast, Hint, PersonName } from '@/ui';
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 import { RequestCard } from './RequestCard';
@@ -92,7 +92,7 @@ export function CircleScreen() {
             <li key={f.id} className="flex items-center gap-3">
               <button type="button" aria-label={`About ${f.name}`} onClick={() => openPerson(f.id)} className="flex min-h-11 flex-1 items-center gap-3 bg-transparent p-0 text-left">
                 <Avatar a={f.avatar} label={f.name} />
-                <span className="font-bold">{f.name}</span>
+                <span className="font-bold"><PersonName p={f} /></span>
               </button>
               <Link to="/people/$id" params={{ id: f.id }} aria-label={`${f.name}’s profile`} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Profile</Link>
               <Link to="/letters/new" search={{ to: f.id }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold">Write</Link>

@@ -68,6 +68,8 @@ class AvatarOut(BaseModel):
     glasses: str
     beard: str
     earrings: str
+    # one of Niamind's own accounts: the app shows our icon and a Team label. Decided by the handle, never stored
+    ours: bool = False
 
 
 def valid(key: str, value: object) -> bool:

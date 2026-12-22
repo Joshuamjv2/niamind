@@ -4,12 +4,14 @@ import type { ApiUser } from '@/data/api/dto';
 import { useAuth } from '@/features/auth/store';
 import { ME } from '@/mocks/data';
 import { env } from '@/lib/env';
+import type { DrawnAvatar } from '@/ui';
 import { toFace, type Face } from '@/ui/face';
 
 /** The face you have now: the one you made, or the plain one the server gave you until you make one. */
-export function myFace(user: ApiUser | null): Face {
+export function myFace(user: ApiUser | null): DrawnAvatar {
   if (env.mockData) return toFace(ME.avatar); // sample people: your posts carry the demo face
-  return toFace(user?.profile.avatar ?? user?.profile.avatar_drawn);
+  const face = toFace(user?.profile.avatar ?? user?.profile.avatar_drawn);
+  return user?.profile.avatar?.ours ? { ...face, ours: true } : face;
 }
 
 /** Save your face, then refresh everything that shows it (posts, rooms, letters). */
@@ -18,7 +20,8 @@ export function useSaveFace() {
   const setUser = useAuth((s) => s.setUser);
   const user = useAuth((s) => s.user);
   return useMutation({
-    mutationFn: async (face: Face) => {
+    mutationFn: async (made: Face) => {
+      const face = toFace(made); // just the drawing
       if (env.mockData) Object.assign(ME.avatar, face); // sample data: your posts carry this same object
       if (env.useMocks) return user ? { ...user, profile: { ...user.profile, avatar_drawn: face, avatar: face } } : null;
       return authApi.updateProfile({ avatar_drawn: face });

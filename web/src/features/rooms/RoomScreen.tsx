@@ -4,7 +4,7 @@ import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type RoomMessage } from '@/data/api';
 import { ROOM_CAP_MIN, ROOM_MORE_TIME } from '@/data/api/types';
-import { Avatar, Button, Tabs, useToast } from '@/ui';
+import { Avatar, Button, Tabs, useToast, PersonName } from '@/ui';
 import { useUi } from '@/lib/ui-store';
 import { journalRepo } from '@/data/device/db';
 import { BackIcon, PenIcon } from '@/app/shell/icons';
@@ -207,7 +207,7 @@ export function RoomScreen() {
                 <div key={m.id} className={['flex items-end gap-2.5', mine ? 'justify-end' : ''].join(' ')}>
                   {!mine ? <Avatar a={m.author.avatar} size={30} /> : null}
                   <div className="max-w-[80%]">
-                    {!mine ? <p className="m-0 mb-0.5 ml-1 text-xs font-bold text-muted">{m.author.name}</p> : null}
+                    {!mine ? <p className="m-0 mb-0.5 ml-1 text-xs font-bold text-muted"><PersonName p={m.author} /></p> : null}
                     {m.voice ? <div className="mb-1"><VoicePlayer voice={m.voice} /></div> : null}
                     {m.text ? <button
                       type="button"

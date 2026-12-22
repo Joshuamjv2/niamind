@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.accounts.avatar import AvatarOut, resolve
 from app.modules.accounts.models import Profile, User
+from app.security.passwords import is_ours
 
 
 class PersonOut(BaseModel):
@@ -28,7 +29,7 @@ def person_out(user: User, drawn: dict[str, Any] | None) -> PersonOut:
         id=str(user.id),
         name=user.display_name,
         handle=f"@{user.handle}",
-        avatar=avatar_for(user.id, drawn),
+        avatar=avatar_for(user.id, drawn).model_copy(update={"ours": is_ours(user.handle)}),
     )
 
 

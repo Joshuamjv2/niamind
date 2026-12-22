@@ -28,7 +28,9 @@ async def test_patch_profile(client: httpx.AsyncClient) -> None:
     }
     face = body["profile"]["avatar"]
     assert (face["bg"], face["hair"], face["beard"]) == ("#CBEAE4", "locs_short", "beard")
-    assert len(face) == 14  # the parts they did not choose come from their plain face
+    assert (
+        len(face) == 15 and face["ours"] is False
+    )  # the parts they did not choose come from their plain face
     again = (await client.get("/v1/me", headers=bearer(data))).json()
     assert again["profile"]["about"] == "Slow walks and tea."
 

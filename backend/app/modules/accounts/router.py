@@ -25,7 +25,7 @@ from app.modules.accounts.schemas import (
     VerifyEmailIn,
 )
 from app.redis import Cache
-from app.security import ratelimit
+from app.security import passwords, ratelimit
 
 MailerDep = Annotated[Mailer, Depends(get_mailer)]
 
@@ -49,7 +49,9 @@ def user_out(user: User) -> UserOut:
             about=p.about,
             link=p.link,
             avatar_drawn=p.avatar_drawn,
-            avatar=resolve_face(user.id, p.avatar_drawn),
+            avatar=resolve_face(user.id, p.avatar_drawn).model_copy(
+                update={"ours": passwords.is_ours(user.handle)}
+            ),
             posts_shareable=p.posts_shareable,
         ),
     )

@@ -2,7 +2,7 @@ import { useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Person, type Post, type Space } from '@/data/api';
-import { Avatar, QuickMenu, useToast } from '@/ui';
+import { Avatar, QuickMenu, useToast, TeamMark } from '@/ui';
 import { useSafety } from '@/features/safety/safetyStore';
 import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
 import { BookmarkIcon, CommentIcon, HeartIcon, PinIcon, ShareIcon } from '@/app/shell/icons';
@@ -96,7 +96,7 @@ export function PostCard({ post, author, space, full = false, onProfile = false 
           <Avatar a={author.avatar} label={name} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="m-0 font-bold"><button type="button" onClick={() => openPerson(post.authorId)} className="bg-transparent p-0 font-bold text-ink">{name}<span aria-hidden="true" className="ml-1 text-muted">›</span></button>{post.mood ? <span className="font-medium text-muted"> · feeling {post.mood.toLowerCase()}</span> : null}</p>
+          <p className="m-0 font-bold"><button type="button" onClick={() => openPerson(post.authorId)} className="bg-transparent p-0 font-bold text-ink">{name}{author.avatar.ours ? <TeamMark /> : null}<span aria-hidden="true" className="ml-1 text-muted">›</span></button>{post.mood ? <span className="font-medium text-muted"> · feeling {post.mood.toLowerCase()}</span> : null}</p>
           <p className="m-0 flex items-center gap-1.5 text-sm text-muted">
             {space ? <span aria-hidden="true" className="size-2 flex-none rounded-full border border-ink" style={{ background: space.colour }} /> : null}
             {space ? <span className="truncate font-semibold">{space.title}</span> : null}

@@ -12,6 +12,7 @@ export function TeamOwn() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { data: accounts = [] } = useQuery({ queryKey: ['admin', 'own'], queryFn: adminApi.ownAccounts });
+  const { data: others = [] } = useQuery({ queryKey: ['admin', 'pretending'], queryFn: adminApi.pretending });
   const [open, setOpen] = useState(false);
   const [handle, setHandle] = useState('');
   const [name, setName] = useState('');
@@ -68,6 +69,14 @@ export function TeamOwn() {
       ) : (
         <Button variant="secondary" className="mt-3" onClick={() => start()}>New account</Button>
       )}
+      {others.length ? (
+        <>
+          <h3 className="m-0 mt-4 text-[15px] font-bold">Not ours, but called Niamind</h3>
+          <ul className="m-0 mt-1 list-none p-0">
+            {others.map((o) => <li key={o.handle} className="py-1 [overflow-wrap:anywhere]"><b>{o.name}</b> <span className="text-muted">{o.handle}</span></li>)}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Comment } from '@/data/api';
-import { Avatar, Button, QuickMenu, useToast } from '@/ui';
+import { Avatar, Button, QuickMenu, useToast, PersonName } from '@/ui';
 import { CloseIcon, HeartIcon } from '@/app/shell/icons';
 import { every, useLive, watchPost } from '@/data/live';
 import { useSafety } from '@/features/safety/safetyStore';
@@ -19,7 +19,7 @@ function CommentRow({ c, reply, postAuthorId }: { c: Comment; reply?: boolean; p
       <span className="flex-none self-start"><Avatar a={c.author.avatar} label={c.author.name} size={reply ? 30 : 38} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex min-h-6 flex-wrap items-center gap-1.5">
-          <span className="text-[15px] font-bold">{you ? 'You' : c.author.name}</span>
+          <span className="text-[15px] font-bold">{you ? 'You' : <PersonName p={c.author} />}</span>
           {!you && c.authorId === postAuthorId ? <span className={pill + ' bg-mustard'}>Author</span> : null}
           <span className="nm-muted text-[13px]">{c.ago}</span>
         </div>

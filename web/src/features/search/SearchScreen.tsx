@@ -6,7 +6,7 @@ import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { deviceDb } from '@/data/device/db';
 import { clip, pageDate } from '@/features/journal/dates';
-import { Avatar } from '@/ui';
+import { Avatar, PersonName } from '@/ui';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { snippetOf } from '@/features/feed/snippet';
 import { dayLabel } from '@/features/album/dates';
@@ -113,7 +113,7 @@ export function SearchScreen() {
             <li key={p.id}>
               <Link to="/people/$id" params={{ id: p.id }} className={row}>
                 <Avatar a={p.avatar} size={36} />
-                <span className="font-bold">{p.name}</span>
+                <span className="font-bold"><PersonName p={p} /></span>
                 <span className="text-sm text-muted">{p.handle}</span>
               </Link>
             </li>
@@ -139,7 +139,7 @@ export function SearchScreen() {
             <li key={p.id}>
               <Link to="/people/$id" params={{ id: p.id }} className={row}>
                 <Avatar a={p.avatar} size={36} />
-                <span className="font-bold">{p.name}</span>
+                <span className="font-bold"><PersonName p={p} /></span>
                 <span className="text-sm text-muted">{p.handle}</span>
               </Link>
             </li>

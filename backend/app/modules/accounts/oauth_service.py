@@ -326,6 +326,7 @@ async def complete_signup(
         raise AppError(
             "handle_taken", msg, 409, details={"fields": [{"field": "handle", "message": msg}]}
         )
+    service.check_name(data.display_name, data.handle)
     email = pending["email"]
     if await service.get_user_by_email(db, email):
         # someone registered this address while they were choosing a handle

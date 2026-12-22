@@ -1,12 +1,20 @@
 import { useId, useMemo } from 'react';
+import { LogoIcon } from './Logo';
 import { drawFace, INK, toFace, type Face } from './face';
 
-export type DrawnAvatar = Face;
+/** `ours`: one of Niamind's own accounts, shown with our icon. The server decides it from the handle. */
+export type DrawnAvatar = Face & { ours?: boolean };
 
 const sizes = { sm: 32, md: 48, lg: 64, xl: 120 } as const;
 
 /** Someone's drawn face, in a circle. The same drawing the face maker shows. */
-export function Avatar({ a, size = 'md', label }: { a: DrawnAvatar; size?: keyof typeof sizes | number; label?: string }) {
+export function Avatar(props: { a: DrawnAvatar; size?: keyof typeof sizes | number; label?: string }) {
+  const { a, size = 'md', label } = props;
+  if (a.ours) return <LogoIcon size={typeof size === 'number' ? size : sizes[size]} title={label ?? null} className="block flex-none" />;
+  return <DrawnFace {...props} />;
+}
+
+function DrawnFace({ a, size = 'md', label }: { a: DrawnAvatar; size?: keyof typeof sizes | number; label?: string }) {
   const px = typeof size === 'number' ? size : sizes[size];
   const clip = useId();
   const face = toFace(a);

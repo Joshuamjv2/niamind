@@ -29,3 +29,12 @@ it('follows the visible part of the screen when a phone keyboard slides it', () 
   expect(d).toHaveStyle({ height: '330px', top: '210px' });
   vi.unstubAllGlobals();
 });
+
+it('stays open when a sheet inside it closes', () => {
+  const outer = vi.fn();
+  const inner = vi.fn();
+  render(<Sheet open title="Space" onClose={outer}><Sheet open title="Ask" onClose={inner}>hi</Sheet></Sheet>);
+  act(() => void screen.getByRole('dialog', { name: 'Ask' }).dispatchEvent(new Event('close')));
+  expect(inner).toHaveBeenCalledTimes(1);
+  expect(outer).not.toHaveBeenCalled();
+});

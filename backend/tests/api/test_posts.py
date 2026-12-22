@@ -43,6 +43,7 @@ async def test_post_words_and_see_it_in_the_feed(client: httpx.AsyncClient) -> N
     assert p["space_id"] == "night-owls"
     assert p["author"]["handle"] == "@quiet_fox1"
     assert set(p["author"]["avatar"]) == {
+        "ours",
         "bg",
         "top",
         "skin",

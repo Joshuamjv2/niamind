@@ -46,6 +46,8 @@ export const adminApi = {
   addToTeam: (handle: string) => call<void>('/v1/admin/team', { method: 'POST', body: { handle } }),
   removeFromTeam: (handle: string) => call<void>(`/v1/admin/team/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
   ownAccounts: () => call<OwnAccount[]>('/v1/admin/team/accounts'),
+  /** people already called Niamind, from before that name was kept for us */
+  pretending: () => call<{ handle: string; name: string }[]>('/v1/admin/team/accounts/pretending'),
   setUpOwn: (body: { handle: string; name: string; email: string }) => call<void>('/v1/admin/team/accounts', { method: 'POST', body }),
   addKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers`, { method: 'POST', body: { handle } }),
   /** Any space, with everything in it. */

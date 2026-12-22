@@ -61,6 +61,35 @@ def test_only_niamind_can_sound_like_niamind() -> None:
         assert passwords.is_kept(h), h
     for h in ("n1amind", "nlamind", "nia_mind", "niarnind", "niamindofficia1"):  # look-alikes
         assert passwords.is_kept(h), h
-    for h in ("quiet_fox1", "mindful", "niamh", "nia", "calm_mind", "tania_mina"):
+    for h in ("quiet_fox1", "mindful", "niamh", "nia", "calm_mind", "tania_mina", "tania_mindaye"):
         assert not passwords.is_kept(h), h
     assert not passwords.HANDLE_RE.match("niamind.ug")  # no dots in handles at all
+
+
+def test_names_that_read_as_niamind() -> None:
+    for n in (
+        "Niamind",
+        "Niamind Team",
+        "NIAMIND support",
+        "Nia Mind",
+        "N i a m i n d",
+        "N1amind",
+        "Nlamind",
+        "Níamind",
+        "Nіаmind",  # with Cyrillic letters
+        "Niarnind",
+        "The.Niamind",
+        "nia-mind",
+    ):
+        assert passwords.sounds_like_us(n), n
+    for n in (
+        "Tania Mindaye",
+        "Sonia Mindful",
+        "Nia",
+        "Nia Mindaye",
+        "Niamh",
+        "Quiet Fox",
+        "ニア",
+        "",
+    ):
+        assert not passwords.sounds_like_us(n), n

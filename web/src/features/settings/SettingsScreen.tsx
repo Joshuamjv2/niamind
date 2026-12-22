@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { Avatar, Button, Field, PasswordField, Sheet, Switch, resetHints, useToast } from '@/ui';
+import { Avatar, Button, Field, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
@@ -38,12 +38,12 @@ export function SettingsScreen() {
         <div className="mt-2 flex items-center gap-3">
           <Avatar a={myFace(user)} size={64} label="Your face" />
           <div className="min-w-0">
-            <p className="m-0 font-bold">{user.display_name}</p>
+            <p className="m-0 font-bold"><PersonName p={{ name: user.display_name, avatar: myFace(user) }} /></p>
             <p className="m-0 text-muted">@{user.handle}</p>
             <p className="m-0 truncate text-muted" title={user.email}>{user.email}</p>
           </div>
         </div>
-        <ChangeFace />
+        {user.profile.avatar?.ours ? null : <ChangeFace />}
         {user.email_verified ? <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p> : <ConfirmEmail />}
       </Card>
       {user.is_staff ? (

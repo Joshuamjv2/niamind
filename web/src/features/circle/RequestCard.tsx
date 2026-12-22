@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Circle, type SpaceRef } from '@/data/api';
-import { Avatar, Button, Sheet } from '@/ui';
+import { Avatar, Button, Sheet, PersonName } from '@/ui';
 import { ChevronDown } from '@/app/shell/icons';
 import { PostCard } from '@/features/feed/PostCard';
 
@@ -24,7 +24,7 @@ export function RequestCard({ r, onAccept, onDecline }: { r: Request; onAccept: 
       <div className="flex items-center gap-3">
         <Avatar a={r.person.avatar} label={name} />
         <div className="min-w-0 flex-1">
-          <p className="m-0 font-bold">{name}</p>
+          <p className="m-0 font-bold"><PersonName p={r.person} /></p>
           {r.spaces.length === 0 ? <p className="m-0 text-sm text-muted">You are both in {r.via}</p> : null}
           {r.spaces.length === 1 ? (
             <button type="button" onClick={() => setSpace(r.spaces[0]!)} className={link}>

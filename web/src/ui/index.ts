@@ -5,6 +5,7 @@ export { Dot } from './Dot';
 export { FoldSection } from './FoldSection';
 export { Sheet } from './Sheet';
 export { Avatar } from './Avatar';
+export { PersonName, TeamMark } from './PersonName';
 export type { DrawnAvatar } from './Avatar';
 export { FACE_CHOICES, START_FACE, drawFace, shuffleFace, toFace } from './face';
 export type { Face } from './face';

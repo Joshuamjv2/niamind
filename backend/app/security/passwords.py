@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import unicodedata
 from functools import lru_cache
 
 from argon2 import PasswordHasher
@@ -87,11 +88,37 @@ RESERVED_HANDLES = frozenset(
 )
 
 
+# letters from other alphabets that look just like ours: Cyrillic, Greek, and a few others
+_TWINS = str.maketrans("іıɩιаαмηոḍԁ|!10@", "iiiiaamnnddiiioa")
+
+
+def _plain(text: str) -> str:
+    """How a word reads at a glance: accents off, look-alikes swapped, l and I and 1 all the same."""
+    t = unicodedata.normalize("NFKD", text).casefold().translate(_TWINS)
+    t = "".join(c for c in t if c.isalnum())
+    return t.replace("l", "i").replace("rn", "m")
+
+
+def sounds_like_us(text: str) -> bool:
+    """Does a name or handle read as Niamind? Inside one word (niamindhq, N1amind), or spelled out across a few
+    (Nia Mind, N i a m i n d). Real names that only run together, like Tania Mindaye, are left alone."""
+    words = [w for w in (_plain(x) for x in re.split(r"[\s_.\-]+", text)) if w]
+    if any("niamind" in w for w in words):
+        return True
+    for i in range(len(words)):
+        run = ""
+        for w in words[i:]:
+            run += w
+            if run == "niamind":
+                return True
+            if len(run) > 7:
+                break
+    return False
+
+
 def is_ours(handle: str) -> bool:
-    """Handles only Niamind's own accounts may have: niamind_official, niamind_ug, the_real_niamind… and ones made
-    to look like it (n1amind, nlamind, nia_mind, niarnind), so nobody can pretend to speak for Niamind."""
-    plain = handle.lower().replace("_", "").replace("1", "i").replace("l", "i").replace("rn", "m")
-    return "niamind" in plain
+    """Handles only Niamind's own accounts may have, so nobody can pretend to speak for Niamind."""
+    return sounds_like_us(handle)
 
 
 def is_kept(handle: str) -> bool:

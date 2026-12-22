@@ -125,6 +125,12 @@ async def handle_problem(db: AsyncSession, handle: str) -> str | None:
     return "That handle is taken." if taken else None
 
 
+def check_name(name: str | None, handle: str) -> None:
+    """Only Niamind's own accounts can be called Niamind."""
+    if name and passwords.sounds_like_us(name) and not passwords.is_ours(handle):
+        raise field_error("display_name", "That name is kept for the Niamind team.")
+
+
 async def password_issue(password: str, *, email: str, handle: str) -> str | None:
     """A gentle message if the password cannot be used (too weak, or known from a data leak)."""
     if msg := passwords.password_problem(password, email=email, handle=handle):
@@ -164,6 +170,7 @@ async def signup(
         raise AppError(
             "handle_taken", msg, 409, details={"fields": [{"field": "handle", "message": msg}]}
         )
+    check_name(data.display_name, data.handle)
     if await get_user_by_email(db, data.email):
         raise conflict("email_taken", "That email already has an account. Try signing in.")
 
@@ -474,6 +481,8 @@ async def reset_password(db: AsyncSession, email: str, code: str, new_password: 
 async def update_profile(db: AsyncSession, user: User, patch: ProfilePatch) -> User:
     fields = patch.model_dump(exclude_unset=True)
     if "display_name" in fields and fields["display_name"] is not None:
+        if fields["display_name"] != user.display_name:
+            check_name(fields["display_name"], user.handle)
         user.display_name = fields["display_name"]
     if fields.get("posts_shareable") is not None:
         user.profile.posts_shareable = fields["posts_shareable"]

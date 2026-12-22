@@ -79,6 +79,22 @@ async def own_accounts(db: Session, _: StaffUser) -> list[OwnAccountOut]:
     ]
 
 
+class PretendingOut(BaseModel):
+    handle: str
+    name: str
+
+
+@team.get("/accounts/pretending", response_model=list[PretendingOut])
+async def pretending(db: Session, _: StaffUser) -> list[PretendingOut]:
+    """People already called Niamind, from before that name was kept for us."""
+    rows = await db.execute(select(User.handle, User.display_name).order_by(User.handle))
+    return [
+        PretendingOut(handle=f"@{h}", name=n)
+        for h, n in rows
+        if passwords.sounds_like_us(n) and not passwords.is_ours(h)
+    ]
+
+
 @team.post("/accounts", status_code=204)
 async def set_up_own_account(body: OwnAccountIn, db: Session, _: StaffUser) -> Response:
     """Make one of Niamind's own accounts, or finish one nobody can sign in to yet (@niamind, which hosts the

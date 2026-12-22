@@ -1,12 +1,15 @@
 """Niamind's own accounts: reserved for everyone else, set up from the Team page without a password in sight."""
 
+import uuid
+
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.db import SessionLocal
 from app.mailer import ConsoleMailer
 from app.modules.accounts.models import User
+from app.modules.accounts.people import people_by_id
 from tests.api.test_circle import person as someone
 from tests.api.test_safety import staff
 from tests.helpers import code_from, signup_body
@@ -73,3 +76,38 @@ async def test_new_ones_and_what_is_refused(client: httpx.AsyncClient) -> None:
     bad = {**body, "handle": "niamind_ug", "email": "person1@example.com"}
     r = await client.post(URL, headers=team, json=bad)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "email_taken")
+
+
+async def test_only_our_accounts_can_be_called_niamind(client: httpx.AsyncClient) -> None:
+    for name in ("Niamind", "Nia Mind", "N1amind Support"):
+        r = await client.post("/v1/auth/signup", json=signup_body(1, display_name=name))
+        assert r.status_code == 422, name
+        assert r.json()["error"]["details"]["fields"][0]["field"] == "display_name"
+    a, aid = await someone(client, 1, "night-owls")
+    r = await client.patch("/v1/me/profile", headers=a, json={"display_name": "Niamind Team"})
+    assert r.status_code == 422
+    r = await client.patch("/v1/me/profile", headers=a, json={"display_name": "Tania Mindaye"})
+    assert r.status_code == 200 and r.json()["profile"]["avatar"]["ours"] is False
+
+    # one from before the rule: the team sees them, and they can still change the rest of their profile
+    async with SessionLocal() as db:
+        await db.execute(
+            update(User).where(User.handle == "quiet_fox1").values(display_name="Niamind")
+        )
+        await db.commit()
+    team = await staff(client, 9)
+    seen = (await client.get(f"{URL}/pretending", headers=team)).json()
+    assert seen == [{"handle": "@quiet_fox1", "name": "Niamind"}]
+    r = await client.patch(
+        "/v1/me/profile", headers=a, json={"display_name": "Niamind", "bio": "Hi"}
+    )
+    assert r.status_code == 200
+
+    # ours carry the mark wherever people see them, and nobody can draw it onto their own face
+    async with SessionLocal() as db:
+        ours = await db.scalar(select(User).where(User.handle == "niamind"))
+        assert ours is not None
+        people = await people_by_id(db, {ours.id, uuid.UUID(aid)})
+    assert people[ours.id].avatar.ours is True and people[uuid.UUID(aid)].avatar.ours is False
+    r = await client.patch("/v1/me/profile", headers=a, json={"avatar_drawn": {"ours": "true"}})
+    assert r.status_code == 422 or r.json()["profile"]["avatar"]["ours"] is False

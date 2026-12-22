@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
@@ -7,8 +7,12 @@ import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { db } from '@/data/api/mock/state';
 import { ME } from '@/mocks/data';
+import { useCreate } from '@/features/create/createStore';
 
-beforeEach(() => server.use(...signedInHandlers()));
+beforeEach(() => {
+  server.use(...signedInHandlers());
+  useCreate.getState().closeAll();
+});
 
 describe('taking someone out of a space', () => {
   it('a keeper removes someone from their space, with a reason only keepers see', async () => {
@@ -32,6 +36,20 @@ describe('taking someone out of a space', () => {
     await userEvent.click(within(c).getByRole('button', { name: 'More for Amina’s post' }));
     const menu = await screen.findByRole('dialog', { name: 'Amina’s post' });
     expect(within(menu).queryByRole('button', { name: /^Remove/ })).toBeNull();
+  });
+
+  it('can ask from Find a space too, where the pop-up is', async () => {
+    const money = db.spaces.find((s) => s.id === 'money')!;
+    money.removed = 'removed';
+    renderApp('/spaces');
+    await screen.findByRole('heading', { name: 'Find a space' });
+    act(() => useCreate.getState().previewJoin(money));
+    const box = await screen.findByRole('dialog', { name: money.title });
+    await userEvent.click(await within(box).findByRole('button', { name: 'Ask to come back' }));
+    expect(within(box).queryByRole('button', { name: /join/i })).toBeNull();
+    const ask = await screen.findByRole('dialog', { name: `Ask the keepers of ${money.title}` });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Send' }));
+    expect(await within(box).findByText('You asked to come back. The keepers will answer.')).toBeInTheDocument();
   });
 
   it('the person removed can ask the keepers to come back, once', async () => {

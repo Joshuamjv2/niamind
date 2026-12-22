@@ -4,9 +4,10 @@ import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qk, SPACE_MIN_MEMBERS, type Space } from '@/data/api';
+import { api, errorCode, qk, SPACE_MIN_MEMBERS, type Space } from '@/data/api';
 
 import { SpaceEditor, draftOf, type SpaceDraft } from './SpaceEditor';
+import { RemovedBox } from './RemovedBox';
 import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
@@ -243,6 +244,8 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
   const [error, setError] = useState<string | null>(null);
   const rules = s.rules ?? [];
   const forming = s.status === 'forming';
+  // lists don't say if this person was removed from it; the space itself does
+  const { data: now } = useQuery({ queryKey: qk.space(s.id), queryFn: () => api.space(s.id) });
 
   const join = async () => {
     setBusy(true);
@@ -261,7 +264,8 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         void navigate({ to: '/out-there', search: { space: s.id } });
       }
     } catch (e) {
-      setError(spaceError(e));
+      if (errorCode(e) === 'removed') await qc.invalidateQueries({ queryKey: qk.space(s.id) });
+      else setError(spaceError(e));
       setBusy(false);
     }
   };
@@ -292,10 +296,14 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         </details>
       ) : null}
       {error ? <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">{error}</p> : null}
-      <Button className="mt-5 w-full" disabled={busy} onClick={() => void join()}>
-        {rules.length ? (forming ? 'Agree and join the waiting list' : 'Agree and join') : forming ? 'Join the waiting list' : 'Join'}
-      </Button>
-      {rules.length ? <p className="m-0 mt-2 text-center text-[13px] text-muted">By joining, you agree to keep these house rules.</p> : null}
+      {now?.removed ? (
+        <div className="mt-5"><RemovedBox slug={s.id} title={s.title} state={now.removed} /></div>
+      ) : (
+        <Button className="mt-5 w-full" disabled={busy} onClick={() => void join()}>
+          {rules.length ? (forming ? 'Agree and join the waiting list' : 'Agree and join') : forming ? 'Join the waiting list' : 'Join'}
+        </Button>
+      )}
+      {rules.length && !now?.removed ? <p className="m-0 mt-2 text-center text-[13px] text-muted">By joining, you agree to keep these house rules.</p> : null}
     </div>
   );
 }

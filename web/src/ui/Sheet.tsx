@@ -73,7 +73,8 @@ export function Sheet({ open, onClose, title, size = 'peek', children, footer, t
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={() => {
+      onClose={(e) => {
+        if (e.target !== ref.current) return; // a sheet opened from inside this one closed: this one stays
         if (closedByUs.current) {
           closedByUs.current = false;
           return;
