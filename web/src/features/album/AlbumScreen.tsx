@@ -8,7 +8,7 @@ import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { QuickMenu, useToast } from '@/ui';
+import { Button, EmptyPage, emptyLink, emptyLinkQuiet, QuickMenu, useToast } from '@/ui';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
 import { PhonePictures } from './PhonePictures';
@@ -54,6 +54,7 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
 
   const put = (fn: (a: Album) => Album) => qc.setQueryData<Album>(albumKey(who), (a) => (a ? fn(a) : a));
   const [shelf, setShelf] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false); // open the collection on choosing photos for it
   const shelfCollection = data?.collections.find((c) => c.id === shelf);
   // a photo's quick options: press and hold, or its ⋮ (`dots`: no Open, you're looking right at it)
   const [held, setHeld] = useState<{ photo: AlbumPhoto; sheet: null | 'menu' | 'collect' | 'delete'; dots?: boolean } | null>(null);
@@ -192,7 +193,11 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
             <CollectionSheet
               key={shelfCollection.id}
               open
-              onClose={() => setShelf(null)}
+              startAdding={adding}
+              onClose={() => {
+                setShelf(null);
+                setAdding(false);
+              }}
               who={who}
               album={data}
               collection={shelfCollection}
@@ -210,14 +215,25 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       <PendingPhotos pending={pending} />
 
       {all.length === 0 && !pending.length ? (
-        <div className="mt-6 rounded-3xl border-[1.5px] border-dashed border-line p-6 text-center">
-          <p className="m-0 mt-2 text-[15px] text-muted">
-            {mine ? 'No photos yet.' : 'No shared photos yet.'}
-          </p>
-        </div>
+        !owner ? (
+          <EmptyPage art="album" line={`${data.owner.name} hasn’t shared a photo yet`}>
+            <Link to="/letters/new" search={{ to: data.owner.id }} className={emptyLinkQuiet}>Write to {data.owner.name}</Link>
+          </EmptyPage>
+        ) : preview && data.photos.length ? (
+          // your profile, as friends see it: you have photos, but none they can see
+          <EmptyPage art="album" line="Your photos are just for you">
+            <Link to="/journal" search={{ tab: 'album' }} className={emptyLink}>Choose some to share</Link>
+          </EmptyPage>
+        ) : (
+          <EmptyPage art="album" line="Your first photo goes here">
+            <Button onClick={() => pick.current?.click()}>Add photos</Button>
+          </EmptyPage>
+        )
       ) : null}
       {all.length > 0 && shown.length === 0 ? (
-        <p className="mt-4 text-center text-[15px] text-muted">Nothing in here yet.</p>
+        <EmptyPage art="album" line="This one’s waiting for photos">
+          {mine && filter !== 'shared' ? <Button onClick={() => { setAdding(true); setShelf(filter); }}>Add photos</Button> : null}
+        </EmptyPage>
       ) : null}
 
       {pinned.length ? <PhotoSection title="Pinned" photos={pinned} {...grid} /> : null}

@@ -71,7 +71,7 @@ describe('the bottom bar', () => {
 
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'zzzzqq');
-    expect(await screen.findByText(/Nothing found/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing for/)).toBeInTheDocument();
   });
 
   it('press and hold You for your profile, settings or signing out', async () => {

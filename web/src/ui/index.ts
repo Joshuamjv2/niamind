@@ -2,6 +2,7 @@ export { Button } from './Button';
 export { IconButton } from './IconButton';
 export { Chip } from './Chip';
 export { Dot } from './Dot';
+export { EmptyPage, emptyLink, emptyLinkQuiet } from './EmptyPage';
 export { FoldSection } from './FoldSection';
 export { Sheet } from './Sheet';
 export { Avatar } from './Avatar';

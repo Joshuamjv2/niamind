@@ -20,6 +20,7 @@ export function ComposePhotos<T extends PostPhoto>({
   max: most,
   kept,
   what = 'post',
+  openNow = false,
 }: {
   value: T[];
   onChange: (m: T[]) => void;
@@ -29,6 +30,8 @@ export function ComposePhotos<T extends PostPhoto>({
   /** photos already saved somewhere: taking one out only drops it from the list, it is not deleted yet */
   kept?: ReadonlySet<string>;
   what?: 'post' | 'space';
+  /** open the phone's photo picker straight away (they tapped "Photo" to get here) */
+  openNow?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const ctl = useRef<AbortController | null>(null);
@@ -42,6 +45,12 @@ export function ComposePhotos<T extends PostPhoto>({
   const room = max - value.length - sending.length;
 
   useEffect(() => onBusy(sending.length > 0), [sending.length, onBusy]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!openNow || opened.current) return;
+    opened.current = true;
+    input.current?.click();
+  }, [openNow]);
   useEffect(() => () => ctl.current?.abort(), []);
 
   async function picked(files: File[]) {

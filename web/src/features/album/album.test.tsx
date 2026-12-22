@@ -365,3 +365,25 @@ describe('a profile', () => {
     await waitFor(() => expect(calls).toEqual(['{"private":false}']));
   });
 });
+
+describe('an album with nothing to show', () => {
+  const album = (photos: PhotoDto[], isMine = true, collections: { id: string; name: string }[] = []) => [
+    ...signedInHandlers(),
+    http.get(`${API}/v1/album`, () => HttpResponse.json({ owner: ME, mine: isMine, photos, collections, new_hearts: 0 })),
+    http.get(`${API}/v1/people/:id/album`, () => HttpResponse.json({ owner: KITO, mine: false, photos: [], collections: [], new_hearts: 0 })),
+  ];
+  it('yours: add the first photo; or share some, when they are all just for you', async () => {
+    server.use(...album([]));
+    const first = renderApp('/profile?tab=album');
+    expect(await screen.findByRole('button', { name: 'Add photos' })).toBeInTheDocument();
+    first.unmount();
+    server.use(...album([photo('p1', { private: true })]));
+    renderApp('/profile?tab=album');
+    expect(await screen.findByRole('link', { name: 'Choose some to share' })).toBeInTheDocument();
+  });
+  it('a friend’s: write to them', async () => {
+    server.use(...album([]));
+    renderApp('/people/kito?tab=album');
+    expect(await screen.findByRole('link', { name: 'Write to Kito' })).toBeInTheDocument();
+  });
+});

@@ -22,6 +22,7 @@ export function CollectionSheet({
   showing,
   onShow,
   onFromPhone,
+  startAdding = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -31,10 +32,11 @@ export function CollectionSheet({
   showing: boolean;
   onShow: (on: boolean) => void;
   onFromPhone: () => void;
+  startAdding?: boolean;
 }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const [view, setView] = useState<View>('main');
+  const [view, setView] = useState<View>(startAdding ? 'add' : 'main');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(collection.name);
   const [chosen, setChosen] = useState<string[]>([]);

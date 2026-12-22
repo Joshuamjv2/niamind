@@ -42,7 +42,6 @@ export function TodoTab() {
         <span className="nm-muted" aria-hidden="true">›</span>
       </button>
 
-      {todos.length === 0 ? <p className="m-0 mt-3 text-muted">Nothing on your list. A fresh page.</p> : null}
       <div className="mt-2.5">
         {todos.map((t) => (
           <div key={t.id} className="nm-line flex items-center gap-1.5 py-0.5">

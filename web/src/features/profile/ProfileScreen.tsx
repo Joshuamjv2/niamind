@@ -7,7 +7,8 @@ import { useAuth } from '@/features/auth/store';
 import { myFace } from '@/features/face/myFace';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
-import { FaceButton, Tabs, PersonName } from '@/ui';
+import { Button, EmptyPage, emptyLinkQuiet, FaceButton, Tabs, PersonName } from '@/ui';
+import { useRoomUi } from '@/features/rooms/roomStore';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
 import { rememberPostOrder } from '@/features/feed/postNav';
@@ -91,12 +92,13 @@ export function ProfileScreen({ who }: { who: string }) {
           ) : undefined
         }
       />
-      {tab === 'album' ? <AlbumScreen who={who} embedded preview={me} /> : tab === 'kept' ? <KeptPosts /> : id ? <Posts id={id} /> : null}
+      {tab === 'album' ? <AlbumScreen who={who} embedded preview={me} /> : tab === 'kept' ? <KeptPosts /> : id ? <Posts id={id} me={me} name={person?.name} friend={card.data?.relation === 'friends'} /> : null}
     </div>
   );
 }
 
-function Posts({ id }: { id: string }) {
+function Posts({ id, me, name, friend }: { id: string; me: boolean; name?: string | undefined; friend: boolean }) {
+  const compose = useRoomUi((s) => s.compose);
   const { data: posts, isPending, isError } = useQuery({ queryKey: ['person-posts', id], queryFn: () => api.personPosts(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   useEffect(() => {
@@ -104,7 +106,14 @@ function Posts({ id }: { id: string }) {
   }, [posts]);
   if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
   if (isError) return <p className="mt-4">We could not load these right now.</p>;
-  if (!posts.length) return <p className="nm-muted mt-4">No posts here yet.</p>;
+  if (!posts.length)
+    return me ? (
+      <EmptyPage art="post" line="Your posts will live here"><Button onClick={() => compose()}>Write a post</Button></EmptyPage>
+    ) : (
+      <EmptyPage art="post" line={`${name ?? 'They'} ${name ? 'hasn’t' : 'haven’t'} posted here yet`}>
+        {friend ? <Link to="/letters/new" search={{ to: id }} className={emptyLinkQuiet}>Write to {name}</Link> : null}
+      </EmptyPage>
+    );
   return (
     <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
       {posts.map((p) => (

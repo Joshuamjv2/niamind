@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { EmptyPage, emptyLink } from '@/ui';
 import { api, qk } from '@/data/api';
 import { keptRepo } from '@/data/device/db';
 import { PostCard } from './PostCard';
@@ -25,7 +27,7 @@ export function KeptPosts() {
   }, [posts]);
   if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
   if (isError) return <p className="mt-4">We could not load these right now.</p>;
-  if (!posts.length) return <p className="nm-muted mt-4">Nothing kept yet.</p>;
+  if (!posts.length) return <EmptyPage art="kept" line="Posts you love go here"><Link to="/out-there" search={{}} className={emptyLink}>See what’s out there</Link></EmptyPage>;
   return (
     <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
       {posts.map((p) => (

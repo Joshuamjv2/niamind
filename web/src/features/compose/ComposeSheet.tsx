@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Button, Chip, Sheet, useToast } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
-import { useRoomUi, type ComposeDraft } from '@/features/rooms/roomStore';
+import { useRoomUi, type ComposeDraft, type ComposeStart } from '@/features/rooms/roomStore';
 import { MOODS, PLAIN_POST, wordsStyle, type Look } from '@/features/journal/look';
 import { LookPicker } from '@/features/journal/LookPicker';
 import { StyledTextarea } from '@/features/journal/StyledPage';
@@ -19,15 +19,15 @@ import { useAuth } from '@/features/auth/store';
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
-  const { composeSpace, composeDraft, closeCompose: close } = useRoomUi();
+  const { composeSpace, composeDraft, composeStart, closeCompose: close } = useRoomUi();
   return (
     <Sheet open={composeSpace !== undefined} onClose={close} title="Post to a space" size="tall">
-      <Form initialSpace={composeSpace ?? null} draft={composeDraft} />
+      <Form initialSpace={composeSpace ?? null} draft={composeDraft} start={composeStart} />
     </Sheet>
   );
 }
 
-function Form({ initialSpace, draft }: { initialSpace: string | null; draft: ComposeDraft | null }) {
+function Form({ initialSpace, draft, start }: { initialSpace: string | null; draft: ComposeDraft | null; start: ComposeStart | null }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const close = useRoomUi((s) => s.closeCompose);
@@ -37,7 +37,7 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
   const ensureJoined = useEnsureJoined();
   const { data: found = [] } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
   // a journal page with a voice note goes out as a recording, its words the line about it
-  const [kind, setKind] = useState<'words' | 'list' | 'voice'>(draft?.voice ? 'voice' : 'words');
+  const [kind, setKind] = useState<'words' | 'list' | 'voice'>(draft?.voice ? 'voice' : start === 'voice' || start === 'list' ? start : 'words');
   const [voice, setVoice] = useState<VoiceRef | undefined>(draft?.voice);
   const [ownRec, setOwnRec] = useState(!!draft?.voice);
   const [sending, setSending] = useState(false);
@@ -60,6 +60,16 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
     !sending &&
     (kind === 'words' ? (!!text.trim() || photos.length > 0) && !uploading : kind === 'voice' ? !!voice && ownRec && !uploading && !lineTooLong : !!title.trim() && lines.length > 0);
   const space = [...spaces, ...found].find((s) => s.id === spaceId);
+  // they tapped "Say the first thing": the words box is ready to type in. The attribute is what a dialog looks
+  // for when it opens; the short wait covers browsers that ignore it.
+  const wordsBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (start !== 'words') return;
+    const box = wordsBox.current?.querySelector('textarea');
+    box?.setAttribute('autofocus', '');
+    const t = setTimeout(() => box?.focus(), 0);
+    return () => clearTimeout(t);
+  }, [start]);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
   /** a voice note kept on this device (from the journal) is uploaded first, so others can hear it */
@@ -106,11 +116,11 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
         <Chip pressed={kind === 'voice'} className="min-h-11 text-[15px]" onClick={() => setKind('voice')}>Recording</Chip>
       </div>
       {kind === 'words' ? (
-        <div className="mt-3">
+        <div ref={wordsBox} className="mt-3">
           <StyledTextarea look={look} aria-label="What you want to say" placeholder="What would you like to share?" value={text} onChange={(e) => setText(e.target.value)} rows={photos.length ? 3 : 5} />
           {/* the style choices sit right under the words, always there, so every change shows as you tap */}
           <LookPicker look={{ ...look, mood }} onChange={(l) => { setLook({ ...l, mood: undefined }); setMood(l.mood); }} />
-          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
+          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} openNow={start === 'photo'} />
         </div>
       ) : kind === 'voice' ? (
         <div className="mt-3">

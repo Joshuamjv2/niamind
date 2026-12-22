@@ -2,14 +2,15 @@ import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { KnownHere } from '@/features/spaces/KnownHere';
 import { AskingBack } from '@/features/spaces/AskingBack';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, QuickMenu, useToast, Sheet } from '@/ui';
+import { Button, EmptyPage, emptyLink, QuickMenu, useToast, Sheet } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
 import { useRoomUi } from '@/features/rooms/roomStore';
+import { FirstPost } from './FirstPost';
 import { PostCard } from './PostCard';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { SpacePhotos } from '@/features/spaces/SpacePhotos';
@@ -148,7 +149,7 @@ export function FeedScreen() {
       )}
 
       {isPending ? <p className="mt-6 text-muted">Gathering posts…</p> : null}
-      {posts?.length === 0 ? <p className="mt-6 text-muted">Nothing here yet. That is allowed.</p> : null}
+      {posts?.length === 0 ? (here || joinedOpen ? <FirstPost spaceId={here?.id} /> : <EmptyPage art="post" line="Your spaces’ posts land here"><Link to="/spaces" className={emptyLink}>Find a space</Link></EmptyPage>) : null}
       {posts?.map((p) => <PostCard key={p.id} post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />)}
       {posts && posts.length > 0 && feed.hasNextPage ? (
         <div className="mt-6 flex justify-center">

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { useState } from 'react';
-import { Avatar, Dot, FoldSection, Sheet, useToast, Hint, PersonName } from '@/ui';
+import { Avatar, EmptyPage, emptyLink, Dot, FoldSection, Sheet, useToast, Hint, PersonName } from '@/ui';
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 import { RequestCard } from './RequestCard';
@@ -67,7 +67,13 @@ export function CircleScreen() {
       </Sheet>
 
       <FoldSection title="Letters">
-        {received.length === 0 ? <p className="m-0 text-muted">No letters yet.</p> : null}
+        {received.length === 0 ? (
+          circle?.friends.length ? (
+            <EmptyPage art="letter" line="Write to someone you miss"><Link to="/letters/new" search={{}} className={emptyLink}>Write a letter</Link></EmptyPage>
+          ) : (
+            <p className="m-0 text-muted">No letters yet.</p>
+          )
+        ) : null}
         {received.map((l) => {
           const unread = !l.opened;
           return (
@@ -85,7 +91,7 @@ export function CircleScreen() {
 
       <FoldSection title="Friends">
         {circle && circle.friends.length === 0 ? (
-          <p className="m-0 text-muted">Nobody yet. Tap someone’s name on a post or in a room to ask them.</p>
+          <EmptyPage art="friends" line="Your people go here"><Link to="/out-there" search={{}} className={emptyLink}>Go to your spaces</Link></EmptyPage>
         ) : null}
         <ul className="m-0 grid list-none gap-2 p-0">
           {circle?.friends.map((f) => (

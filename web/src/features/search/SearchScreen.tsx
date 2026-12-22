@@ -6,7 +6,8 @@ import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { deviceDb } from '@/data/device/db';
 import { clip, pageDate } from '@/features/journal/dates';
-import { Avatar, PersonName } from '@/ui';
+import { Avatar, Button, EmptyPage, PersonName } from '@/ui';
+import { useCreate } from '@/features/create/createStore';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { snippetOf } from '@/features/feed/snippet';
 import { dayLabel } from '@/features/album/dates';
@@ -38,6 +39,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  */
 export function SearchScreen() {
   const [text, setText] = useState('');
+  const startSpace = useCreate((s) => s.startSpace);
   const q = useDeferredValue(text.trim().toLowerCase());
   const on = q.length > 0;
   const spaces = useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
@@ -78,7 +80,7 @@ export function SearchScreen() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      {nothing ? <p className="nm-muted mt-4">Nothing found for “{text.trim()}”.</p> : null}
+      {nothing ? <EmptyPage art="search" line={`Nothing for “${text.trim()}”`}><Button onClick={startSpace}>Start a space</Button></EmptyPage> : null}
       {!on && onNow.length ? (
         <Group title="Live now">
           {onNow.map((r) => (

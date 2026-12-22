@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type MyPost, type Space } from '@/data/api';
-import { useToast } from '@/ui';
+import { Button, EmptyPage, useToast } from '@/ui';
 import { CommentIcon, HeartIcon } from '@/app/shell/icons';
 import { PostBody } from '@/features/feed/PostBody';
 import { usePostSheets } from '@/features/feed/postSheets';
@@ -108,10 +108,9 @@ export function YourPosts({ posts, spaces }: { posts: MyPost[]; spaces: Space[] 
   const compose = useRoomUi((s) => s.compose);
   if (posts.length === 0)
     return (
-      <div>
-        <p className="mb-2.5 mt-1.5 text-base leading-snug">Nothing out there yet. What you post in a space shows up here, and you can pull it back any time.</p>
-        <button type="button" onClick={() => compose()} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">Post to a space</button>
-      </div>
+      <EmptyPage art="post" line="Your posts will live here">
+        <Button onClick={() => compose()}>Write a post</Button>
+      </EmptyPage>
     );
   return (
     <div className="mt-1.5 flex flex-col gap-5">

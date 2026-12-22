@@ -3,7 +3,7 @@ import { KnownHere } from './KnownHere';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, SPACE_MIN_MEMBERS, type Space } from '@/data/api';
-import { Button, useToast, Hint } from '@/ui';
+import { Button, EmptyPage, useToast, Hint } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
@@ -107,7 +107,7 @@ export function FindSpacesScreen() {
       ) : null}
       <h2 className="nm-heading mb-3 mt-8">{q ? 'What we found' : 'You might like'}</h2>
       {isPending ? <p className="text-muted">Looking…</p> : null}
-      {!isPending && rest.length === 0 ? <p className="text-muted">Nothing matches that yet. You could start it.</p> : null}
+      {!isPending && rest.length === 0 ? <EmptyPage art="search" line={q.trim() ? `No space for “${q.trim()}” yet` : 'You’re in all of them'}><Button onClick={startSpace}>Start a space</Button></EmptyPage> : null}
       <div className="flex flex-col gap-3">{rest.map((s) => <Row key={s.id} s={s} />)}</div>
     </div>
   );

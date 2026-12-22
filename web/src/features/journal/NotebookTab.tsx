@@ -109,7 +109,6 @@ export function NotebookTab() {
       ) : null}
 
       <div className="mt-5">
-        {pages.length === 0 && !writing ? <p className="m-0 text-muted">Nothing here yet. A page you keep will show up here.</p> : null}
         {pages.map((p) => (
           <article key={p.id} className="nm-line py-3.5">
             <div className="flex flex-wrap items-center gap-2.5">
