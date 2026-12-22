@@ -1,5 +1,6 @@
 """Settings, read from environment variables (or a local .env file). One place, validated at start-up."""
 
+import base64
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -179,6 +180,12 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_starttls: bool = True
 
+    # --- phone notifications ---
+    # Make one with `python -m app.cli push-key`. Unset: no notifications, and the app doesn't offer them.
+    # Changing it later turns them off for everyone until they turn them on again.
+    vapid_private_key: str | None = None
+    push_interval_seconds: int = 15  # how often the worker looks for something to send
+
     # --- product constants ---
     terms_version: str = "terms-2026-12"
     default_timezone: str = "Africa/Kampala"
@@ -208,6 +215,16 @@ class Settings(BaseSettings):
                 raise ValueError("CORS_ORIGINS must all be https:// in production")
             if self.site_url.startswith("http://localhost"):
                 self.site_url = "https://niamind.com"  # the website, unless SITE_URL says otherwise
+        if self.vapid_private_key:
+            try:
+                raw = self.vapid_private_key
+                ok = len(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))) == 32
+            except ValueError:
+                ok = False
+            if not ok:
+                raise ValueError(
+                    "VAPID_PRIVATE_KEY isn't right: make one with `python -m app.cli push-key`"
+                )
         if self.media_storage == "s3":
             missing = [
                 name

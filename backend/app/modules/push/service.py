@@ -1,0 +1,196 @@
+"""Phone notifications: a letter that has arrived, someone asking to be friends. Nothing else, ever, unless asked.
+
+What to send is written down in the same transaction as the thing it's about; the worker sends it. By then the
+letter may have been read or taken away, so each one is checked again just before it goes.
+"""
+
+import json
+import logging
+import uuid
+from datetime import UTC, datetime, time, timedelta
+from typing import Literal
+
+import httpx
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.modules.accounts.models import User
+from app.modules.circle.models import FriendRequest, Letter
+from app.modules.push import webpush
+from app.modules.push.models import PushDevice, PushWaiting
+from app.timezones import zone
+
+log = logging.getLogger(__name__)
+
+NIGHT, MORNING = time(22), time(7)
+DEVICES_MAX = 10
+TRIES = 5
+STALE = timedelta(hours=24)  # nobody wants yesterday's knock on the door
+Kind = Literal["letter", "friend_request"]
+
+
+def later(
+    db: AsyncSession, user_id: uuid.UUID, kind: Kind, about: uuid.UUID, who: str, due: datetime
+) -> None:
+    """Write down something to send. Joins the caller's transaction."""
+    if get_settings().vapid_private_key:
+        db.add(PushWaiting(user_id=user_id, kind=kind, about=about, who=who, due_at=due))
+
+
+async def keep_device(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    endpoint: str,
+    p256dh: str,
+    auth: str,
+    quiet: bool,
+    hide_names: bool,
+) -> None:
+    """This browser wants them (or changed its choices). A browser belongs to whoever is signed in on it now."""
+    values = {
+        "user_id": user_id,
+        "p256dh": p256dh,
+        "auth": auth,
+        "quiet": quiet,
+        "hide_names": hide_names,
+    }
+    # what was waiting for whoever used this browser before is not for this person
+    old = await db.scalar(select(PushDevice).where(PushDevice.endpoint == endpoint))
+    if old is not None and old.user_id != user_id:
+        await db.delete(old)
+        await db.flush()
+    await db.execute(
+        insert(PushDevice)
+        .values(endpoint=endpoint, **values)
+        .on_conflict_do_update(index_elements=[PushDevice.endpoint], set_=values)
+    )
+    extra = (
+        select(PushDevice.id)
+        .where(PushDevice.user_id == user_id)
+        .order_by(PushDevice.created_at.desc())
+        .offset(DEVICES_MAX)
+    )
+    await db.execute(delete(PushDevice).where(PushDevice.id.in_(extra)))
+    await db.commit()
+
+
+async def drop_device(db: AsyncSession, user_id: uuid.UUID, endpoint: str) -> None:
+    await db.execute(
+        delete(PushDevice).where(PushDevice.user_id == user_id, PushDevice.endpoint == endpoint)
+    )
+    await db.commit()
+
+
+def wait_until(now: datetime, tz_name: str) -> datetime | None:
+    """When quiet hours end where they live, or None if it isn't night there."""
+    here = now.astimezone(zone(tz_name))
+    if MORNING <= here.time() < NIGHT:
+        return None
+    day = here.date() + timedelta(days=1 if here.time() >= NIGHT else 0)
+    return datetime.combine(day, MORNING, tzinfo=here.tzinfo).astimezone(UTC)
+
+
+def words(kind: str, who: str, hide: bool) -> dict[str, str]:
+    if kind == "letter":
+        body = f"A letter from {who} is here" if who and not hide else "A letter is here"
+    else:
+        body = f"{who} asked to be friends" if who and not hide else "Someone asked to be friends"
+    return {"body": body, "url": "/circle"}
+
+
+async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
+    if w.kind == "letter":
+        lt = await db.get(Letter, w.about, populate_existing=True)
+        return lt is not None and lt.opened_at is None and lt.returned_at is None
+    return await db.get(FriendRequest, w.about, populate_existing=True) is not None
+
+
+async def send_due(db: AsyncSession, http: httpx.AsyncClient) -> int:
+    """Send what's due. Taken off the pile for five minutes while it's sent, so two workers never both send it,
+    and one that stops halfway leaves it to be tried again."""
+    if not get_settings().vapid_private_key:
+        return 0
+    now = datetime.now(UTC)
+    mine = (
+        select(PushWaiting.id)
+        .where(PushWaiting.due_at <= now)
+        .order_by(PushWaiting.due_at)
+        .limit(100)
+        .with_for_update(skip_locked=True)
+    )
+    rows = list(await db.scalars(select(PushWaiting).where(PushWaiting.id.in_(mine))))
+    db.expunge_all()  # plain records from here: one failing must not disturb the rest
+    due = {w.id: (w, w.due_at) for w in rows}
+    if not due:
+        return 0
+    await db.execute(
+        update(PushWaiting)
+        .where(PushWaiting.id.in_(due))
+        .values(due_at=now + timedelta(minutes=5))
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    sent = 0
+    for w, was in due.values():
+        try:
+            sent += await _send_one(db, http, w, was, now)
+        except Exception:
+            await db.rollback()
+            log.exception("a notification could not be sent; trying again soon")
+    return sent
+
+
+async def _send_one(
+    db: AsyncSession, http: httpx.AsyncClient, w: PushWaiting, was: datetime, now: datetime
+) -> int:
+    done = delete(PushWaiting).where(PushWaiting.id == w.id)
+    if now - was > STALE or not await _still_true(db, w):
+        await db.execute(done)
+        await db.commit()
+        return 0
+    q = select(PushDevice).where(PushDevice.user_id == w.user_id)
+    if w.device_id is not None:
+        q = q.where(PushDevice.id == w.device_id)
+    devices = list(await db.scalars(q))
+    tz = await db.scalar(select(User.timezone).where(User.id == w.user_id)) or "UTC"
+    morning = wait_until(now, tz)
+    sent = 0
+
+    def hold(d: PushDevice, due: datetime, tries: int) -> None:
+        db.add(
+            PushWaiting(
+                user_id=w.user_id,
+                device_id=d.id,
+                kind=w.kind,
+                about=w.about,
+                who=w.who,
+                due_at=due,
+                tries=tries,
+            )
+        )
+
+    for d in devices:
+        if d.quiet and morning is not None:
+            hold(d, morning, w.tries)
+            continue
+        message = json.dumps({**words(w.kind, w.who, d.hide_names), "tag": f"{w.kind}-{w.about}"})
+        try:
+            status = await webpush.send(
+                http, d.endpoint, d.p256dh, d.auth, message.encode(), int(STALE.total_seconds())
+            )
+        except httpx.HTTPError:
+            status = 503
+        if status in (404, 410):
+            await db.delete(d)  # they removed the app, or said no in the browser's settings
+        elif status == 429 or status >= 500:
+            if w.tries + 1 < TRIES:
+                hold(d, now + timedelta(minutes=2 ** (w.tries + 1)), w.tries + 1)
+        elif status >= 400:
+            log.warning("a notification was refused: %s from %s", status, d.endpoint.split("/")[2])
+        else:
+            sent += 1
+    await db.execute(done)
+    await db.commit()
+    return sent

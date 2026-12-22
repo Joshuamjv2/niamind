@@ -8,9 +8,8 @@
 """
 
 import uuid
-from datetime import UTC, datetime, time, timedelta, timezone, tzinfo
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,10 +29,12 @@ from app.modules.circle.schemas import (
     SpaceRefOut,
     StampsOut,
 )
+from app.modules.push import service as push
 from app.modules.safety.rules import apart_ids, kept_apart
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.updates import service as updates
 from app.search import closeness, matches
+from app.timezones import zone as _tz
 
 
 def _now() -> datetime:
@@ -42,22 +43,6 @@ def _now() -> datetime:
 
 def _pair(a: uuid.UUID, b: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
     return (a, b) if a < b else (b, a)
-
-
-KAMPALA = timezone(timedelta(hours=3), "Africa/Kampala")
-
-
-def _tz(name: str | None) -> tzinfo:
-    """The person's time zone. Never fails: an unknown name, or a machine without time zone data (Windows without
-    the tzdata package), falls back to Kampala's fixed +03:00."""
-    for key in (name, "Africa/Kampala"):
-        if not key:
-            continue
-        try:
-            return ZoneInfo(key)
-        except (KeyError, ValueError, ZoneInfoNotFoundError):
-            continue
-    return KAMPALA
 
 
 async def friend_ids(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
@@ -192,8 +177,11 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
     shared = await shared_spaces(db, me, other)
     if not shared:
         raise forbidden("You can ask people you share a space with.")
-    db.add(FriendRequest(from_id=me, to_id=other, via=shared[0]))
+    req = FriendRequest(from_id=me, to_id=other, via=shared[0])
+    db.add(req)
+    await db.flush()
     asker = await db.get(User, me)
+    push.later(db, other, "friend_request", req.id, asker.display_name if asker else "", _now())
     updates.tell(
         db, other, "friend_request", who=asker.display_name if asker else None, via=shared[0]
     )
@@ -386,7 +374,8 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
         arrives=lt.deliver_at.isoformat(),
         letter=str(lt.id),
     )
-    # the writer hears when it lands, not before
+    # their phone hears when it lands; so does the writer
+    push.later(db, body.to, "letter", lt.id, user.display_name, lt.deliver_at)
     updates.tell(
         db,
         user.id,

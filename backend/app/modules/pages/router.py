@@ -331,7 +331,7 @@ def _new_here() -> str:
         <h2 id="new">New to Niamind?</h2>
         <p class="lede">A calmer place to be online.</p>
         <ul class="facts">
-          <li><b>A journal that’s just yours</b><span>Pages, notes and to-dos that stay on your phone.</span></li>
+          <li><b>A journal that’s just yours</b><span>Pages, notes and to-dos, just for you.</span></li>
           <li><b>Small spaces, not one big feed</b><span>No like counts. Hearts are private.</span></li>
           <li><b>Letters to friends</b><span>They arrive later, like real post.</span></li>
         </ul>

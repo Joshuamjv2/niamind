@@ -17,10 +17,13 @@ from app.errors import AppError, not_found
 from app.modules.accounts.deps import Session, StaffUser
 from app.modules.accounts.models import User
 from app.modules.accounts.people import PersonOut, people_by_id
+from app.modules.journal import service as journal
 from app.modules.media.service import purge_user_media
 from app.modules.media.storage import get_storage
 from app.modules.posts.models import Post
 from app.modules.safety.models import Report
+from app.modules.voice import service as voice
+from app.modules.voice.models import VoiceNote
 
 people_admin = APIRouter(prefix="/v1/admin/people", tags=["admin"])
 
@@ -56,6 +59,9 @@ async def delete_account(db: AsyncSession, who: uuid.UUID) -> None:
     storage = get_storage()
     if storage is not None:
         await purge_user_media(db, storage, who)
+    # recordings on their posts, and the locked copy of their journal if they kept one
+    files = list(await db.scalars(select(VoiceNote.key).where(VoiceNote.owner_id == who)))
+    locked = await journal.files_of(db, who)
     await db.execute(
         update(Report)
         .where(Report.subject_id == who, Report.status == "open")
@@ -63,6 +69,8 @@ async def delete_account(db: AsyncSession, who: uuid.UUID) -> None:
     )
     await db.execute(delete(User).where(User.id == who))
     await db.commit()
+    await voice.forget(files)
+    await journal.forget(locked)
 
 
 @people_admin.delete("/{handle}", status_code=204)

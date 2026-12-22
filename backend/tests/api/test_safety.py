@@ -283,37 +283,50 @@ async def test_a_keeper_removes_someone_and_they_can_ask_the_team(
     assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "removed"
     assert (await client.get("/v1/spaces/night-owls", headers=b[0])).json()["removed"] is None
 
-    team = await staff(client, 9)
-    assert (await client.get("/v1/admin/removals", headers=team)).json() == []  # nothing asked yet
     ask = "/v1/spaces/night-owls/appeal"
     assert (await client.post(ask, headers=b[0], json={})).status_code == 404
+    assert (await client.get("/v1/spaces/night-owls", headers=k[0])).json()["asking"] == []
     assert (await client.post(ask, headers=a[0], json={"note": "I was joking."})).status_code == 204
     assert (await client.post(ask, headers=a[0], json={})).status_code == 409  # once
     assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "asked"
-    [w] = (await client.get("/v1/admin/removals", headers=team)).json()
-    assert (w["space"], w["person"]["id"], w["by"]["id"]) == ("night-owls", a[1], k[1])
-    assert (w["note"], w["appeal"]) == ("Unkind to newcomers, three times.", "I was joking.")
+    # the keepers hear, and see it on the space
+    assert "asked_back" in [
+        u["kind"] for u in (await client.get("/v1/updates", headers=k[0])).json()["items"]
+    ]
+    [w] = (await client.get("/v1/spaces/night-owls", headers=k[0])).json()["asking"]
+    assert w["person"]["id"] == a[1]
+    assert (w["words"], w["reason"]) == ("I was joking.", "Unkind to newcomers, three times.")
+    assert (await client.get("/v1/spaces/night-owls", headers=b[0])).json()["asking"] == []
 
-    let_back = f"/v1/admin/removals/night-owls/{a[1]}/undo"
-    assert (await client.post(let_back, headers=k[0])).status_code == 404  # the team only
-    assert (await client.post(let_back, headers=team)).status_code == 204
-    assert (await client.get("/v1/admin/removals", headers=team)).json() == []
+    yes = f"/v1/spaces/night-owls/asking/{a[1]}/yes"
+    assert (await client.post(yes, headers=b[0])).status_code == 404  # keepers only
+    team = await staff(client, 9)
+    assert (await client.post(yes, headers=team)).status_code == 404  # not the team either
+    assert (await client.post(yes, headers=k[0])).status_code == 204
+    assert (await client.get("/v1/spaces/night-owls", headers=k[0])).json()["asking"] == []
     assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 200
 
 
-async def test_the_team_can_keep_someone_out(client: httpx.AsyncClient) -> None:
+async def test_after_a_no_the_space_is_gone_for_them(client: httpx.AsyncClient) -> None:
     a = await someone(client, 1, "night-owls")
     k = await someone(client, 3, "night-owls")
     await make_keeper(k)
     await client.post(f"/v1/spaces/night-owls/members/{a[1]}/remove", headers=k[0], json={})
     await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={})
-    team = await staff(client, 9)
+    no = f"/v1/spaces/night-owls/asking/{a[1]}/no"
+    assert (await client.post(no, headers=k[0])).status_code == 204
+    assert (await client.post(no, headers=k[0])).status_code == 404  # answered
+    assert (await client.get("/v1/spaces/night-owls", headers=a[0])).status_code == 404
+    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 404
     assert (
-        await client.post(f"/v1/admin/removals/night-owls/{a[1]}/uphold", headers=team)
-    ).status_code == 204
-    assert (await client.get("/v1/admin/removals", headers=team)).json() == []
-    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 403
-    assert (await client.get("/v1/spaces/night-owls", headers=a[0])).json()["removed"] == "kept"
+        await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={})
+    ).status_code == 404
+    seen = [s["id"] for s in (await client.get("/v1/spaces/discover", headers=a[0])).json()]
+    seen += [s["id"] for s in (await client.get("/v1/spaces/search?q=night", headers=a[0])).json()]
+    seen += [s["id"] for s in (await client.get("/v1/spaces/for-you", headers=a[0])).json()]
+    assert "night-owls" not in seen
+    # nobody else notices anything
+    assert (await client.get("/v1/spaces/night-owls", headers=k[0])).json()["asking"] == []
 
 
 async def test_reports_from_keepers_come_first_for_the_team(client: httpx.AsyncClient) -> None:
@@ -439,20 +452,3 @@ async def test_the_team_can_lift_a_suspension(client: httpx.AsyncClient) -> None
     assert (
         await client.post(f"/v1/admin/reports/person/{a[1]}/lift", headers=team)
     ).status_code == 404
-
-
-async def test_a_kept_out_removal_can_still_be_undone(client: httpx.AsyncClient) -> None:
-    a = await someone(client, 1, "night-owls")
-    k = await someone(client, 3, "night-owls")
-    await make_keeper(k)
-    await client.post(f"/v1/spaces/night-owls/members/{a[1]}/remove", headers=k[0], json={})
-    await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={"note": "please"})
-    team = await staff(client, 9)
-    await client.post(f"/v1/admin/removals/night-owls/{a[1]}/uphold", headers=team)
-    [d] = (await client.get("/v1/admin/removals/decided", headers=team)).json()
-    assert d["person"]["id"] == a[1] and d["decided_at"]
-    assert (
-        await client.post(f"/v1/admin/removals/night-owls/{a[1]}/undo", headers=team)
-    ).status_code == 204
-    assert (await client.get("/v1/admin/removals/decided", headers=team)).json() == []
-    assert (await client.post("/v1/spaces/night-owls/join", headers=a[0])).status_code == 200

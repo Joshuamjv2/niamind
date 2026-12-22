@@ -45,6 +45,7 @@ class Storage(Protocol):
     async def head_incoming(self, key: str) -> ObjectInfo | None: ...
     async def read_incoming(self, key: str, limit: int) -> bytes: ...
     async def write_public(self, key: str, data: bytes, content_type: str) -> None: ...
+    async def read_public(self, key: str, limit: int) -> bytes: ...
     async def delete_incoming(self, key: str) -> None: ...
     async def delete_public(self, keys: list[str]) -> None: ...
     def public_url(self, key: str) -> str: ...
@@ -96,8 +97,14 @@ class S3Storage:
         return ObjectInfo(size=int(r["ContentLength"]))
 
     async def read_incoming(self, key: str, limit: int) -> bytes:
+        return await self._read(self._incoming, key, limit)
+
+    async def read_public(self, key: str, limit: int) -> bytes:
+        return await self._read(self._public, key, limit)
+
+    async def _read(self, bucket: str, key: str, limit: int) -> bytes:
         def _read() -> bytes:
-            r = self._client.get_object(Bucket=self._incoming, Key=key)
+            r = self._client.get_object(Bucket=bucket, Key=key)
             data: bytes = r["Body"].read(limit + 1)
             return data
 
@@ -181,7 +188,13 @@ class LocalStorage:
         return ObjectInfo(path.stat().st_size) if path.is_file() else None
 
     async def read_incoming(self, key: str, limit: int) -> bytes:
-        data = self._path("incoming", key).read_bytes()
+        return self._read("incoming", key, limit)
+
+    async def read_public(self, key: str, limit: int) -> bytes:
+        return self._read("public", key, limit)
+
+    def _read(self, area: str, key: str, limit: int) -> bytes:
+        data = self._path(area, key).read_bytes()
         if len(data) > limit:
             raise ValueError("object larger than the limit")
         return data

@@ -6,6 +6,7 @@ import httpx
 import pytest
 from sqlalchemy import update
 
+from app import timezones
 from app.config import get_settings
 from app.db import SessionLocal
 from app.modules.circle import service
@@ -291,15 +292,15 @@ def test_time_zones_never_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing(key: str) -> ZoneInfo:
         raise ZoneInfoNotFoundError(key)
 
-    monkeypatch.setattr(service, "ZoneInfo", missing)
-    tz = service._tz("Africa/Kampala")
+    monkeypatch.setattr(timezones, "ZoneInfo", missing)
+    tz = timezones.zone("Africa/Kampala")
     assert tz.utcoffset(None) == timedelta(hours=3)
     assert (
         service.week_start(datetime(2026, 12, 10, 18, tzinfo=UTC), tz).isoformat()
         == "2026-12-07T00:00:00+03:00"
     )
     monkeypatch.undo()
-    assert str(service._tz("Not/AZone")) == "Africa/Kampala"
+    assert str(timezones.zone("Not/AZone")) == "Africa/Kampala"
 
 
 async def test_testing_knobs_for_letters(

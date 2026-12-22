@@ -132,6 +132,19 @@ docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml
 ```
 Everything written after that backup is lost, so pick the latest good day.
 
+## 7. Phone notifications (once)
+
+After a deploy that has them, on the server:
+
+```bash
+cd ~/niamind-api && cp .env .env.backup && echo >> .env
+docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml exec -T api python -m app.cli push-key >> .env
+docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml up -d api worker
+```
+
+That adds `VAPID_PRIVATE_KEY`. Do it only once: a new key turns notifications off for everyone until they turn them
+on again. Without it, the app doesn't offer them.
+
 ## Everyday commands
 
 ```bash

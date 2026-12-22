@@ -28,6 +28,7 @@ from app.modules.accounts.models import (
     UserStatus,
 )
 from app.modules.accounts.schemas import ProfilePatch, SignupIn
+from app.modules.push.models import PushDevice
 from app.security import breach, disposable, passwords, ratelimit, tokens, turnstile
 
 
@@ -95,6 +96,8 @@ async def revoke_all(db: AsyncSession, user: User) -> None:
         .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
         .values(revoked_at=_now())
     )
+    # and no more notifications there; a device that's still signed in asks for them again by itself
+    await db.execute(delete(PushDevice).where(PushDevice.user_id == user.id))
     user.token_version += 1
 
 

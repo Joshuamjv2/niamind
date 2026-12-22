@@ -1,5 +1,6 @@
 import re
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -147,6 +148,15 @@ class KnownOut(BaseModel):
     via: str | None = None
 
 
+class AskingOut(BaseModel):
+    """Someone a keeper removed, asking to come back: for this space's keepers only."""
+
+    person: PersonOut
+    words: str  # theirs
+    reason: str  # the keeper's, from when they were removed
+    removed_at: datetime
+
+
 class SpaceOut(BaseModel):
     """A space as the app shows it. `id` is the slug. No member counts, except a forming space's progress."""
 
@@ -168,8 +178,9 @@ class SpaceOut(BaseModel):
     keepers: list[Keeper] = []  # the people in charge, shown so everyone knows who looks after it
     can_edit: bool = False  # its starter, a keeper, or the Niamind team
     # only on one space, for someone its keepers took out of it: "removed", then "asked" once they asked the
-    # team to look, or "kept" once the team kept them out
-    removed: Literal["removed", "asked", "kept"] | None = None
+    # keepers to let them back. After a no the space is gone for them, so there's no third state.
+    removed: Literal["removed", "asked"] | None = None
+    asking: list[AskingOut] = []  # only on one space, for its starter and keepers
     # people you know in it, friends first; never a count, just whether there are others
     known: list[KnownOut] = []
     known_more: bool = False

@@ -13,8 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import backup
 from app.config import get_settings
 from app.db import SessionLocal, engine
+from app.http import close_http, get_http
 from app.modules.accounts.models import AuthChallenge, RefreshToken
 from app.modules.media import service as media
+from app.modules.push import service as push
 from app.modules.rooms import service as rooms
 from app.modules.safety import service as safety
 from app.modules.updates import service as updates
@@ -58,6 +60,22 @@ async def run_once() -> dict[str, Any]:
     return result
 
 
+async def send_notifications(stop: asyncio.Event) -> None:
+    """Phone notifications can't wait for the housekeeping round, so they get their own."""
+    s = get_settings()
+    if not s.vapid_private_key:
+        log.info("phone notifications are off: VAPID_PRIVATE_KEY is not set")
+        return
+    while not stop.is_set():
+        try:
+            async with SessionLocal() as db:
+                await push.send_due(db, await get_http())
+        except Exception:
+            log.exception("sending notifications failed; trying again next round")
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=s.push_interval_seconds)
+
+
 async def run_forever() -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -65,6 +83,7 @@ async def run_forever() -> None:
         loop.add_signal_handler(sig, stop.set)
     interval = get_settings().worker_interval_seconds
     log.info("worker started, every %s seconds", interval)
+    sender = asyncio.create_task(send_notifications(stop))
     while not stop.is_set():
         try:
             log.info("housekeeping: %s", await run_once())
@@ -72,5 +91,7 @@ async def run_forever() -> None:
             log.exception("housekeeping failed; trying again next round")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)
+    await sender
+    await close_http()
     await engine.dispose()
     log.info("worker stopped")

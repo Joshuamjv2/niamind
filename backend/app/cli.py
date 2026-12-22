@@ -1,6 +1,7 @@
-"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | backup | staff EMAIL [--remove]
+"""Small admin commands:  python -m app.cli seed | porch | demo [--with HANDLE] | sweep | worker | backup | staff EMAIL [--remove] | push-key
 
 seed adds the 16 starter spaces and the porch (and puts back any starter space that was deleted).
+push-key prints a new key for phone notifications, to put in .env once (it saves nothing itself).
 porch adds only the porch, the always-open room: use it when you make your own spaces instead."""
 
 import argparse
@@ -118,7 +119,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     parser.add_argument(
         "command",
-        choices=["seed", "porch", "demo", "sweep", "worker", "backup", "staff", "email-test"],
+        choices=[
+            "seed",
+            "porch",
+            "demo",
+            "sweep",
+            "worker",
+            "backup",
+            "staff",
+            "email-test",
+            "push-key",
+        ],
     )
     parser.add_argument(
         "email", nargs="?", help="staff: the account's email; email-test: where to send"
@@ -129,7 +140,11 @@ def main() -> None:
     )
     parser.add_argument("--force", action="store_true", help="demo: allow it outside development")
     args = parser.parse_args()
-    if args.command == "seed":
+    if args.command == "push-key":
+        from app.modules.push.webpush import new_private_key
+
+        print(f"VAPID_PRIVATE_KEY={new_private_key()}")
+    elif args.command == "seed":
         asyncio.run(_seed())
     elif args.command == "porch":
         asyncio.run(_porch())

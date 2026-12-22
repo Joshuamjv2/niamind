@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, conflict, not_found
 from app.modules.accounts.models import User
+from app.modules.accounts.people import people_by_id
 from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.posts.models import Post
@@ -19,6 +20,7 @@ from app.modules.spaces.known import known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
+    AskingOut,
     CreateSpaceIn,
     Keeper,
     Rule,
@@ -85,6 +87,21 @@ async def _keepers(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, li
 async def _out(
     db: AsyncSession, spaces: list[Space], user_id: uuid.UUID, staff: bool = False
 ) -> list[SpaceOut]:
+    # spaces whose keepers said no to this person are gone for them
+    shut = (
+        set(
+            await db.scalars(
+                select(SpaceRemoval.space_id).where(
+                    SpaceRemoval.user_id == user_id,
+                    SpaceRemoval.upheld_at.is_not(None),
+                    SpaceRemoval.space_id.in_([s.id for s in spaces]),
+                )
+            )
+        )
+        if spaces
+        else set()
+    )
+    spaces = [s for s in spaces if s.id not in shut]
     if not spaces:
         return []
     ids = [s.id for s in spaces]
@@ -258,11 +275,38 @@ async def search(
 async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> SpaceOut:
     """One space, joined or not: what you see before deciding to join."""
     space = await get_by_slug(db, slug)
-    out = (await _out(db, [space], user_id, staff))[0]
     gone = await db.get(SpaceRemoval, (space.id, user_id))
+    if gone is not None and gone.upheld_at is not None:
+        raise not_found("We could not find that space.")
+    out = (await _out(db, [space], user_id, staff))[0]
     if gone is not None:
-        out.removed = "kept" if gone.upheld_at else "asked" if gone.appealed_at else "removed"
+        out.removed = "asked" if gone.appealed_at else "removed"
+    if space.created_by == user_id or await is_keeper(db, space.id, user_id):
+        out.asking = await _asking(db, space.id)
     return out
+
+
+async def _asking(db: AsyncSession, space_id: uuid.UUID) -> list[AskingOut]:
+    """People removed from this space who asked to come back and are waiting, oldest ask first."""
+    rows = list(
+        await db.scalars(
+            select(SpaceRemoval)
+            .where(
+                SpaceRemoval.space_id == space_id,
+                SpaceRemoval.appealed_at.is_not(None),
+                SpaceRemoval.upheld_at.is_(None),
+            )
+            .order_by(SpaceRemoval.appealed_at)
+        )
+    )
+    people = await people_by_id(db, {r.user_id for r in rows})
+    return [
+        AskingOut(
+            person=people[r.user_id], words=r.appeal or "", reason=r.note, removed_at=r.created_at
+        )
+        for r in rows
+        if r.user_id in people
+    ]
 
 
 async def join(
@@ -276,7 +320,10 @@ async def join(
     space = await get_by_slug(db, slug)
     if await is_member(db, space.id, user_id):
         return space.status
-    if await db.get(SpaceRemoval, (space.id, user_id)) is not None:
+    gone = await db.get(SpaceRemoval, (space.id, user_id))
+    if gone is not None and gone.upheld_at is not None:
+        raise not_found("We could not find that space.")
+    if gone is not None:
         raise AppError("removed", "You were removed from this space.", 403)
     if space.rules and not agree_rules:
         raise conflict("rules_unagreed", "This space has house rules. Read them, then join.")

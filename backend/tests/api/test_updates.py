@@ -55,7 +55,7 @@ async def test_removed_let_back_report_and_put_back(client: httpx.AsyncClient) -
 
     await client.post(f"/v1/spaces/night-owls/members/{a[1]}/remove", headers=k[0], json={})
     await client.post("/v1/spaces/night-owls/appeal", headers=a[0], json={})
-    await client.post(f"/v1/admin/removals/night-owls/{a[1]}/undo", headers=team)
+    await client.post(f"/v1/spaces/night-owls/asking/{a[1]}/yes", headers=k[0])
     assert await kinds(client, a[0]) == ["let_back", "removed", "post_back"]
     removed = (await client.get("/v1/updates", headers=a[0])).json()["items"][1]
     assert removed["data"] == {"space": "night-owls", "title": "Night owls"}  # never who

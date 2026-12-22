@@ -18,16 +18,17 @@ from app.modules.album.router import router as album
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
 from app.modules.health.router import router as health
+from app.modules.journal.router import router as journal
 from app.modules.limits.router import router as limits
 from app.modules.media.router import local as media_local
 from app.modules.media.router import public_files as media_public_files
 from app.modules.media.router import router as media
 from app.modules.pages.router import router as pages
 from app.modules.posts.router import router as posts
+from app.modules.push.router import router as push
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
 from app.modules.safety.removal import people_admin
-from app.modules.safety.removals import admin as removals_admin
 from app.modules.safety.removals import router as removals
 from app.modules.safety.router import admin as safety_admin
 from app.modules.safety.router import router as safety
@@ -101,9 +102,10 @@ def create_app() -> FastAPI:
     app.include_router(safety, dependencies=Limited)
     app.include_router(safety_admin, dependencies=Limited)
     app.include_router(people_admin, dependencies=Limited)
+    app.include_router(journal, dependencies=Limited)
+    app.include_router(push, dependencies=Limited)
     app.include_router(updates, dependencies=Limited)
     app.include_router(removals, dependencies=Limited)
-    app.include_router(removals_admin, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
     app.include_router(voice, dependencies=Limited)
