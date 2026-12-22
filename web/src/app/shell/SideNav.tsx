@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
+import { useUpdatesDot } from '@/features/updates/useUpdatesDot';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { Dot, LogoIcon, Wordmark } from '@/ui';
-import { BreatheIcon, CircleIcon, GlobeIcon, HomeIcon, PenIcon, PlusIcon, SearchIcon, UserIcon } from './icons';
+import { BellIcon, BreatheIcon, CircleIcon, GlobeIcon, HomeIcon, PenIcon, PlusIcon, SearchIcon, UserIcon } from './icons';
 import { useCreate } from '@/features/create/createStore';
 
 const tabs = [
@@ -10,6 +11,7 @@ const tabs = [
   { to: '/search', label: 'Search', icon: <SearchIcon size={22} /> },
   { to: '/out-there', label: 'Out there', icon: <GlobeIcon /> },
   { to: '/circle', label: 'Circle', icon: <CircleIcon /> },
+  { to: '/updates', label: 'Updates', icon: <BellIcon /> },
 ] as const;
 
 // every item is the same pill; hover is the shared one in index.css
@@ -22,6 +24,7 @@ export function SideNav() {
   const { openMenu, pause } = useCreate();
   const { data: letters } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
   const unread = !!letters?.some((l) => l.dir === 'in' && !l.opened);
+  const news = useUpdatesDot();
 
   return (
     <aside className="hidden h-dvh w-20 flex-none flex-col py-5 md:flex lg:w-60">
@@ -41,6 +44,7 @@ export function SideNav() {
                 {t.icon}
                 <span className="max-lg:sr-only">{t.label}</span>
                 {t.to === '/circle' && unread ? <span className="absolute right-3 top-2.5 lg:static lg:ml-auto"><Dot label="A letter has arrived" /></span> : null}
+                {t.to === '/updates' && news ? <span className="absolute right-3 top-2.5 lg:static lg:ml-auto"><Dot label="Something new" /></span> : null}
               </Link>
             </li>
           ))}

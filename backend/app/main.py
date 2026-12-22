@@ -34,6 +34,7 @@ from app.modules.safety.router import router as safety
 from app.modules.spaces.router import admin as space_admin
 from app.modules.spaces.router import router as spaces
 from app.modules.topics.router import router as topics
+from app.modules.updates.router import router as updates
 from app.modules.voice.router import router as voice
 from app.redis import close_redis
 from app.security.api_limit import Limited
@@ -100,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(safety, dependencies=Limited)
     app.include_router(safety_admin, dependencies=Limited)
     app.include_router(people_admin, dependencies=Limited)
+    app.include_router(updates, dependencies=Limited)
     app.include_router(removals, dependencies=Limited)
     app.include_router(removals_admin, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)

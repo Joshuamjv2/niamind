@@ -1,0 +1,32 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { server } from '@/test/server';
+import { signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+import { db } from '@/data/api/mock/state';
+
+beforeEach(() => server.use(...signedInHandlers()));
+
+describe('the bell', () => {
+  it('shows a dot while there is something new, and opening Updates clears it', async () => {
+    renderApp('/');
+    const quick = await screen.findByRole('navigation', { name: 'Quick' });
+    const bell = await within(quick).findByRole('link', { name: 'Updates, something new' });
+    expect(bell).toHaveAttribute('href', '/updates');
+  });
+
+  it('lists today then earlier, new ones marked, each going to the right place', async () => {
+    renderApp('/updates');
+    const today = await screen.findByRole('region', { name: 'Today' });
+    expect(within(today).getByText('Sam sent you a letter')).toBeInTheDocument();
+    expect(within(today).getByRole('link', { name: 'Go to Slow walks' })).toHaveAttribute('href', '/out-there?space=walks');
+    expect(within(today).getAllByLabelText('New')).toHaveLength(2);
+    const earlier = screen.getByRole('region', { name: 'Earlier' });
+    expect(within(earlier).getByText('Ruth joined the waiting list for Far from home')).toBeInTheDocument();
+    expect(within(earlier).getByText('6 of 8 · opens at 8')).toBeInTheDocument();
+    expect(within(earlier).getByText('Your report was looked at')).toBeInTheDocument();
+    // looking is enough: the dot goes
+    await waitFor(() => expect(db.updatesSeen && db.updatesSeen > db.updates[0]!.at).toBe(true));
+    const quick = screen.getByRole('navigation', { name: 'Quick' });
+    await waitFor(() => expect(within(quick).getByRole('link', { name: 'Updates' })).toBeInTheDocument());
+  });
+});

@@ -21,6 +21,7 @@ import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSpacesRouteImport } from './routes/_app/spaces'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
+import { Route as AppUpdatesRouteImport } from './routes/_app/updates'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthFinishRouteImport } from './routes/auth.finish'
 import { Route as AuthForgotRouteImport } from './routes/auth.forgot'
@@ -94,6 +95,11 @@ const AppSpacesRoute = AppSpacesRouteImport.update({
 const AppTeamRoute = AppTeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUpdatesRoute = AppUpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
   getParentRoute: () => AppRoute,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
   '/team': typeof AppTeamRoute
+  '/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
   '/team': typeof AppTeamRoute
+  '/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/spaces': typeof AppSpacesRoute
   '/_app/team': typeof AppTeamRoute
+  '/_app/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
   '/auth/forgot': typeof AuthForgotRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/spaces'
     | '/team'
+    | '/updates'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/spaces'
     | '/team'
+    | '/updates'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/spaces'
     | '/_app/team'
+    | '/_app/updates'
     | '/auth/callback'
     | '/auth/finish'
     | '/auth/forgot'
@@ -447,6 +459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/updates': {
+      id: '/_app/updates'
+      path: '/updates'
+      fullPath: '/updates'
+      preLoaderRoute: typeof AppUpdatesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -564,6 +583,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppSpacesRoute: typeof AppSpacesRoute
   AppTeamRoute: typeof AppTeamRoute
+  AppUpdatesRoute: typeof AppUpdatesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAlbumIdRoute: typeof AppAlbumIdRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
@@ -582,6 +602,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppSpacesRoute: AppSpacesRoute,
   AppTeamRoute: AppTeamRoute,
+  AppUpdatesRoute: AppUpdatesRoute,
   AppIndexRoute: AppIndexRoute,
   AppAlbumIdRoute: AppAlbumIdRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,

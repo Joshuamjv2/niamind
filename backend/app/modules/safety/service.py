@@ -27,6 +27,7 @@ from app.modules.rooms.models import RoomMessage
 from app.modules.safety.models import Block, Report
 from app.modules.safety.schemas import ReportGroupOut, ReportIn
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
+from app.modules.updates import service as updates
 
 # danger first, then the rest in the order they're offered
 ORDER = {"danger": 0, "unkind": 1, "sexual": 2, "spam": 3, "other": 4}
@@ -337,6 +338,8 @@ async def _close(
     for r in rs:
         r.status = status
         r.handled_at = _now()
+    for reporter in {r.reporter_id for r in rs}:  # never what was decided, only that someone looked
+        updates.tell(db, reporter, "report_handled")
     return rs
 
 
@@ -392,6 +395,7 @@ async def put_back(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
         if taken is None or post is None or post.removed_at is None:
             raise not_found("That can't be put back any more.")
         post.removed_at = None
+        updates.tell(db, post.author_id, "post_back", post=str(post.id))
     elif kind == "comment":
         c = await db.get(Comment, target)
         if taken is None or c is None or c.removed_at is None:
@@ -402,6 +406,7 @@ async def put_back(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
             .where(Comment.removed_at == c.removed_at)
             .values(removed_at=None)
         )
+        updates.tell(db, c.author_id, "comment_back", post=str(c.post_id))
     else:
         raise not_found("That can't be put back.")
     await db.execute(

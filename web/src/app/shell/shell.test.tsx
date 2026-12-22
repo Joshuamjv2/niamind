@@ -38,7 +38,7 @@ describe('the bottom bar', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');
     const side = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(side).getAllByRole('link').map((l) => l.textContent)).toEqual(['Home', 'Search', 'Out there', 'Circle']);
+    expect(within(side).getAllByRole('link').map((l) => l.getAttribute('title'))).toEqual(['Home', 'Search', 'Out there', 'Circle', 'Updates']);
     await user.click(within(side).getByRole('link', { name: 'Search' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/search'));
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();

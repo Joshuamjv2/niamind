@@ -1,6 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason,
-} from './types';
+  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason, Update } from './types';
 
 /**
  * Everything the app asks of the server. The mock (mockDb.ts) implements it today; the HTTP client for the FastAPI
@@ -72,6 +71,11 @@ export interface NiamindApi {
   removeFromSpace(spaceId: string, personId: string, note?: string): Promise<unknown>;
   /** someone taken out of a space: ask the team to look at it, once */
   appealRemoval(spaceId: string, note?: string): Promise<unknown>;
+  /** your updates from the last 60 days, newest first */
+  updates(): Promise<Update[]>;
+  /** anything since you last looked (the dot on the bell) */
+  updatesNew(): Promise<boolean>;
+  seenUpdates(): Promise<unknown>;
   blockPerson(id: string): Promise<unknown>;
   unblockPerson(id: string): Promise<unknown>;
   /** The people you blocked, most recent first. */

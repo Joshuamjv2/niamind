@@ -26,6 +26,7 @@ from app.modules.spaces.schemas import (
     UpdateSpaceIn,
 )
 from app.modules.topics import service as topics
+from app.modules.updates import service as updates
 from app.search import closeness, matches
 
 
@@ -286,9 +287,28 @@ async def join(
         )
     db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via))
     await db.flush()
-    if space.status == "forming" and await _members(db, space.id) >= settings.space_min_members:
-        space.status = "open"
-        space.opened_at = func.now()
+    if space.status == "forming":
+        have = await _members(db, space.id)
+        if have >= settings.space_min_members:
+            space.status = "open"
+            space.opened_at = func.now()
+            for uid in await db.scalars(
+                select(SpaceMember.user_id).where(SpaceMember.space_id == space.id)
+            ):
+                if uid != user_id:
+                    updates.tell(db, uid, "space_opened", space=space.slug, title=space.title)
+        elif space.created_by and space.created_by != user_id:
+            joiner = await db.get(User, user_id)
+            updates.tell(
+                db,
+                space.created_by,
+                "space_waitlist",
+                space=space.slug,
+                title=space.title,
+                who=joiner.display_name if joiner else None,
+                have=have,
+                need=settings.space_min_members,
+            )
     await db.commit()
     return space.status
 

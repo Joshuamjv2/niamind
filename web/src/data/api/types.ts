@@ -227,3 +227,13 @@ export type SendLetterInput = { to: string; body: string; paper: PaperTint; styl
 export type Topic = { id: string; name: string; kind?: 'enjoy' | 'life' };
 /** What you picked from the list, and words you wrote yourself (waiting for the team to sort). Private. */
 export type Interests = { topics: string[]; own: string[] };
+
+/** Something worth telling you about, under the bell. Calm on purpose: never likes or comments. */
+export type Update = {
+  id: string;
+  kind: 'letter' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
+  data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string };
+  at: string;
+  /** since you last looked */
+  new: boolean;
+};

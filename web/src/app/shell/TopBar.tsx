@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { useUpdatesDot } from '@/features/updates/useUpdatesDot';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { QuickMenu, Wordmark, useLongPress, useToast } from '@/ui';
 import { useAuth } from '@/features/auth/store';
 import { describeError } from '@/features/auth/messages';
-import { BreatheIcon, UserIcon } from './icons';
+import { BreatheIcon, UserIcon , BellIcon } from './icons';
 import { useCreate } from '@/features/create/createStore';
 
 // each icon carries its word, so nobody has to guess what it does
@@ -18,6 +19,7 @@ export function TopBar() {
   const say = useToast((s) => s.say);
   const [menu, setMenu] = useState(false);
   const hold = useLongPress(() => setMenu(true));
+  const news = useUpdatesDot();
   return (
     <header className="flex items-center justify-between px-4 pt-2 md:hidden">
       <Link to="/" aria-label="Niamind, home" className="flex min-h-11 items-center">
@@ -28,6 +30,11 @@ export function TopBar() {
           <BreatheIcon />
           Pause
         </button>
+        <Link to="/updates" className={`${item} relative`} aria-label={news ? 'Updates, something new' : 'Updates'}>
+          <BellIcon />
+          Updates
+          {news ? <span aria-hidden="true" className="absolute right-3 top-1 size-2.5 rounded-full bg-rust ring-2 ring-cream" /> : null}
+        </Link>
         <Link to="/settings" className={item} aria-haspopup="dialog" {...hold}>
           <UserIcon />
           You

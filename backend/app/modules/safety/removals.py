@@ -25,6 +25,7 @@ from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.safety.models import SpaceRemoval
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_keeper
+from app.modules.updates import service as updates
 
 router = APIRouter(prefix="/v1", tags=["safety"])
 admin = APIRouter(prefix="/v1/admin/removals", tags=["admin"])
@@ -113,6 +114,7 @@ async def remove(
     db.add(
         SpaceRemoval(space_id=space.id, user_id=person.id, by_id=user.id, note=body.note.strip())
     )
+    updates.tell(db, person.id, "removed", space=space.slug, title=space.title)
     await db.commit()
     tasks.add_task(
         send_quietly, mailer, removed_mail(person.email, person.display_name, space.title)
@@ -192,6 +194,7 @@ async def decide(
     if r is None:
         raise not_found("That isn't waiting any more.")
     if action == "undo":
+        updates.tell(db, person_id, "let_back", space=space.slug, title=space.title)
         await db.execute(
             delete(SpaceRemoval).where(
                 SpaceRemoval.space_id == space.id, SpaceRemoval.user_id == person_id

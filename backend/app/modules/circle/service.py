@@ -32,6 +32,7 @@ from app.modules.circle.schemas import (
 )
 from app.modules.safety.rules import apart_ids, kept_apart
 from app.modules.spaces.models import Space, SpaceMember
+from app.modules.updates import service as updates
 from app.search import closeness, matches
 
 
@@ -192,6 +193,10 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
     if not shared:
         raise forbidden("You can ask people you share a space with.")
     db.add(FriendRequest(from_id=me, to_id=other, via=shared[0]))
+    asker = await db.get(User, me)
+    updates.tell(
+        db, other, "friend_request", who=asker.display_name if asker else None, via=shared[0]
+    )
     await db.commit()
     return "asked"
 
@@ -372,6 +377,7 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
         deliver_at=next_post(now, _tz(to.timezone if to else None)),
     )
     db.add(lt)
+    updates.tell(db, body.to, "letter", who=user.display_name, arrives=lt.deliver_at.isoformat())
     await db.commit()
     return lt.id, lt.deliver_at
 

@@ -106,6 +106,16 @@ async def test_a_started_space_forms_then_opens_at_enough_people(
     assert [(s["id"], s["status"], s["members"]) for s in joined] == [
         ("quiet-readers", "open", None)
     ]
+    # the starter heard about the one who joined the waiting list, then everyone but the last heard it opened
+    told = (await client.get("/v1/updates", headers=starter)).json()["items"]
+    assert [(u["kind"], u["data"].get("have")) for u in told] == [
+        ("space_opened", None),
+        ("space_waitlist", 2),
+    ]
+    assert (await client.get("/v1/updates", headers=second)).json()["items"][0][
+        "kind"
+    ] == "space_opened"
+    assert (await client.get("/v1/updates", headers=third)).json()["items"] == []
 
 
 async def test_create_space_validates(client: httpx.AsyncClient) -> None:

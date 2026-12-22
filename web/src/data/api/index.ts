@@ -35,4 +35,6 @@ export const qk = {
   rooms: ['rooms'] as const,
   room: (id: string) => ['room', id] as const,
   currentRoom: ['me', 'room'] as const,
+  updates: ['updates'] as const,
+  updatesNew: ['updates', 'new'] as const,
 };

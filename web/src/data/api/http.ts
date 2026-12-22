@@ -1,6 +1,6 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
-import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason, Topic, Interests } from './types';
+import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason, Topic, Interests, Update } from './types';
 import type { NiamindApi as Full } from './contract';
 import { postmarkOf } from './postmark';
 
@@ -194,6 +194,9 @@ export const httpApi = {
   removeFromSpace: (spaceId: string, personId: string, note = '') =>
     call<void>(`/v1/spaces/${enc(spaceId)}/members/${enc(personId)}/remove`, { method: 'POST', body: { note } }),
   appealRemoval: (spaceId: string, note = '') => call<void>(`/v1/spaces/${enc(spaceId)}/appeal`, { method: 'POST', body: { note } }),
+  updates: async () => (await call<{ items: Update[] }>('/v1/updates')).items,
+  updatesNew: async () => (await call<{ new: boolean }>('/v1/updates/new')).new,
+  seenUpdates: () => call<void>('/v1/updates/seen', { method: 'POST' }),
   blockPerson: (id: string) => call<void>(`/v1/people/${enc(id)}/block`, { method: 'PUT' }),
   unblockPerson: (id: string) => call<void>(`/v1/people/${enc(id)}/block`, { method: 'DELETE' }),
   blocked: async () => (await call<PersonDto[]>('/v1/me/blocked')).map(person),

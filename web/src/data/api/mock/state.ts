@@ -2,12 +2,21 @@
 import { COMMENTS, DISCOVER, FRIENDS, LETTERS, LIKES_ON, ME, PEOPLE, POSTS, REQUESTS, ROOMS, ROOM_CHATTER, ROOM_NOTES, ROOM_PINS, SEEN, SPACES } from '@/mocks/data';
 import { SPACE_MIN_MEMBERS } from '../types';
 import { postmarkOf } from '../postmark';
-import type { KnownPerson, Letter, Person, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
+import type { KnownPerson, Letter, Person, Update, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
 
 /** Sample posts are an hour apart, counting back from when the app loaded. */
 export const SAMPLE_START = Date.now();
 
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const fresh = () => ({
+  /** a few sample updates for the bell */
+  updates: [
+    { id: 'u1', kind: 'letter', data: { who: 'Sam', arrives: ago(-2) }, at: ago(0.2), new: true },
+    { id: 'u2', kind: 'space_opened', data: { space: 'walks', title: 'Slow walks' }, at: ago(0.1), new: true },
+    { id: 'u3', kind: 'space_waitlist', data: { who: 'Ruth', space: 'far', title: 'Far from home', have: 6, need: 8 }, at: ago(30), new: false },
+    { id: 'u4', kind: 'report_handled', data: {}, at: ago(54), new: false },
+  ] as Update[],
+  updatesSeen: ago(26) as string | null,
   letters: LETTERS.map((l) => ({ ...l })),
   friends: [...FRIENDS],
   requests: REQUESTS.map((r) => ({ ...r })),

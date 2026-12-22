@@ -1,6 +1,6 @@
 /** Posts, comments, hearts, keeping, sharing and safety (block, report), on the pretend server. */
 import { FEED_PAGE } from '../feedPage';
-import type { Comment, MyPost, NewPostInput, Post, Thread, ReportKind, ReportReason } from '../types';
+import type { Comment, MyPost, NewPostInput, Post, Thread, ReportKind, ReportReason, Update } from '../types';
 import { SAMPLE_START, db, mockTiming, wait, person, commentsOn, withState, hiddenPost, ownPost, REPLIES } from './state';
 
 export const postsMock = {
@@ -136,6 +136,12 @@ export const postsMock = {
     if (!s || s.removed !== 'removed') throw new Error('not_found');
     s.removed = 'asked';
     return wait(true, 60);
+  },
+  updates: async (): Promise<Update[]> => wait([...db.updates].sort((a, b) => b.at.localeCompare(a.at)).map((u) => ({ ...u, new: db.updatesSeen === null || u.at > db.updatesSeen }))),
+  updatesNew: async () => wait(db.updates.some((u) => db.updatesSeen === null || u.at > db.updatesSeen)),
+  seenUpdates: async () => {
+    db.updatesSeen = new Date().toISOString();
+    return wait(true, 30);
   },
   blockPerson: async (id: string) => {
     if (!db.blocked.includes(id)) db.blocked.unshift(id);

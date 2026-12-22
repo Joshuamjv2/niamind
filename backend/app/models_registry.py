@@ -11,6 +11,7 @@ from app.modules.rooms import models as rooms_models
 from app.modules.safety import models as safety_models
 from app.modules.spaces import models as spaces_models
 from app.modules.topics import models as topics_models
+from app.modules.updates import models as updates_models
 from app.modules.voice import models as voice_models
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "safety_models",
     "spaces_models",
     "topics_models",
+    "updates_models",
     "voice_models",
 ]
