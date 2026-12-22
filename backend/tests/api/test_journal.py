@@ -10,6 +10,7 @@ from app.modules.journal import service
 from app.modules.media.storage import LocalStorage
 from tests.api.test_circle import person as someone
 from tests.api.test_safety import staff
+from tests.helpers import PASSWORD
 
 pytestmark = pytest.mark.usefixtures("seeded", "storage")
 
@@ -139,3 +140,50 @@ async def test_deleting_the_account_takes_the_copy(
     team = await staff(client, 9)
     assert (await client.delete("/v1/admin/people/quiet_fox1", headers=team)).status_code == 204
     assert files(storage) == 0
+
+
+async def test_the_password_as_a_spare_key(client: httpx.AsyncClient) -> None:
+    a = (await someone(client, 1, "night-owls"))[0]
+    c = await begin(client, a)
+    url = f"/v1/journal/{c}/spare"
+    spare = {"salt": "c3BhcmU=", "rounds": 600_000, "wrapped": "d3JhcDI="}
+
+    async def kept() -> Any:
+        return (await client.get("/v1/journal", headers=a)).json()["copy"]["spare"]
+
+    assert await kept() is None
+    r = await client.put(url, headers=a, json={**spare, "password": "not my password at all"})
+    assert (r.status_code, r.json()["error"]["code"]) == (401, "invalid_credentials")
+    assert await kept() is None
+    r = await client.put(url, headers=a, json={**spare, "password": PASSWORD})
+    assert r.status_code == 204 and await kept() == spare  # and never the password
+    b = (await someone(client, 2, "night-owls"))[0]
+    r = await client.put(url, headers=b, json={**spare, "password": PASSWORD})
+    assert r.status_code == 404
+
+    # a new code leaves it alone; a new password makes it useless, so it goes
+    await client.put(f"/v1/journal/{c}/code", headers=a, json={**LOCK, "salt": "bmV3"})
+    assert await kept() == spare
+    r = await client.post(
+        "/v1/auth/password/change",
+        headers=a,
+        json={"current_password": PASSWORD, "new_password": "a whole new passphrase 7"},
+    )
+    a = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert await kept() is None
+
+
+async def test_guessing_the_password_there_is_slowed_down(client: httpx.AsyncClient) -> None:
+    a = (await someone(client, 1, "night-owls"))[0]
+    c = await begin(client, a)
+    body = {
+        "salt": "c3BhcmU=",
+        "rounds": 600_000,
+        "wrapped": "d3JhcDI=",
+        "password": "wrong guess 1",
+    }
+    codes = [
+        (await client.put(f"/v1/journal/{c}/spare", headers=a, json=body)).status_code
+        for _ in range(7)
+    ]
+    assert codes[0] == 401 and codes[-1] == 429

@@ -95,6 +95,16 @@ describe('api client', () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
+  it('a wrong password is an answer: no refresh, no retry, still signed in', async () => {
+    setAccessToken('t', 900);
+    const calls = refreshCounter();
+    let asked = 0;
+    server.use(http.post(`${API}/v1/auth/password/change`, () => (asked++, apiError(401, 'invalid_credentials', 'That is not your current password.'))));
+    await expect(api('/v1/auth/password/change', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'invalid_credentials' });
+    expect([asked, calls.n]).toEqual([1, 0]);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
   it('gives up (and signs out) if a fresh token is still refused', async () => {
     refreshCounter();
     server.use(http.get(`${API}/v1/me`, () => apiError(401, 'unauthenticated')));

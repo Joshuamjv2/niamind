@@ -3,6 +3,9 @@
 Everything here is locked on the person's own device before it is sent. The server holds locked bytes and a
 key that is itself locked with the person's journal code, which is never sent. Nobody at Niamind can read a
 journal, and nobody can reset the code.
+
+If they like, their Niamind password can open it too: their device locks the same key a second time, with the
+password. Nothing kept here opens either lock.
 """
 
 import uuid
@@ -39,6 +42,10 @@ class JournalCopy(Base):
     wrapped: Mapped[str] = mapped_column(Text)
     # the code, locked with the journal's own key: a device that has the journal open can show it
     sealed_code: Mapped[str] = mapped_column(Text)
+    # the same key, locked with their password instead. Dropped whenever the password changes: it wouldn't fit
+    spare_salt: Mapped[str | None] = mapped_column(Text)
+    spare_rounds: Mapped[int | None] = mapped_column(Integer)
+    spare_wrapped: Mapped[str | None] = mapped_column(Text)
     # goes up by one with every item saved; a device asks for everything after the last one it has
     seq: Mapped[int] = mapped_column(BigInteger, server_default="0", default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

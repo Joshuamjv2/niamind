@@ -3,7 +3,7 @@ import type { Table } from 'dexie';
 import { journalApi, type JournalCopy, type LockedItem } from '@/data/api/journal';
 import { deviceDb, type Copied } from '@/data/device/db';
 import { isApiError } from '@/data/http/errors';
-import { fromB64, lockKey, newKey, openKey, pack, readCode, seal, toB64, unpack, unseal, type Inside } from './lock';
+import { fromB64, lockKey, lockSpare, newKey, openKey, openSpare, pack, readCode, seal, toB64, unpack, unseal, type Inside } from './lock';
 
 /**
  * Keeping the journal on this device and its locked copy in step.
@@ -30,8 +30,8 @@ const SMALL = 40_000; // bytes; the server takes up to 64 KB with the rest
 export type CopyStatus = 'unknown' | 'off' | 'on' | 'locked';
 export type CopyProblem = 'offline' | 'full' | 'failed' | null;
 export type Progress = { done: number; total: number; what: 'writing' | 'recordings' } | null;
-type State = { status: CopyStatus; at: number | null; progress: Progress; problem: CopyProblem; busy: boolean };
-const START: State = { status: 'unknown', at: null, progress: null, problem: null, busy: false };
+type State = { status: CopyStatus; at: number | null; progress: Progress; problem: CopyProblem; busy: boolean; /** their password opens the copy too */ spare: boolean };
+const START: State = { status: 'unknown', at: null, progress: null, problem: null, busy: false, spare: false };
 export const useJournalCopy = create<State>(() => START);
 const set = useJournalCopy.setState;
 
@@ -191,6 +191,7 @@ async function sendUp(m: Mine) {
 async function round(user: string): Promise<void> {
   const m = await mine(user);
   const copy = await journalApi.find();
+  set({ spare: !!copy?.spare });
   if (!m || m.copy !== copy?.id) {
     if (m) await letGo(); // stopped, or started again, from another device
     return set({ status: copy ? 'locked' : 'off', at: null, problem: null });
@@ -268,15 +269,15 @@ async function settle(user: string, copy: JournalCopy, key: Bytes) {
   set({ status: 'on', at: null, problem: null });
 }
 
-/** Open the copy on this device. False when the code is wrong. Anything already written here is added to it. */
-export async function openCopy(user: string, code: string): Promise<boolean> {
+/** Open the copy on this device, with the code or (if they set that up) their password. False when it's wrong. Anything already written here is added to it. */
+export async function openCopy(user: string, secret: string, by: 'code' | 'password' = 'code'): Promise<boolean> {
   await running;
   const copy = await journalApi.find();
   if (!copy) {
     set({ status: 'off' });
     return false;
   }
-  const key = await openKey(copy, code);
+  const key = by === 'code' ? await openKey(copy, secret) : copy.spare && (await openSpare(copy.spare, secret));
   if (!key) return false;
   await letGo();
   await settle(user, copy, key);
@@ -294,6 +295,14 @@ export async function changeCode(user: string, code: string): Promise<void> {
   const lock = await lockKey(m.key, code);
   await journalApi.changeCode(m.copy, lock);
   await remember({ ...m, code: await readCode(m.key, lock), salt: lock.salt });
+}
+
+/** Let their password open the copy too. Fails with `invalid_credentials` if it isn't their password. */
+export async function keepSpare(user: string, password: string): Promise<void> {
+  const m = await mine(user);
+  if (!m) return;
+  await journalApi.keepSpare(m.copy, await lockSpare(m.key, password), password);
+  set({ spare: true });
 }
 
 /** Delete the copy in the account. The journal stays here, and on any other device that has it. */

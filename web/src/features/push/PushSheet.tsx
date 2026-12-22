@@ -54,7 +54,7 @@ function Step({ step }: { step: PushStep }) {
       return (
         <>
           <P>iPhone notifications need Niamind on your Home Screen. Your journal won’t be there unless you keep a copy in your account.</P>
-          <P>The copy is locked. Only you can open it, not even us.</P>
+          <P>The copy is locked. Only you can open it.</P>
           <Two>
             <Button variant="secondary" onClick={() => go(null)}>Not now</Button>
             <Button onClick={() => { go(null); useCopySheet.getState().go('mine', () => go('home')); }}>Keep a copy</Button>
@@ -80,18 +80,22 @@ const Icon = ({ d }: { d: string }) => (
 
 function HomeSteps() {
   const copy = useJournalCopy((s) => s.status);
-  const steps: [ReactNode, string][] = [
-    [<Icon d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" />, 'Tap Share. If you don’t see it, tap ··· first'],
-    [<Icon d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM12 8v8M8 12h8" />, 'Choose Add to Home Screen'],
+  const chrome = /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  const steps: [ReactNode, string, string?][] = [
+    [<Icon d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" />, chrome ? 'Tap Share, next to the address' : 'Tap Share in Safari’s bar', chrome ? undefined : 'No bar? Scroll up a little. On newer iPhones, tap ··· first.'],
+    [<Icon d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM12 8v8M8 12h8" />, 'Scroll down to Add to Home Screen', 'Not there? Tap Edit Actions at the very end and add it.'],
     [<img src="/icon-192.png" alt="" className="size-7 rounded-[7px]" />, 'Open Niamind from there and sign in'],
   ];
   if (copy === 'on') steps.push([<Icon d="M8 11V7a4 4 0 0 1 8 0v4M6 11h12v10H6z" />, 'Enter your journal code']);
   return (
     <ol className="m-0 mb-4 list-none p-0">
-      {steps.map(([mark, words]) => (
+      {steps.map(([mark, words, more]) => (
         <li key={words} className="flex min-h-14 items-center gap-3.5 border-b-[1.5px] border-dashed border-line py-2 font-bold leading-snug">
           <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-xl border-[1.5px] border-ink bg-paper">{mark}</span>
-          {words}
+          <span>
+            {words}
+            {more ? <span className="block text-[15px] font-medium text-muted">{more}</span> : null}
+          </span>
         </li>
       ))}
     </ol>

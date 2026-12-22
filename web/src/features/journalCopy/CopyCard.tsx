@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { authApi } from '@/data/api/auth';
+import { env } from '@/lib/env';
 import { hasWriting, useJournalCopy } from '@/data/journal/sync';
 import { Button } from '@/ui';
 import { pausedLine } from './CopySheet';
@@ -14,7 +17,8 @@ export const askToOpen = () => void hasWriting().then((some) => useCopySheet.get
 
 /** Settings: where your journal lives. */
 export function CopyCard() {
-  const { status, at, problem, busy } = useJournalCopy();
+  const { status, at, problem, busy, spare } = useJournalCopy();
+  const ids = useQuery({ queryKey: ['me', 'identities'], queryFn: authApi.identities, retry: false, enabled: !env.useMocks });
   const go = useCopySheet((s) => s.go);
   if (status === 'unknown') return <p className="m-0 mt-2">{problem ? pausedLine(problem) : 'One moment…'}</p>;
   if (status === 'off')
@@ -38,6 +42,7 @@ export function CopyCard() {
       <div className="flex flex-wrap gap-2.5">
         <Button variant="secondary" onClick={() => go('see')}>See my code</Button>
         <Button variant="secondary" onClick={() => go('change')}>Change code</Button>
+        {!spare && ids.data?.has_password ? <Button variant="secondary" onClick={() => go('sparelater')}>Let my password open it</Button> : null}
       </div>
       <button type="button" onClick={() => go('stop')} className="mt-2 min-h-11 bg-transparent p-0 font-bold text-rust">Stop keeping a copy</button>
     </>

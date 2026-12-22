@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
 import { LetterTestingCard } from './LetterTestingCard';
 import { CopyCard } from '@/features/journalCopy/CopyCard';
+import { keepSpare, useJournalCopy } from '@/data/journal/sync';
 import { PushCard } from '@/features/push/PushCard';
 import { usePush } from '@/data/push/push';
 import { BlockedCard } from '@/features/safety/BlockedCard';
@@ -231,6 +232,8 @@ function ChangePassword() {
     mutationFn: () => authApi.changePassword({ current_password: current, new_password: next }),
     onSuccess: (auth) => {
       accept(auth); // this device stays signed in; every other one is signed out
+      // the old password no longer opens the journal's copy: let the new one, if that was how they had it
+      if (useJournalCopy.getState().spare) void keepSpare(auth.user.id, next).catch(() => {});
       setCurrent('');
       setNext('');
       say('Password changed. Other devices were signed out.');

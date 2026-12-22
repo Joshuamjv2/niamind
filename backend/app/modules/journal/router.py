@@ -6,7 +6,16 @@ from fastapi import APIRouter, Path, Query, Request, Response
 from app.errors import AppError
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.journal import service
-from app.modules.journal.schemas import CopyOut, ItemsIn, ItemsOut, JournalOut, LockIn, SavedOut
+from app.modules.journal.schemas import (
+    CopyOut,
+    ItemsIn,
+    ItemsOut,
+    JournalOut,
+    LockIn,
+    SavedOut,
+    SpareIn,
+)
+from app.redis import Cache
 
 router = APIRouter(prefix="/v1/journal", tags=["journal"])
 Item = Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,64}$")]
@@ -27,6 +36,15 @@ async def start(body: LockIn, db: Session, user: CurrentUser) -> CopyOut:
 async def change_code(copy_id: uuid.UUID, body: LockIn, db: Session, user: CurrentUser) -> Response:
     """A new code: only the key is locked again, not the whole journal. The code itself never comes here."""
     await service.change_code(db, user.id, copy_id, body)
+    return Response(status_code=204)
+
+
+@router.put("/{copy_id}/spare", status_code=204)
+async def keep_spare(
+    copy_id: uuid.UUID, body: SpareIn, db: Session, user: CurrentUser, redis: Cache
+) -> Response:
+    """Let your password open the copy too, in case the code is lost. `invalid_credentials`, `no_password`."""
+    await service.keep_spare(db, user, copy_id, body, redis)
     return Response(status_code=204)
 
 

@@ -28,6 +28,7 @@ from app.modules.accounts.models import (
     UserStatus,
 )
 from app.modules.accounts.schemas import ProfilePatch, SignupIn
+from app.modules.journal.models import JournalCopy
 from app.modules.push.models import PushDevice
 from app.security import breach, disposable, passwords, ratelimit, tokens, turnstile
 
@@ -310,9 +311,8 @@ async def logout_everywhere(db: AsyncSession, user: User) -> None:
 # ---------------------------------------------------------------- passwords
 
 
-async def change_password(
-    db: AsyncSession, user: User, current: str, new: str, client: ClientInfo, redis: Redis
-) -> tuple[Session_, Mail]:
+async def check_password(user: User, password: str, redis: Redis) -> None:
+    """Is this really their password? For someone already signed in; a few misses, then a wait."""
     s = get_settings()
     key = f"rl:pwchange:{user.id}"
     if user.password_hash is None:
@@ -322,17 +322,33 @@ async def change_password(
             400,
         )
     await ratelimit.ensure_below(redis, key, s.login_max_failures)
-    if not await passwords.verify_password(user.password_hash, current):
+    if not await passwords.verify_password(user.password_hash, password):
         await ratelimit.record_failure(redis, key, s.login_window_seconds)
         raise AppError("invalid_credentials", "That is not your current password.", 401)
+    await ratelimit.clear(redis, key)
+
+
+async def drop_spare_key(db: AsyncSession, user: User) -> None:
+    """The old password locked a spare key to their journal's copy; the new one can't open it."""
+    await db.execute(
+        update(JournalCopy)
+        .where(JournalCopy.user_id == user.id)
+        .values(spare_salt=None, spare_rounds=None, spare_wrapped=None)
+    )
+
+
+async def change_password(
+    db: AsyncSession, user: User, current: str, new: str, client: ClientInfo, redis: Redis
+) -> tuple[Session_, Mail]:
+    await check_password(user, current, redis)
     if msg := await password_issue(new, email=user.email, handle=user.handle):
         raise field_error("new_password", msg)
     user.password_hash = await passwords.hash_password(new)
     user.password_changed_at = _now()
+    await drop_spare_key(db, user)
     await revoke_all(db, user)
     session = await open_session(db, user, client)  # this device stays signed in
     await db.commit()
-    await ratelimit.clear(redis, key)
     return session, password_changed_mail(user)
 
 
@@ -444,6 +460,7 @@ async def reset_password(db: AsyncSession, email: str, code: str, new_password: 
     await _consume_code(db, email, ChallengePurpose.RESET_PASSWORD, code)
     user.password_hash = await passwords.hash_password(new_password)
     user.password_changed_at = _now()
+    await drop_spare_key(db, user)
     if user.email_verified_at is None:
         user.email_verified_at = _now()  # they just proved they own the inbox
     await revoke_all(db, user)

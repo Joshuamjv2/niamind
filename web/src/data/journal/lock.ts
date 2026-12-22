@@ -5,9 +5,12 @@ import { WORDS } from './words';
  *
  * - The journal has its own random key. Every page, note and recording is locked with it before it leaves.
  * - That key is locked with the journal code (five words, or their own), stretched so guessing is slow.
+ * - If they like, the key is locked a second time with their password, for when the code is lost.
  * - The server gets the locked key and the locked items. Never the code, never the key.
  */
 
+/** The journal's key, locked with something only they know. */
+export type Spare = { salt: string; rounds: number; wrapped: string };
 export type Lock = { salt: string; rounds: number; wrapped: string; sealed_code: string };
 
 const ROUNDS = 600_000;
@@ -61,32 +64,40 @@ export function newCode(): string {
   return words.join(' ');
 }
 
-async function codeKey(code: string, salt: Bytes, rounds: number): Promise<Bytes> {
-  const base = await crypto.subtle.importKey('raw', enc.encode(tidyCode(code)), 'PBKDF2', false, ['deriveBits']);
+async function stretch(secret: string, salt: Bytes, rounds: number): Promise<Bytes> {
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveBits']);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, 256));
 }
 
 export const newKey = () => random(32);
 
-/** Lock the journal's key with a code: when starting, and again whenever the code changes. */
-export async function lockKey(key: Bytes, code: string): Promise<Lock> {
+async function wrap(key: Bytes, secret: string, about: string): Promise<Spare> {
   const salt = random(16);
-  return {
-    salt: toB64(salt),
-    rounds: ROUNDS,
-    wrapped: toB64(await seal(await codeKey(code, salt, ROUNDS), key, 'key')),
-    sealed_code: toB64(await seal(key, enc.encode(tidyCode(code)), 'code')),
-  };
+  return { salt: toB64(salt), rounds: ROUNDS, wrapped: toB64(await seal(await stretch(secret, salt, ROUNDS), key, about)) };
 }
-/** The journal's key, or null when the code is wrong. */
-export async function openKey(lock: Lock, code: string): Promise<Bytes | null> {
-  const k = await codeKey(code, fromB64(lock.salt), lock.rounds);
+async function unwrap(lock: Spare, secret: string, about: string): Promise<Bytes | null> {
+  const k = await stretch(secret, fromB64(lock.salt), lock.rounds);
   try {
-    return await unseal(k, fromB64(lock.wrapped), 'key');
+    return await unseal(k, fromB64(lock.wrapped), about);
   } catch {
     return null;
   }
 }
+
+/** Lock the journal's key with a code: when starting, and again whenever the code changes. */
+export async function lockKey(key: Bytes, code: string): Promise<Lock> {
+  return {
+    ...(await wrap(key, tidyCode(code), 'key')),
+    sealed_code: toB64(await seal(key, enc.encode(tidyCode(code)), 'code')),
+  };
+}
+/** The journal's key, or null when the code is wrong. */
+export const openKey = (lock: Lock, code: string) => unwrap(lock, tidyCode(code), 'key');
+
+/** The same with their Niamind password, exactly as they type it. */
+export const lockSpare = (key: Bytes, password: string) => wrap(key, password, 'spare');
+export const openSpare = (spare: Spare, password: string) => unwrap(spare, password, 'spare');
+
 /** The code as it is now, for a device that has the journal open. */
 export const readCode = async (key: Bytes, lock: Lock) => dec.decode(await unseal(key, fromB64(lock.sealed_code), 'code'));
 

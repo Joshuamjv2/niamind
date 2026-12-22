@@ -65,6 +65,9 @@ async function request(path: string, o: Options): Promise<Response> {
 
   let r = await send(path, o, token);
   if (r.status === 401 && needsAuth) {
+    // "that's not your password" is an answer, not the end of the session
+    const said = await parseError(r.clone());
+    if (said.code === 'invalid_credentials') throw said;
     const out = await refreshAccessToken({ force: true });
     if (out.status === 'expired') {
       notifySessionLost();

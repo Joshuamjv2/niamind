@@ -15,12 +15,24 @@ class LockIn(BaseModel):
     sealed_code: B64
 
 
+class SpareLock(BaseModel):
+    salt: B64
+    rounds: int = Field(ge=300_000, le=10_000_000)
+    wrapped: B64
+
+
+class SpareIn(SpareLock):
+    # only to check it's really their password: a spare key made from a typo would never open anything
+    password: str = Field(min_length=1, max_length=200)
+
+
 class CopyOut(BaseModel):
     id: uuid.UUID
     salt: str
     rounds: int
     wrapped: str
     sealed_code: str
+    spare: SpareLock | None
     seq: int
     items: int  # so a device can check that everything arrived
     updated_at: datetime

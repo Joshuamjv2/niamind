@@ -5,13 +5,24 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
+from redis.asyncio import Redis
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, conflict, not_found
+from app.modules.accounts import service as accounts
+from app.modules.accounts.models import User
 from app.modules.journal.models import JournalCopy, JournalItem
-from app.modules.journal.schemas import CopyOut, ItemOut, ItemsOut, LockIn, SavedOut
+from app.modules.journal.schemas import (
+    CopyOut,
+    ItemOut,
+    ItemsOut,
+    LockIn,
+    SavedOut,
+    SpareIn,
+    SpareLock,
+)
 from app.modules.media.storage import get_storage
 
 log = logging.getLogger(__name__)
@@ -48,6 +59,9 @@ async def find(db: AsyncSession, user_id: uuid.UUID) -> CopyOut | None:
         rounds=c.rounds,
         wrapped=c.wrapped,
         sealed_code=c.sealed_code,
+        spare=SpareLock(salt=c.spare_salt, rounds=c.spare_rounds, wrapped=c.spare_wrapped)
+        if c.spare_salt and c.spare_rounds and c.spare_wrapped
+        else None,
         seq=c.seq,
         items=items or 0,
         updated_at=c.updated_at,
@@ -79,6 +93,16 @@ async def change_code(
         body.wrapped,
         body.sealed_code,
     )
+    await db.commit()
+
+
+async def keep_spare(
+    db: AsyncSession, user: User, copy_id: uuid.UUID, body: SpareIn, redis: Redis
+) -> None:
+    """Let their password open the copy too. The password is checked, then forgotten."""
+    await accounts.check_password(user, body.password, redis)
+    c = await _copy(db, user.id, copy_id, lock=True)
+    c.spare_salt, c.spare_rounds, c.spare_wrapped = body.salt, body.rounds, body.wrapped
     await db.commit()
 
 

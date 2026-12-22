@@ -1,19 +1,25 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { env } from '@/lib/env';
+import { authApi } from '@/data/api/auth';
+import { isApiError } from '@/data/http/errors';
 import { useNavigate } from '@tanstack/react-router';
 import { describeError } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { MIN_CODE, newCode, tidyCode } from '@/data/journal/lock';
-import { changeCode, hasWriting, openCopy, seeCode, startCopy, stopCopy, syncJournal, useJournalCopy } from '@/data/journal/sync';
-import { Button, Check, Sheet, useToast } from '@/ui';
+import { changeCode, hasWriting, keepSpare, openCopy, seeCode, startCopy, stopCopy, syncJournal, useJournalCopy } from '@/data/journal/sync';
+import { Button, Check, PasswordField, Sheet, Tabs, useToast } from '@/ui';
 import { useCopySheet, type CopyStep } from './copyStore';
 
 const TITLES: Record<CopyStep, string> = {
   ask: 'Keep a copy of your journal',
   mine: 'Is this your journal?',
   code: 'Your journal code',
+  spare: 'If you lose your code',
+  sparelater: 'If you lose your code',
   copying: 'Copying your journal',
   open: 'Open your journal',
   merge: 'Is this your writing?',
+  password: 'Open it with your password',
   nocode: 'No code?',
   again: 'Start a new journal?',
   see: 'Your journal code',
@@ -63,11 +69,16 @@ function Body({ step }: { step: CopyStep }) {
       return <NewCode start />;
     case 'change':
       return <NewCode />;
+    case 'spare':
+    case 'sparelater':
+      return <SpareKey first={step === 'spare'} />;
     case 'copying':
       return <Copying />;
     case 'open':
     case 'merge':
       return <Open merge={step === 'merge'} />;
+    case 'password':
+      return <ByPassword />;
     case 'nocode':
       return <NoCode />;
     case 'again':
@@ -84,7 +95,7 @@ function Ask() {
   return (
     <>
       <P>Open it on any phone or computer you sign in on.</P>
-      <P>The copy is locked. Only you can open it, not even us.</P>
+      <P>The copy is locked. Only you can open it.</P>
       <Two>
         <Button variant="secondary" onClick={() => go(null)}>Not now</Button>
         <Button onClick={() => void hasWriting().then((some) => go(some ? 'mine' : 'code'))}>Keep a copy</Button>
@@ -170,7 +181,9 @@ function NewCode({ start = false }: { start?: boolean }) {
   const user = useAuth((s) => s.user);
   const say = useToast((s) => s.say);
   const [given] = useState(newCode);
-  const [own, setOwn] = useState<string | null>(null);
+  const [mine, setMine] = useState(false);
+  const [typed, setTyped] = useState('');
+  const own = mine ? typed : null;
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -185,10 +198,11 @@ function NewCode({ start = false }: { start?: boolean }) {
     setError('');
     try {
       if (start) {
+        const password = hasPassword();
         const going = startCopy(user!.id, code);
         // the copy itself has its own screen; only failing to begin belongs here
         await Promise.race([going, new Promise<void>((ok) => { const stop = useJournalCopy.subscribe((s) => { if (s.status === 'on') { stop(); ok(); } }); })]);
-        go('copying');
+        go((await password) ? 'spare' : 'copying');
       } else {
         await changeCode(user!.id, code);
         say('Your new code is set.');
@@ -202,13 +216,93 @@ function NewCode({ start = false }: { start?: boolean }) {
   const tooShort = own !== null && error.startsWith('Use at least');
   return (
     <form onSubmit={(e) => void next(e)} noValidate>
-      {own === null ? <CodeBox code={given} /> : <CodeField label="Your own code" value={own} onChange={(v) => { setOwn(v); setError(''); }} error={tooShort ? error : undefined} />}
+      <Tabs
+        label="Which code"
+        className="mb-3"
+        items={[{ k: 'ours', label: 'Five words' }, { k: 'mine', label: 'My own' }]}
+        value={mine ? 'mine' : 'ours'}
+        onChange={(k) => { setMine(k === 'mine'); setSaved(false); setError(''); }}
+      />
+      {mine ? (
+        <>
+          <CodeField label="Your own code" value={typed} onChange={(v) => { setTyped(v); setError(''); }} error={tooShort ? error : undefined} />
+          {tooShort ? null : <p className="m-0 mt-1.5 text-[15px] text-muted">A few words you’ll remember, {MIN_CODE} characters or more.</p>}
+        </>
+      ) : (
+        <CodeBox code={given} />
+      )}
       <P className="mt-3.5">You’ll need it to open your journal on another device. <b>We can’t get it back for you.</b></P>
       {start ? null : <P>The old code stops working.</P>}
       <Check label="I’ve saved my code" checked={saved} onChange={(e) => { setSaved(e.target.checked); setError(''); }} />
       {error && !tooShort ? <p role="alert" className="m-0 mt-2 font-bold text-rust"><span aria-hidden="true">✕ </span>{error}</p> : null}
       <Button type="submit" className="mt-4 w-full" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</Button>
-      <LinkButton onClick={() => { setOwn(own === null ? '' : null); setSaved(false); setError(''); }}>{own === null ? 'Choose my own instead' : 'Use the five words'}</LinkButton>
+    </form>
+  );
+}
+
+/** People who only ever sign in with Google or Apple have none. */
+const hasPassword = async () => env.useMocks || (await authApi.identities().then((i) => i.has_password, () => false));
+
+/** Once, while the copy is made (or later, from Settings): their password can open it too. */
+function SpareKey({ first }: { first: boolean }) {
+  const go = useCopySheet((s) => s.go);
+  const user = useAuth((s) => s.user);
+  const say = useToast((s) => s.say);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const on = () => go(first ? 'copying' : null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    if (!password) return setError('Type your password first.');
+    setBusy(true);
+    try {
+      await keepSpare(user.id, password);
+      if (!first) say('Your password opens it too.');
+      on();
+    } catch (x) {
+      setError(isApiError(x) && x.code === 'invalid_credentials' ? 'That’s not your password.' : describeError(x));
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate>
+      <P>Your Niamind password can open your journal too. We don’t keep it.</P>
+      <PasswordField label="Your Niamind password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} error={error} />
+      <Two>
+        <Button variant="secondary" onClick={on}>{first ? 'Skip' : 'Not now'}</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</Button>
+      </Two>
+    </form>
+  );
+}
+
+/** The code is lost: in with the password, and the code is shown again once the journal is open. */
+function ByPassword() {
+  const { go, then } = useCopySheet();
+  const user = useAuth((s) => s.user);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    if (!password) return setError('Type your password first.');
+    setBusy(true);
+    try {
+      if (await openCopy(user.id, password, 'password')) return go('copying', () => go('see', then ?? undefined));
+      setError('That password doesn’t open it.');
+    } catch (x) {
+      setError(describeError(x));
+    }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate>
+      <PasswordField label="Your Niamind password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} error={error} />
+      <Button type="submit" className="mt-4 w-full" disabled={busy}>{busy ? 'Opening…' : 'Open'}</Button>
+      <LinkButton onClick={() => go('nocode')}>That doesn’t work</LinkButton>
     </form>
   );
 }
@@ -279,7 +373,7 @@ function Open({ merge }: { merge: boolean }) {
     setBusy(true);
     setError('');
     try {
-      if (await openCopy(user!.id, code)) return go('copying');
+      if (await openCopy(user!.id, code.replace(/^.*journal code:\s*/is, ''))) return go('copying');
       setError(useJournalCopy.getState().status === 'off' ? 'There’s no copy in your account any more.' : 'That code doesn’t open it. Check each word.');
     } catch (x) {
       setError(describeError(x));
@@ -289,8 +383,12 @@ function Open({ merge }: { merge: boolean }) {
   return (
     <form onSubmit={(e) => void submit(e)} noValidate>
       <CodeField label="Your journal code" value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} />
+      {typeof navigator.clipboard?.readText === 'function' ? (
+        // "My Niamind journal code: …" is how it's saved or sent, so just the code is kept
+        <Button variant="secondary" className="mt-3" onClick={() => void navigator.clipboard.readText().then((t) => { setCode(t.replace(/^.*journal code:\s*/is, '').trim()); setError(''); }, () => {})}>Paste</Button>
+      ) : null}
       <Button type="submit" className="mt-4 w-full" disabled={busy}>{busy ? 'Opening…' : 'Open'}</Button>
-      <LinkButton onClick={() => go('nocode')}>I don’t have my code</LinkButton>
+      <LinkButton onClick={() => go(useJournalCopy.getState().spare ? 'password' : 'nocode')}>I don’t have my code</LinkButton>
     </form>
   );
 }
@@ -367,7 +465,7 @@ function Stop() {
 
 function SeeCode() {
   const user = useAuth((s) => s.user);
-  const go = useCopySheet((s) => s.go);
+  const { go, then } = useCopySheet();
   const [code, setCode] = useState<string | null>(null);
   useEffect(() => {
     if (user) void seeCode(user.id).then(setCode);
@@ -376,7 +474,7 @@ function SeeCode() {
   return (
     <>
       <CodeBox code={code} />
-      <Button className="mt-4 w-full" onClick={() => go(null)}>Done</Button>
+      <Button className="mt-4 w-full" onClick={() => { go(null); then?.(); }}>Done</Button>
     </>
   );
 }

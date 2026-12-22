@@ -26,7 +26,7 @@ afterEach(() => {
   // where you left off in your journal: each test starts fresh
   for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.journal.place') || k.startsWith('niamind.home.folds')) localStorage.removeItem(k);
   resetMockDb();
-  Object.assign(mockJournal, { held: null, offline: false });
+  Object.assign(mockJournal, { held: null, offline: false, password: 'my password' });
   Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 });
   useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, composeDraft: null, seen: {} });
   useUi.setState({ notebookOpen: false, notebookRoom: null });

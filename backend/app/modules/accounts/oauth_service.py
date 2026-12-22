@@ -220,6 +220,7 @@ async def _link_by_email(
         # the address, so the owner takes over and everything the earlier sign-up set up dies.
         local.email_verified_at = _now()
         local.password_hash = None
+        await service.drop_spare_key(db, local)
         await service.revoke_all(db, local)
 
     db.add(
