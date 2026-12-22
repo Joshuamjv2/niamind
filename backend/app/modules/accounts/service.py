@@ -119,7 +119,7 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
 async def handle_problem(db: AsyncSession, handle: str) -> str | None:
     if not passwords.HANDLE_RE.match(handle):
         return "Handles are 3 to 20 characters: letters, numbers and underscores."
-    if handle in passwords.RESERVED_HANDLES:
+    if passwords.is_kept(handle):
         return "That handle is kept for the Niamind team."
     taken = (await db.execute(select(User.id).where(User.handle == handle))).first()
     return "That handle is taken." if taken else None

@@ -27,6 +27,8 @@ export type TopicSuggestion = { key: string; words: string; spellings: string[];
 /** Someone the team looked up by handle, before deleting their account. */
 export type AccountInfo = { person: { id: string; name: string; handle: string }; joined: string; posts: number; on_team: boolean };
 /** Someone on the Niamind team. */
+/** One of Niamind's own accounts. ready: someone can sign in to it. */
+export type OwnAccount = { handle: string; name: string; ready: boolean };
 export type TeamMember = { name: string; handle: string; you: boolean };
 
 const enc = encodeURIComponent;
@@ -43,6 +45,8 @@ export const adminApi = {
   team: () => call<TeamMember[]>('/v1/admin/team'),
   addToTeam: (handle: string) => call<void>('/v1/admin/team', { method: 'POST', body: { handle } }),
   removeFromTeam: (handle: string) => call<void>(`/v1/admin/team/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
+  ownAccounts: () => call<OwnAccount[]>('/v1/admin/team/accounts'),
+  setUpOwn: (body: { handle: string; name: string; email: string }) => call<void>('/v1/admin/team/accounts', { method: 'POST', body }),
   addKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers`, { method: 'POST', body: { handle } }),
   /** Any space, with everything in it. */
   deleteSpace: (space: string) => call<void>(`/v1/spaces/${enc(space)}`, { method: 'DELETE' }),

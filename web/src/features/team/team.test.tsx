@@ -85,6 +85,36 @@ describe('the team page', () => {
     expect(within(box).queryByText(/4 posts/)).not.toBeInTheDocument();
   });
 
+  it('sets up Niamind’s own accounts, and never asks for a password', async () => {
+    const calls: unknown[] = [];
+    let ready = false;
+    server.use(
+      ...teamHandlers([]),
+      http.get(`${API}/v1/admin/team/accounts`, () => HttpResponse.json([{ handle: '@niamind', name: 'Niamind team', ready }, { handle: '@niamindhq', name: 'Niamind', ready: true }])),
+      http.post(`${API}/v1/admin/team/accounts`, async ({ request }) => {
+        const body = (await request.json()) as { email: string };
+        calls.push(body);
+        if (body.email === 'used@niamind.com') return HttpResponse.json({ error: { code: 'email_taken', message: 'That email already has an account. Use another one.', details: {} } }, { status: 409 });
+        ready = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/team');
+    const box = await screen.findByRole('region', { name: 'Niamind’s own accounts' });
+    await userEvent.click(await within(box).findByRole('button', { name: 'Set up @niamind' }));
+    expect(within(box).queryByRole('button', { name: 'Set up @niamindhq' })).toBeNull();
+    expect(box.querySelector('input[type=password]')).toBeNull();
+    const email = within(box).getByRole('textbox', { name: 'Email' });
+    await userEvent.type(email, 'used@niamind.com');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    expect(await within(box).findByRole('alert')).toHaveTextContent('That email already has an account.');
+    await userEvent.clear(email);
+    await userEvent.type(email, 'hello@niamind.com');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(box).queryByRole('button', { name: 'Set up @niamind' })).toBeNull());
+    expect(calls.at(-1)).toEqual({ handle: '@niamind', name: 'Niamind team', email: 'hello@niamind.com' });
+  });
+
   it('adds people to the team and takes them off', async () => {
     const calls: string[] = [];
     server.use(...teamHandlers(calls));

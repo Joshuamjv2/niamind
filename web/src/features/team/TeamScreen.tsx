@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TeamReports } from './TeamReports';
 import { TeamTopics } from './TeamTopics';
 import { TeamAccounts } from './TeamAccounts';
+import { TeamOwn } from './TeamOwn';
 import { adminApi, type AdminSpace, type AppLimit, type TeamMember } from '@/data/api/admin';
 import { authApi } from '@/data/api/auth';
 import { BackIcon } from '@/app/shell/icons';
@@ -40,6 +41,7 @@ export function TeamScreen() {
 
       <TeamReports />
       <TeamMembers />
+      <TeamOwn />
       <TeamAccounts />
       <TeamTopics />
       <TeamLimits />

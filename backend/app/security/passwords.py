@@ -86,6 +86,18 @@ RESERVED_HANDLES = frozenset(
     ]
 )
 
+
+def is_ours(handle: str) -> bool:
+    """Handles only Niamind's own accounts may have: niamind_official, niamind_ug, the_real_niamind… and ones made
+    to look like it (n1amind, nlamind, nia_mind, niarnind), so nobody can pretend to speak for Niamind."""
+    plain = handle.lower().replace("_", "").replace("1", "i").replace("l", "i").replace("rn", "m")
+    return "niamind" in plain
+
+
+def is_kept(handle: str) -> bool:
+    return handle in RESERVED_HANDLES or is_ours(handle)
+
+
 HANDLE_RE = re.compile(r"^[a-z0-9_]{3,20}$")
 
 

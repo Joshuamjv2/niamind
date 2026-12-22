@@ -54,3 +54,13 @@ def test_handle_regex_and_reserved() -> None:
     assert not passwords.HANDLE_RE.match("Quiet Fox")
     assert not passwords.HANDLE_RE.match("ab")
     assert "admin" in passwords.RESERVED_HANDLES
+
+
+def test_only_niamind_can_sound_like_niamind() -> None:
+    for h in ("niamind", "niamind_official", "niamindhq", "niamind_ug", "the_niamind_team"):
+        assert passwords.is_kept(h), h
+    for h in ("n1amind", "nlamind", "nia_mind", "niarnind", "niamindofficia1"):  # look-alikes
+        assert passwords.is_kept(h), h
+    for h in ("quiet_fox1", "mindful", "niamh", "nia", "calm_mind", "tania_mina"):
+        assert not passwords.is_kept(h), h
+    assert not passwords.HANDLE_RE.match("niamind.ug")  # no dots in handles at all

@@ -9,7 +9,7 @@ from app.modules.accounts.models import User
 from app.modules.rooms.models import Room, RoomHost
 
 TEAM_HANDLE = "niamind"
-TEAM_EMAIL = "team@niamind.app"
+TEAM_EMAIL = "team@niamind.com"  # ours: whoever gets its mail can choose its password
 
 
 async def seed_porch(db: AsyncSession) -> bool:
