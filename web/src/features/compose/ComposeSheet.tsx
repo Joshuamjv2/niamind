@@ -141,7 +141,7 @@ function Form({ initialSpace, draft }: { initialSpace: string | null; draft: Com
         <Chip pressed={commentsOff} className="min-h-11 text-[15px]" onClick={() => setCommentsOff((v) => !v)}>Comments off</Chip>
       </div>
       <p className="nm-muted m-0 mt-3 text-sm">
-        People in {space?.title.split(',')[0] ?? 'this space'} see it{othersMayShare ? ', and can share it outside Niamind without your name' : ''}. Hearts are private; nobody sees a total.
+        People in {space?.title.split(',')[0] ?? 'this space'} see it{othersMayShare ? ', and can share it without your name' : ''}. Hearts are private; nobody sees a total.
       </p>
       <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>{uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}</Button>
     </div>

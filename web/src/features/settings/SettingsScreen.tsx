@@ -307,7 +307,7 @@ function SessionCard() {
   );
 }
 
-/** Whether others may share your posts outside Niamind (each post can still say no in its ⋮). */
+/** Whether others may share your posts, to a friend or outside Niamind (each post can still say no in its ⋮). */
 function SharingCard() {
   const user = useAuth((s) => s.user);
   const setUser = useAuth((s) => s.setUser);
@@ -328,7 +328,7 @@ function SharingCard() {
   return (
     <Card title="Sharing">
       <div className="mt-2">
-        <Switch on={on} disabled={busy} onChange={(v) => void flip(v)} label="Let people share my posts outside Niamind" />
+        <Switch on={on} disabled={busy} onChange={(v) => void flip(v)} label="Let people share my posts" />
       </div>
     </Card>
   );

@@ -25,6 +25,10 @@ export const qk = {
   space: (id: string) => ['spaces', 'one', id] as const,
   feed: (space: string, muted: string) => ['feed', space, muted] as const,
   circle: ['circle'] as const,
+  /** under 'circle', so the live "your circle changed" nudge refreshes it too */
+  sentToMe: ['circle', 'sent'] as const,
+  sentPost: (sendId: string) => ['sent', sendId] as const,
+  sentTo: (postId: string) => ['sentTo', postId] as const,
   letters: ['letters'] as const,
   letter: (id: string) => ['letter', id] as const,
   stamps: ['me', 'stamps'] as const,

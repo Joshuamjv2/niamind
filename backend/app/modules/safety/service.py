@@ -107,7 +107,8 @@ async def _what(
 
     gone = not_found("That isn't there any more.")
     if kind == "post":
-        post, _ = await posts._visible_post(db, me, target)
+        # one a friend sent you counts too, even from a space you aren't in
+        post = await posts.sent_to(db, me, target) or (await posts._visible_post(db, me, target))[0]
         space = await db.get(Space, post.space_id)
         words = post.text or str((post.list or {}).get("title", "")) or "(a photo or recording)"
         return post.author_id, words, space.title if space else "", post.space_id

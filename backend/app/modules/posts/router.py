@@ -15,6 +15,10 @@ from app.modules.posts.schemas import (
     NewPostIn,
     PostOut,
     PostSettingsIn,
+    SendIn,
+    SentOut,
+    SentPostOut,
+    SentToOut,
     ShareIn,
     ShareOut,
     ThreadOut,
@@ -184,6 +188,40 @@ async def share(
     out = await service.share(db, user.id, post_id, body)
     await _post_changed(db, post_id, author_too=False)
     return out
+
+
+@router.post("/posts/{post_id}/send", status_code=204)
+async def send(
+    post_id: uuid.UUID, body: SendIn, db: Session, user: CurrentUser, redis: Cache
+) -> Response:
+    """Send a post to friends in your circle. The same post reaches the same friend once."""
+    await ratelimit.enforce(redis, f"rl:sends:{user.id}", 60, DAY)
+    for person_id in await service.send(db, user.id, post_id, body):
+        await live.user_changed(person_id, "circle")
+    return Response(status_code=204)
+
+
+@router.get("/posts/{post_id}/sent", response_model=SentToOut)
+async def sent_by_me(post_id: uuid.UUID, db: Session, user: CurrentUser) -> SentToOut:
+    """The friends you already sent this post to."""
+    return SentToOut(people=await service.sent_by_me(db, user.id, post_id))
+
+
+@router.get("/me/sent", response_model=list[SentOut])
+async def waiting(db: Session, user: CurrentUser) -> list[SentOut]:
+    """Posts friends sent you that you haven't opened yet."""
+    return await service.waiting(db, user.id)
+
+
+@router.get("/me/sent/{send_id}", response_model=SentPostOut)
+async def open_sent(send_id: uuid.UUID, db: Session, user: CurrentUser) -> SentPostOut:
+    return await service.open_sent(db, user.id, send_id)
+
+
+@router.post("/me/sent/{send_id}/opened", status_code=204)
+async def mark_opened(send_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    await service.mark_opened(db, user.id, send_id)
+    return Response(status_code=204)
 
 
 @router.delete("/me/posts/{post_id}/share", status_code=204)

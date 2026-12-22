@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Update } from '@/data/api';
+import { SEND_LINES } from '@/features/feed/sendLines';
 import { BackIcon } from '@/app/shell/icons';
 
 /** Everything under the bell, newest first: Today, then Earlier. Opening it clears the dot. */
@@ -58,6 +59,8 @@ function said(u: Update): Said {
       };
     case 'letter_arrived':
       return { mark: '✉', bg: 'var(--color-mint)', line: d.who ? `Your letter to ${d.who} arrived` : 'Your letter arrived', go: (p) => <Link to="/circle" {...p} /> };
+    case 'post_sent':
+      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mustard)', line: `${d.who ?? 'A friend'} sent you a post`, sub: d.line ? SEND_LINES[d.line] : undefined, go: d.send ? (p) => <Link to="/sent/$id" params={{ id: d.send! }} {...p} /> : undefined };
     case 'friend_request':
       return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mint)', line: `${d.who ?? 'Someone'} asked to be friends`, sub: d.via ? `From ${d.via}` : undefined, go: (p) => <Link to="/circle" {...p} /> };
     case 'space_opened':

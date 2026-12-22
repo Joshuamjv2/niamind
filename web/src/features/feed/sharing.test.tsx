@@ -19,7 +19,7 @@ describe('sharing a post outside Niamind', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: copied }, configurable: true });
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
-    await userEvent.click(within(c).getByRole('button', { name: 'Share outside Niamind' }));
+    await userEvent.click(within(c).getByRole('button', { name: 'Share this post' }));
     const sheet = await screen.findByRole('dialog', { name: 'Share this post' });
     expect(within(sheet).getByText(/From someone in/)).toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: 'Stop sharing' })).toBeNull();
@@ -32,7 +32,7 @@ describe('sharing a post outside Niamind', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
     renderApp('/out-there');
     const c = await card(/Could not sleep/);
-    await userEvent.click(within(c).getByRole('button', { name: 'Share outside Niamind' }));
+    await userEvent.click(within(c).getByRole('button', { name: 'Share this post' }));
     const sheet = await screen.findByRole('dialog', { name: 'Share your post' });
     await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Show my name' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Copy link' }));
@@ -41,7 +41,7 @@ describe('sharing a post outside Niamind', () => {
 
     // the feed has caught up: open it again and stop sharing
     await waitFor(async () => {
-      await userEvent.click(within(await card(/Could not sleep/)).getByRole('button', { name: 'Share outside Niamind' }));
+      await userEvent.click(within(await card(/Could not sleep/)).getByRole('button', { name: 'Share this post' }));
       expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeInTheDocument();
     });
     await userEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));

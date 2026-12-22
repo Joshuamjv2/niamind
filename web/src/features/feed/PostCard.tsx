@@ -160,7 +160,7 @@ export function PostCard({ post, author, space, full = false, onProfile = false 
           </button>
         ) : null}
         {post.canShare ? (
-          <button type="button" aria-label="Share outside Niamind" title="Share" aria-haspopup="dialog" onClick={() => setSharing(true)} className={act}>
+          <button type="button" aria-label="Share this post" title="Share" aria-haspopup="dialog" onClick={() => setSharing(true)} className={act}>
             <ShareIcon />
           </button>
         ) : null}

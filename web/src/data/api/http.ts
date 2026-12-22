@@ -1,6 +1,6 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
-import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason, Topic, Interests, Update } from './types';
+import type { Circle, Comment, Letter, MyPost, NewPostInput, OpenRoomInput, Person, PersonCard, Post, Relation, Room, RoomMessage, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, PostPhoto, CreateSpaceInput, UpdateSpaceInput, ShareLinks, ReportKind, ReportReason, Topic, Interests, Update, SendLine, Sent, SentPost } from './types';
 import type { NiamindApi as Full } from './contract';
 import { postmarkOf } from './postmark';
 
@@ -20,6 +20,8 @@ type PostDto = {
   mood: string | null; mine: boolean; private: boolean; liked: boolean; kept?: boolean; comment_count: number; like_count: number | null; created_at: string;
   comments_off?: boolean; pinned?: boolean; can_share?: boolean; share_open?: boolean | null; share_named?: boolean | null; shared?: boolean | null; share_count?: number | null;
 };
+type SentDto = { id: string; sender: PersonDto; line: SendLine | null; at: string };
+type SentPostDto = SentDto & { space_title: string; inside: boolean; post: PostDto };
 type MyPostDto = PostDto & { likers: PersonDto[]; new_likes: number; new_comments: number };
 type RoomDto = {
   id: string; space_id: string; title: string; topic: string; hosts: PersonDto[]; cap: number; here: number; faces: PersonDto[];
@@ -75,6 +77,8 @@ const post = (p: PostDto): Post => ({
   ...(p.share_open != null ? { shareOpen: p.share_open } : {}), ...(p.share_named != null ? { shareNamed: p.share_named } : {}),
   ...(p.shared != null ? { shared: p.shared } : {}), ...(p.share_count != null ? { shareCount: p.share_count } : {}),
 });
+
+const sent = (s: SentDto): Sent => ({ id: s.id, sender: person(s.sender), ...(s.line ? { line: s.line } : {}), at: s.at });
 
 const comment = (c: CommentDto): Comment => ({
   id: c.id, postId: c.post_id, authorId: who(c.author.id), author: person(c.author), text: c.text, ago: ago(c.created_at).replace(' ago', ''), ...(c.parent ? { parent: c.parent } : {}),
@@ -191,6 +195,14 @@ export const httpApi = {
       },
     }),
   sharePost: (id: string, named?: boolean) => call<ShareLinks>(`/v1/posts/${enc(id)}/share`, { method: 'POST', body: named === undefined ? {} : { named } }),
+  sendPost: (id: string, to: string[], line?: SendLine) => call<void>(`/v1/posts/${enc(id)}/send`, { method: 'POST', body: { to, ...(line ? { line } : {}) } }),
+  sentTo: async (id: string) => (await call<{ people: string[] }>(`/v1/posts/${enc(id)}/sent`)).people,
+  sentToMe: async () => (await call<SentDto[]>('/v1/me/sent')).map(sent),
+  sentPost: async (sendId: string): Promise<SentPost | null> => {
+    const s = await missing(call<SentPostDto>(`/v1/me/sent/${enc(sendId)}`));
+    return s && { ...sent(s), spaceTitle: s.space_title, inside: s.inside, post: post(s.post) };
+  },
+  markSentOpened: (sendId: string) => call<void>(`/v1/me/sent/${enc(sendId)}/opened`, { method: 'POST' }),
   stopSharing: (id: string) => call<void>(`/v1/me/posts/${enc(id)}/share`, { method: 'DELETE' }),
   removeComment: (id: string) => call<void>(`/v1/comments/${enc(id)}`, { method: 'DELETE' }),
   removeFromSpace: (spaceId: string, personId: string, note = '') =>

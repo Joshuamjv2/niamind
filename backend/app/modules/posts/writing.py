@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden
 from app.modules.media import service as media
+from app.modules.posts import sending
 from app.modules.posts.common import PINS_MAX, _own, _voice_in
 from app.modules.posts.models import Post
 from app.modules.posts.schemas import (
@@ -76,6 +77,7 @@ async def remove_for_team(db: AsyncSession, post_id: uuid.UUID) -> None:
         return
     await media.purge_post_media(db, post_id)
     await voice.drop_for_post(db, post.voice)
+    await sending.forget(db, post.id)
     await db.delete(post)
 
 
@@ -84,5 +86,6 @@ async def remove(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID) -> No
     await media.purge_post_media(db, post_id)
     post = await _own(db, user_id, post_id)
     await voice.drop_for_post(db, post.voice)
+    await sending.forget(db, post.id)
     await db.delete(post)
     await db.commit()

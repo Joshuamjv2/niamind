@@ -175,3 +175,30 @@ class ShareOut(BaseModel):
 
 class CreatedOut(BaseModel):
     id: uuid.UUID
+
+
+Line = Literal["thought", "helped", "smile"]
+
+
+class SendIn(BaseModel):
+    """Who in your circle to send it to, with a ready line if you like."""
+
+    to: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    line: Line | None = None
+
+
+class SentToOut(BaseModel):
+    people: list[uuid.UUID]
+
+
+class SentOut(BaseModel):
+    id: uuid.UUID
+    sender: PersonOut
+    line: str | None
+    at: datetime
+
+
+class SentPostOut(SentOut):
+    space_title: str
+    inside: bool  # you're in its space, so you see it as you would there
+    post: PostOut

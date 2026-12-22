@@ -1,5 +1,5 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason, Update } from './types';
+  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason, Update, SendLine, Sent, SentPost } from './types';
 
 /**
  * Everything the app asks of the server. The mock (mockDb.ts) implements it today; the HTTP client for the FastAPI
@@ -64,6 +64,15 @@ export interface NiamindApi {
   updatePost(id: string, changes: { commentsOff?: boolean; shareOpen?: boolean; pinned?: boolean }): Promise<unknown>;
   /** Share a post outside Niamind. Your own post: `named` shows your name on its page (others' never do). */
   sharePost(id: string, named?: boolean): Promise<ShareLinks>;
+  /** Send a post to friends in your circle. The same post reaches the same friend once. */
+  sendPost(id: string, to: string[], line?: SendLine): Promise<unknown>;
+  /** the friends you already sent this post to */
+  sentTo(id: string): Promise<string[]>;
+  /** posts friends sent you that you haven't opened yet, newest first */
+  sentToMe(): Promise<Sent[]>;
+  /** one of them; null once it's gone */
+  sentPost(sendId: string): Promise<SentPost | null>;
+  markSentOpened(sendId: string): Promise<unknown>;
   /** Take your post's shared page down, whoever shared it. */
   stopSharing(id: string): Promise<unknown>;
   /** Keep someone apart from you, both ways. They aren't told. */

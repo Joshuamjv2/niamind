@@ -134,6 +134,13 @@ export type Post = {
 export type ReportKind = 'post' | 'comment' | 'message' | 'letter' | 'person';
 export type ReportReason = 'unkind' | 'sexual' | 'spam' | 'danger' | 'other';
 
+/** The ready lines that can go with a post you send to a friend. */
+export type SendLine = 'thought' | 'helped' | 'smile';
+/** A post a friend sent you, before you open it. */
+export type Sent = { id: string; sender: Person; line?: SendLine; at: string };
+/** …and opened. Outside its space (`inside: false`) you see what it says, not who wrote it. */
+export type SentPost = Sent & { spaceTitle: string; inside: boolean; post: Post };
+
 /** Where a shared post lives outside Niamind: the page people open and its picture. */
 export type ShareLinks = { url: string; image: string };
 
@@ -235,8 +242,8 @@ export type Interests = { topics: string[]; own: string[] };
 /** Something worth telling you about, under the bell. Calm on purpose: never likes or comments. */
 export type Update = {
   id: string;
-  kind: 'letter' | 'letter_arrived' | 'asked_back' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
-  data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string };
+  kind: 'letter' | 'letter_arrived' | 'asked_back' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back' | 'post_sent';
+  data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string; send?: string; line?: SendLine };
   at: string;
   /** since you last looked */
   new: boolean;

@@ -1,7 +1,12 @@
 /** Posts, comments, hearts, keeping, sharing and safety (block, report), on the pretend server. */
 import { FEED_PAGE } from '../feedPage';
-import type { Comment, MyPost, NewPostInput, Post, Thread, ReportKind, ReportReason, Update } from '../types';
+import type { Comment, MyPost, NewPostInput, Post, Thread, ReportKind, ReportReason, Update, SendLine, Sent, SentPost } from '../types';
 import { SAMPLE_START, db, mockTiming, wait, person, commentsOn, withState, hiddenPost, ownPost, REPLIES } from './state';
+import { toFace } from '@/ui/face';
+
+const sentRow = (s: (typeof db.sent)[number]): Sent => ({ id: s.id, sender: person(s.from), ...(s.line ? { line: s.line } : {}), at: s.at });
+/** the post behind it, while it may still be shown */
+const sentPost = (s: (typeof db.sent)[number]) => db.posts.find((p) => p.id === s.postId && !p.private && !hiddenPost(p) && !db.blocked.includes(s.from));
 
 export const postsMock = {
   feed: (spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]> => {
@@ -120,6 +125,31 @@ export const postsMock = {
       if (named !== undefined) p.shareNamed = named;
     }
     return wait({ url: `https://niamind.com/posts/${id}`, image: `https://api.niamind.com/p/posts/${id}/image.png` }, 60);
+  },
+  sendPost: async (id: string, to: string[], _line?: SendLine) => {
+    const p = db.posts.find((x) => x.id === id);
+    if (!p || !withState(p).canShare) throw new Error('forbidden');
+    if (to.some((t) => !db.friends.includes(t))) throw new Error('forbidden');
+    db.sentOut[id] = [...new Set([...(db.sentOut[id] ?? []), ...to])];
+    return wait(true, 60);
+  },
+  sentTo: async (id: string) => wait(db.sentOut[id] ?? []),
+  sentToMe: async (): Promise<Sent[]> => wait(db.sent.filter((s) => !s.opened && sentPost(s)).map(sentRow)),
+  sentPost: async (sendId: string): Promise<SentPost | null> => {
+    const s = db.sent.find((x) => x.id === sendId);
+    const p = s && sentPost(s);
+    if (!s || !p) return wait(null);
+    const spaceTitle = db.spaces.find((x) => x.id === p.spaceId)?.title ?? '';
+    const post = withState(p);
+    return wait({
+      ...sentRow(s), spaceTitle, inside: s.inside,
+      post: s.inside ? post : { ...post, authorId: 'someone', author: { id: 'someone', name: `Someone in ${spaceTitle}`, handle: '', avatar: toFace({}) }, canShare: false, commentCount: 0 },
+    });
+  },
+  markSentOpened: async (sendId: string) => {
+    const s = db.sent.find((x) => x.id === sendId);
+    if (s) s.opened = true;
+    return wait(true, 30);
   },
   stopSharing: async (id: string) => {
     const p = ownPost(id);

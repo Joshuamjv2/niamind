@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Post } from '@/data/api';
 import { Sheet, useToast } from '@/ui';
 import { LinkIcon, SaveIcon, ShareIcon, StopIcon } from '@/app/shell/icons';
+import { SendToFriends } from './SendToFriends';
 import { env } from '@/lib/env';
 
 const row = 'flex min-h-12 w-full items-center gap-3 border-b border-dashed border-line bg-transparent px-1 text-left text-[16px] font-bold last:border-b-0';
@@ -17,7 +18,7 @@ const photoUrl = (post: Post) => {
 };
 
 /**
- * Share a post outside Niamind: the phone's own share sheet, the link, or its picture.
+ * Share a post: to friends inside Niamind, or outside with the phone's own share sheet, the link, or its picture.
  * Others' posts go out as "From someone in <space>"; on your own you choose, and you can stop sharing.
  */
 export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; spaceTitle?: string; open: boolean; onClose: () => void }) {
@@ -96,6 +97,7 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
 
   return (
     <Sheet open={open} onClose={onClose} title={post.mine ? 'Share your post' : 'Share this post'}>
+      <SendToFriends post={post} onSent={onClose} />
       {post.mine ? (
         <label className="mb-1 flex min-h-12 items-center gap-3 text-[16px] font-bold">
           <input type="checkbox" className="size-5 flex-none accent-teal" checked={named} onChange={(e) => setNamed(e.target.checked)} />
@@ -107,7 +109,7 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
       <div className="flex flex-col">
         {canNativeShare ? (
           <button type="button" className={row + ' text-ink'} onClick={() => void shareOut()}>
-            <span aria-hidden="true" className={ring}><ShareIcon size={18} /></span>Share…
+            <span aria-hidden="true" className={ring}><ShareIcon size={18} /></span>Share outside Niamind
           </button>
         ) : null}
         <button type="button" className={row + ' text-ink'} onClick={() => void copy()}>

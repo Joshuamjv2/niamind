@@ -97,7 +97,7 @@ function ReportForm({ target }: { target: ReportTarget }) {
         onChange={(e) => setNote(e.target.value)}
       />
       <Button className="mt-3 w-full" disabled={!reason || busy} onClick={() => void send()}>{busy ? 'Sending…' : 'Send report'}</Button>
-      {target.about.id !== 'me' ? (
+      {target.about.id !== 'me' && target.about.id !== 'someone' ? (
         <button type="button" onClick={() => openBlock(target.about)} className="mt-1.5 min-h-11 w-full bg-transparent text-[15px] font-bold text-ink">
           Block {name} too
         </button>

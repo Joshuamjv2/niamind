@@ -2,7 +2,7 @@
 import { COMMENTS, DISCOVER, FRIENDS, LETTERS, LIKES_ON, ME, PEOPLE, POSTS, REQUESTS, ROOMS, ROOM_CHATTER, ROOM_NOTES, ROOM_PINS, SEEN, SPACES } from '@/mocks/data';
 import { SPACE_MIN_MEMBERS } from '../types';
 import { postmarkOf } from '../postmark';
-import type { KnownPerson, Letter, Person, Update, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
+import type { KnownPerson, Letter, Person, SendLine, Update, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
 
 /** Sample posts are an hour apart, counting back from when the app loaded. */
 export const SAMPLE_START = Date.now();
@@ -17,6 +17,9 @@ const fresh = () => ({
     { id: 'u3', kind: 'space_waitlist', data: { who: 'Ruth', space: 'far', title: 'Far from home', have: 6, need: 8 }, at: ago(30), new: false },
     { id: 'u4', kind: 'report_handled', data: {}, at: ago(54), new: false },
   ] as Update[],
+  /** posts friends sent you, and who you sent posts to */
+  sent: [{ id: 'sent1', from: 'sam', postId: 'p6', line: 'thought', at: ago(1), opened: false, inside: false }] as { id: string; from: string; postId: string; line?: SendLine; at: string; opened: boolean; inside: boolean }[],
+  sentOut: {} as Record<string, string[]>,
   updatesSeen: ago(26) as string | null,
   letters: LETTERS.map((l) => ({ ...l })),
   friends: [...FRIENDS],

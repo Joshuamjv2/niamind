@@ -15,6 +15,7 @@ import { keepLook } from '@/features/journal/look';
 import { IDLE_MS, lastPlace } from '@/features/journal/lastPlace';
 import { LiveRooms } from '@/features/rooms/LiveRooms';
 import { SpaceTiles } from '@/features/spaces/SpaceTiles';
+import { SEND_LINES } from '@/features/feed/sendLines';
 import { HomeSection, Marker } from './HomeSection';
 import { YourPosts, useMyPosts } from './YourPosts';
 import { useFolds, type Fold } from './folds';
@@ -252,6 +253,7 @@ export function HomeScreen() {
   const waiting = letters.filter((l) => l.dir === 'in' && !l.opened);
   const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
   const asking = circle?.requests ?? [];
+  const { data: sent = [] } = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
   const note = useNoteToSelf();
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
@@ -279,9 +281,19 @@ export function HomeScreen() {
           <Journal todos={todos} />
         </HomeSection>
         {mineNew ? posts : null}
-        <HomeSection label="from friends" marker={<Marker colour="var(--color-mustard)" />} {...fold('friends')} badge={waiting.length + asking.length || undefined} dot={waiting.length > 0}>
-          {waiting.length + asking.length === 0 ? <p className="nm-muted m-0">Nothing waiting. That is fine too.</p> : null}
+        <HomeSection label="from friends" marker={<Marker colour="var(--color-mustard)" />} {...fold('friends')} badge={sent.length + waiting.length + asking.length || undefined} dot={sent.length + waiting.length > 0}>
+          {sent.length + waiting.length + asking.length === 0 ? <p className="nm-muted m-0">Nothing waiting. That is fine too.</p> : null}
           <div className="flex flex-col gap-2">
+            {sent.map((s) => (
+              <Link key={s.id} to="/sent/$id" params={{ id: s.id }} className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
+                <Avatar a={s.sender.avatar} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{s.sender.name} sent you a post</span>
+                  {s.line ? <span className="nm-muted block text-[13px]">{SEND_LINES[s.line]}</span> : null}
+                </span>
+                <Dot label="Unread" />
+              </Link>
+            ))}
             {waiting.map((l) => (
               <Link key={l.id} to="/letters/$id" params={{ id: l.id }} className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
                 <Avatar a={l.person.avatar} size={40} />

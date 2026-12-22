@@ -36,6 +36,7 @@ import { Route as AppAlbumIdRouteImport } from './routes/_app/album.$id'
 import { Route as AppPeopleIdRouteImport } from './routes/_app/people.$id'
 import { Route as AppPostsIdRouteImport } from './routes/_app/posts.$id'
 import { Route as AppRoomsIdRouteImport } from './routes/_app/rooms.$id'
+import { Route as AppSentIdRouteImport } from './routes/_app/sent.$id'
 import { Route as AppSpaceSlugRouteImport } from './routes/_app/space.$slug'
 
 const AppRoute = AppRouteImport.update({
@@ -172,6 +173,11 @@ const AppRoomsIdRoute = AppRoomsIdRouteImport.update({
   path: '/rooms/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSentIdRoute = AppSentIdRouteImport.update({
+  id: '/sent/$id',
+  path: '/sent/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSpaceSlugRoute = AppSpaceSlugRouteImport.update({
   id: '/space/$slug',
   path: '/space/$slug',
@@ -204,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/people/$id': typeof AppPeopleIdRoute
   '/posts/$id': typeof AppPostsIdRoute
   '/rooms/$id': typeof AppRoomsIdRoute
+  '/sent/$id': typeof AppSentIdRoute
   '/space/$slug': typeof AppSpaceSlugRoute
   '/album/': typeof AppAlbumIndexRoute
 }
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/people/$id': typeof AppPeopleIdRoute
   '/posts/$id': typeof AppPostsIdRoute
   '/rooms/$id': typeof AppRoomsIdRoute
+  '/sent/$id': typeof AppSentIdRoute
   '/space/$slug': typeof AppSpaceSlugRoute
   '/album': typeof AppAlbumIndexRoute
 }
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/posts/$id': typeof AppPostsIdRoute
   '/_app/rooms/$id': typeof AppRoomsIdRoute
+  '/_app/sent/$id': typeof AppSentIdRoute
   '/_app/space/$slug': typeof AppSpaceSlugRoute
   '/_app/album/': typeof AppAlbumIndexRoute
 }
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/people/$id'
     | '/posts/$id'
     | '/rooms/$id'
+    | '/sent/$id'
     | '/space/$slug'
     | '/album/'
   fileRoutesByTo: FileRoutesByTo
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/people/$id'
     | '/posts/$id'
     | '/rooms/$id'
+    | '/sent/$id'
     | '/space/$slug'
     | '/album'
   id:
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/_app/people/$id'
     | '/_app/posts/$id'
     | '/_app/rooms/$id'
+    | '/_app/sent/$id'
     | '/_app/space/$slug'
     | '/_app/album/'
   fileRoutesById: FileRoutesById
@@ -564,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRoomsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/sent/$id': {
+      id: '/_app/sent/$id'
+      path: '/sent/$id'
+      fullPath: '/sent/$id'
+      preLoaderRoute: typeof AppSentIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/space/$slug': {
       id: '/_app/space/$slug'
       path: '/space/$slug'
@@ -589,6 +608,7 @@ interface AppRouteChildren {
   AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppPostsIdRoute: typeof AppPostsIdRoute
   AppRoomsIdRoute: typeof AppRoomsIdRoute
+  AppSentIdRoute: typeof AppSentIdRoute
   AppSpaceSlugRoute: typeof AppSpaceSlugRoute
   AppAlbumIndexRoute: typeof AppAlbumIndexRoute
 }
@@ -608,6 +628,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleIdRoute: AppPeopleIdRoute,
   AppPostsIdRoute: AppPostsIdRoute,
   AppRoomsIdRoute: AppRoomsIdRoute,
+  AppSentIdRoute: AppSentIdRoute,
   AppSpaceSlugRoute: AppSpaceSlugRoute,
   AppAlbumIndexRoute: AppAlbumIndexRoute,
 }
