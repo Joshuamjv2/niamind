@@ -37,7 +37,8 @@ jobs:
       - run: ruff format --check .
       - run: mypy app tests
       # known vulnerabilities in pinned dependencies
-      - run: pip install pip-audit && pip-audit -r requirements.txt --strict
+      # CVE-2026-137940: Pillow ImageMath, which Niamind doesn't use; no fixed version yet. Remove when Pillow ships one.
+      - run: pip install pip-audit && pip-audit -r requirements.txt --strict --ignore-vuln CVE-2026-137940
 
   test:
     runs-on: ubuntu-latest
