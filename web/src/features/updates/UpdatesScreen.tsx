@@ -56,6 +56,8 @@ function said(u: Update): Said {
         sub: d.arrives && new Date(d.arrives) > new Date() ? `It arrives at ${time(d.arrives)}` : 'It’s here',
         go: (p) => <Link to="/circle" {...p} />,
       };
+    case 'letter_arrived':
+      return { mark: '✉', bg: 'var(--color-mint)', line: d.who ? `Your letter to ${d.who} arrived` : 'Your letter arrived', go: (p) => <Link to="/circle" {...p} /> };
     case 'friend_request':
       return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mint)', line: `${d.who ?? 'Someone'} asked to be friends`, sub: d.via ? `From ${d.via}` : undefined, go: (p) => <Link to="/circle" {...p} /> };
     case 'space_opened':

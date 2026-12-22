@@ -377,7 +377,24 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
         deliver_at=next_post(now, _tz(to.timezone if to else None)),
     )
     db.add(lt)
-    updates.tell(db, body.to, "letter", who=user.display_name, arrives=lt.deliver_at.isoformat())
+    await db.flush()
+    updates.tell(
+        db,
+        body.to,
+        "letter",
+        who=user.display_name,
+        arrives=lt.deliver_at.isoformat(),
+        letter=str(lt.id),
+    )
+    # the writer hears when it lands, not before
+    updates.tell(
+        db,
+        user.id,
+        "letter_arrived",
+        at=lt.deliver_at,
+        who=to.display_name if to else None,
+        letter=str(lt.id),
+    )
     await db.commit()
     return lt.id, lt.deliver_at
 

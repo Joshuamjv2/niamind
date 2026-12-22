@@ -61,8 +61,9 @@ async def block(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
     )
     await db.execute(delete(FriendRequest).where(both_ways))
     # letters still on their way, either way, never arrive
-    await db.execute(
-        delete(Letter).where(
+    gone = await db.scalars(
+        delete(Letter)
+        .where(
             or_(
                 and_(Letter.from_id == me, Letter.to_id == other),
                 and_(Letter.from_id == other, Letter.to_id == me),
@@ -70,7 +71,9 @@ async def block(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
             Letter.deliver_at > _now(),
             Letter.returned_at.is_(None),
         )
+        .returning(Letter.id)
     )
+    await updates.forget_letters(db, [str(i) for i in gone])
     await db.commit()
 
 

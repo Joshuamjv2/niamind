@@ -18,6 +18,7 @@ describe('the bell', () => {
     renderApp('/updates');
     const today = await screen.findByRole('region', { name: 'Today' });
     expect(within(today).getByText('Sam sent you a letter')).toBeInTheDocument();
+    expect(screen.getByText('Your letter to Amina arrived')).toBeInTheDocument();
     expect(within(today).getByRole('link', { name: 'Go to Slow walks' })).toHaveAttribute('href', '/out-there?space=walks');
     expect(within(today).getAllByLabelText('New')).toHaveLength(2);
     const earlier = screen.getByRole('region', { name: 'Earlier' });

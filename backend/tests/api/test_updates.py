@@ -59,3 +59,43 @@ async def test_removed_let_back_report_and_put_back(client: httpx.AsyncClient) -
     assert await kinds(client, a[0]) == ["let_back", "removed", "post_back"]
     removed = (await client.get("/v1/updates", headers=a[0])).json()["items"][1]
     assert removed["data"] == {"space": "night-owls", "title": "Night owls"}  # never who
+
+
+async def test_the_writer_hears_when_the_letter_lands(client: httpx.AsyncClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.db import SessionLocal
+    from app.modules.updates.models import Update, UpdatesSeen
+
+    a = await someone(client, 1, "night-owls")
+    b = await someone(client, 2, "night-owls")
+    c = await someone(client, 3, "night-owls")
+    await friends(client, a, b)
+    await friends(client, a, c)
+    await client.post("/v1/letters", headers=a[0], json={"to": b[1], "body": "Hello you."})
+    await client.post("/v1/letters", headers=a[0], json={"to": c[1], "body": "Hi there."})
+    await client.post("/v1/updates/seen", headers=a[0])
+    # on its way: nothing yet, and no dot
+    assert "letter_arrived" not in await kinds(client, a[0])
+    assert (await client.get("/v1/updates/new", headers=a[0])).json() == {"new": False}
+
+    # c blocks a before it lands: that letter never arrives, so neither does its update
+    assert (await client.put(f"/v1/people/{a[1]}/block", headers=c[0])).status_code == 204
+
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Update)
+            .where(Update.kind == "letter_arrived")
+            .values(created_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+        # a looked a while before it landed
+        await db.execute(
+            update(UpdatesSeen).values(seen_at=datetime.now(UTC) - timedelta(minutes=5))
+        )
+        await db.commit()
+    items = (await client.get("/v1/updates", headers=a[0])).json()["items"]
+    landed = [u for u in items if u["kind"] == "letter_arrived"]
+    assert len(landed) == 1 and landed[0]["data"]["who"] and landed[0]["new"] is True
+    assert (await client.get("/v1/updates/new", headers=a[0])).json() == {"new": True}

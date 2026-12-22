@@ -231,7 +231,7 @@ export type Interests = { topics: string[]; own: string[] };
 /** Something worth telling you about, under the bell. Calm on purpose: never likes or comments. */
 export type Update = {
   id: string;
-  kind: 'letter' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
+  kind: 'letter' | 'letter_arrived' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back';
   data: { who?: string; via?: string; arrives?: string; space?: string; title?: string; have?: number; need?: number; post?: string };
   at: string;
   /** since you last looked */
