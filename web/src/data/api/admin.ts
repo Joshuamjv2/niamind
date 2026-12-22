@@ -26,9 +26,14 @@ export type AdminTopic = { id: string; name: string; kind: 'enjoy' | 'life'; hid
 export type TopicSuggestion = { key: string; words: string; spellings: string[]; people: number; spaces: number };
 /** Someone the team looked up by handle, before deleting their account. */
 export type AccountInfo = { person: { id: string; name: string; handle: string }; joined: string; posts: number; on_team: boolean };
-/** Someone on the Niamind team. */
 /** One of Niamind's own accounts. ready: someone can sign in to it. */
 export type OwnAccount = { handle: string; name: string; ready: boolean };
+/** Something that broke. `detail` is for whoever fixes it. */
+export type Problem = { id: string; source: 'server' | 'app'; title: string; place: string; detail: string; times: number; last_at: string };
+export type Problems = { to_look_at: Problem[]; fixed: { id: string; title: string; by: string; at: string }[] };
+/** One thing someone on the team did, in words. */
+export type TeamAction = { id: string; by: string; did: string; place: string; at: string };
+/** Someone on the Niamind team. */
 export type TeamMember = { name: string; handle: string; you: boolean; /** they have two-step sign-in set up */ two_step?: boolean };
 
 const enc = encodeURIComponent;
@@ -52,6 +57,10 @@ export const adminApi = {
   addKeeper: (space: string, handle: string) => call<void>(`/v1/admin/spaces/${enc(space)}/keepers`, { method: 'POST', body: { handle } }),
   /** Any space, with everything in it. */
   deleteSpace: (space: string) => call<void>(`/v1/spaces/${enc(space)}`, { method: 'DELETE' }),
+  problems: () => call<Problems>('/v1/admin/problems'),
+  fixed: (id: string) => call<void>(`/v1/admin/problems/${enc(id)}/fixed`, { method: 'POST' }),
+  /** what the team did, newest first; `before`: the last one already shown */
+  log: (before?: string) => call<{ actions: TeamAction[]; more: boolean }>(`/v1/admin/log${before ? `?before=${enc(before)}` : ''}`),
   limits: () => call<AppLimit[]>('/v1/admin/limits'),
   /** Change some limits; they apply at once. Answers with all of them. */
   setLimits: (values: Record<string, number>) => call<AppLimit[]>('/v1/admin/limits', { method: 'PUT', body: { values } }),

@@ -27,6 +27,7 @@ from app.modules.spaces.schemas import (
     SpaceOut,
     UpdateSpaceIn,
 )
+from app.modules.teamlog import service as teamlog
 from app.modules.topics import service as topics
 from app.modules.updates import service as updates
 from app.search import closeness, matches
@@ -553,6 +554,16 @@ async def _by_handle(db: AsyncSession, handle: str) -> User:
     if user is None:
         raise not_found("Nobody has that handle.")
     return user
+
+
+async def note_keeper(db: AsyncSession, by: User, space: Space, handle: str, *, on: bool) -> None:
+    """For the team's log, before it's done. Nothing if it changes nothing."""
+    person = await _by_handle(db, handle)
+    if await is_keeper(db, space.id, person.id) != on:
+        did = (
+            "put {person} in charge of a space" if on else "took {person} off looking after a space"
+        )
+        teamlog.note(db, by, did, person=person.id, place=space.title)
 
 
 async def add_keeper(db: AsyncSession, staff_id: uuid.UUID, slug: str, handle: str) -> None:

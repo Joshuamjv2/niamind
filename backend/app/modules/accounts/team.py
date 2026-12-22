@@ -15,6 +15,7 @@ from app.modules.accounts.deps import Session, StaffUser
 from app.modules.accounts.models import OAuthIdentity, Profile, TwoStep, User, UserStatus
 from app.modules.accounts.schemas import TwoStepCodeIn
 from app.modules.accounts.service import field_error, revoke_all
+from app.modules.teamlog import service as teamlog
 from app.redis import Cache
 from app.security import passwords
 
@@ -58,6 +59,8 @@ async def add_to_team(body: TeamAddIn, db: Session, user: StaffUser) -> Response
     person = await db.scalar(select(User).where(User.handle == _clean(body.handle)))
     if person is None or person.status != UserStatus.ACTIVE:
         raise not_found("Nobody has that handle.")
+    if not person.is_staff:
+        teamlog.note(db, user, "added {person} to the team", person=person.id)
     person.is_staff = True
     await db.commit()
     return Response(status_code=204)
@@ -83,6 +86,7 @@ async def reset_two_step(
     await two_step.check(db, redis, user, body.code, backup_ok=False)
     await two_step.turn_off(db, person.id)
     await revoke_all(db, person)
+    teamlog.note(db, user, "reset two-step sign-in for {person}", person=person.id)
     await db.commit()
     tasks.add_task(send_quietly, mailer, two_step.reset_mail(person, user.display_name))
     return Response(status_code=204)
@@ -136,7 +140,7 @@ async def pretending(db: Session, _: StaffUser) -> list[PretendingOut]:
 
 
 @team.post("/accounts", status_code=204)
-async def set_up_own_account(body: OwnAccountIn, db: Session, _: StaffUser) -> Response:
+async def set_up_own_account(body: OwnAccountIn, db: Session, user: StaffUser) -> Response:
     """Make one of Niamind's own accounts, or finish one nobody can sign in to yet (@niamind, which hosts the
     porch). No password is set here: whoever reads that email chooses it with "Forgot password"."""
     handle, email = _clean(body.handle), str(body.email).strip().lower()
@@ -159,6 +163,7 @@ async def set_up_own_account(body: OwnAccountIn, db: Session, _: StaffUser) -> R
     account.display_name = body.name.strip()
     if await db.get(Profile, account.id) is None:
         db.add(Profile(user_id=account.id))
+    teamlog.note(db, user, f"set up the account @{handle}")
     try:
         await db.commit()
     except IntegrityError:
@@ -180,6 +185,10 @@ async def remove_from_team(handle: str, db: Session, user: StaffUser) -> Respons
     if len(members) < 2:
         raise conflict("last_on_team", "Someone has to stay on the team. Add another person first.")
     person.is_staff = False
+    if person.id == user.id:
+        teamlog.note(db, user, "left the team")
+    else:
+        teamlog.note(db, user, "took {person} off the team", person=person.id)
     await two_step.turn_off(db, person.id)
     await db.commit()
     return Response(status_code=204)

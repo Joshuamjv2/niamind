@@ -4,6 +4,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
 from app.modules.accounts.deps import CurrentUser, Session, StaffUser
+from app.modules.teamlog import service as teamlog
 from app.modules.topics import service
 from app.modules.topics.service import AdminTopicOut, InterestsOut, SuggestionOut, TopicOut
 
@@ -72,14 +73,16 @@ async def admin_topics(db: Session, _: StaffUser) -> list[AdminTopicOut]:
 
 
 @router.post("/v1/admin/topics", response_model=TopicOut, status_code=201)
-async def add_topic(body: TopicIn, db: Session, _: StaffUser) -> TopicOut:
+async def add_topic(body: TopicIn, db: Session, user: StaffUser) -> TopicOut:
     name = body.name.strip()
+    teamlog.note(db, user, f"added the topic {teamlog.named(name)}")
     return TopicOut(id=await service.add(db, name, body.kind), name=name, kind=body.kind)
 
 
 @router.patch("/v1/admin/topics/{slug}", status_code=204)
-async def edit_topic(slug: str, body: TopicEditIn, db: Session, _: StaffUser) -> Response:
+async def edit_topic(slug: str, body: TopicEditIn, db: Session, user: StaffUser) -> Response:
     """Rename, hide (no longer offered; spaces keep it) or move a topic."""
+    await service.note_edit(db, user, slug, body.name.strip() if body.name else None, body.hidden)
     await service.edit(
         db,
         slug,
@@ -105,9 +108,10 @@ async def merge(body: MergeIn, db: Session, _: StaffUser) -> Response:
 
 
 @router.post("/v1/admin/topics/suggestions/add", response_model=TopicOut, status_code=201)
-async def add_from(body: AddFromIn, db: Session, _: StaffUser) -> TopicOut:
+async def add_from(body: AddFromIn, db: Session, user: StaffUser) -> TopicOut:
     """Make these words a new topic for everyone, and give it to everyone who wrote them."""
     name = body.name.strip()
+    teamlog.note(db, user, f"added the topic {teamlog.named(name)}")
     slug = await service.add(db, name, body.kind)
     await service.merge(db, body.spellings, slug)
     return TopicOut(id=slug, name=name, kind=body.kind)

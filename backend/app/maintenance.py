@@ -14,13 +14,17 @@ from app import backup
 from app.config import get_settings
 from app.db import SessionLocal, engine
 from app.http import close_http, get_http
+from app.mailer import get_mailer
 from app.modules.accounts import devices, two_step
 from app.modules.accounts.models import AuthChallenge, RefreshToken
 from app.modules.media import service as media
 from app.modules.posts import service as posts
+from app.modules.problems import catch
+from app.modules.problems import service as problems
 from app.modules.push import service as push
 from app.modules.rooms import service as rooms
 from app.modules.safety import service as safety
+from app.modules.teamlog import service as teamlog
 from app.modules.updates import service as updates
 from app.modules.voice import service as voice
 
@@ -56,6 +60,8 @@ async def run_once() -> dict[str, Any]:
         result["trusted_devices"] = await two_step.sweep(db)
         result["known_devices"] = await devices.sweep(db)
         result["sends"] = await posts.sweep_sends(db)
+        result["problems"] = await problems.sweep(db)
+        result["team_log"] = await teamlog.sweep(db)
     if backup.enabled():
         try:  # once a day; a failed backup is logged and tried again next round
             result["backup"] = await asyncio.to_thread(backup.run)
@@ -81,7 +87,24 @@ async def send_notifications(stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), timeout=s.push_interval_seconds)
 
 
+async def tell_team_of_problems(stop: asyncio.Event) -> None:
+    """Every minute: write down what broke here, and email the team if there's something to say."""
+    while not stop.is_set():
+        wait = 60
+        await problems.flush()
+        try:
+            async with SessionLocal() as db:
+                if await problems.tell_team(db, get_mailer()) is False:
+                    wait = 600  # no email would go: don't knock every minute
+        except Exception:
+            log.exception("telling the team what broke failed; trying again")
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=wait)
+    await problems.flush()
+
+
 async def run_forever() -> None:
+    catch.listen()
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -89,6 +112,7 @@ async def run_forever() -> None:
     interval = get_settings().worker_interval_seconds
     log.info("worker started, every %s seconds", interval)
     sender = asyncio.create_task(send_notifications(stop))
+    teller = asyncio.create_task(tell_team_of_problems(stop))
     while not stop.is_set():
         try:
             log.info("housekeeping: %s", await run_once())
@@ -97,6 +121,7 @@ async def run_forever() -> None:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)
     await sender
+    await teller
     await close_http()
     await engine.dispose()
     log.info("worker stopped")

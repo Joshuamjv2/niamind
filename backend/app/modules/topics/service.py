@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
 from app.ids import uuid7
+from app.modules.accounts.models import User
+from app.modules.teamlog import service as teamlog
 from app.modules.topics.models import SpaceTopic, Topic, TopicSuggestion, UserInterest
 
 SPACE_MAX = 3
@@ -339,6 +341,21 @@ async def add(db: AsyncSession, name: str, kind: str = "enjoy") -> str:
     db.add(Topic(id=uuid7(), slug=slug, name=name, position=last + 1, kind=kind))
     await db.commit()
     return slug
+
+
+async def note_edit(
+    db: AsyncSession, by: User, slug: str, name: str | None, hidden: bool | None
+) -> None:
+    """For the team's log, before the change is made. Moving one up or down isn't worth a line."""
+    t = await db.scalar(select(Topic).where(Topic.slug == slug))
+    if t is None:
+        return
+    if name is not None and name != t.name:
+        teamlog.note(db, by, f"renamed the topic {teamlog.named(t.name)} to {teamlog.named(name)}")
+    if hidden is not None and hidden != t.hidden:
+        teamlog.note(
+            db, by, f"{'hid' if hidden else 'brought back'} the topic {teamlog.named(t.name)}"
+        )
 
 
 async def edit(

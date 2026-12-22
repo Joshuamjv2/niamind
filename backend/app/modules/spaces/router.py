@@ -13,6 +13,8 @@ from app.modules.spaces.schemas import (
     SpaceOut,
     UpdateSpaceIn,
 )
+from app.modules.spaces.service import get_by_slug
+from app.modules.teamlog import service as teamlog
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -79,6 +81,9 @@ async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = 
 @router.patch("/{slug}", status_code=204)
 async def update_space(slug: str, body: UpdateSpaceIn, db: Session, user: CurrentUser) -> Response:
     """Its starter, a keeper or the team changes the name, about, look, photos or house rules."""
+    space = await get_by_slug(db, slug)
+    if await teamlog.only_as_team(db, user, space):
+        teamlog.note(db, user, "changed a space", place=space.title)
     await service.update(db, user.id, slug, body, staff=user.acts_as_staff)
     return Response(status_code=204)
 
@@ -86,6 +91,11 @@ async def update_space(slug: str, body: UpdateSpaceIn, db: Session, user: Curren
 @router.delete("/{slug}", status_code=204)
 async def delete_space(slug: str, db: Session, user: CurrentUser) -> Response:
     """The starter deletes it while it is still forming; the team can delete any space."""
+    space = await get_by_slug(db, slug)
+    if await teamlog.only_as_team(db, user, space) or (
+        user.acts_as_staff and space.status == "open"
+    ):
+        teamlog.note(db, user, f"deleted the space {teamlog.named(space.title)}")
     await service.remove(db, user.id, slug, staff=user.acts_as_staff)
     return Response(status_code=204)
 
@@ -99,6 +109,9 @@ async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
 @router.post("/{slug}/keepers", status_code=204)
 async def share_keeping(slug: str, body: KeeperIn, db: Session, user: CurrentUser) -> Response:
     """Those who look after a space can ask another member to look after it too. `not_member`, `not_yours`."""
+    space = await get_by_slug(db, slug)
+    if await teamlog.only_as_team(db, user, space):
+        await service.note_keeper(db, user, space, body.handle, on=True)
     await service.share_keeping(db, user.id, slug, body.handle, staff=user.acts_as_staff)
     return Response(status_code=204)
 
@@ -106,6 +119,9 @@ async def share_keeping(slug: str, body: KeeperIn, db: Session, user: CurrentUse
 @router.delete("/{slug}/keepers/{handle}", status_code=204)
 async def stop_keeping(slug: str, handle: str, db: Session, user: CurrentUser) -> Response:
     """Step down, or take another keeper off. `starter_keeper`, `not_yours`."""
+    space = await get_by_slug(db, slug)
+    if await teamlog.only_as_team(db, user, space):
+        await service.note_keeper(db, user, space, handle, on=False)
     await service.stop_keeping(db, user.id, slug, handle, staff=user.acts_as_staff)
     return Response(status_code=204)
 
@@ -122,11 +138,13 @@ async def admin_spaces(db: Session, user: StaffUser) -> list[AdminSpaceOut]:
 @admin.post("/spaces/{slug}/keepers", status_code=204)
 async def add_keeper(slug: str, body: KeeperIn, db: Session, user: StaffUser) -> Response:
     """Put someone in charge of a space, by their handle."""
+    await service.note_keeper(db, user, await get_by_slug(db, slug), body.handle, on=True)
     await service.add_keeper(db, user.id, slug, body.handle)
     return Response(status_code=204)
 
 
 @admin.delete("/spaces/{slug}/keepers/{handle}", status_code=204)
 async def remove_keeper(slug: str, handle: str, db: Session, user: StaffUser) -> Response:
+    await service.note_keeper(db, user, await get_by_slug(db, slug), handle, on=False)
     await service.remove_keeper(db, slug, handle)
     return Response(status_code=204)

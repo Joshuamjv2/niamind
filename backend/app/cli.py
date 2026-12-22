@@ -6,6 +6,7 @@ porch adds only the porch, the always-open room: use it when you make your own s
 
 import argparse
 import asyncio
+from datetime import UTC, datetime
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
@@ -52,6 +53,7 @@ async def _staff(email: str, remove: bool) -> None:
     from sqlalchemy import func, select
 
     from app.modules.accounts.models import User
+    from app.modules.teamlog import service as teamlog
 
     async with SessionLocal() as db:
         user = await db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
@@ -59,6 +61,8 @@ async def _staff(email: str, remove: bool) -> None:
             print(f"staff: no account with the email {email}")
         else:
             user.is_staff = not remove
+            did = "took {person} off the team" if remove else "added {person} to the team"
+            teamlog.note(db, None, did, person=user.id)
             await db.commit()
             print(
                 f"staff: @{user.handle} is {'no longer' if remove else 'now'} on the Niamind team"
@@ -73,6 +77,7 @@ async def _two_step_off(email: str) -> None:
     from app.modules.accounts import two_step
     from app.modules.accounts.models import User
     from app.modules.accounts.service import revoke_all
+    from app.modules.teamlog import service as teamlog
 
     async with SessionLocal() as db:
         user = await db.scalar(select(User).where(func.lower(User.email) == email.strip().lower()))
@@ -80,6 +85,7 @@ async def _two_step_off(email: str) -> None:
             print(f"two-step-off: no account with the email {email}")
         else:
             await two_step.turn_off(db, user.id)
+            teamlog.note(db, None, "turned off two-step sign-in for {person}", person=user.id)
             await revoke_all(db, user)
             await db.commit()
             print(
@@ -104,6 +110,8 @@ async def _email_test(to: str) -> int:
     from app.modules.accounts.models import User
     from app.modules.accounts.oauth_service import _linked_mail
     from app.modules.accounts.service import code_mail, password_changed_mail, reset_code_mail
+    from app.modules.problems.models import Problem
+    from app.modules.problems.service import problems_mail
     from app.modules.safety.removals import removed_mail
     from app.modules.safety.service import danger_mail, reach_out_mail
 
@@ -114,6 +122,12 @@ async def _email_test(to: str) -> int:
     if s.email_backend != "smtp":
         print("  EMAIL_BACKEND is not smtp, so these only print here and nothing is sent.")
     someone = User(email=to, display_name="there", timezone="Africa/Kampala")
+    broken = Problem(
+        title="Photos can’t be prepared",
+        place="Adding a photo",
+        times=4,
+        since=datetime.now(UTC),
+    )
     windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36"
     mails = [
         code_mail(to, "123456"),
@@ -128,6 +142,7 @@ async def _email_test(to: str) -> int:
         removed_mail(to, "there", "Night owls", "night-owls"),
         reach_out_mail(to, "there"),
         danger_mail(to),
+        problems_mail(to, "Africa/Kampala", [broken], new=True),
     ]
     failed = 0
     for mail in mails:

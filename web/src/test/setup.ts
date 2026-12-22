@@ -10,14 +10,17 @@ import { mockTiming, resetMockDb } from '@/data/api/mockDb';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { useUi } from '@/lib/ui-store';
+import { page, resetWhose } from '@/data/device/whose';
 import { mockJournal } from '@/data/api/journal';
 
 // Under a full parallel run the default 1s wait is too tight; real failures still fail, just a little later.
 configure({ asyncUtilTimeout: 3000 });
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => {
+page.reload = () => undefined; // jsdom can't
+afterEach(async () => {
   cleanup();
+  await resetWhose();
   server.resetHandlers();
   resetRefreshState();
   resetAuthStore();

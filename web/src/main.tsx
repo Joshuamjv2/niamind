@@ -14,6 +14,8 @@ import { routeTree } from './routeTree.gen';
 import { AuthProvider } from './features/auth/AuthProvider';
 import { applyAppearance, loadAppearance } from './features/appearance/appearance';
 import { Splash } from './ui/Logo';
+import { Crashed } from './app/Crashed';
+import { watchForProblems } from './app/crash';
 
 // The person's theme and fonts go on before the first paint, so there is no flash of the default look.
 applyAppearance(loadAppearance());
@@ -29,10 +31,13 @@ const router = createRouter({
   history,
   context: { queryClient },
   defaultPreload: 'intent',
+  defaultErrorComponent: Crashed,
   defaultPendingComponent: () => <Splash />,
   defaultPendingMs: 150,
   defaultPendingMinMs: 400,
 });
+
+watchForProblems(() => router.state.matches.at(-1)?.routeId ?? '');
 
 declare module '@tanstack/react-router' {
   interface Register {

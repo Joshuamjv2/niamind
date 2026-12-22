@@ -22,6 +22,7 @@ from app.modules.media.service import purge_user_media
 from app.modules.media.storage import get_storage
 from app.modules.posts.models import Post
 from app.modules.safety.models import Report
+from app.modules.teamlog import service as teamlog
 from app.modules.voice import service as voice
 from app.modules.voice.models import VoiceNote
 
@@ -80,5 +81,7 @@ async def remove(handle: str, db: Session, user: StaffUser) -> Response:
         raise AppError(
             "staff", "Someone on the team can't be deleted. Take them off the team first.", 422
         )
+    # the one place a handle stays behind: without it, nobody could tell which account the team deleted
+    teamlog.note(db, user, f"deleted the account @{person.handle}")
     await delete_account(db, person.id)
     return Response(status_code=204)

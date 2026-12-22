@@ -48,5 +48,5 @@ async def limits(db: Session, _: StaffUser) -> list[LimitOut]:
 @router.put("", response_model=list[LimitOut])
 async def change(body: LimitsIn, db: Session, user: StaffUser) -> list[LimitOut]:
     """Change some of them. They apply at once. `out_of_range`, `unknown_limit`."""
-    await service.set_values(db, user.id, body.values)
+    await service.set_values(db, user, body.values)
     return await _out(db)

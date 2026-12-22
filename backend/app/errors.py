@@ -57,6 +57,10 @@ def _body(code: str, message: str, details: dict[str, Any] | None = None) -> dic
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
+def server_error_response() -> JSONResponse:
+    return JSONResponse(_body("server_error", "Something went wrong. Please try again."), 500)
+
+
 _STATUS_CODES = {
     401: "unauthenticated",
     403: "forbidden",

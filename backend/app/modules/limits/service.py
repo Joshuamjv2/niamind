@@ -1,7 +1,6 @@
 """Numbers the team can change from the app, each with a safe range. Until someone changes one, its default
 comes from the server's settings (.env), so a fresh server behaves as before."""
 
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -11,7 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.errors import AppError
+from app.modules.accounts.models import User
 from app.modules.limits.models import AppLimit
+from app.modules.teamlog import service as teamlog
 
 Key = Literal["daily_uploads", "per_post", "space_photos", "album_photos"]
 
@@ -62,7 +63,7 @@ async def all_values(db: AsyncSession) -> dict[Key, int]:
     return out
 
 
-async def set_values(db: AsyncSession, by: uuid.UUID, values: dict[str, int]) -> None:
+async def set_values(db: AsyncSession, by: User, values: dict[str, int]) -> None:
     for key, value in values.items():
         lim = LIMITS.get(key)  # type: ignore[call-overload]
         if lim is None:
@@ -74,10 +75,15 @@ async def set_values(db: AsyncSession, by: uuid.UUID, values: dict[str, int]) ->
                 422,
                 {"key": key, "min": lim.low, "max": lim.high},
             )
+    now = await all_values(db)
     for key, value in values.items():
+        if now[LIMITS[key].key] != value:  # type: ignore[index]
+            label = LIMITS[key].label  # type: ignore[index]
+            label = label[0].lower() + label[1:]
+            teamlog.note(db, by, f"changed {label} from {now[LIMITS[key].key]} to {value}")  # type: ignore[index]
         row = await db.get(AppLimit, key)
         if row is None:
-            db.add(AppLimit(key=key, value=value, updated_by=by))
+            db.add(AppLimit(key=key, value=value, updated_by=by.id))
         else:
-            row.value, row.updated_by = value, by
+            row.value, row.updated_by = value, by.id
     await db.commit()

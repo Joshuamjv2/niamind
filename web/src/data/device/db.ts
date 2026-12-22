@@ -24,7 +24,10 @@ type Kv = { key: string; value: unknown };
 /** What the copy in their account already has: which thing, a fingerprint of it as last copied, and its number there. */
 export type Copied = { id: string; t: string; print: string; seq: number };
 
-class NiamindDB extends Dexie {
+/** The one journal every account on a device used to share. It keeps its name for the account it belongs to. */
+export const LEGACY = 'niamind';
+
+export class NiamindDB extends Dexie {
   journal!: Table<JournalPage, string>;
   drafts!: Table<Draft, string>;
   quick!: Table<QuickNote, string>;
@@ -34,8 +37,8 @@ class NiamindDB extends Dexie {
   kv!: Table<Kv, string>;
   voices!: Table<VoiceNote, string>;
   copied!: Table<Copied, string>;
-  constructor() {
-    super('niamind');
+  constructor(name: string) {
+    super(name);
     this.version(1).stores({ journal: 'id, date' });
     this.version(2).stores({
       journal: 'id, date',
@@ -51,7 +54,15 @@ class NiamindDB extends Dexie {
   }
 }
 
-export const deviceDb = new NiamindDB();
+/**
+ * The journal of whoever is signed in. Each account on this device has its own (see whose.ts, which opens the
+ * right one before anything draws). It's set once per page load: a different account means a fresh page, so
+ * nothing half-written or half-copied can cross from one person to another.
+ */
+export let deviceDb = new NiamindDB(LEGACY);
+export function openJournalNamed(name: string): void {
+  if (name !== deviceDb.name) deviceDb = new NiamindDB(name);
+}
 
 const newId = () => crypto.randomUUID();
 

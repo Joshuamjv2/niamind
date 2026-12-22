@@ -205,6 +205,16 @@ Safe to run again. It refuses when `APP_ENV=production`.
 
 To try letters without waiting for the post, set `LETTERS_DELIVER_NOW=true` in `.env` (never in production).
 
+## When something breaks
+
+Every error in the log is also counted in the `problems` table (`app/modules/problems`), and so are crashes the app
+reports itself. The worker emails the team about new ones, then once an hour at most while they carry on; the Team
+page lists them. Error messages that could quote what someone wrote are left out. If the server, the database or the
+worker is down there is nobody to send that email, so have something outside watch `/readyz` (it answers 503 when
+the database or Redis is down).
+
+`app/modules/teamlog` keeps what the team did for a year. Anything new the team can do should call `teamlog.note`.
+
 ## The worker
 
 `python -m app.cli worker` (the `worker` service in compose) runs every `WORKER_INTERVAL_SECONDS` (300): deletes

@@ -10,6 +10,7 @@ from app.modules.accounts.people import PersonOut
 from app.modules.safety import service
 from app.modules.safety.schemas import Kind, ReportGroupOut, ReportIn
 from app.modules.spaces.service import get_by_slug, is_keeper
+from app.modules.teamlog import service as teamlog
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -98,34 +99,39 @@ async def handled(db: Session, _: StaffUser) -> list[ReportGroupOut]:
 
 
 @admin.post("/{kind}/{target_id}/put-back", status_code=204)
-async def put_back(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+async def put_back(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
     """Undo a removal (posts and comments, for 30 days)."""
+    await teamlog.note_report(db, user, kind, target_id, "put back")
     await service.put_back(db, kind, target_id)
     return Response(status_code=204)
 
 
 @admin.post("/{kind}/{target_id}/lift", status_code=204)
-async def lift(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+async def lift(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
     """Undo a suspension."""
+    await teamlog.note_report(db, user, kind, target_id, "lifted the suspension of", thing=False)
     await service.lift(db, kind, target_id)
     return Response(status_code=204)
 
 
 @admin.post("/{kind}/{target_id}/remove", status_code=204)
-async def remove(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+async def remove(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
+    await teamlog.note_report(db, user, kind, target_id, "removed")
     await service.remove(db, kind, target_id)
     return Response(status_code=204)
 
 
 @admin.post("/{kind}/{target_id}/keep", status_code=204)
-async def keep(kind: Kind, target_id: uuid.UUID, db: Session, _: StaffUser) -> Response:
+async def keep(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
     """Put it back (or dismiss): nothing wrong after all."""
+    await teamlog.note_report(db, user, kind, target_id, "found nothing wrong with")
     await service.keep(db, kind, target_id)
     return Response(status_code=204)
 
 
 @admin.post("/{kind}/{target_id}/suspend", status_code=204)
 async def suspend(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
+    await teamlog.note_report(db, user, kind, target_id, "suspended", thing=False)
     await service.suspend(db, kind, target_id, user.id)
     return Response(status_code=204)
 
@@ -135,11 +141,12 @@ async def reach_out(
     kind: Kind,
     target_id: uuid.UUID,
     db: Session,
-    _: StaffUser,
+    user: StaffUser,
     tasks: BackgroundTasks,
     mailer: Mail,
 ) -> Response:
     """A gentle email from the team to someone others were worried about."""
+    await teamlog.note_report(db, user, kind, target_id, "reached out to", thing=False)
     mail = await service.reach_out(db, kind, target_id)
     if mail is not None:
         tasks.add_task(send_quietly, mailer, mail)

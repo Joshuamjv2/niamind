@@ -25,6 +25,7 @@ from app.modules.accounts.models import User
 from app.modules.safety.models import SpaceRemoval
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_keeper
+from app.modules.teamlog import service as teamlog
 from app.modules.updates import service as updates
 
 router = APIRouter(prefix="/v1", tags=["safety"])
@@ -97,6 +98,8 @@ async def remove(
         raise AppError(
             "cant_remove", "People who look after a space can't be removed from it.", 422
         )
+    if await teamlog.only_as_team(db, user, space):
+        teamlog.note(db, user, "removed {person} from a space", person=person.id, place=space.title)
     await db.delete(member)
     db.add(
         SpaceRemoval(space_id=space.id, user_id=person.id, by_id=user.id, note=body.note.strip())

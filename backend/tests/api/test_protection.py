@@ -352,5 +352,7 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "sends",
         "trusted_devices",
         "known_devices",
+        "problems",
+        "team_log",
     }
     assert out["media"]["abandoned"] == 0

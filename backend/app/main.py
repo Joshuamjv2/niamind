@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -26,6 +28,10 @@ from app.modules.media.router import public_files as media_public_files
 from app.modules.media.router import router as media
 from app.modules.pages.router import router as pages
 from app.modules.posts.router import router as posts
+from app.modules.problems import catch
+from app.modules.problems import service as problems
+from app.modules.problems.router import admin as problems_admin
+from app.modules.problems.router import router as crashes
 from app.modules.push.router import router as push
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
@@ -35,6 +41,7 @@ from app.modules.safety.router import admin as safety_admin
 from app.modules.safety.router import router as safety
 from app.modules.spaces.router import admin as space_admin
 from app.modules.spaces.router import router as spaces
+from app.modules.teamlog.router import router as team_log
 from app.modules.topics.router import router as topics
 from app.modules.updates.router import router as updates
 from app.modules.voice.router import router as voice
@@ -42,9 +49,21 @@ from app.redis import close_redis
 from app.security.api_limit import Limited
 
 
+async def write_down_problems() -> None:
+    while True:
+        await asyncio.sleep(10)
+        await problems.flush()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    catch.listen()
+    writer = asyncio.create_task(write_down_problems())
     yield
+    writer.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await writer
+    await problems.flush()
     await live.hub.close()
     await close_http()
     await close_redis()
@@ -63,6 +82,9 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if s.docs_enabled else None,
     )
     install_error_handlers(app)
+    app.add_middleware(
+        catch.Unexpected
+    )  # first added, so closest to the app: CORS still answers for it
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.cors_origins,
@@ -98,6 +120,9 @@ def create_app() -> FastAPI:
     app.include_router(space_admin, dependencies=Limited)
     app.include_router(team, dependencies=Limited)
     app.include_router(limits, dependencies=Limited)
+    app.include_router(crashes, dependencies=Limited)
+    app.include_router(problems_admin, dependencies=Limited)
+    app.include_router(team_log, dependencies=Limited)
     app.include_router(posts, dependencies=Limited)
     app.include_router(rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)

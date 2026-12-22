@@ -62,7 +62,7 @@ from app.modules.media.storage import LocalStorage  # noqa: E402
 from app.redis import get_redis  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = "users, profiles, consents, auth_challenges, refresh_tokens, media, spaces, space_members, posts, post_hearts, comments, comment_hearts, rooms, room_hosts, room_members, room_messages, room_notes, room_line, room_going, friend_requests, friendships, letters"
+TABLES = "users, profiles, consents, auth_challenges, refresh_tokens, media, spaces, space_members, posts, post_hearts, comments, comment_hearts, rooms, room_hosts, room_members, room_messages, room_notes, room_line, room_going, friend_requests, friendships, letters, problems, team_actions"
 
 
 async def _empty_schema() -> None:

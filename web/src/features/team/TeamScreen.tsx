@@ -5,6 +5,7 @@ import { twoStepApi } from '@/data/api/twoStep';
 import { CodeForm } from '@/features/twoStep/CodeForm';
 import { MyTwoStep } from '@/features/twoStep/MyTwoStep';
 import { TeamGate } from '@/features/twoStep/TeamGate';
+import { TeamWatch } from './TeamWatch';
 import { TeamReports } from './TeamReports';
 import { TeamTopics } from './TeamTopics';
 import { TeamAccounts } from './TeamAccounts';
@@ -53,6 +54,7 @@ function TeamTools() {
     <div>
       <p className="m-0 text-[15px] leading-snug text-muted">Who runs Niamind, and every space on it. Only the team sees this page.</p>
 
+      <TeamWatch />
       <TeamReports />
       <TeamMembers />
       <MyTwoStep />

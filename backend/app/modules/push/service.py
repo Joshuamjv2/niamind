@@ -188,7 +188,7 @@ async def _send_one(
             if w.tries + 1 < TRIES:
                 hold(d, now + timedelta(minutes=2 ** (w.tries + 1)), w.tries + 1)
         elif status >= 400:
-            log.warning("a notification was refused: %s from %s", status, d.endpoint.split("/")[2])
+            log.error("a notification was refused: %s from %s", status, d.endpoint.split("/")[2])
         else:
             sent += 1
     await db.execute(done)
