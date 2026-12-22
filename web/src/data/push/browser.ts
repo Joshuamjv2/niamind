@@ -11,9 +11,17 @@ export type Place = 'ready' | 'home' | 'inapp' | 'old' | 'blocked' | 'none';
 export function isApple(n: { userAgent: string; maxTouchPoints: number } = navigator): boolean {
   return /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1);
 }
-export const onHomeScreen = () => (navigator as { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
+export const onHomeScreen = () =>
+  (navigator as { standalone?: boolean }).standalone === true ||
+  window.matchMedia?.('(display-mode: standalone)').matches === true;
 
-export function placeFor(o: { userAgent: string; maxTouchPoints: number; home: boolean; can: boolean; permission?: string }): Place {
+export function placeFor(o: {
+  userAgent: string;
+  maxTouchPoints: number;
+  home: boolean;
+  can: boolean;
+  permission?: string;
+}): Place {
   const inside = /Instagram|FBAN|FBAV|LinkedInApp|Snapchat|TikTok|musical_ly|Twitter|; wv\)/.test(o.userAgent);
   if (isApple(o) && !o.home) {
     const v = /OS (\d+)_(\d+)/.exec(o.userAgent) ?? /Version\/(\d+)\.(\d+)/.exec(o.userAgent);
@@ -25,8 +33,10 @@ export function placeFor(o: { userAgent: string; maxTouchPoints: number; home: b
   return isApple(o) ? 'old' : 'none';
 }
 
-const toBytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-const same = (a: ArrayBuffer | null | undefined, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
+const toBytes = (key: string) =>
+  Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const same = (a: ArrayBuffer | null | undefined, b: Uint8Array) =>
+  !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
 
 export type Address = { endpoint: string; p256dh: string; auth: string };
 

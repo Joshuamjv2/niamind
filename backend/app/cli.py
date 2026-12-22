@@ -109,11 +109,17 @@ async def _email_test(to: str) -> int:
     from app.modules.accounts.deps import ClientInfo
     from app.modules.accounts.models import User
     from app.modules.accounts.oauth_service import _linked_mail
-    from app.modules.accounts.service import code_mail, password_changed_mail, reset_code_mail
+    from app.modules.accounts.service import (
+        code_mail,
+        journal_lock_mail,
+        password_changed_mail,
+        reset_code_mail,
+    )
     from app.modules.problems.models import Problem
     from app.modules.problems.service import problems_mail
     from app.modules.safety.removals import removed_mail
     from app.modules.safety.service import danger_mail, reach_out_mail
+    from app.modules.spaces import approving
 
     s = get_settings()
     print(
@@ -132,6 +138,7 @@ async def _email_test(to: str) -> int:
     mails = [
         code_mail(to, "123456"),
         reset_code_mail(to, "123456"),
+        journal_lock_mail(to, "123456"),
         password_changed_mail(someone),
         _linked_mail(to, "google"),
         devices.new_device_mail(someone, ClientInfo(ip="", user_agent=windows)),
@@ -140,6 +147,9 @@ async def _email_test(to: str) -> int:
         two_step.new_codes_mail(someone),
         two_step.reset_mail(someone, "Someone"),
         removed_mail(to, "there", "Night owls", "night-owls"),
+        approving.asked_mail(to, "Sam", "Sunday bakers"),
+        approving.open_mail(to, "there", "Sunday bakers", "sunday-bakers"),
+        approving.no_mail(to, "there", "Sunday bakers", "same", "Have a look at Learning to cook."),
         reach_out_mail(to, "there"),
         danger_mail(to),
         problems_mail(to, "Africa/Kampala", [broken], new=True),

@@ -67,7 +67,10 @@ export function CollectionSheet({
       put((a) => {
         const rest = a.collections.filter((x) => x.id !== c.id);
         // pinned ones first on the shelf, as the server keeps them
-        return { ...a, collections: on ? [c, ...rest] : [...rest.filter((x) => x.pinned), c, ...rest.filter((x) => !x.pinned)] };
+        return {
+          ...a,
+          collections: on ? [c, ...rest] : [...rest.filter((x) => x.pinned), c, ...rest.filter((x) => !x.pinned)],
+        };
       });
       close();
     } catch {
@@ -124,7 +127,14 @@ export function CollectionSheet({
       say(done.length === 1 ? `Added to ${collection.name}.` : `${done.length} photos added to ${collection.name}.`);
     });
 
-  const title = view === 'add' ? `Add to ${collection.name}` : view === 'rename' ? 'Rename' : view === 'delete' ? `Delete ${collection.name}?` : collection.name;
+  const title =
+    view === 'add'
+      ? `Add to ${collection.name}`
+      : view === 'rename'
+        ? 'Rename'
+        : view === 'delete'
+          ? `Delete ${collection.name}?`
+          : collection.name;
 
   return (
     <Sheet open={open} onClose={close} title={title} size={view === 'add' ? 'tall' : 'peek'}>
@@ -138,19 +148,34 @@ export function CollectionSheet({
             </div>
           </div>
           <p className="m-0 mt-2 text-sm font-bold text-muted">
-            {inIt.length} {inIt.length === 1 ? 'photo' : 'photos'} · {collection.shared ? 'Shared with friends' : 'Just me'}
+            {inIt.length} {inIt.length === 1 ? 'photo' : 'photos'} ·{' '}
+            {collection.shared ? 'Shared with friends' : 'Just me'}
           </p>
           <ul className="m-0 mt-2 flex list-none flex-col p-0">
             {[
-              { label: showing ? 'Show all photos' : 'See its photos', onSelect: () => { onShow(!showing); close(); } },
+              {
+                label: showing ? 'Show all photos' : 'See its photos',
+                onSelect: () => {
+                  onShow(!showing);
+                  close();
+                },
+              },
               { label: 'Add photos', onSelect: () => setView('add') },
-              { label: collection.shared ? 'Make it just me' : 'Share with friends', onSelect: () => void share(!collection.shared) },
+              {
+                label: collection.shared ? 'Make it just me' : 'Share with friends',
+                onSelect: () => void share(!collection.shared),
+              },
               { label: collection.pinned ? 'Unpin' : 'Pin to the front', onSelect: () => void pin(!collection.pinned) },
               { label: 'Rename', onSelect: () => setView('rename') },
               { label: 'Delete', danger: true, onSelect: () => setView('delete') },
             ].map((a) => (
               <li key={a.label} className="border-b border-dashed border-line last:border-b-0">
-                <button type="button" disabled={busy} onClick={a.onSelect} className={`${row} disabled:opacity-60 ${a.danger ? 'text-rust-deep' : 'text-ink'}`}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={a.onSelect}
+                  className={`${row} disabled:opacity-60 ${a.danger ? 'text-rust-deep' : 'text-ink'}`}
+                >
                   {a.label}
                 </button>
               </li>
@@ -184,8 +209,22 @@ export function CollectionSheet({
                       onClick={() => setChosen((c) => (on ? c.filter((x) => x !== p.id) : [...c, p.id]))}
                       className={`relative block w-full rounded-lg ${on ? 'ring-[3px] ring-teal' : ''}`}
                     >
-                      <Photo media={p.photo} ratio="1 / 1" sizes="(min-width: 768px) 140px, 33vw" alt="" frameless rounded="rounded-lg" />
-                      {on ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-teal text-sm font-extrabold text-white">✓</span> : null}
+                      <Photo
+                        media={p.photo}
+                        ratio="1 / 1"
+                        sizes="(min-width: 768px) 140px, 33vw"
+                        alt=""
+                        frameless
+                        rounded="rounded-lg"
+                      />
+                      {on ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-teal text-sm font-extrabold text-white"
+                        >
+                          ✓
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -195,7 +234,16 @@ export function CollectionSheet({
             <p className="nm-muted mt-4 text-center text-[15px]">Every photo is in it already.</p>
           )}
           <div className="sticky bottom-0 mt-3 flex gap-2.5 bg-cream pt-2">
-            <Button variant="secondary" className="flex-1" onClick={() => { setChosen([]); setView('main'); }}>Back</Button>
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setChosen([]);
+                setView('main');
+              }}
+            >
+              Back
+            </Button>
             <Button className="flex-1" disabled={!chosen.length || busy} onClick={() => void addChosen()}>
               {chosen.length ? `Add ${chosen.length}` : 'Add'}
             </Button>
@@ -214,14 +262,31 @@ export function CollectionSheet({
             onChange={(e) => setName(e.target.value)}
           />
           <div className="flex gap-2.5">
-            <Button type="button" variant="secondary" className="flex-1" onClick={() => { setName(collection.name); setView('main'); }}>Back</Button>
-            <Button type="submit" className="flex-1" disabled={!name.trim() || busy}>Keep</Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setName(collection.name);
+                setView('main');
+              }}
+            >
+              Back
+            </Button>
+            <Button type="submit" className="flex-1" disabled={!name.trim() || busy}>
+              Keep
+            </Button>
           </div>
         </form>
       ) : null}
 
       {view === 'delete' ? (
-        <TypeToConfirm name={collection.name} busy={busy} onCancel={() => setView('main')} onConfirm={() => void remove()} />
+        <TypeToConfirm
+          name={collection.name}
+          busy={busy}
+          onCancel={() => setView('main')}
+          onConfirm={() => void remove()}
+        />
       ) : null}
     </Sheet>
   );

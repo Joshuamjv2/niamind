@@ -5,7 +5,15 @@ import { SpacePhotos } from '@/features/spaces/SpacePhotos';
 import { PEOPLE } from '@/mocks/data';
 import type { PostPhoto } from '@/data/api';
 
-const photo = (id: string): PostPhoto => ({ id, width: 800, height: 600, placeholder: '#ccc', alt_text: null, variants: [{ url: `https://x/${id}.jpg`, width: 800, height: 600 }] } as unknown as PostPhoto);
+const photo = (id: string): PostPhoto =>
+  ({
+    id,
+    width: 800,
+    height: 600,
+    placeholder: '#ccc',
+    alt_text: null,
+    variants: [{ url: `https://x/${id}.jpg`, width: 800, height: 600 }],
+  }) as unknown as PostPhoto;
 
 describe('every picture opens big', () => {
   it('a face', async () => {
@@ -20,6 +28,9 @@ describe('every picture opens big', () => {
     render(<SpacePhotos photos={[photo('a'), photo('b')]} title="Night owls" />);
     await userEvent.click(screen.getByRole('button', { name: 'Open Night owls, photo 2 of 2' }));
     const big = await screen.findByRole('dialog', { name: 'Photo 2 of 2' });
-    expect(within(big).getByRole('img', { name: 'Night owls, photo 2 of 2' })).toHaveAttribute('src', 'https://x/b.jpg');
+    expect(within(big).getByRole('img', { name: 'Night owls, photo 2 of 2' })).toHaveAttribute(
+      'src',
+      'https://x/b.jpg',
+    );
   });
 });

@@ -26,7 +26,10 @@ export function LookPicker({ look, onChange }: { look: Look; onChange: (l: Look)
                   : s.c === 'paper'
                     ? 'repeating-linear-gradient(to bottom,#FFFBF1 0,#FFFBF1 7px,rgba(31,138,125,.35) 7px,rgba(31,138,125,.35) 8px)'
                     : s.c,
-              border: look.bg === s.c ? '3px solid var(--color-ink)' : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
+              border:
+                look.bg === s.c
+                  ? '3px solid var(--color-ink)'
+                  : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
             }}
           />
         ))}
@@ -34,25 +37,55 @@ export function LookPicker({ look, onChange }: { look: Look; onChange: (l: Look)
       <p className={heading}>Writing</p>
       <div className={row}>
         {FONTS.map((f) => (
-          <Chip key={f.k} pressed={look.font === f.k} className="min-h-11 text-[15px]" onClick={() => set({ font: f.k })}>{f.label}</Chip>
+          <Chip
+            key={f.k}
+            pressed={look.font === f.k}
+            className="min-h-11 text-[15px]"
+            onClick={() => set({ font: f.k })}
+          >
+            {f.label}
+          </Chip>
         ))}
       </div>
       <p className={heading}>Size and place</p>
       <div className={row}>
-        <Chip pressed={look.size === 'big'} className="min-h-11 text-[15px]" onClick={() => set({ size: 'big' })}>Big</Chip>
-        <Chip pressed={look.size === 'small'} className="min-h-11 text-[15px]" onClick={() => set({ size: 'small' })}>Small</Chip>
-        <Chip pressed={look.align === 'center'} className="min-h-11 text-[15px]" onClick={() => set({ align: 'center' })}>Centre</Chip>
-        <Chip pressed={look.align === 'left'} className="min-h-11 text-[15px]" onClick={() => set({ align: 'left' })}>Left</Chip>
+        <Chip pressed={look.size === 'big'} className="min-h-11 text-[15px]" onClick={() => set({ size: 'big' })}>
+          Big
+        </Chip>
+        <Chip pressed={look.size === 'small'} className="min-h-11 text-[15px]" onClick={() => set({ size: 'small' })}>
+          Small
+        </Chip>
+        <Chip
+          pressed={look.align === 'center'}
+          className="min-h-11 text-[15px]"
+          onClick={() => set({ align: 'center' })}
+        >
+          Centre
+        </Chip>
+        <Chip pressed={look.align === 'left'} className="min-h-11 text-[15px]" onClick={() => set({ align: 'left' })}>
+          Left
+        </Chip>
       </div>
       <p className={heading}>How are you feeling? (optional)</p>
       <div className={row}>
         {MOODS.map((m) => (
-          <Chip key={m} pressed={look.mood === m} className="min-h-11 text-[15px]" onClick={() => set({ mood: look.mood === m ? undefined : m })}>{m}</Chip>
+          <Chip
+            key={m}
+            pressed={look.mood === m}
+            className="min-h-11 text-[15px]"
+            onClick={() => set({ mood: look.mood === m ? undefined : m })}
+          >
+            {m}
+          </Chip>
         ))}
       </div>
       <div className="mt-3.5 flex flex-wrap gap-2.5">
-        <Button variant="secondary" onClick={() => onChange({ ...surprise(), mood: look.mood })}>Surprise me</Button>
-        <Button variant="secondary" onClick={() => onChange({ ...DEFAULT_LOOK })}>Plain page</Button>
+        <Button variant="secondary" onClick={() => onChange({ ...surprise(), mood: look.mood })}>
+          Surprise me
+        </Button>
+        <Button variant="secondary" onClick={() => onChange({ ...DEFAULT_LOOK })}>
+          Plain page
+        </Button>
       </div>
     </div>
   );

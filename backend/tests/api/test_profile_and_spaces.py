@@ -82,7 +82,7 @@ async def test_spaces_list_is_seeded_and_has_no_counts(client: httpx.AsyncClient
     spaces = r.json()
     assert [s["id"] for s in spaces] == [s[0] for s in SPACES if s[5] == "open"]
     # no member counts on open spaces, ever
-    assert all(s["members"] is None for s in spaces)
+    assert not any("member" in key for s in spaces for key in s)
 
 
 async def test_seed_twice_changes_nothing() -> None:

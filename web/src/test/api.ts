@@ -27,7 +27,11 @@ export const signedInHandlers = (user: Partial<ApiUser> = {}) => [
   http.post(`${API}/v1/auth/refresh`, () => HttpResponse.json(authBody({}, user))),
   http.get(`${API}/v1/me`, () => HttpResponse.json({ ...USER, ...user })),
   http.get(`${API}/v1/auth/oauth/providers`, () => HttpResponse.json([])),
-  http.get(`${API}/v1/auth/sessions`, () => HttpResponse.json([{ id: 's1', name: 'Safari on iPhone', kind: 'phone', last_at: new Date().toISOString(), here: true }])),
+  http.get(`${API}/v1/auth/sessions`, () =>
+    HttpResponse.json([
+      { id: 's1', name: 'Safari on iPhone', kind: 'phone', last_at: new Date().toISOString(), here: true },
+    ]),
+  ),
   // on the team: two-step sign-in is on, and this session gave its code
   http.get(`${API}/v1/auth/two-step`, () => HttpResponse.json({ on: true, open: true, codes_left: 10 })),
 ];

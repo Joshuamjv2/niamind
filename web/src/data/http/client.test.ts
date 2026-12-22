@@ -27,7 +27,12 @@ describe('api client', () => {
   it('sends the token with each call', async () => {
     setAccessToken('tok-a', 900);
     let seen = '';
-    server.use(http.get(`${API}/v1/me`, ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({ ok: 1 }))));
+    server.use(
+      http.get(
+        `${API}/v1/me`,
+        ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({ ok: 1 })),
+      ),
+    );
     await api('/v1/me');
     expect(seen).toBe('Bearer tok-a');
   });
@@ -35,7 +40,12 @@ describe('api client', () => {
   it('public calls send no token and never refresh', async () => {
     const calls = refreshCounter();
     let auth: string | null = 'x';
-    server.use(http.get(`${API}/v1/handles/check`, ({ request }) => ((auth = request.headers.get('authorization')), HttpResponse.json({ available: true }))));
+    server.use(
+      http.get(
+        `${API}/v1/handles/check`,
+        ({ request }) => ((auth = request.headers.get('authorization')), HttpResponse.json({ available: true })),
+      ),
+    );
     await api('/v1/handles/check?h=abc', { auth: 'none' });
     expect(auth).toBeNull();
     expect(calls.n).toBe(0);
@@ -44,7 +54,12 @@ describe('api client', () => {
   it('refreshes first when there is no token yet (after a page reload)', async () => {
     const calls = refreshCounter('tok-fresh');
     let seen = '';
-    server.use(http.get(`${API}/v1/me`, ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({}))));
+    server.use(
+      http.get(
+        `${API}/v1/me`,
+        ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({})),
+      ),
+    );
     await api('/v1/me');
     expect(calls.n).toBe(1);
     expect(seen).toBe('Bearer tok-fresh');
@@ -54,7 +69,12 @@ describe('api client', () => {
     setAccessToken('tok-old', 5); // 5 seconds left
     const calls = refreshCounter('tok-new');
     let seen = '';
-    server.use(http.get(`${API}/v1/me`, ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({}))));
+    server.use(
+      http.get(
+        `${API}/v1/me`,
+        ({ request }) => ((seen = request.headers.get('authorization') ?? ''), HttpResponse.json({})),
+      ),
+    );
     await api('/v1/me');
     expect(calls.n).toBe(1);
     expect(seen).toBe('Bearer tok-new');
@@ -71,7 +91,11 @@ describe('api client', () => {
     setAccessToken('tok-stale', 900); // looks fine, but the server disagrees
     const calls = refreshCounter('tok-good');
     server.use(
-      http.get(`${API}/v1/me`, ({ request }) => (request.headers.get('authorization') === 'Bearer tok-good' ? HttpResponse.json({ ok: 1 }) : apiError(401, 'unauthenticated'))),
+      http.get(`${API}/v1/me`, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer tok-good'
+          ? HttpResponse.json({ ok: 1 })
+          : apiError(401, 'unauthenticated'),
+      ),
     );
     await expect(api('/v1/me')).resolves.toEqual({ ok: 1 });
     expect(calls.n).toBe(1);
@@ -99,8 +123,15 @@ describe('api client', () => {
     setAccessToken('t', 900);
     const calls = refreshCounter();
     let asked = 0;
-    server.use(http.post(`${API}/v1/auth/password/change`, () => (asked++, apiError(401, 'invalid_credentials', 'That is not your current password.'))));
-    await expect(api('/v1/auth/password/change', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'invalid_credentials' });
+    server.use(
+      http.post(
+        `${API}/v1/auth/password/change`,
+        () => (asked++, apiError(401, 'invalid_credentials', 'That is not your current password.')),
+      ),
+    );
+    await expect(api('/v1/auth/password/change', { method: 'POST', body: {} })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    });
     expect([asked, calls.n]).toEqual([1, 0]);
     expect(lost).not.toHaveBeenCalled();
   });
@@ -114,7 +145,11 @@ describe('api client', () => {
 
   it('turns error bodies into ApiError with fields and retry-after', async () => {
     setAccessToken('t', 900);
-    server.use(http.post(`${API}/v1/x`, () => apiError(422, 'validation_error', 'Check this.', { fields: [{ field: 'handle', message: 'Taken.' }] })));
+    server.use(
+      http.post(`${API}/v1/x`, () =>
+        apiError(422, 'validation_error', 'Check this.', { fields: [{ field: 'handle', message: 'Taken.' }] }),
+      ),
+    );
     const e = (await api('/v1/x', { method: 'POST', body: {} }).catch((x: unknown) => x)) as ApiError;
     expect(e).toMatchObject({ status: 422, code: 'validation_error', message: 'Check this.' });
     expect(e.fields).toEqual({ handle: 'Taken.' });

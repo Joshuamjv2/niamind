@@ -2,7 +2,15 @@ import { useEffect, useRef } from 'react';
 import { env } from '@/lib/env';
 
 type TurnstileApi = {
-  render: (el: HTMLElement, opts: { sitekey: string; callback: (t: string) => void; 'expired-callback': () => void; 'error-callback': () => void }) => string;
+  render: (
+    el: HTMLElement,
+    opts: {
+      sitekey: string;
+      callback: (t: string) => void;
+      'expired-callback': () => void;
+      'error-callback': () => void;
+    },
+  ) => string;
   reset: (id: string) => void;
   remove: (id: string) => void;
 };
@@ -35,7 +43,13 @@ function loadScript(): Promise<void> {
  * The quiet "are you a person" check from Cloudflare. Shows nothing at all when no site key is set (development).
  * `onToken(null)` means the token expired or the check could not run.
  */
-export function Turnstile({ onToken, resetSignal = 0 }: { onToken: (token: string | null) => void; resetSignal?: number }) {
+export function Turnstile({
+  onToken,
+  resetSignal = 0,
+}: {
+  onToken: (token: string | null) => void;
+  resetSignal?: number;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const id = useRef<string | null>(null);
   const cb = useRef(onToken);

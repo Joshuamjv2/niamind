@@ -16,14 +16,18 @@ function CommentRow({ c, reply, postAuthorId }: { c: Comment; reply?: boolean; p
   const you = c.authorId === 'me';
   return (
     <div className={['flex gap-2.5 py-2', reply ? thread : ''].join(' ')}>
-      <span className="flex-none self-start"><Avatar a={c.author.avatar} label={c.author.name} size={reply ? 30 : 38} /></span>
+      <span className="flex-none self-start">
+        <Avatar a={c.author.avatar} label={c.author.name} size={reply ? 30 : 38} />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-h-6 flex-wrap items-center gap-1.5">
           <span className="text-[15px] font-bold">{you ? 'You' : <PersonName p={c.author} />}</span>
           {!you && c.authorId === postAuthorId ? <span className={pill + ' bg-mustard'}>Author</span> : null}
           <span className="nm-muted text-[13px]">{c.ago}</span>
         </div>
-        <p className="m-0 mt-1 rounded-[4px_16px_16px_16px] border-[1.5px] border-ink bg-paper px-3 py-2 text-base leading-snug [overflow-wrap:anywhere]">{c.text}</p>
+        <p className="m-0 mt-1 rounded-[4px_16px_16px_16px] border-[1.5px] border-ink bg-paper px-3 py-2 text-base leading-snug [overflow-wrap:anywhere]">
+          {c.text}
+        </p>
       </div>
       <CommentHeart c={c} />
       <CommentMenu c={c} canRemove={you || postAuthorId === 'me'} />
@@ -46,7 +50,11 @@ function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
   const remove = async () => {
     try {
       await api.removeComment(c.id);
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.comments(c.postId) }), qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.post(c.postId) })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.comments(c.postId) }),
+        qc.invalidateQueries({ queryKey: ['feed'] }),
+        qc.invalidateQueries({ queryKey: qk.post(c.postId) }),
+      ]);
       say('Removed.');
     } catch {
       say('That did not work. Try again.');
@@ -62,7 +70,11 @@ function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
         onClick={() => setOpen(true)}
         className="-ml-2 grid min-h-11 w-8 flex-none place-items-start justify-center self-start bg-transparent pt-6 text-muted"
       >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="12" cy="19" r="2" />
+        </svg>
       </button>
       <QuickMenu
         open={open}
@@ -73,8 +85,18 @@ function CommentMenu({ c, canRemove }: { c: Comment; canRemove: boolean }) {
             ? []
             : [
                 { label: 'Report this comment', onSelect: () => openReport({ kind: 'comment', id: c.id, about }) },
-                ...(c.authorId === 'left' ? [] : [{ label: `Block ${c.author.name}`, onSelect: () => openBlock(about) }]),
-                ...(kept && c.authorId !== 'left' ? [{ label: `Remove ${c.author.name} from ${kept.title}`, danger: true, onSelect: () => openRemove({ space: kept, about }) }] : []),
+                ...(c.authorId === 'left'
+                  ? []
+                  : [{ label: `Block ${c.author.name}`, onSelect: () => openBlock(about) }]),
+                ...(kept && c.authorId !== 'left'
+                  ? [
+                      {
+                        label: `Remove ${c.author.name} from ${kept.title}`,
+                        danger: true,
+                        onSelect: () => openRemove({ space: kept, about }),
+                      },
+                    ]
+                  : []),
               ]),
           ...(canRemove ? [{ label: 'Remove', danger: true, onSelect: () => void remove() }] : []),
         ]}
@@ -120,7 +142,12 @@ function CommentHeart({ c }: { c: Comment }) {
  * A post's comments, under the post itself. Replies stay folded behind "Reply · 2 replies" until you open them;
  * opening shows every reply and the box to answer, in one tap. Hearts on comments are private like on posts.
  */
-export function CommentThread(props: { postId: string; postAuthorId: string; commentsOff?: boolean; keptSpace?: { id: string; title: string } | null }) {
+export function CommentThread(props: {
+  postId: string;
+  postAuthorId: string;
+  commentsOff?: boolean;
+  keptSpace?: { id: string; title: string } | null;
+}) {
   return (
     <KeptSpace.Provider value={props.keptSpace ?? null}>
       <Thread {...props} />
@@ -128,7 +155,15 @@ export function CommentThread(props: { postId: string; postAuthorId: string; com
   );
 }
 
-function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string; postAuthorId: string; commentsOff?: boolean }) {
+function Thread({
+  postId,
+  postAuthorId,
+  commentsOff = false,
+}: {
+  postId: string;
+  postAuthorId: string;
+  commentsOff?: boolean;
+}) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [openRoot, setOpenRoot] = useState<string | null>(null);
@@ -140,10 +175,19 @@ function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string;
     watchPost(postId);
     return () => watchPost(null);
   }, [postId]);
-  const { data } = useQuery({ queryKey: qk.comments(postId), queryFn: () => api.comments(postId), refetchInterval: every(on, 3000) });
+  const { data } = useQuery({
+    queryKey: qk.comments(postId),
+    queryFn: () => api.comments(postId),
+    refetchInterval: every(on, 3000),
+  });
   const all = data?.comments ?? [];
   const roots = all.filter((c) => !c.parent);
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.comments(postId) }), qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.comments(postId) }),
+      qc.invalidateQueries({ queryKey: ['feed'] }),
+      qc.invalidateQueries({ queryKey: qk.myPosts }),
+    ]);
 
   const sendNew = async () => {
     if (!newText.trim()) return;
@@ -179,13 +223,20 @@ function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string;
           <div key={r.id}>
             <CommentRow c={r} postAuthorId={postAuthorId} />
             {commentsOff && !kids.length ? null : commentsOff ? (
-              <div className={thread}>{kids.map((k) => <CommentRow key={k.id} c={k} reply postAuthorId={postAuthorId} />)}</div>
+              <div className={thread}>
+                {kids.map((k) => (
+                  <CommentRow key={k.id} c={k} reply postAuthorId={postAuthorId} />
+                ))}
+              </div>
             ) : !isOpen ? (
               <div className={thread + ' pb-3'}>
                 <button
                   type="button"
                   aria-label={`Reply to ${r.authorId === 'me' ? 'your comment' : r.author.name}${kids.length ? `, and see ${kids.length === 1 ? '1 reply' : `${kids.length} replies`}` : ''}`}
-                  onClick={() => { setOpenRoot(r.id); setReplyText(''); }}
+                  onClick={() => {
+                    setOpenRoot(r.id);
+                    setReplyText('');
+                  }}
                   className="min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink"
                 >
                   {kids.length ? `Reply · ${kids.length === 1 ? '1 reply' : `${kids.length} replies`}` : 'Reply'}
@@ -193,11 +244,35 @@ function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string;
               </div>
             ) : (
               <>
-                {kids.map((k) => <CommentRow key={k.id} c={k} reply postAuthorId={postAuthorId} />)}
-                <form className={thread + ' flex items-center gap-1.5 pb-3'} onSubmit={(e) => { e.preventDefault(); void sendReply(r.id); }}>
-                  <input autoFocus className="nm-field min-w-0 flex-1 !rounded-full !px-3.5 !py-2 text-[15px]" aria-label={`Reply to ${name}`} placeholder={`Reply to ${name}`} value={replyText} onChange={(e) => setReplyText(e.target.value)} />
-                  <Button type="submit" disabled={!replyText.trim()} className="!min-h-10 px-3.5 text-sm">Reply</Button>
-                  <button type="button" aria-label="Hide replies" onClick={() => setOpenRoot(null)} className="grid h-10 w-9 flex-none place-items-center bg-transparent"><CloseIcon /></button>
+                {kids.map((k) => (
+                  <CommentRow key={k.id} c={k} reply postAuthorId={postAuthorId} />
+                ))}
+                <form
+                  className={thread + ' flex items-center gap-2.5 pb-3'}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendReply(r.id);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    className="nm-field min-w-0 flex-1 !rounded-full !px-3.5 !py-2 text-[15px]"
+                    aria-label={`Reply to ${name}`}
+                    placeholder={`Reply to ${name}`}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                  />
+                  <Button type="submit" disabled={!replyText.trim()} className="!min-h-10 px-3.5 text-sm">
+                    Reply
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label="Hide replies"
+                    onClick={() => setOpenRoot(null)}
+                    className="grid h-10 w-9 flex-none place-items-center bg-transparent"
+                  >
+                    <CloseIcon />
+                  </button>
                 </form>
               </>
             )}
@@ -205,11 +280,27 @@ function Thread({ postId, postAuthorId, commentsOff = false }: { postId: string;
         );
       })}
       {commentsOff ? (
-        <p className="m-0 mt-2 rounded-2xl border-[1.5px] border-dashed border-line px-4 py-3 text-center text-[15px] font-bold text-muted">Comments are off</p>
+        <p className="m-0 mt-2 rounded-2xl border-[1.5px] border-dashed border-line px-4 py-3 text-center text-[15px] font-bold text-muted">
+          Comments are off
+        </p>
       ) : (
-        <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); void sendNew(); }}>
-          <input className="nm-field min-w-0 flex-1 !rounded-full !px-4" aria-label="Your comment" placeholder="Add a comment" value={newText} onChange={(e) => setNewText(e.target.value)} />
-          <Button type="submit" disabled={!newText.trim()} className="px-5">Post</Button>
+        <form
+          className="mt-3 flex gap-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendNew();
+          }}
+        >
+          <input
+            className="nm-field min-w-0 flex-1 !rounded-full !px-4"
+            aria-label="Your comment"
+            placeholder="Add a comment"
+            value={newText}
+            onChange={(e) => setNewText(e.target.value)}
+          />
+          <Button type="submit" disabled={!newText.trim()} className="px-5">
+            Post
+          </Button>
         </form>
       )}
     </section>

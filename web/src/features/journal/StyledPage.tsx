@@ -3,13 +3,25 @@ import { isDefaultLook, wordsStyle, type Look } from './look';
 
 const base = (look: Look): CSSProperties => {
   const s = wordsStyle(look);
-  return { background: s.bg, color: s.fg, fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: s.lh, padding: s.pad };
+  return {
+    background: s.bg,
+    color: s.fg,
+    fontFamily: s.fam,
+    fontWeight: s.fw,
+    fontSize: s.fz,
+    textAlign: s.align,
+    lineHeight: s.lh,
+    padding: s.pad,
+  };
 };
 
 /** A saved page with its look. */
 export function StyledPage({ text, look }: { text: string; look: Look }) {
   return (
-    <div className="whitespace-pre-wrap rounded-[18px] border-[1.5px] border-ink shadow-[2px_2px_0_var(--color-shadow)] [overflow-wrap:anywhere]" style={base(look)}>
+    <div
+      className="whitespace-pre-wrap rounded-[18px] border-[1.5px] border-ink shadow-[2px_2px_0_var(--color-shadow)] [overflow-wrap:anywhere]"
+      style={base(look)}
+    >
       {text}
     </div>
   );
@@ -21,7 +33,20 @@ export function StyledTextarea({ look, ...rest }: { look: Look } & React.Textare
   // no background: a plain box, in the chosen writing
   if (look.bg === 'none') {
     const s = wordsStyle(look);
-    return <textarea className="nm-field" {...rest} style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: 1.45, minHeight: 150 }} />;
+    return (
+      <textarea
+        className="nm-field"
+        {...rest}
+        style={{
+          fontFamily: s.fam,
+          fontWeight: s.fw,
+          fontSize: s.fz,
+          textAlign: s.align,
+          lineHeight: 1.45,
+          minHeight: 150,
+        }}
+      />
+    );
   }
   return (
     <textarea

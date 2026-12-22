@@ -17,7 +17,9 @@ export function SpacesForYou({ className = '' }: { className?: string }) {
   if (!spaces.length) return null;
   return (
     <section aria-labelledby="for-you" className={className}>
-      <h2 id="for-you" className="nm-heading m-0">Spaces for you</h2>
+      <h2 id="for-you" className="nm-heading m-0">
+        Spaces for you
+      </h2>
       <ul className="nm-scroll -mx-4 m-0 mt-2 flex list-none gap-2.5 overflow-x-auto px-4 pb-2 pt-0.5">
         {spaces.map((s) => (
           <ForYou key={s.id} s={s} onJoin={() => previewJoin(s)} />
@@ -35,7 +37,9 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
       style={{ background: s.colour, color: on.ink }}
     >
       <h3 className="m-0 text-[16px] font-bold leading-tight">{s.title}</h3>
-      <p className="m-0 mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>{s.about}</p>
+      <p className="m-0 mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>
+        {s.about}
+      </p>
       <TopicChips ids={s.topics?.slice(0, 2)} className="mt-2" />
       <div className="mt-auto pt-3">
         <button
@@ -44,7 +48,7 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
           aria-label={`Join ${s.title}`}
           className="nm-press min-h-10 rounded-full border-[1.5px] border-ink bg-teal px-4 text-[14px] font-bold text-white"
         >
-          {s.status === 'forming' ? 'Join the list' : 'Join'}
+          Join
         </button>
       </div>
     </li>

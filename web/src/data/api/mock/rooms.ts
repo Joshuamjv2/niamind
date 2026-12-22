@@ -4,15 +4,18 @@ import { db, mockTiming, startChatter, wait, person, roomOut, msgOut, inRoom, ro
 
 export const roomsMock = {
   sendRoomVoice: async (blob: Blob, secs: number) => {
-    const { deviceTransport } = await import('@/features/voice/transport');
-    return roomsMock.sendRoomMessage('', await deviceTransport.send(blob, secs));
+    const { journalTransport } = await import('@/features/voice/transport');
+    return roomsMock.sendRoomMessage('', await journalTransport.send(blob, secs));
   },
 
   rooms: (): Promise<Room[]> =>
     wait(
       db.rooms
         .map(roomOut)
-        .sort((a, b) => Number(a.spaceId !== 'open') - Number(b.spaceId !== 'open') || Number(!!a.startsAt) - Number(!!b.startsAt)),
+        .sort(
+          (a, b) =>
+            Number(a.spaceId !== 'open') - Number(b.spaceId !== 'open') || Number(!!a.startsAt) - Number(!!b.startsAt),
+        ),
     ),
   currentRoom: (): Promise<string | null> => wait(db.inRoom, 20),
   roomView: async (id: string): Promise<RoomView | null> => {
@@ -21,18 +24,21 @@ export const roomsMock = {
     const here = db.inRoom === id;
     const isHost = r.hosts.includes('me');
     const msgs = db.roomMsgs[id] ?? [];
-    return wait({
-      room: roomOut(r),
-      joined: here,
-      speaking: here && db.speaking,
-      isHost,
-      // chat starts from when you came in; earlier lines reach you only if pinned
-      messages: here ? msgs.filter((m) => m.at >= db.joinedAt).map(msgOut) : [],
-      pins: msgs.filter((m) => m.pinned).map(msgOut),
-      notes: (db.roomNotes[id] ?? []).map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
-      pinRequests: isHost ? msgs.filter((m) => m.suggested && !m.pinned).map(msgOut) : [],
-      ...(here && r.timeAsk ? { timeAsk: { minutes: r.timeAsk.minutes, by: person(r.timeAsk.by) } } : {}),
-    }, 40);
+    return wait(
+      {
+        room: roomOut(r),
+        joined: here,
+        speaking: here && db.speaking,
+        isHost,
+        // chat starts from when you came in; earlier lines reach you only if pinned
+        messages: here ? msgs.filter((m) => m.at >= db.joinedAt).map(msgOut) : [],
+        pins: msgs.filter((m) => m.pinned).map(msgOut),
+        notes: (db.roomNotes[id] ?? []).map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
+        pinRequests: isHost ? msgs.filter((m) => m.suggested && !m.pinned).map(msgOut) : [],
+        ...(here && r.timeAsk ? { timeAsk: { minutes: r.timeAsk.minutes, by: person(r.timeAsk.by) } } : {}),
+      },
+      40,
+    );
   },
   /** You come in as a listener. Being in a room moves you out of any other. */
   joinRoom: async (id: string) => {
@@ -67,7 +73,15 @@ export const roomsMock = {
     const t = text.trim();
     if (!t && !voice) throw new Error('empty');
     db.nextId += 1;
-    db.roomMsgs[r.id]!.push({ id: 'm' + db.nextId, author: 'me', text: t, at: Date.now(), pinned: false, suggested: false, ...(voice ? { voice } : {}) });
+    db.roomMsgs[r.id]!.push({
+      id: 'm' + db.nextId,
+      author: 'me',
+      text: t,
+      at: Date.now(),
+      pinned: false,
+      suggested: false,
+      ...(voice ? { voice } : {}),
+    });
     return wait(true, 40);
   },
   /** Anyone can suggest a pin; only hosts pin. */
@@ -110,7 +124,21 @@ export const roomsMock = {
     if (input.cap < 2 || input.cap > 30) throw new Error('cap');
     db.nextId += 1;
     const id = 'r' + db.nextId;
-    db.rooms.push({ id, spaceId: input.spaceId, title, topic: input.topic.trim(), hosts: ['me'], cap: input.cap, faces: ['me'], here: 0, going: false, inLine: false, closing: false, endsAt: Date.now() + (input.minutes ?? 60) * 60_000, ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}) });
+    db.rooms.push({
+      id,
+      spaceId: input.spaceId,
+      title,
+      topic: input.topic.trim(),
+      hosts: ['me'],
+      cap: input.cap,
+      faces: ['me'],
+      here: 0,
+      going: false,
+      inLine: false,
+      closing: false,
+      endsAt: Date.now() + (input.minutes ?? 60) * 60_000,
+      ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
+    });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];
     await roomsMock.joinRoom(id);
@@ -156,5 +184,4 @@ export const roomsMock = {
     }, mockTiming.closeMs);
     return wait(true, 40);
   },
-
 };

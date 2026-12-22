@@ -2,7 +2,7 @@ import { refreshAccessToken } from './refresh';
 import { getAccessToken, msUntilExpiry, onTokenChange } from './session';
 
 /** Refresh this long before the token runs out, so people never meet an expired one. */
-export const REFRESH_AHEAD_MS = 60_000;
+const REFRESH_AHEAD_MS = 60_000;
 const MIN_DELAY_MS = 5_000;
 /** The timer fires between REFRESH_AHEAD and this much before expiry (random spread). */
 const LEAD_MS = REFRESH_AHEAD_MS + 10_000;

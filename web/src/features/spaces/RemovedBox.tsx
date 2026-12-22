@@ -28,9 +28,13 @@ export function RemovedBox({ slug, title, state }: { slug: string; title: string
   return (
     <div className="rounded-2xl border-[1.5px] border-ink bg-paper p-3.5">
       <p className="m-0 font-bold">You were removed from this space.</p>
-      {state === 'asked' ? <p className="m-0 mt-1 text-[15px] text-muted">You asked to come back. The keepers will answer.</p> : null}
+      {state === 'asked' ? (
+        <p className="m-0 mt-1 text-[15px] text-muted">You asked to come back. The keepers will answer.</p>
+      ) : null}
       {state === 'removed' ? (
-        <Button className="mt-3" onClick={() => setAsking(true)}>Ask to come back</Button>
+        <Button className="mt-3" onClick={() => setAsking(true)}>
+          Ask to come back
+        </Button>
       ) : null}
       <Sheet open={asking} onClose={() => setAsking(false)} title={`Ask the keepers of ${title}`}>
         <textarea
@@ -42,7 +46,9 @@ export function RemovedBox({ slug, title, state }: { slug: string; title: string
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <Button className="mt-3 w-full" disabled={busy} onClick={() => void send()}>{busy ? 'Sending…' : 'Send'}</Button>
+        <Button className="mt-4 w-full" disabled={busy} onClick={() => void send()}>
+          {busy ? 'Sending…' : 'Send'}
+        </Button>
       </Sheet>
     </div>
   );

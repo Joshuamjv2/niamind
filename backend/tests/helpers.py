@@ -4,6 +4,9 @@ from typing import Any
 
 import httpx
 
+from app.db import SessionLocal
+from app.modules.limits.models import AppLimit
+
 PASSWORD = "correct horse battery"
 
 
@@ -46,3 +49,10 @@ def make_image(
     else:
         Image.new("RGB", size, colour).save(buf, fmt, **save)
     return buf.getvalue()
+
+
+async def spaces_open_at_once() -> None:
+    """As if the team had turned off approving new spaces."""
+    async with SessionLocal() as db:
+        db.add(AppLimit(key="approve_spaces", value=0))
+        await db.commit()

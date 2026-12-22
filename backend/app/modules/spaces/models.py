@@ -11,7 +11,8 @@ from app.ids import uuid7
 
 
 class Space(Base):
-    """A small community. `forming` until enough people are in, then `open`. Public id is the slug."""
+    """A small community. `waiting` until the team says yes, then `open` (or `declined`, for its starter to
+    change and send again). Only an open one is seen by others. Public id is the slug."""
 
     __tablename__ = "spaces"
 
@@ -28,13 +29,17 @@ class Space(Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # what the team said when it wasn't a yes (approving.REASONS), and any words of theirs
+    no_reason: Mapped[str | None] = mapped_column(Text)
+    no_words: Mapped[str] = mapped_column(Text, server_default="")
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
         CheckConstraint("slug ~ '^[a-z0-9-]{2,40}$'", name="slug_format"),
         CheckConstraint("colour ~ '^#[0-9A-Fa-f]{6}$'", name="colour_format"),
-        CheckConstraint("status in ('open', 'forming')", name="status_known"),
+        CheckConstraint("status in ('open', 'waiting', 'declined')", name="status_known"),
         CheckConstraint("char_length(about) <= 280", name="about_length"),
         Index("uq_spaces_slug", "slug", unique=True),
         Index("ix_spaces_created_by", "created_by"),
@@ -55,7 +60,7 @@ class Space(Base):
 
 
 class SpaceMember(Base):
-    """You are in a space (or, while it forms, on its waiting list)."""
+    """You are in a space."""
 
     __tablename__ = "space_members"
 

@@ -41,11 +41,3 @@ async def apart_ids(db: AsyncSession, viewer: uuid.UUID) -> set[uuid.UUID]:
         .union(select(Block.blocker_id).where(Block.blocked_id == viewer))
     )
     return set(out)
-
-
-async def reported_ids(db: AsyncSession, viewer: uuid.UUID, kind: str) -> set[uuid.UUID]:
-    return set(
-        await db.scalars(
-            select(Report.target_id).where(Report.reporter_id == viewer, Report.kind == kind)
-        )
-    )

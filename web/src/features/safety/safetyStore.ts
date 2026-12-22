@@ -27,4 +27,10 @@ export const useSafety = create<{
 }));
 
 /** What the report sheet calls the thing. */
-export const WHAT: Record<ReportKind, string> = { post: 'this post', comment: 'this comment', message: 'this message', letter: 'this letter', person: '' };
+export const WHAT: Record<ReportKind, string> = {
+  post: 'this post',
+  comment: 'this comment',
+  message: 'this message',
+  letter: 'this letter',
+  person: '',
+};

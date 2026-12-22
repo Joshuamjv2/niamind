@@ -1,4 +1,4 @@
-import { SPACE_CAP, errorCode } from '@/data/api';
+import { SPACE_CAP, errorCode, type NoReason } from '@/data/api';
 import { isApiError } from '@/data/http/errors';
 
 /** Gentle words for the things that can go wrong with spaces. */
@@ -11,7 +11,7 @@ export function spaceError(e: unknown): string {
     case 'title_taken':
       return 'There is already a space with that name. Try another, or join that one.';
     case 'starter':
-      return 'You started this space, so you stay while it forms.';
+      return 'You started this space, so you stay until it opens.';
     case 'about_short':
       return 'Tell people a bit more about it, so they know what they’re joining.';
     case 'rules_unagreed':
@@ -20,10 +20,8 @@ export function spaceError(e: unknown): string {
       return 'Once a space is open it holds other people’s posts, so it can’t be deleted. You can still edit it.';
     case 'not_yours':
       return 'Only the people who look after this space can change it.';
-    case 'too_many_forming':
-      return 'Let one of your forming spaces open before starting another.';
-    case 'not_available':
-      return 'Invites come with the circle, in the next update.';
+    case 'too_many_waiting':
+      return 'Wait for an answer on one of yours before starting another.';
     case 'removed':
       return 'You were removed from this space.';
     case 'appealed':
@@ -32,6 +30,16 @@ export function spaceError(e: unknown): string {
       return 'That is a lot at once. Please wait a little and try again.';
     default:
       // the server's own words (e.g. "Nobody has that handle."), when it sent some
-      return isApiError(e) && e.status > 0 && e.status < 500 && e.message ? e.message : 'That did not work. Try again in a moment.';
+      return isApiError(e) && e.status > 0 && e.status < 500 && e.message
+        ? e.message
+        : 'That did not work. Try again in a moment.';
   }
 }
+
+/** What the team can say when it isn't a yes. */
+export const NO_LINES: Record<NoReason, string> = {
+  same: 'There’s one like it',
+  name: 'Needs a clearer name',
+  about: 'Say more about it',
+  not_for_us: 'Not for Niamind',
+};

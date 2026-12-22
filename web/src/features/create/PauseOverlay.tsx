@@ -40,19 +40,41 @@ export function PauseOverlay() {
       style={{ background: '#1B2240', color: '#FCF4E7' }}
     >
       {/* short screens: the circle and the gaps shrink with the height, and anything left over scrolls */}
-      {pausing ? <div className="m-auto flex w-full max-w-md flex-col items-center justify-center gap-[clamp(0.75rem,3dvh,1.75rem)] px-6 py-6 text-center">
-        <p className="m-0 font-hand text-[34px] font-semibold" style={{ color: '#F5C242' }}>one quiet minute</p>
-        <div className="grid size-[clamp(8rem,30dvh,15rem)] flex-none place-items-center" aria-hidden="true">
-          <div className="nm-breathe size-full rounded-full border-[3px]" style={{ borderColor: '#FCF4E7', background: '#1C8174' }} />
+      {pausing ? (
+        <div className="m-auto flex w-full max-w-md flex-col items-center justify-center gap-[clamp(0.75rem,3dvh,1.75rem)] px-6 py-6 text-center">
+          <p className="m-0 font-hand text-[34px] font-semibold" style={{ color: '#F5C242' }}>
+            one quiet minute
+          </p>
+          <div className="grid size-[clamp(8rem,30dvh,15rem)] flex-none place-items-center" aria-hidden="true">
+            <div
+              className="nm-breathe size-full rounded-full border-[3px]"
+              style={{ borderColor: '#FCF4E7', background: '#1C8174' }}
+            />
+          </div>
+          <p className="m-0 text-2xl font-bold" aria-live="polite">
+            {breathingIn ? 'Breathe in' : 'Breathe out'}
+          </p>
+          <p className="m-0 max-w-[280px] text-lg leading-normal opacity-90">
+            Breathe in as the circle grows. Out as it shrinks.
+          </p>
+          {line ? (
+            <p className="m-0 max-w-[300px] font-hand text-[30px] leading-tight" style={{ color: '#F5C242' }}>
+              {line}
+            </p>
+          ) : null}
+          <p className="m-0 text-sm font-bold tabular-nums opacity-75">
+            {left > 0 ? `${clock(left)} left` : 'That was a minute. Stay as long as you like.'}
+          </p>
+          <button
+            type="button"
+            onClick={endPause}
+            className="min-h-[52px] rounded-full border-2 px-8 text-[17px] font-bold"
+            style={{ borderColor: '#FCF4E7', color: '#FCF4E7', background: 'transparent' }}
+          >
+            I’m done
+          </button>
         </div>
-        <p className="m-0 text-2xl font-bold" aria-live="polite">{breathingIn ? 'Breathe in' : 'Breathe out'}</p>
-        <p className="m-0 max-w-[280px] text-lg leading-normal opacity-90">Breathe in as the circle grows. Out as it shrinks.</p>
-        {line ? <p className="m-0 max-w-[300px] font-hand text-[30px] leading-tight" style={{ color: '#F5C242' }}>{line}</p> : null}
-        <p className="m-0 text-sm font-bold tabular-nums opacity-75">{left > 0 ? `${clock(left)} left` : 'That was a minute. Stay as long as you like.'}</p>
-        <button type="button" onClick={endPause} className="min-h-[52px] rounded-full border-2 px-8 text-[17px] font-bold" style={{ borderColor: '#FCF4E7', color: '#FCF4E7', background: 'transparent' }}>
-          I’m done
-        </button>
-      </div> : null}
+      ) : null}
     </dialog>
   );
 }

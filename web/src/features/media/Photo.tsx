@@ -25,7 +25,16 @@ type Props = {
  * - a soft colour (the photo's average) fills the space first, then the picture fades in;
  * - below the fold it loads lazily.
  */
-export function Photo({ media, sizes = '100vw', alt, eager = false, className, rounded = 'rounded-2xl', ratio, frameless = false }: Props) {
+export function Photo({
+  media,
+  sizes = '100vw',
+  alt,
+  eager = false,
+  className,
+  rounded = 'rounded-2xl',
+  ratio,
+  frameless = false,
+}: Props) {
   const [loaded, setLoaded] = useState(false);
   const variants = [...media.variants].sort((a, b) => a.width - b.width);
   if (!variants.length) return null;
@@ -39,22 +48,27 @@ export function Photo({ media, sizes = '100vw', alt, eager = false, className, r
   const avif = variants.every((v) => v.avif) ? variants.map((v) => `${v.avif} ${v.width}w`).join(', ') : null;
 
   return (
-    <div className={['overflow-hidden', frameless ? '' : 'border-[1.5px] border-ink', rounded, className].filter(Boolean).join(' ')} style={frame}>
+    <div
+      className={['overflow-hidden', frameless ? '' : 'border-[1.5px] border-ink', rounded, className]
+        .filter(Boolean)
+        .join(' ')}
+      style={frame}
+    >
       <picture className="block h-full">
-      {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
-      <img
-        src={fallback.url}
-        srcSet={variants.map((v) => `${v.url} ${v.width}w`).join(', ')}
-        sizes={sizes}
-        width={w}
-        height={h}
-        alt={alt ?? media.alt_text ?? ''}
-        loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
-        onLoad={() => setLoaded(true)}
-        className="block h-full w-full object-cover"
-        style={{ opacity: loaded ? 1 : 0, transition: 'opacity .25s' }}
-      />
+        {avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
+        <img
+          src={fallback.url}
+          srcSet={variants.map((v) => `${v.url} ${v.width}w`).join(', ')}
+          sizes={sizes}
+          width={w}
+          height={h}
+          alt={alt ?? media.alt_text ?? ''}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className="block h-full w-full object-cover"
+          style={{ opacity: loaded ? 1 : 0, transition: 'opacity .25s' }}
+        />
       </picture>
     </div>
   );

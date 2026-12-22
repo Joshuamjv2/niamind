@@ -32,6 +32,7 @@ class UserStatus(StrEnum):
 class ChallengePurpose(StrEnum):
     VERIFY_EMAIL = "verify_email"
     RESET_PASSWORD = "reset_password"
+    JOURNAL_LOCK = "journal_lock"  # to take a forgotten lock off their journal
 
 
 class OAuthProvider(StrEnum):

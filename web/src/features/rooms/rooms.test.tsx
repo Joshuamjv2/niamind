@@ -6,7 +6,7 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
-import { deviceDb } from '@/data/device/db';
+import { book, emptyBook } from '@/data/journal/book';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await api.leaveRoom();
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 const room = () => screen.findByRole('region', { name: 'Late night, no talking required' }).catch(() => null);
@@ -24,7 +24,9 @@ async function joinLateNight() {
   await userEvent.click(await screen.findByRole('button', { name: /Late night, no talking required.*7 here/ }));
   const sheet = await screen.findByRole('dialog', { name: 'Join Late night, no talking required' });
   expect(within(sheet).getByText('Hosted by Kito')).toBeInTheDocument();
-  expect(within(sheet).getByText('You’ll come in as a listener. Nobody sees you until you choose to speak.')).toBeInTheDocument();
+  expect(
+    within(sheet).getByText('You’ll come in as a listener. Nobody sees you until you choose to speak.'),
+  ).toBeInTheDocument();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Join the room' }));
   await waitFor(() => expect(out.router.state.location.pathname).toBe('/rooms/r1'));
   return out;
@@ -70,7 +72,12 @@ describe('a room', () => {
     await userEvent.click(within(r).getByRole('button', { name: 'Send' }));
     await userEvent.click(await within(r).findByRole('button', { name: 'Evening, all.' }));
     await userEvent.click(within(r).getByRole('button', { name: 'Keep in my notebook' }));
-    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.ctx).toEqual({ roomId: 'r1', title: 'Late night, no talking required' }));
+    await waitFor(async () =>
+      expect((await book.journal.toArray())[0]?.ctx).toEqual({
+        roomId: 'r1',
+        title: 'Late night, no talking required',
+      }),
+    );
   });
 
   it('a late joiner sees pins and shared notes', async () => {
@@ -105,7 +112,7 @@ describe('a room', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save and share to this room' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(await within(r).findByText('One good thing: soup.')).toBeInTheDocument();
-    expect((await deviceDb.journal.toArray())[0]?.ctx?.roomId).toBe('r1');
+    expect((await book.journal.toArray())[0]?.ctx?.roomId).toBe('r1');
   });
 
   it('a full room offers the line; a later room offers a reminder', async () => {
@@ -128,7 +135,9 @@ describe('hosting', () => {
     mockTiming.closeMs = 999_999;
     const { router } = renderApp('/out-there?space=night');
     // the space page's own button (the rooms list on the right has one too, for any space)
-    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
+    await userEvent.click(
+      (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Sunday check-in');
     await userEvent.type(within(sheet).getByLabelText('On the table'), 'One good thing');
@@ -158,7 +167,9 @@ describe('hosting', () => {
   it('when the countdown ends, everyone sees the room has ended and the room bar goes', async () => {
     mockTiming.closeMs = 1_500;
     renderApp('/out-there?space=night');
-    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
+    await userEvent.click(
+      (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Short one');
     await userEvent.type(within(sheet).getByLabelText('On the table'), 'Quick hello');
@@ -191,7 +202,10 @@ describe('posting', () => {
     renderApp('/out-there?space=night');
     await userEvent.click(await screen.findByRole('button', { name: 'Post here' }));
     const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'Made it through Tuesday.');
+    await userEvent.type(
+      within(sheet).getByRole('textbox', { name: 'What you want to say' }),
+      'Made it through Tuesday.',
+    );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Proud' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Made it through Tuesday.')).toBeInTheDocument();
@@ -205,13 +219,23 @@ describe('posting', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
     await userEvent.click(within(sheet).getByRole('button', { name: 'List' }));
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'List title' }), 'Tiny wins');
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'List items, one per line' }), 'Slept{Enter}Ate{Enter}');
+    await userEvent.type(
+      within(sheet).getByRole('textbox', { name: 'List items, one per line' }),
+      'Slept{Enter}Ate{Enter}',
+    );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Tiny wins')).toBeInTheDocument();
   });
 
   it('a host can choose to say yes to added time; then others ask, and the host answers', async () => {
-    const id = await api.openRoom({ title: 'Ask first', topic: '', spaceId: 'night', cap: 4, minutes: 15, hostApprovesTime: true });
+    const id = await api.openRoom({
+      title: 'Ask first',
+      topic: '',
+      spaceId: 'night',
+      cap: 4,
+      minutes: 15,
+      hostApprovesTime: true,
+    });
     const real = Date.now.bind(Date);
     const later = vi.spyOn(Date, 'now').mockImplementation(() => real() + 8 * 60_000); // 7 minutes left
     const view = api.roomView.bind(api);
@@ -254,7 +278,9 @@ describe('posting', () => {
   it('opening a room: added time is anyone’s unless you choose to say yes first', async () => {
     const open = vi.spyOn(api, 'openRoom');
     renderApp('/out-there?space=night');
-    await userEvent.click((await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!);
+    await userEvent.click(
+      (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     expect(within(sheet).getByRole('button', { name: 'Anyone inside adds it', pressed: true })).toBeInTheDocument();
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Careful one');

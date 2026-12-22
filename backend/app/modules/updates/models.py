@@ -21,7 +21,7 @@ class Update(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    # letter, friend_request, space_opened, space_waitlist, removed, let_back, report_handled, post_back, post_sent
+    # letter, friend_request, space_opened, space_asked, space_declined, removed, let_back, report_handled, post_back, post_sent, space_invite
     kind: Mapped[str] = mapped_column(Text)
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

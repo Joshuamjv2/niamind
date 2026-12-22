@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest';
 import type { Space } from '@/data/api';
 import { spaceStatus, storySpaces } from './status';
 
-const sp = (id: string, o: Partial<Space> = {}): Space => ({ id, title: id, initial: id[0]!, colour: '#fff', about: '', status: 'open', joined: true, live: false, activity: '', ...o });
+const sp = (id: string, o: Partial<Space> = {}): Space => ({
+  id,
+  title: id,
+  initial: id[0]!,
+  colour: '#fff',
+  about: '',
+  status: 'open',
+  joined: true,
+  live: false,
+  activity: '',
+  ...o,
+});
 
 describe('space status', () => {
   it('a live room wins, then unseen posts, otherwise caught up', () => {

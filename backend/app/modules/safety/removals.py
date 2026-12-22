@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, conflict, not_found
@@ -59,16 +59,6 @@ def removed_mail(to: str, name: str, space: str, slug: str) -> Mail:
         Button(f"Open {space}", app_url(f"/space/{slug}")),
         hi=first,
         sign="The Niamind team",
-    )
-
-
-async def is_removed(db: AsyncSession, space_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-    return bool(
-        await db.scalar(
-            select(
-                exists().where(SpaceRemoval.space_id == space_id, SpaceRemoval.user_id == user_id)
-            )
-        )
     )
 
 

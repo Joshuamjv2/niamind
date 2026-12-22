@@ -14,7 +14,13 @@ export function TwoStepScreen({ next }: { next?: string }) {
   if (late)
     return (
       <AuthLayout title="That took too long">
-        <Link to="/auth/login" search={next ? { next } : {}} className="nm-press mt-5 flex min-h-12 items-center justify-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline shadow-[2px_2px_0_var(--color-shadow)]">Sign in again</Link>
+        <Link
+          to="/auth/login"
+          search={next ? { next } : {}}
+          className="nm-press mt-5 flex min-h-12 items-center justify-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline shadow-[2px_2px_0_var(--color-shadow)]"
+        >
+          Sign in again
+        </Link>
       </AuthLayout>
     );
   return (

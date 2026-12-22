@@ -1,4 +1,17 @@
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /** "2026-12-15" from a time, in this device's own day (not UTC). */
 export function dayOf(t: number | Date = Date.now()): string {
@@ -39,7 +52,10 @@ export function byMonth<T extends { takenOn: string }>(items: T[]): { title: str
 }
 
 /** The newest photo from this day in an earlier year, and how many years ago. */
-export function onThisDay<T extends { takenOn: string }>(items: T[], today = dayOf()): { item: T; years: number } | null {
+export function onThisDay<T extends { takenOn: string }>(
+  items: T[],
+  today = dayOf(),
+): { item: T; years: number } | null {
   const [ty, tm, td] = parts(today);
   let best: { item: T; years: number } | null = null;
   for (const it of items) {

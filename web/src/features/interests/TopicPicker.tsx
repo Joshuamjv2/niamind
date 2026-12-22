@@ -28,7 +28,8 @@ export function TopicPicker({ picked, onPicked, own, onOwn, max, ownMax = 5, gro
   const [adding, setAdding] = useState(false);
   const [words, setWords] = useState('');
   const full = max !== undefined && picked.length >= max;
-  const toggle = (id: string) => onPicked(picked.includes(id) ? picked.filter((x) => x !== id) : full ? picked : [...picked, id]);
+  const toggle = (id: string) =>
+    onPicked(picked.includes(id) ? picked.filter((x) => x !== id) : full ? picked : [...picked, id]);
   const add = () => {
     const w = words.replace(/\s+/g, ' ').trim().slice(0, 40);
     if (w.length >= 2 && !own.some((o) => o.toLowerCase() === w.toLowerCase())) onOwn([...own, w]);
@@ -38,7 +39,13 @@ export function TopicPicker({ picked, onPicked, own, onOwn, max, ownMax = 5, gro
   const chips = (list: Topic[]) => (
     <div className="flex flex-wrap gap-2">
       {list.map((t) => (
-        <Chip key={t.id} pressed={picked.includes(t.id)} disabled={!picked.includes(t.id) && full} className="min-h-10 disabled:opacity-40" onClick={() => toggle(t.id)}>
+        <Chip
+          key={t.id}
+          pressed={picked.includes(t.id)}
+          disabled={!picked.includes(t.id) && full}
+          className="min-h-10 disabled:opacity-40"
+          onClick={() => toggle(t.id)}
+        >
           {t.name}
         </Chip>
       ))}
@@ -57,16 +64,23 @@ export function TopicPicker({ picked, onPicked, own, onOwn, max, ownMax = 5, gro
             ) : null;
           })
         : chips(topics)}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={`flex flex-wrap items-center gap-2 ${grouped ? '' : 'mt-3'}`}>
         {own.map((w) => (
-          <Chip key={w} pressed aria-label={`${w}, your own. Tap to take it off`} onClick={() => onOwn(own.filter((x) => x !== w))}>
+          <Chip
+            key={w}
+            pressed
+            aria-label={`${w}, your own. Tap to take it off`}
+            onClick={() => onOwn(own.filter((x) => x !== w))}
+          >
             {w} <span aria-hidden="true">×</span>
           </Chip>
         ))}
         {adding ? (
-          <form
+          // not a form of its own: this also sits inside the form for starting a space
+          <div
             className="flex items-center gap-2"
-            onSubmit={(e) => {
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
               e.preventDefault();
               add();
             }}
@@ -81,9 +95,11 @@ export function TopicPicker({ picked, onPicked, own, onOwn, max, ownMax = 5, gro
               onChange={(e) => setWords(e.target.value)}
               onBlur={add}
             />
-          </form>
+          </div>
         ) : own.length < ownMax ? (
-          <Chip className="border-dashed" onClick={() => setAdding(true)}>+ Add your own</Chip>
+          <Chip className="border-dashed" onClick={() => setAdding(true)}>
+            + Add your own
+          </Chip>
         ) : null}
       </div>
     </div>

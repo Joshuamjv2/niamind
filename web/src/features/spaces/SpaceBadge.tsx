@@ -8,7 +8,11 @@ type Props = { space: Pick<Space, 'title' | 'initial' | 'colour' | 'cover'>; siz
 export function SpaceBadge({ space, size = 44, className = '' }: Props) {
   if (space.cover) {
     return (
-      <span aria-hidden="true" className={['block flex-none overflow-hidden rounded-xl border-[1.5px] border-ink', className].join(' ')} style={{ width: size, height: size }}>
+      <span
+        aria-hidden="true"
+        className={['block flex-none overflow-hidden rounded-xl border-[1.5px] border-ink', className].join(' ')}
+        style={{ width: size, height: size }}
+      >
         <Photo media={space.cover} ratio="1 / 1" frameless rounded="rounded-none" sizes={`${size * 2}px`} />
       </span>
     );
@@ -17,8 +21,17 @@ export function SpaceBadge({ space, size = 44, className = '' }: Props) {
   return (
     <span
       aria-hidden="true"
-      className={['grid flex-none place-items-center rounded-xl border-[1.5px] border-ink font-display font-bold leading-none', className].join(' ')}
-      style={{ width: size, height: size, background: space.colour, color: textOn(space.colour).ink, fontSize: emoji ? size * 0.52 : size * 0.46 }}
+      className={[
+        'grid flex-none place-items-center rounded-xl border-[1.5px] border-ink font-display font-bold leading-none',
+        className,
+      ].join(' ')}
+      style={{
+        width: size,
+        height: size,
+        background: space.colour,
+        color: textOn(space.colour).ink,
+        fontSize: emoji ? size * 0.52 : size * 0.46,
+      }}
     >
       {space.initial}
     </span>

@@ -23,14 +23,33 @@ export function PushCard() {
   };
   return (
     <div className="mt-2">
-      <Switch on={on} disabled={busy} label="On this device" sub="Letters and friend requests" onChange={(v) => void run(() => (v ? turnOn(user) : pushOff()))} />
+      <Switch
+        on={on}
+        disabled={busy}
+        label="On this device"
+        sub="Letters and friend requests"
+        onChange={(v) => void run(() => (v ? turnOn(user) : pushOff()))}
+      />
       {on ? (
         <>
-          <Switch on={quiet} disabled={busy} label="Quiet at night" sub="10 pm to 7 am" onChange={(v) => void run(() => setChoices(user, { quiet: v }))} />
-          <Switch on={hide} disabled={busy} label="Hide names on the lock screen" onChange={(v) => void run(() => setChoices(user, { hide: v }))} />
+          <Switch
+            on={quiet}
+            disabled={busy}
+            label="Quiet at night"
+            sub="10 pm to 7 am"
+            onChange={(v) => void run(() => setChoices(user, { quiet: v }))}
+          />
+          <Switch
+            on={hide}
+            disabled={busy}
+            label="Hide names on the lock screen"
+            onChange={(v) => void run(() => setChoices(user, { hide: v }))}
+          />
         </>
       ) : null}
-      {!on && browser.place() === 'blocked' ? <p className="m-0 px-1 text-[15px] text-muted">Blocked in this browser’s settings.</p> : null}
+      {!on && browser.place() === 'blocked' ? (
+        <p className="m-0 px-1 text-[15px] text-muted">Blocked in this browser’s settings.</p>
+      ) : null}
     </div>
   );
 }

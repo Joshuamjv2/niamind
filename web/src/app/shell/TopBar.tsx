@@ -4,11 +4,12 @@ import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { QuickMenu, Wordmark, useLongPress, useToast } from '@/ui';
 import { useAuth } from '@/features/auth/store';
 import { describeError } from '@/features/auth/messages';
-import { BreatheIcon, UserIcon , BellIcon } from './icons';
+import { BreatheIcon, UserIcon, BellIcon } from './icons';
 import { useCreate } from '@/features/create/createStore';
 
 // each icon carries its word, so nobody has to guess what it does
-const item = 'flex min-h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-full bg-transparent px-1.5 text-[11px] font-bold leading-none text-ink no-underline';
+const item =
+  'flex min-h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-full bg-transparent px-1.5 text-[11px] font-bold leading-none text-ink no-underline';
 
 /** Phones: the logo, Pause, and You (press and hold You for your profile, settings or signing out). */
 export function TopBar() {
@@ -33,7 +34,12 @@ export function TopBar() {
         <Link to="/updates" className={`${item} relative`} aria-label={news ? 'Updates, something new' : 'Updates'}>
           <BellIcon />
           Updates
-          {news ? <span aria-hidden="true" className="absolute right-3 top-1 size-2.5 rounded-full bg-rust ring-2 ring-cream" /> : null}
+          {news ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-3 top-1 size-2.5 rounded-full bg-rust ring-2 ring-cream"
+            />
+          ) : null}
         </Link>
         <Link to="/settings" className={item} aria-haspopup="dialog" {...hold}>
           <UserIcon />

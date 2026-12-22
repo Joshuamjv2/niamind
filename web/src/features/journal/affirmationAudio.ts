@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useToast } from '@/ui';
-import type { Affirmation } from '@/data/device/db';
+import { voiceRepo, type Affirmation } from '@/data/journal/book';
 
 /** Plays an affirmation: your own recording if you made one, otherwise the phone reads it slowly. */
 export const usePlayer = create<{ playingId: string | null }>(() => ({ playingId: null }));
@@ -17,7 +17,10 @@ const LEAD_IN_MS = 700;
 let ctx: AudioContext | null = null;
 
 function wakeOutput(): Promise<void> {
-  const AC = typeof window !== 'undefined' ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined;
+  const AC =
+    typeof window !== 'undefined'
+      ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+      : undefined;
   if (!AC) return Promise.resolve();
   try {
     ctx ??= new AC();
@@ -60,10 +63,17 @@ function play(a: Affirmation) {
   const quietly = () => (timer = setTimeout(stopAffirmation, 12_000)); // no sound available: still give the slow moment
   try {
     if (a.voice) {
-      url = URL.createObjectURL(a.voice);
-      audio = new Audio(url);
-      audio.onended = stopAffirmation;
-      void audio.play().catch(() => {
+      const mine = run;
+      const player = (audio = new Audio()); // made now, while the tap still counts: some phones insist
+      player.onended = stopAffirmation;
+      void (async () => {
+        const sound = await voiceRepo.sound(a.voice!);
+        if (mine !== run) return;
+        if (!sound) throw new Error('no sound');
+        player.src = url = URL.createObjectURL(sound);
+        await player.play();
+      })().catch(() => {
+        if (mine !== run) return;
         useToast.getState().say('Could not play the recording here.');
         stopAffirmation();
       });

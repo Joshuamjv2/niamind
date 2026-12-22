@@ -50,8 +50,24 @@ export function LoginScreen({ next }: { next?: string }) {
     <AuthLayout title="Welcome back" intro="Sign in to pick up where you left off.">
       <OAuthButtons returnTo={safeNext(next)} />
       <form onSubmit={submit} noValidate>
-        <Field label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} required />
-        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fields.password} required />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={fields.email}
+          required
+        />
+        <PasswordField
+          label="Password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fields.password}
+          required
+        />
         <p className="m-0 mt-2 text-right text-[15px]">
           <Link to="/auth/forgot" className="font-bold text-link">
             Forgot your password?

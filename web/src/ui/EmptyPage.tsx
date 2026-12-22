@@ -62,17 +62,30 @@ const ART = {
 };
 
 /** A page with nothing on it yet: a small drawing, one line, and the way to put something there. */
-export function EmptyPage({ art, line: words, children }: { art: keyof typeof ART; line: string; children?: ReactNode }) {
+export function EmptyPage({
+  art,
+  line: words,
+  children,
+}: {
+  art: keyof typeof ART;
+  line: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="px-3 pb-4 pt-5 text-center">
-      <svg aria-hidden="true" viewBox="14 8 136 94" width="148" className="mx-auto block" {...line}>{ART[art]}</svg>
-      <p className="m-0 mt-3 text-balance font-hand text-[28px] font-semibold leading-[1.1] [overflow-wrap:anywhere]">{words}</p>
+      <svg aria-hidden="true" viewBox="14 8 136 94" width="148" className="mx-auto block" {...line}>
+        {ART[art]}
+      </svg>
+      <p className="m-0 mt-3 text-balance font-hand text-[28px] font-semibold leading-[1.1] [overflow-wrap:anywhere]">
+        {words}
+      </p>
       {children ? <div className="mt-4 flex justify-center">{children}</div> : null}
     </div>
   );
 }
 
-const pill = 'inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink px-5 text-[15px] font-bold no-underline';
+const pill =
+  'inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink px-5 text-[15px] font-bold no-underline';
 /** the look of its button when it's a link */
 export const emptyLink = `${pill} bg-teal text-white shadow-[2px_2px_0_var(--color-shadow)]`;
 export const emptyLinkQuiet = `${pill} bg-paper text-ink`;

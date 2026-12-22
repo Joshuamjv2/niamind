@@ -23,12 +23,21 @@ describe('dates', () => {
   });
   it('summarises a reminder in a sentence', () => {
     expect(remSummary(null, NOW)).toBe('No reminder for this one.');
-    expect(remSummary({ kind: 'once', date: '2026-12-09', time: '19:00' }, NOW)).toBe('We will remind you today at 7 pm.');
-    expect(remSummary({ kind: 'once', date: '2026-12-12', time: '08:00' }, NOW)).toBe('We will remind you on Sat 12 Dec at 8 am.');
+    expect(remSummary({ kind: 'once', date: '2026-12-09', time: '19:00' }, NOW)).toBe(
+      'We will remind you today at 7 pm.',
+    );
+    expect(remSummary({ kind: 'once', date: '2026-12-12', time: '08:00' }, NOW)).toBe(
+      'We will remind you on Sat 12 Dec at 8 am.',
+    );
     expect(remSummary({ kind: 'daily', date: '', time: '08:00' }, NOW)).toBe('We will remind you every day at 8 am.');
   });
   it('round-trips a reminder through the sheet draft', () => {
-    for (const rem of [null, { kind: 'daily', date: '', time: '13:00' }, { kind: 'once', date: '2026-12-09', time: '08:00' }, { kind: 'once', date: '2026-12-25', time: '19:00' }] as const) {
+    for (const rem of [
+      null,
+      { kind: 'daily', date: '', time: '13:00' },
+      { kind: 'once', date: '2026-12-09', time: '08:00' },
+      { kind: 'once', date: '2026-12-25', time: '19:00' },
+    ] as const) {
       expect(draftToRem(remDraftOf(rem, NOW))).toEqual(rem);
     }
     expect(remDraftOf({ kind: 'once', date: '2026-12-10', time: '08:00' }, NOW).mode).toBe('tomorrow');

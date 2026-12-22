@@ -23,7 +23,8 @@ export function useSaveFace() {
     mutationFn: async (made: Face) => {
       const face = toFace(made); // just the drawing
       if (env.mockData) Object.assign(ME.avatar, face); // sample data: your posts carry this same object
-      if (env.useMocks) return user ? { ...user, profile: { ...user.profile, avatar_drawn: face, avatar: face } } : null;
+      if (env.useMocks)
+        return user ? { ...user, profile: { ...user.profile, avatar_drawn: face, avatar: face } } : null;
       return authApi.updateProfile({ avatar_drawn: face });
     },
     onSuccess: (u) => {

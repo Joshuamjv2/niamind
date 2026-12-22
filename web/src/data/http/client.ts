@@ -9,6 +9,7 @@ type Options = {
   body?: unknown;
   /** required (default): needs a signed-in person. none: public endpoint, sends no token. */
   auth?: 'required' | 'none';
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number;
 };
@@ -26,7 +27,13 @@ export async function ensureToken(): Promise<string | null> {
 async function parseError(r: Response): Promise<ApiError> {
   try {
     const j = (await r.json()) as { error?: { code?: string; message?: string; details?: Record<string, unknown> } };
-    if (j.error) return new ApiError(r.status, j.error.code ?? 'error', j.error.message ?? 'Something went wrong.', j.error.details);
+    if (j.error)
+      return new ApiError(
+        r.status,
+        j.error.code ?? 'error',
+        j.error.message ?? 'Something went wrong.',
+        j.error.details,
+      );
   } catch {
     /* not JSON: a proxy error page, say */
   }
@@ -34,9 +41,10 @@ async function parseError(r: Response): Promise<ApiError> {
 }
 
 async function send(path: string, o: Options, token: string | null): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...o.headers };
   const raw = o.body instanceof Blob;
-  if (o.body !== undefined) headers['Content-Type'] = raw ? (o.body as Blob).type || 'application/octet-stream' : 'application/json';
+  if (o.body !== undefined)
+    headers['Content-Type'] = raw ? (o.body as Blob).type || 'application/octet-stream' : 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   const timeout = AbortSignal.timeout(o.timeoutMs ?? 20_000);
   const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
@@ -73,7 +81,8 @@ async function request(path: string, o: Options): Promise<Response> {
       notifySessionLost();
       throw new ApiError(401, 'unauthenticated', 'Please sign in again.');
     }
-    if (out.status === 'unavailable') throw new ApiError(0, 'network', "We couldn't reach Niamind. Please try again in a moment.");
+    if (out.status === 'unavailable')
+      throw new ApiError(0, 'network', "We couldn't reach Niamind. Please try again in a moment.");
     r = await send(path, o, getAccessToken());
     if (r.status === 401) {
       notifySessionLost();

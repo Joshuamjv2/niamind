@@ -5,11 +5,11 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { db } from '@/data/api/mock/state';
-import { deviceDb } from '@/data/device/db';
+import { emptyBook } from '@/data/journal/book';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 const openShare = async (text: RegExp) => {
@@ -45,7 +45,11 @@ describe('sending a post to a friend', () => {
 
   it('arrives as one line on Home; opened, it shows no writer, and leaves Home', async () => {
     renderApp('/');
-    await userEvent.click((await within(await screen.findByRole('region', { name: 'from friends' })).findByText('Sam sent you a post')).closest('a')!);
+    await userEvent.click(
+      (
+        await within(await screen.findByRole('region', { name: 'from friends' })).findByText('Sam sent you a post')
+      ).closest('a')!,
+    );
     expect(await screen.findByRole('heading', { name: 'From Sam' })).toBeInTheDocument();
     expect(screen.getByText(/It has been a year/)).toBeInTheDocument();
     expect(screen.getByText(/^Someone in/)).toBeInTheDocument();

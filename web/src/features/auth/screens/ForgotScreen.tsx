@@ -62,7 +62,15 @@ export function ForgotScreen() {
     return (
       <AuthLayout title="Forgot your password?" intro="Tell us your email and we will send a 6-digit code.">
         <form onSubmit={ask} noValidate>
-          <Field label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Field
+            label="Email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
           <Turnstile onToken={setToken} resetSignal={resetSignal} />
           <FormError message={error} />
           <Button type="submit" className="mt-5 w-full" disabled={busy || !email}>
@@ -79,10 +87,28 @@ export function ForgotScreen() {
   }
 
   return (
-    <AuthLayout title="Check your email" intro="If that email has an account, a code is on its way. It works for 10 minutes.">
+    <AuthLayout
+      title="Check your email"
+      intro="If that email has an account, a code is on its way. It works for 10 minutes."
+    >
       <form onSubmit={reset} noValidate>
-        <Field label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} error={fields.code} />
-        <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 10 characters." error={fields.new_password} />
+        <Field
+          label="6-digit code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          error={fields.code}
+        />
+        <PasswordField
+          label="New password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint="At least 10 characters."
+          error={fields.new_password}
+        />
         <FormError message={error} />
         <Button type="submit" className="mt-5 w-full" disabled={busy || code.length !== 6 || !password}>
           {busy ? 'Saving…' : 'Set new password'}

@@ -18,12 +18,30 @@ export type PaperProps = {
   children: ReactNode;
 };
 
-export function Paper({ tint = 'cream', edge = 'inked', folds = false, seed, mode = 'hand', margin = true, label, className, children }: PaperProps) {
-  const clip = useMemo(() => (edge === 'deckled' ? deckle(hashSeed(seed) + 5, 1.1, 0.55, 46, 58) : undefined), [edge, seed]);
+export function Paper({
+  tint = 'cream',
+  edge = 'inked',
+  folds = false,
+  seed,
+  mode = 'hand',
+  margin = true,
+  label,
+  className,
+  children,
+}: PaperProps) {
+  const clip = useMemo(
+    () => (edge === 'deckled' ? deckle(hashSeed(seed) + 5, 1.1, 0.55, 46, 58) : undefined),
+    [edge, seed],
+  );
   const style = { '--tint': PAPER_TINTS[tint], clipPath: clip } as CSSProperties;
   return (
     <div className={['np-shadow', className].filter(Boolean).join(' ')} data-edge={edge}>
-      <article className={['np-sheet', folds ? 'np-folds' : ''].join(' ')} data-mode={mode} style={style} aria-label={label}>
+      <article
+        className={['np-sheet', folds ? 'np-folds' : ''].join(' ')}
+        data-mode={mode}
+        style={style}
+        aria-label={label}
+      >
         {margin && mode === 'hand' ? <div className="np-margin" aria-hidden="true" /> : null}
         {children}
       </article>

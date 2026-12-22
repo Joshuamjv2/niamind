@@ -112,9 +112,8 @@ class Settings(BaseSettings):
     media_max_per_post: int = 4
 
     # ---- spaces and posts
-    space_min_members: int = 8  # a forming space opens when this many people are in
     space_cap: int = 12  # soft cap on open spaces per person
-    space_forming_per_person: int = 3  # forming spaces one person may have started at once
+    spaces_waiting_per_person: int = 3  # not approved yet, at once
     spaces_created_per_day: int = 3
     posts_per_day: int = 30
     comments_per_day: int = 200

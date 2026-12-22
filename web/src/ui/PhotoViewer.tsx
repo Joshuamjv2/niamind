@@ -96,7 +96,11 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
           <div className="flex items-center justify-between gap-2 px-3 pt-[max(12px,env(safe-area-inset-top))]">
             <div className="min-w-0" aria-live="polite">
               {title ? <p className="m-0 truncate text-[15px] font-bold text-white">{title(photo, i)}</p> : null}
-              <p className={title ? 'm-0 text-[13px] font-bold text-white/70' : 'm-0 text-[15px] font-bold text-white/85'}>
+              <p
+                className={
+                  title ? 'm-0 text-[13px] font-bold text-white/70' : 'm-0 text-[15px] font-bold text-white/85'
+                }
+              >
                 {many ? `${i + 1} of ${photos.length}` : ''}
               </p>
             </div>
@@ -137,28 +141,43 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
             }}
           >
             {photo.node ? (
-              <div key={photo.key} role="img" aria-label={photo.alt} className="grid aspect-square w-[min(80vw,70vh,560px)] select-none place-items-center [&>svg]:size-full">
+              <div
+                key={photo.key}
+                role="img"
+                aria-label={photo.alt}
+                className="grid aspect-square w-[min(80vw,70vh,560px)] select-none place-items-center [&>svg]:size-full"
+              >
                 {photo.node}
               </div>
             ) : (
-            <picture key={photo.key} className="contents">
-              {photo.avifSet ? <source type="image/avif" srcSet={photo.avifSet} sizes="100vw" /> : null}
-              <img
-                src={photo.src}
-                {...(photo.srcSet ? { srcSet: photo.srcSet, sizes: '100vw' } : {})}
-                alt={photo.alt}
-                draggable={false}
-                className="max-h-full max-w-full select-none object-contain"
-                style={{ transform: drag ? `translateX(${drag}px)` : undefined }}
-              />
-            </picture>
+              <picture key={photo.key} className="contents">
+                {photo.avifSet ? <source type="image/avif" srcSet={photo.avifSet} sizes="100vw" /> : null}
+                <img
+                  src={photo.src}
+                  {...(photo.srcSet ? { srcSet: photo.srcSet, sizes: '100vw' } : {})}
+                  alt={photo.alt}
+                  draggable={false}
+                  className="max-h-full max-w-full select-none object-contain"
+                  style={{ transform: drag ? `translateX(${drag}px)` : undefined }}
+                />
+              </picture>
             )}
             {many ? (
               <>
-                <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className="absolute left-2 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-2xl text-white sm:grid">
+                <button
+                  type="button"
+                  onClick={() => go(-1)}
+                  aria-label="Previous photo"
+                  className="absolute left-2 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-2xl text-white sm:grid"
+                >
                   ‹
                 </button>
-                <button type="button" onClick={() => go(1)} aria-label="Next photo" className="absolute right-2 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-2xl text-white sm:grid">
+                <button
+                  type="button"
+                  onClick={() => go(1)}
+                  aria-label="Next photo"
+                  className="absolute right-2 top-1/2 hidden size-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-2xl text-white sm:grid"
+                >
                   ›
                 </button>
               </>
@@ -168,7 +187,9 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
             <div className="px-3 pb-[max(12px,env(safe-area-inset-bottom))]">{footer(photo, i)}</div>
           ) : (
             <div className="flex min-h-14 items-center justify-center gap-3 px-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-              {photo.alt && !photo.alt.startsWith('Photo ') ? <p className="m-0 max-w-xl flex-1 text-center text-[15px] text-white/85">{photo.alt}</p> : null}
+              {photo.alt && !photo.alt.startsWith('Photo ') ? (
+                <p className="m-0 max-w-xl flex-1 text-center text-[15px] text-white/85">{photo.alt}</p>
+              ) : null}
               {actions ? actions(photo, i) : null}
             </div>
           )}
@@ -180,8 +201,17 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
 }
 
 /** A server photo's copies as src, srcSet (and avifSet, when every copy has one) for the viewer. */
-export function viewerSource(variants: { url: string; width: number; avif?: string | null }[]): { src: string; srcSet: string; avifSet?: string } {
+export function viewerSource(variants: { url: string; width: number; avif?: string | null }[]): {
+  src: string;
+  srcSet: string;
+  avifSet?: string;
+} {
   const sorted = [...variants].sort((a, b) => a.width - b.width);
-  const out = { src: sorted[sorted.length - 1]?.url ?? '', srcSet: sorted.map((v) => `${v.url} ${v.width}w`).join(', ') };
-  return sorted.length && sorted.every((v) => v.avif) ? { ...out, avifSet: sorted.map((v) => `${v.avif} ${v.width}w`).join(', ') } : out;
+  const out = {
+    src: sorted[sorted.length - 1]?.url ?? '',
+    srcSet: sorted.map((v) => `${v.url} ${v.width}w`).join(', '),
+  };
+  return sorted.length && sorted.every((v) => v.avif)
+    ? { ...out, avifSet: sorted.map((v) => `${v.avif} ${v.width}w`).join(', ') }
+    : out;
 }

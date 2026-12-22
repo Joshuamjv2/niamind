@@ -3,7 +3,7 @@
  * are quicker and cost less mobile data. The server still re-encodes everything itself; this is a courtesy.
  * If the browser cannot read the file (HEIC in Chrome, say) the original is sent and the server converts it.
  */
-export const MAX_SIDE = 2400;
+const MAX_SIDE = 2400;
 
 export async function downscale(file: File, maxSide = MAX_SIDE): Promise<File> {
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;

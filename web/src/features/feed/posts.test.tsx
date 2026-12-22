@@ -6,12 +6,12 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
-import { deviceDb } from '@/data/device/db';
+import { emptyBook } from '@/data/journal/book';
 import { activityText } from '@/features/home/YourPosts';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 const card = async (text: RegExp | string) => (await screen.findByText(text)).closest('article') as HTMLElement;
@@ -37,10 +37,25 @@ describe('the pretend server keeps likes private', () => {
   });
 
   it('words the activity line like the design', () => {
-    const base = { id: 'x', spaceId: 'night', authorId: 'me', author: { id: 'me', name: 'You', handle: '@you', avatar: START_FACE }, kind: 'words' as const, ago: 'now', commentCount: 0, likers: [], newLikes: 0, newComments: 0 };
+    const base = {
+      id: 'x',
+      spaceId: 'night',
+      authorId: 'me',
+      author: { id: 'me', name: 'You', handle: '@you', avatar: START_FACE },
+      kind: 'words' as const,
+      ago: 'now',
+      commentCount: 0,
+      likers: [],
+      newLikes: 0,
+      newComments: 0,
+    };
     expect(activityText(base)).toBe('Posted. No activity yet.');
-    expect(activityText({ ...base, newLikes: 1, newComments: 2 })).toBe('1 new like · 2 new comments. Tap when you’ve seen it.');
-    expect(activityText({ ...base, commentCount: 1, likers: [{ id: 'a', name: 'A', handle: '@a', avatar: START_FACE }] })).toBe('1 like · 1 comment. Only you see likes.');
+    expect(activityText({ ...base, newLikes: 1, newComments: 2 })).toBe(
+      '1 new like · 2 new comments. Tap when you’ve seen it.',
+    );
+    expect(
+      activityText({ ...base, commentCount: 1, likers: [{ id: 'a', name: 'A', handle: '@a', avatar: START_FACE }] }),
+    ).toBe('1 like · 1 comment. Only you see likes.');
   });
 });
 
@@ -59,8 +74,13 @@ describe('a post in the feed', () => {
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
     await userEvent.click(within(c).getByRole('button', { name: 'Keep' }));
-    expect(await within(c).findByRole('button', { name: 'Kept. Tap to let go' })).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(async () => expect((await api.keptPosts()).map((p) => p.text)).toEqual([expect.stringMatching(/It has not stopped raining/)]));
+    expect(await within(c).findByRole('button', { name: 'Kept. Tap to let go' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(async () =>
+      expect((await api.keptPosts()).map((p) => p.text)).toEqual([expect.stringMatching(/It has not stopped raining/)]),
+    );
     await userEvent.click(within(c).getByRole('button', { name: 'Kept. Tap to let go' }));
     await waitFor(async () => expect(await api.keptPosts()).toEqual([]));
   });
@@ -76,7 +96,11 @@ describe('a post in the feed', () => {
     if (at === 0) expect(within(nav).getByRole('button', { name: 'Previous post' })).toBeDisabled();
     await userEvent.click(within(nav).getByRole('button', { name: 'Next post' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/posts/${all[at + 1]!.id}`));
-    await userEvent.click(within(await screen.findByRole('navigation', { name: 'Other posts' })).getByRole('button', { name: 'Previous post' }));
+    await userEvent.click(
+      within(await screen.findByRole('navigation', { name: 'Other posts' })).getByRole('button', {
+        name: 'Previous post',
+      }),
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/posts/${all[at]!.id}`));
   });
 
@@ -123,7 +147,12 @@ describe('comments', () => {
     expect(within(sheet).queryByText('Coffee at 3 is brave.')).not.toBeInTheDocument();
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Reply to Ruth, and see 4 replies' }));
-    for (const t of ['This is exactly the night I had too.', 'Gone cold, but I kept it. Thank you both.', 'Coffee at 3 is brave.', 'Sending a warm cup across the city.']) {
+    for (const t of [
+      'This is exactly the night I had too.',
+      'Gone cold, but I kept it. Thank you both.',
+      'Coffee at 3 is brave.',
+      'Sending a warm cup across the city.',
+    ]) {
       expect(within(sheet).getByText(t)).toBeInTheDocument();
     }
     const box = within(sheet).getByRole('textbox', { name: 'Reply to Ruth' });
@@ -151,7 +180,9 @@ describe('comments', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
     expect(await within(sheet).findByText('Bed on time is a big one.')).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: '2 comments' })).toBeInTheDocument();
-    await waitFor(async () => expect((await api.comments('p4')).comments.some((x) => x.authorId === 'sam' && x.parent)).toBe(true));
+    await waitFor(async () =>
+      expect((await api.comments('p4')).comments.some((x) => x.authorId === 'sam' && x.parent)).toBe(true),
+    );
   });
 });
 
@@ -159,7 +190,9 @@ describe('your own post', () => {
   it('has a ⋮ in the feed: make it private, or delete it after asking', async () => {
     renderApp('/out-there');
     const c = await card(/Could not sleep/);
-    expect(within(await card(/It has not stopped raining/)).queryByRole('button', { name: 'More for your post' })).not.toBeInTheDocument();
+    expect(
+      within(await card(/It has not stopped raining/)).queryByRole('button', { name: 'More for your post' }),
+    ).not.toBeInTheDocument();
     await userEvent.click(within(c).getByRole('button', { name: 'More for your post' }));
     const menu = await screen.findByRole('dialog', { name: 'Your post' });
     await userEvent.click(within(menu).getByRole('button', { name: 'Delete' }));
@@ -176,13 +209,17 @@ describe('your own post', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts/p7'));
     await screen.findByRole('heading', { name: 'Your post' });
     await userEvent.click(screen.getByRole('button', { name: 'More for your post' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Your post' })).getByRole('button', { name: 'Make private' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Your post' })).getByRole('button', { name: 'Make private' }),
+    );
     expect(await screen.findByText('· Only me')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More for your post' }));
     const menu = await screen.findByRole('dialog', { name: 'Your post' });
     expect(within(menu).getByRole('button', { name: 'Make public' })).toBeInTheDocument();
     await userEvent.click(within(menu).getByRole('button', { name: 'Delete' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Delete this post?' })).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Delete this post?' })).getByRole('button', { name: 'Delete' }),
+    );
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/posts/p7'));
   });
 });
@@ -192,7 +229,11 @@ describe('your posts on Home', () => {
     renderApp('/');
     const head = await screen.findByRole('button', { name: /your posts.*New activity/ });
     // something new: your posts move up, before what comes from friends
-    const order = () => screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => n === 'your posts' || n === 'from friends');
+    const order = () =>
+      screen
+        .getAllByRole('region')
+        .map((r) => r.getAttribute('aria-label'))
+        .filter((n) => n === 'your posts' || n === 'from friends');
     expect(order()).toEqual(['your posts', 'from friends']);
     await userEvent.click(head);
     const section = screen.getByRole('region', { name: 'your posts' });
@@ -229,7 +270,9 @@ describe('your posts on Home', () => {
   it('photos on your posts open in the viewer', async () => {
     const feed = await api.feed(undefined, []);
     const withPhotos = feed.find((p) => p.photos?.length)!;
-    vi.spyOn(api, 'myPosts').mockResolvedValue([{ ...withPhotos, id: 'p7', mine: true, likers: [], newLikes: 0, newComments: 0 }]);
+    vi.spyOn(api, 'myPosts').mockResolvedValue([
+      { ...withPhotos, id: 'p7', mine: true, likers: [], newLikes: 0, newComments: 0 },
+    ]);
     const { router } = renderApp('/');
     const head = await screen.findByRole('button', { name: /^your posts/ });
     if (head.getAttribute('aria-expanded') !== 'true') await userEvent.click(head);

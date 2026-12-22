@@ -13,7 +13,7 @@ from tests.api.test_circle import arrive_now, friends, letter
 from tests.api.test_circle import person as someone
 from tests.api.test_rooms import open_room
 from tests.api.test_team import make_staff
-from tests.helpers import bearer, signup
+from tests.helpers import PASSWORD, bearer, signup
 
 pytestmark = pytest.mark.usefixtures("seeded")
 
@@ -232,12 +232,15 @@ async def test_the_team_can_delete_an_account(client: httpx.AsyncClient) -> None
     team = await staff(client, 9)
 
     # nobody else can look or delete
-    assert (await client.get("/v1/admin/people/quiet_fox1", headers=b[0])).status_code == 404
+    assert (await client.get("/v1/admin/people?q=quiet", headers=b[0])).status_code == 404
     assert (await client.delete("/v1/admin/people/quiet_fox1", headers=b[0])).status_code == 404
 
-    found = (await client.get("/v1/admin/people/@Quiet_Fox1", headers=team)).json()
-    assert found["person"]["id"] == a[1] and found["posts"] == 1 and found["on_team"] is False
-    assert (await client.get("/v1/admin/people/nobody", headers=team)).status_code == 404
+    (found,) = (await client.get("/v1/admin/people?q=@Quiet_Fox1", headers=team)).json()
+    assert found["person"]["id"] == a[1]
+    assert (found["posts"], found["spaces"], found["reports"], found["upheld"]) == (1, 1, 1, 0)
+    assert found["on_team"] is False and found["suspended"] is False
+    assert (await client.get("/v1/admin/people?q=nobody", headers=team)).json() == []
+    assert len((await client.get("/v1/admin/people?q=quiet", headers=team)).json()) == 3
     # the team can't be deleted from here, yourself included
     assert (await client.delete("/v1/admin/people/quiet_fox9", headers=team)).status_code == 422
 
@@ -246,7 +249,7 @@ async def test_the_team_can_delete_an_account(client: httpx.AsyncClient) -> None
     assert pid not in await feed_ids(client, b[0])
     assert (await client.get("/v1/circle", headers=b[0])).json()["friends"] == []
     assert (await client.get("/v1/admin/reports", headers=team)).json() == []
-    assert (await client.get("/v1/admin/people/quiet_fox1", headers=team)).status_code == 404
+    assert (await client.get("/v1/admin/people?q=quiet_fox1", headers=team)).json() == []
     # the handle is free again
     await signup(client, 1, email="again@example.com")
 
@@ -452,3 +455,21 @@ async def test_the_team_can_lift_a_suspension(client: httpx.AsyncClient) -> None
     assert (
         await client.post(f"/v1/admin/reports/person/{a[1]}/lift", headers=team)
     ).status_code == 404
+
+
+async def test_the_team_can_suspend_someone_it_looked_up(client: httpx.AsyncClient) -> None:
+    a = await someone(client, 1, "night-owls")
+    team = await staff(client, 9)
+    url = "/v1/admin/people/quiet_fox1"
+    assert (await client.post(f"{url}/suspend", headers=a[0])).status_code == 404
+    assert (await client.post(f"{url}/suspend", headers=team)).status_code == 204
+    assert (await client.get("/v1/me", headers=a[0])).status_code in (401, 403)
+    (found,) = (await client.get("/v1/admin/people?q=quiet_fox1", headers=team)).json()
+    assert found["suspended"] is True
+    assert (await client.post(f"{url}/lift", headers=team)).status_code == 204
+    r = await client.post(
+        "/v1/auth/login", json={"email": "person1@example.com", "password": PASSWORD}
+    )
+    assert r.status_code == 200, r.text
+    nine = "/v1/admin/people/quiet_fox9/suspend"
+    assert (await client.post(nine, headers=team)).status_code == 422

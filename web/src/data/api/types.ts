@@ -3,30 +3,28 @@ import type { DrawnAvatar } from '@/ui';
 import type { LetterStyle, PaperTint } from '@/paper';
 
 export type Person = { id: string; name: string; handle: string; avatar: DrawnAvatar };
-/** How many people a new space needs before it opens. One constant, shared with the server's rule. */
-export const SPACE_MIN_MEMBERS = 8;
 /** A soft cap on how many spaces one person keeps, so each one stays meaningful. */
 export const SPACE_CAP = 12;
 
-/**
- * A space. Open spaces never show how many people are in them. A forming space shows its progress toward
- * SPACE_MIN_MEMBERS, because that number is the point: it opens when enough people want it.
- */
 /** Someone removed from a space, asking its keepers to let them back. `reason` is the keeper's own. */
 export type AskingBack = { person: Person; words: string; reason: string; removedAt: string };
+/** Why the team didn't approve a space. */
+export type NoReason = 'same' | 'name' | 'about' | 'not_for_us';
+/** A space. It never shows how many people are in it. */
 export type Space = {
   id: string;
   title: string;
   initial: string;
   colour: string;
   about: string;
-  status: 'open' | 'forming';
-  /** you are in it (for a forming space: you are on its waiting list) */
+  /** waiting (for the team) and declined ones are only ever seen by their starter and the team */
+  status: 'open' | 'waiting' | 'declined';
+  /** declined: what the team said */
+  no?: { reason: NoReason; words: string };
+  /** you are in it */
   joined: boolean;
   /** you started it */
   mine?: boolean;
-  /** forming spaces only */
-  members?: number;
   live: boolean;
   activity: string;
   /** posts you have not seen yet (a yes/no, never a number) */
@@ -45,7 +43,7 @@ export type Space = {
   keepers?: Keeper[];
   /** you may change it: its starter, a keeper, or the team */
   canEdit?: boolean;
-  /** you may delete it: its starter while it forms, or the team */
+  /** you may delete it: its starter before it opens, or the team */
   canDelete?: boolean;
   /** only for someone its keepers took out of it: then asked them to come back */
   removed?: 'removed' | 'asked';
@@ -58,7 +56,7 @@ export type Space = {
 };
 /** Someone you know in a space: a friend, or someone you're in another space with (`via` names it). */
 export type KnownPerson = { person: Person; friend: boolean; via?: string | null };
-export type Keeper = { name: string; handle: string };
+type Keeper = { name: string; handle: string };
 /** A house rule: a short title, and a line on what it means here if that helps. */
 export type Rule = { title: string; detail?: string };
 
@@ -87,7 +85,7 @@ export type CreateSpaceInput = {
 /** Only the fields given change. cover: null removes the photo. */
 export type UpdateSpaceInput = Partial<Omit<CreateSpaceInput, 'cover'>> & { cover?: string | null };
 
-export type PostKind = 'words' | 'photo' | 'list' | 'voice';
+type PostKind = 'words' | 'photo' | 'list' | 'voice';
 export type Post = {
   id: string;
   spaceId: string;
@@ -97,7 +95,13 @@ export type Post = {
   kind: PostKind;
   mood?: string;
   text?: string;
-  words?: { bg: string; fg?: string; font: 'hand' | 'plain' | 'display'; size?: 'big' | 'small'; align?: 'center' | 'left' };
+  words?: {
+    bg: string;
+    fg?: string;
+    font: 'hand' | 'plain' | 'display';
+    size?: 'big' | 'small';
+    align?: 'center' | 'left';
+  };
   /** photos, in the order the author chose (words posts can carry up to 4) */
   photos?: PostPhoto[];
   list?: { title: string; items: string[] };
@@ -148,7 +152,13 @@ export type ShareLinks = { url: string; image: string };
 export type PostPhoto = Pick<Media, 'id' | 'width' | 'height' | 'placeholder' | 'alt_text' | 'variants'>;
 
 export type Comment = {
-  id: string; postId: string; authorId: string; author: Person; text: string; ago: string; parent?: string;
+  id: string;
+  postId: string;
+  authorId: string;
+  author: Person;
+  text: string;
+  ago: string;
+  parent?: string;
   /** did you heart it */
   liked?: boolean;
   /** how many hearts: only ever set on your own comments */
@@ -191,16 +201,51 @@ export const ROOM_ADD_TIME_MS = 10 * 60_000;
 /** A voice note as the server sees it: a reference and a length. See features/voice/transport.ts. */
 /** A voice note. `url` is set when it lives on the server (room voice notes) and can be played anywhere. */
 export type VoiceRef = { ref: string; secs: number; url?: string };
-export type RoomMessage = { id: string; author: Person; text: string; at: number; pinned: boolean; suggested?: boolean; voice?: VoiceRef };
-export type RoomNote = { id: string; author: Person; text: string };
+export type RoomMessage = {
+  id: string;
+  author: Person;
+  text: string;
+  at: number;
+  pinned: boolean;
+  suggested?: boolean;
+  voice?: VoiceRef;
+};
+type RoomNote = { id: string; author: Person; text: string };
 /** What you see of a room. Chat starts from when you came in; pins and shared notes catch you up. */
 /** Someone asked for more time in a room where the host approves it. */
-export type TimeAsk = { minutes: number; by?: Person };
-export type RoomView = { room: Room; joined: boolean; speaking: boolean; isHost: boolean; messages: RoomMessage[]; pins: RoomMessage[]; notes: RoomNote[]; pinRequests: RoomMessage[]; timeAsk?: TimeAsk };
-export type OpenRoomInput = { title: string; topic: string; spaceId: string; cap: number; minutes?: (typeof ROOM_LENGTHS)[number]; hostApprovesTime?: boolean };
-export type NewPostInput = { spaceId: string; kind: 'words' | 'list' | 'voice'; text?: string; words?: Post['words']; list?: Post['list']; voice?: VoiceRef; mood?: string; photos?: string[]; commentsOff?: boolean };
+type TimeAsk = { minutes: number; by?: Person };
+export type RoomView = {
+  room: Room;
+  joined: boolean;
+  speaking: boolean;
+  isHost: boolean;
+  messages: RoomMessage[];
+  pins: RoomMessage[];
+  notes: RoomNote[];
+  pinRequests: RoomMessage[];
+  timeAsk?: TimeAsk;
+};
+export type OpenRoomInput = {
+  title: string;
+  topic: string;
+  spaceId: string;
+  cap: number;
+  minutes?: (typeof ROOM_LENGTHS)[number];
+  hostApprovesTime?: boolean;
+};
+export type NewPostInput = {
+  spaceId: string;
+  kind: 'words' | 'list' | 'voice';
+  text?: string;
+  words?: Post['words'];
+  list?: Post['list'];
+  voice?: VoiceRef;
+  mood?: string;
+  photos?: string[];
+  commentsOff?: boolean;
+};
 
-export type LetterStatus = 'sealed' | 'delivered' | 'returned';
+type LetterStatus = 'sealed' | 'delivered' | 'returned';
 export type Letter = {
   id: string;
   dir: 'in' | 'out';
@@ -225,12 +270,23 @@ export const ROOM_CAP_MIN = 2;
 export const ROOM_CAP_MAX = 30;
 export type Relation = 'me' | 'friends' | 'asked' | 'asking' | 'none';
 /** Someone you share a space with, as they are to you. */
-export type PersonCard = { person: Person; relation: Relation; requestId?: string; shared: string[]; bio?: string; link?: string };
+export type PersonCard = {
+  person: Person;
+  relation: Relation;
+  requestId?: string;
+  shared: string[];
+  bio?: string;
+  link?: string;
+};
 
 /** `spaces`: every open space you are both in now (`via` is the one they asked from). */
-export type FriendRequest = { id: string; personId: string; via: string; spaces: SpaceRef[] };
+type FriendRequest = { id: string; personId: string; via: string; spaces: SpaceRef[] };
 export type SpaceRef = { id: string; title: string };
-export type Circle = { friends: Person[]; requests: (FriendRequest & { person: Person })[]; /** people you asked, still waiting */ asked: Person[] };
+export type Circle = {
+  friends: Person[];
+  requests: (FriendRequest & { person: Person })[];
+  /** people you asked, still waiting */ asked: Person[];
+};
 export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 
 /** Something people and spaces can be about, from one list the team keeps. */
@@ -242,8 +298,31 @@ export type Interests = { topics: string[]; own: string[] };
 /** Something worth telling you about, under the bell. Calm on purpose: never likes or comments. */
 export type Update = {
   id: string;
-  kind: 'letter' | 'letter_arrived' | 'asked_back' | 'friend_request' | 'space_opened' | 'space_waitlist' | 'removed' | 'let_back' | 'report_handled' | 'post_back' | 'comment_back' | 'post_sent';
-  data: { who?: string; via?: string; space?: string; title?: string; have?: number; need?: number; post?: string; send?: string; line?: SendLine };
+  kind:
+    | 'letter'
+    | 'letter_arrived'
+    | 'asked_back'
+    | 'friend_request'
+    | 'space_opened'
+    | 'space_asked'
+    | 'space_declined'
+    | 'removed'
+    | 'let_back'
+    | 'report_handled'
+    | 'post_back'
+    | 'comment_back'
+    | 'post_sent'
+    | 'space_invite';
+  data: {
+    who?: string;
+    via?: string;
+    space?: string;
+    title?: string;
+    reason?: NoReason;
+    post?: string;
+    send?: string;
+    line?: SendLine;
+  };
   at: string;
   /** since you last looked */
   new: boolean;

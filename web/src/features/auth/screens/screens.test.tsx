@@ -43,7 +43,12 @@ describe('sign in', () => {
   it('signs in and returns to where the person was going', async () => {
     server.use(...signedOutHandlers());
     let sent: unknown;
-    server.use(http.post(`${API}/v1/auth/login`, async ({ request }) => ((sent = await request.json()), HttpResponse.json(authBody()))));
+    server.use(
+      http.post(
+        `${API}/v1/auth/login`,
+        async ({ request }) => ((sent = await request.json()), HttpResponse.json(authBody())),
+      ),
+    );
     const { router } = renderApp('/auth/login?next=%2Fcircle');
     await userEvent.type(await screen.findByLabelText('Email'), ' quiet@example.com ');
     await userEvent.type(screen.getByLabelText('Password'), 'a long passphrase');
@@ -53,7 +58,10 @@ describe('sign in', () => {
   });
 
   it('ignores a next address that leads off the site', async () => {
-    server.use(...signedOutHandlers(), http.post(`${API}/v1/auth/login`, () => HttpResponse.json(authBody())));
+    server.use(
+      ...signedOutHandlers(),
+      http.post(`${API}/v1/auth/login`, () => HttpResponse.json(authBody())),
+    );
     const { router } = renderApp('/auth/login?next=%2F%2Fevil.com');
     await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
@@ -62,7 +70,10 @@ describe('sign in', () => {
   });
 
   it('shows a calm message for wrong details and keeps what was typed', async () => {
-    server.use(...signedOutHandlers(), http.post(`${API}/v1/auth/login`, () => apiError(401, 'invalid_credentials')));
+    server.use(
+      ...signedOutHandlers(),
+      http.post(`${API}/v1/auth/login`, () => apiError(401, 'invalid_credentials')),
+    );
     renderApp('/auth/login');
     await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'wrong');
@@ -72,7 +83,10 @@ describe('sign in', () => {
   });
 
   it('tells people to wait when they are rate limited', async () => {
-    server.use(...signedOutHandlers(), http.post(`${API}/v1/auth/login`, () => apiError(429, 'rate_limited', 'x', { retry_after: 600 })));
+    server.use(
+      ...signedOutHandlers(),
+      http.post(`${API}/v1/auth/login`, () => apiError(429, 'rate_limited', 'x', { retry_after: 600 })),
+    );
     renderApp('/auth/login');
     await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'x');
@@ -81,7 +95,10 @@ describe('sign in', () => {
   });
 
   it('shows Google and Apple buttons only for providers the server offers', async () => {
-    server.use(http.post(`${API}/v1/auth/refresh`, () => apiError(401, 'unauthenticated')), http.get(`${API}/v1/auth/oauth/providers`, () => HttpResponse.json([{ id: 'google', name: 'Google' }])));
+    server.use(
+      http.post(`${API}/v1/auth/refresh`, () => apiError(401, 'unauthenticated')),
+      http.get(`${API}/v1/auth/oauth/providers`, () => HttpResponse.json([{ id: 'google', name: 'Google' }])),
+    );
     renderApp('/auth/login?next=%2Fcircle');
     const link = await screen.findByRole('link', { name: 'Continue with Google' });
     expect(link).toHaveAttribute('href', `${API}/v1/auth/oauth/google/start?return_to=%2Fcircle`);
@@ -97,7 +114,12 @@ describe('sign up', () => {
   }
 
   it('needs the 18+ and terms boxes before it can be sent', async () => {
-    server.use(...signedOutHandlers(), http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null })));
+    server.use(
+      ...signedOutHandlers(),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null }),
+      ),
+    );
     const user = userEvent.setup();
     renderApp('/auth/signup');
     await fill(user);
@@ -113,8 +135,16 @@ describe('sign up', () => {
     let sent: Record<string, unknown> = {};
     server.use(
       ...signedOutHandlers(),
-      http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null })),
-      http.post(`${API}/v1/auth/signup`, async ({ request }) => ((sent = (await request.json()) as Record<string, unknown>), HttpResponse.json(authBody(), { status: 201 }))),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null }),
+      ),
+      http.post(
+        `${API}/v1/auth/signup`,
+        async ({ request }) => (
+          (sent = (await request.json()) as Record<string, unknown>),
+          HttpResponse.json(authBody(), { status: 201 })
+        ),
+      ),
     );
     const user = userEvent.setup();
     const { router } = renderApp('/auth/signup');
@@ -127,11 +157,17 @@ describe('sign up', () => {
     expect(sent).toMatchObject({ email: 'quiet@example.com', handle: 'quiet_fox', adult_18: true });
   });
 
-  it('shows the server\'s per-field messages next to the right fields', async () => {
+  it("shows the server's per-field messages next to the right fields", async () => {
     server.use(
       ...signedOutHandlers(),
-      http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null })),
-      http.post(`${API}/v1/auth/signup`, () => apiError(422, 'validation_error', 'x', { fields: [{ field: 'password', message: 'Please pick a longer password.' }] })),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null }),
+      ),
+      http.post(`${API}/v1/auth/signup`, () =>
+        apiError(422, 'validation_error', 'x', {
+          fields: [{ field: 'password', message: 'Please pick a longer password.' }],
+        }),
+      ),
     );
     const user = userEvent.setup();
     renderApp('/auth/signup');
@@ -145,7 +181,9 @@ describe('sign up', () => {
   it('says so when the email already has an account', async () => {
     server.use(
       ...signedOutHandlers(),
-      http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null })),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'quiet_fox', available: true, reason: null }),
+      ),
       http.post(`${API}/v1/auth/signup`, () => apiError(409, 'email_taken')),
     );
     const user = userEvent.setup();
@@ -158,7 +196,12 @@ describe('sign up', () => {
   });
 
   it('warns about a handle that is taken or badly shaped', async () => {
-    server.use(...signedOutHandlers(), http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'taken_one', available: false, reason: 'That handle is taken.' })));
+    server.use(
+      ...signedOutHandlers(),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'taken_one', available: false, reason: 'That handle is taken.' }),
+      ),
+    );
     const user = userEvent.setup();
     renderApp('/auth/signup');
     await user.type(await screen.findByLabelText('Handle'), 'no spaces!');
@@ -224,8 +267,13 @@ describe('Google / Apple return', () => {
     server.use(
       ...signedOutHandlers(),
       http.get(`${API}/v1/auth/oauth/pending`, () => HttpResponse.json({ provider: 'google', email: 'g@example.com' })),
-      http.get(`${API}/v1/handles/check`, () => HttpResponse.json({ handle: 'g_person', available: true, reason: null })),
-      http.post(`${API}/v1/auth/oauth/complete`, async ({ request }) => ((sent = await request.json()), HttpResponse.json(authBody(), { status: 201 }))),
+      http.get(`${API}/v1/handles/check`, () =>
+        HttpResponse.json({ handle: 'g_person', available: true, reason: null }),
+      ),
+      http.post(
+        `${API}/v1/auth/oauth/complete`,
+        async ({ request }) => ((sent = await request.json()), HttpResponse.json(authBody(), { status: 201 })),
+      ),
     );
     const user = userEvent.setup();
     const { router } = renderApp('/auth/callback?status=signup');
@@ -240,7 +288,10 @@ describe('Google / Apple return', () => {
   });
 
   it('says the window closed when the pending sign-up has expired', async () => {
-    server.use(...signedOutHandlers(), http.get(`${API}/v1/auth/oauth/pending`, () => apiError(400, 'oauth_state')));
+    server.use(
+      ...signedOutHandlers(),
+      http.get(`${API}/v1/auth/oauth/pending`, () => apiError(400, 'oauth_state')),
+    );
     renderApp('/auth/finish');
     expect(await screen.findByRole('heading', { name: /took too long/i }, { timeout: 4000 })).toBeInTheDocument();
   });
@@ -282,7 +333,12 @@ describe('settings', () => {
   it('lets someone disconnect Google only while another way in remains', async () => {
     server.use(
       http.get(`${API}/v1/auth/oauth/providers`, () => HttpResponse.json([{ id: 'google', name: 'Google' }])), // first: the earliest match wins
-      http.get(`${API}/v1/me/identities`, () => HttpResponse.json({ has_password: false, identities: [{ provider: 'google', email: 'g@example.com', linked_at: '2026-12-01T00:00:00Z' }] })),
+      http.get(`${API}/v1/me/identities`, () =>
+        HttpResponse.json({
+          has_password: false,
+          identities: [{ provider: 'google', email: 'g@example.com', linked_at: '2026-12-01T00:00:00Z' }],
+        }),
+      ),
       ...signedInHandlers(),
     );
     renderApp('/settings');

@@ -4,7 +4,7 @@ import { server } from '@/test/server';
 import { http, HttpResponse } from 'msw';
 import { API, USER, signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
-import { quickRepo } from '@/data/device/db';
+import { quickRepo } from '@/data/journal/book';
 
 beforeEach(() => server.use(...signedInHandlers()));
 
@@ -12,7 +12,9 @@ describe('the bottom bar', () => {
   it('is icons only, named for screen readers, with + in the middle', async () => {
     renderApp('/');
     const bar = await screen.findByRole('navigation', { name: 'Tabs' });
-    const names = within(bar).getAllByRole('link').map((l) => l.getAttribute('aria-label'));
+    const names = within(bar)
+      .getAllByRole('link')
+      .map((l) => l.getAttribute('aria-label'));
     expect(names).toEqual(['Home', 'Search', 'Out there', 'Circle']);
     expect(within(bar).getByRole('button', { name: 'Start something' })).toBeInTheDocument();
     expect(bar).not.toHaveTextContent(/\w/); // no words under the icons
@@ -38,7 +40,11 @@ describe('the bottom bar', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');
     const side = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(side).getAllByRole('link').map((l) => l.getAttribute('title'))).toEqual(['Home', 'Search', 'Out there', 'Circle', 'Updates']);
+    expect(
+      within(side)
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('title')),
+    ).toEqual(['Home', 'Search', 'Out there', 'Circle', 'Updates']);
     await user.click(within(side).getByRole('link', { name: 'Search' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/search'));
     expect(await screen.findByRole('searchbox')).toBeInTheDocument();
@@ -48,26 +54,38 @@ describe('the bottom bar', () => {
     await quickRepo.add('Call grandma about the garden');
     const user = userEvent.setup();
     const { router } = renderApp('/');
-    await user.click(within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }));
+    await user.click(
+      within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }),
+    );
     const box = await screen.findByRole('searchbox', { name: 'Search spaces, people, posts, rooms and your journal' });
     await user.type(box, 'garden');
     const found = await screen.findByRole('region', { name: 'Your journal' });
     await user.click(within(found).getByRole('link', { name: /Call grandma/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/journal'));
 
-    await user.click(within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }));
+    await user.click(
+      within(await screen.findByRole('navigation', { name: 'Tabs' })).getByRole('link', { name: 'Search' }),
+    );
     await user.type(await screen.findByRole('searchbox'), 'ruth');
-    expect(await within(await screen.findByRole('region', { name: 'People' })).findByRole('link', { name: /Ruth/ })).toBeInTheDocument();
+    expect(
+      await within(await screen.findByRole('region', { name: 'People' })).findByRole('link', { name: /Ruth/ }),
+    ).toBeInTheDocument();
 
     // spaces you're already in turn up too
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'night');
-    expect(await within(await screen.findByRole('region', { name: 'Spaces' })).findByRole('link', { name: /Night owls/ })).toBeInTheDocument();
+    expect(
+      await within(await screen.findByRole('region', { name: 'Spaces' })).findByRole('link', { name: /Night owls/ }),
+    ).toBeInTheDocument();
 
     // and posts you can see
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'raining');
-    expect(await within(await screen.findByRole('region', { name: 'Posts' })).findByRole('link', { name: /It has not stopped raining/ })).toBeInTheDocument();
+    expect(
+      await within(await screen.findByRole('region', { name: 'Posts' })).findByRole('link', {
+        name: /It has not stopped raining/,
+      }),
+    ).toBeInTheDocument();
 
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'zzzzqq');
@@ -85,7 +103,9 @@ describe('the bottom bar', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/profile'));
 
     fireEvent.contextMenu((await screen.findAllByRole('link', { name: 'You' }))[0]!);
-    await user.click(within(await screen.findByRole('dialog', { name: 'You' })).getByRole('button', { name: 'Sign out' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'You' })).getByRole('button', { name: 'Sign out' }),
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/login'));
   });
 });
@@ -96,7 +116,10 @@ describe('your profile', () => {
     server.use(
       http.patch(`${API}/v1/me/profile`, async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json({ ...USER, profile: { ...USER.profile, bio: 'Slow walks and tea.', link: 'https://example.com/me' } });
+        return HttpResponse.json({
+          ...USER,
+          profile: { ...USER.profile, bio: 'Slow walks and tea.', link: 'https://example.com/me' },
+        });
       }),
     );
     const user = userEvent.setup();

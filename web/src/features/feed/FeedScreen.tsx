@@ -33,6 +33,7 @@ export function FeedScreen() {
   const { muted, markSeen, openPicker } = useSpaces();
   const { compose, startRoom } = useRoomUi();
   const editSpace = useCreate((s) => s.editSpace);
+  const invite = useCreate((s) => s.invite);
   useEffect(() => {
     if (space) markSeen(space);
   }, [space, markSeen]);
@@ -86,7 +87,9 @@ export function FeedScreen() {
           ) : null}
           <div className="flex items-center gap-3">
             {here.cover ? null : <SpaceBadge space={here} size={48} />}
-            <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{here.title}</h1>
+            <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">
+              {here.title}
+            </h1>
           </div>
           <p className="m-0 mt-2.5 text-base leading-snug text-muted">{here.about}</p>
           <KnownHere space={here} />
@@ -96,19 +99,39 @@ export function FeedScreen() {
               <HouseRules rules={here.rules} title="House rules" />
             </FoldSection>
           ) : null}
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <Button onClick={() => compose(here.id)}>Post here</Button>
-            <Button variant="secondary" onClick={() => startRoom(here.id)}>Open a room</Button>
-            {(here.canEdit ?? here.mine) ? <Button variant="secondary" onClick={() => editSpace(here)}>Edit</Button> : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button className="!px-4" onClick={() => compose(here.id)}>
+              Post here
+            </Button>
+            <Button variant="secondary" className="!px-4" onClick={() => startRoom(here.id)}>
+              Open a room
+            </Button>
+            {(here.canEdit ?? here.mine) ? (
+              <Button variant="secondary" className="!px-4" onClick={() => editSpace(here)}>
+                Edit
+              </Button>
+            ) : null}
             {/* Share and Leave sit in here, so Leave is never one slip away from Post here */}
-            <Button variant="secondary" className="!px-0 min-w-11" aria-label={`More for ${here.title}`} aria-haspopup="dialog" onClick={() => setMore(true)}>
-              <span aria-hidden="true" className="text-xl leading-none">⋯</span>
+            <Button
+              variant="secondary"
+              className="!px-0 min-w-11"
+              aria-label={`More for ${here.title}`}
+              aria-haspopup="dialog"
+              onClick={() => setMore(true)}
+            >
+              <span aria-hidden="true" className="text-xl leading-none">
+                ⋯
+              </span>
             </Button>
             <QuickMenu
               open={more}
               onClose={() => setMore(false)}
               title={here.title}
               actions={[
+                {
+                  label: 'Invite friends',
+                  onSelect: () => invite(here.id),
+                },
                 {
                   label: 'Share',
                   onSelect: async () => {
@@ -125,8 +148,12 @@ export function FeedScreen() {
             <Sheet open={leaving} onClose={() => setLeaving(false)} title={`Leave ${here.title}?`}>
               <p className="m-0 text-[15px] text-muted">Your posts here are hidden until you come back.</p>
               <div className="mt-4 flex gap-2.5">
-                <Button variant="secondary" className="flex-1" onClick={() => setLeaving(false)}>Stay</Button>
-                <Button className="flex-1 !bg-rust-deep !text-paper" onClick={() => void leave()}>Leave</Button>
+                <Button variant="secondary" className="flex-1" onClick={() => setLeaving(false)}>
+                  Stay
+                </Button>
+                <Button className="flex-1 !bg-rust-deep !text-paper" onClick={() => void leave()}>
+                  Leave
+                </Button>
               </div>
             </Sheet>
           </div>
@@ -139,7 +166,11 @@ export function FeedScreen() {
         <div className="mt-3">
           <h1 className="sr-only">Out there</h1>
           <div className="flex justify-end">
-            <button type="button" onClick={openPicker} className="min-h-10 bg-transparent px-0 text-[14px] font-bold text-link">
+            <button
+              type="button"
+              onClick={openPicker}
+              className="min-h-10 bg-transparent px-0 text-[14px] font-bold text-link"
+            >
               Your spaces ▾
             </button>
           </div>
@@ -149,8 +180,20 @@ export function FeedScreen() {
       )}
 
       {isPending ? <p className="mt-6 text-muted">Gathering posts…</p> : null}
-      {posts?.length === 0 ? (here || joinedOpen ? <FirstPost spaceId={here?.id} /> : <EmptyPage art="post" line="Your spaces’ posts land here"><Link to="/spaces" className={emptyLink}>Find a space</Link></EmptyPage>) : null}
-      {posts?.map((p) => <PostCard key={p.id} post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />)}
+      {posts?.length === 0 ? (
+        here || joinedOpen ? (
+          <FirstPost spaceId={here?.id} />
+        ) : (
+          <EmptyPage art="post" line="Your spaces’ posts land here">
+            <Link to="/spaces" className={emptyLink}>
+              Find a space
+            </Link>
+          </EmptyPage>
+        )
+      ) : null}
+      {posts?.map((p) => (
+        <PostCard key={p.id} post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />
+      ))}
       {posts && posts.length > 0 && feed.hasNextPage ? (
         <div className="mt-6 flex justify-center">
           <Button variant="secondary" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
@@ -159,11 +202,24 @@ export function FeedScreen() {
         </div>
       ) : null}
       {/* "caught up" only when you keep pushing past the newest or the last post: no line in the way otherwise */}
-      <div role="status" aria-live="polite" className={['pointer-events-none fixed inset-x-0 z-[var(--z-toast)] flex justify-center transition-opacity duration-300', edge ? 'opacity-100' : 'opacity-0', edge === 'end' ? 'bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-8' : 'top-[calc(64px+env(safe-area-inset-top))] md:top-6'].join(' ')}>
-        {edge ? <p className="m-0 rounded-full border-[1.5px] border-ink bg-paper px-4 py-1.5 font-hand text-[22px] leading-tight text-ink shadow-[2px_2px_0_var(--color-shadow)]">You’re all caught up</p> : null}
+      <div
+        role="status"
+        aria-live="polite"
+        className={[
+          'pointer-events-none fixed inset-x-0 z-[var(--z-toast)] flex justify-center transition-opacity duration-300',
+          edge ? 'opacity-100' : 'opacity-0',
+          edge === 'end'
+            ? 'bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-8'
+            : 'top-[calc(64px+env(safe-area-inset-top))] md:top-6',
+        ].join(' ')}
+      >
+        {edge ? (
+          <p className="m-0 rounded-full border-[1.5px] border-ink bg-paper px-4 py-1.5 font-hand text-[22px] leading-tight text-ink shadow-[2px_2px_0_var(--color-shadow)]">
+            You’re all caught up
+          </p>
+        ) : null}
       </div>
       <div ref={endRef} aria-hidden="true" />
     </div>
   );
 }
-

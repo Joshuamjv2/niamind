@@ -87,3 +87,18 @@ async def test_close_people_are_friends_you_are_in_touch_with_most(
 
     close = [p["id"] for p in (await client.get("/v1/people/close", headers=me[0])).json()]
     assert close == [chatty[1], quiet[1]]  # most in touch first; friends only
+
+
+async def test_what_is_on_a_list_is_found_and_short_words_match_only_themselves(
+    client: httpx.AsyncClient,
+) -> None:
+    a = bearer(await signup(client, 1))
+    await client.post("/v1/spaces/night-owls/join", headers=a)
+    plan = {"title": "Tonight's plan", "items": ["Tea, not coffee"]}
+    r = await client.post(
+        "/v1/posts", headers=a, json={"space_id": "night-owls", "kind": "list", "list": plan}
+    )
+    assert r.status_code == 201, r.text
+    await post(client, a, text="This is a test.")
+    found = (await client.get("/v1/posts/search?q=tea", headers=a)).json()
+    assert [p["kind"] for p in found] == ["list"]

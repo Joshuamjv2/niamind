@@ -20,19 +20,32 @@ export const SWATCHES: { c: string; name: string }[] = [
   { c: '#1B2240', name: 'Ink' },
 ];
 export const MOODS = ['Happy', 'Tired', 'Hopeful', 'Proud', 'Restless', 'Low'];
-export const FONTS: { k: LookFont; label: string }[] = [{ k: 'hand', label: 'Handwritten' }, { k: 'plain', label: 'Plain' }, { k: 'display', label: 'Bold' }];
+export const FONTS: { k: LookFont; label: string }[] = [
+  { k: 'hand', label: 'Handwritten' },
+  { k: 'plain', label: 'Plain' },
+  { k: 'display', label: 'Bold' },
+];
 
 /** Untouched pages are stored without a look at all. */
 export function isDefaultLook(l: Look | undefined): boolean {
-  return !l || (l.font === DEFAULT_LOOK.font && l.size === DEFAULT_LOOK.size && l.align === DEFAULT_LOOK.align && l.bg === DEFAULT_LOOK.bg && !l.mood);
+  return (
+    !l ||
+    (l.font === DEFAULT_LOOK.font &&
+      l.size === DEFAULT_LOOK.size &&
+      l.align === DEFAULT_LOOK.align &&
+      l.bg === DEFAULT_LOOK.bg &&
+      !l.mood)
+  );
 }
 export const keepLook = (l: Look): Look | undefined => (isDefaultLook(l) ? undefined : l);
 
 /** Ruled lines every `lh` px over a tint, with an optional red margin line. */
-export function paperBg(lh: number, tint: string, margin: boolean): string {
+function paperBg(lh: number, tint: string, margin: boolean): string {
   const rt = Math.round(lh * 0.86);
   const rule = `repeating-linear-gradient(to bottom,transparent 0,transparent ${rt - 1}px,rgba(31,138,125,0.30) ${rt - 1}px,rgba(31,138,125,0.30) ${rt}px,transparent ${rt}px,transparent ${lh}px)`;
-  const mg = margin ? 'linear-gradient(90deg,transparent 38px,rgba(194,65,12,0.45) 38px,rgba(194,65,12,0.45) 40px,transparent 40px),' : '';
+  const mg = margin
+    ? 'linear-gradient(90deg,transparent 38px,rgba(194,65,12,0.45) 38px,rgba(194,65,12,0.45) 40px,transparent 40px),'
+    : '';
   return `${mg}${rule},${tint}`;
 }
 
@@ -43,7 +56,17 @@ const FAMILY: Record<LookFont, { fam: string; fw: number; small: number; big: nu
 };
 const DARK = ['#C2410C', '#1B2240', '#1F8A7D'];
 
-export type WordsStyle = { paper: boolean; bg: string; fg: string; fam: string; fw: number; fz: number; align: 'center' | 'left'; lh: string; pad: string };
+export type WordsStyle = {
+  paper: boolean;
+  bg: string;
+  fg: string;
+  fam: string;
+  fw: number;
+  fz: number;
+  align: 'center' | 'left';
+  lh: string;
+  pad: string;
+};
 
 export function wordsStyle(look: Look): WordsStyle {
   const f = FAMILY[look.font] ?? FAMILY.plain;
@@ -64,6 +87,11 @@ export function wordsStyle(look: Look): WordsStyle {
 }
 
 export function surprise(): Look {
-  const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
-  return { font: pick(['hand', 'plain', 'display'] as const), size: pick(['big', 'small'] as const), align: pick(['center', 'left'] as const), bg: pick(SWATCHES).c };
+  const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
+  return {
+    font: pick(['hand', 'plain', 'display'] as const),
+    size: pick(['big', 'small'] as const),
+    align: pick(['center', 'left'] as const),
+    bg: pick(SWATCHES).c,
+  };
 }

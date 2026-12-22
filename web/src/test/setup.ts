@@ -10,14 +10,14 @@ import { mockTiming, resetMockDb } from '@/data/api/mockDb';
 import { usePostSheets } from '@/features/feed/postSheets';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { useUi } from '@/lib/ui-store';
-import { page, resetWhose } from '@/data/device/whose';
-import { mockJournal } from '@/data/api/journal';
+import { resetWhose } from '@/data/device/whose';
+import { emptyBook } from '@/data/journal/book';
+import { resetMockJournal } from '@/data/api/journal';
 
 // Under a full parallel run the default 1s wait is too tight; real failures still fail, just a little later.
 configure({ asyncUtilTimeout: 3000 });
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-page.reload = () => undefined; // jsdom can't
 afterEach(async () => {
   cleanup();
   await resetWhose();
@@ -27,10 +27,12 @@ afterEach(async () => {
   closeChannel();
   sessionStorage.clear();
   // where you left off in your journal: each test starts fresh
-  for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.journal.place') || k.startsWith('niamind.home.folds')) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage))
+    if (k.startsWith('niamind.journal.place') || k.startsWith('niamind.home.folds')) localStorage.removeItem(k);
   resetMockDb();
-  Object.assign(mockJournal, { held: null, offline: false, password: 'my password' });
-  Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 });
+  emptyBook();
+  resetMockJournal();
+  Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000 });
   useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, composeDraft: null, seen: {} });
   useUi.setState({ notebookOpen: false, notebookRoom: null });
   usePostSheets.getState().close();

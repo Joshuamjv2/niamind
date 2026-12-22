@@ -10,7 +10,17 @@ import { HeartIcon } from '@/app/shell/icons';
 const action = 'relative flex min-h-12 flex-1 items-center justify-center rounded-2xl bg-white/10 px-1 text-white';
 
 /** Under an open album photo: its few words, then what you can do with it (yours), or a heart (a friend's). */
-export function AlbumFooter({ who, album, photo, preview = false }: { who: string; album: Album; photo: AlbumPhoto; preview?: boolean }) {
+export function AlbumFooter({
+  who,
+  album,
+  photo,
+  preview = false,
+}: {
+  who: string;
+  album: Album;
+  photo: AlbumPhoto;
+  preview?: boolean;
+}) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [draft, setDraft] = useState<string | null>(null);
@@ -60,18 +70,35 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
           }}
           className="min-h-11 flex-1 rounded-full border-[1.5px] border-white/50 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/60"
         />
-        <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-mustard px-4 text-[15px] font-extrabold text-ink">Keep</button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="min-h-11 rounded-full bg-mustard px-4 text-[15px] font-extrabold text-ink"
+        >
+          Keep
+        </button>
       </form>
     ) : photo.words ? (
       album.mine ? (
-        <button type="button" onClick={() => setDraft(photo.words)} aria-label={`${photo.words}. Change these words`} className="mx-auto block max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">
+        <button
+          type="button"
+          onClick={() => setDraft(photo.words)}
+          aria-label={`${photo.words}. Change these words`}
+          className="mx-auto block max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white"
+        >
           {photo.words}
         </button>
       ) : (
-        <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">{photo.words}</p>
+        <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">
+          {photo.words}
+        </p>
       )
     ) : album.mine ? (
-      <button type="button" onClick={() => setDraft('')} className="mx-auto flex min-h-10 items-center rounded-full border-[1.5px] border-dashed border-white/50 px-4 text-sm font-bold text-white/85">
+      <button
+        type="button"
+        onClick={() => setDraft('')}
+        className="mx-auto flex min-h-10 items-center rounded-full border-[1.5px] border-dashed border-white/50 px-4 text-sm font-bold text-white/85"
+      >
         + Add a few words
       </button>
     ) : null;
@@ -79,7 +106,13 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
   if (preview) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="flex min-h-12 items-center justify-center">{photo.words ? <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">{photo.words}</p> : null}</div>
+        <div className="flex min-h-12 items-center justify-center">
+          {photo.words ? (
+            <p className="m-0 mx-auto max-w-xl px-3 py-1 text-center font-hand text-2xl leading-tight text-white">
+              {photo.words}
+            </p>
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -100,8 +133,16 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
       <div className="flex flex-col gap-2">
         <div className="flex min-h-12 items-center justify-center">{words}</div>
         <div className="mx-auto flex w-full max-w-sm gap-2">
-          <button type="button" aria-pressed={photo.hearted} aria-label="Leave a heart" onClick={() => void toggle()} className={action}>
-            <span className={beat ? 'nm-pop' : undefined}><HeartIcon filled={photo.hearted} /></span>
+          <button
+            type="button"
+            aria-pressed={photo.hearted}
+            aria-label="Leave a heart"
+            onClick={() => void toggle()}
+            className={action}
+          >
+            <span className={beat ? 'nm-pop' : undefined}>
+              <HeartIcon filled={photo.hearted} />
+            </span>
           </button>
         </div>
       </div>
@@ -113,25 +154,75 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
     <div className="flex flex-col gap-2">
       <div className="flex min-h-12 items-center justify-center">{words}</div>
       <div className="mx-auto grid w-full max-w-xl grid-cols-4 gap-2">
-        <button type="button" onClick={() => setSheet('hearts')} disabled={!hearts} className={`${action} gap-1.5 text-sm font-extrabold disabled:opacity-60`} aria-label={hearts ? `${hearts} ${hearts === 1 ? 'heart' : 'hearts'}${photo.newHearts ? `, ${photo.newHearts} new` : ''}. See who` : 'No hearts yet'}>
+        <button
+          type="button"
+          onClick={() => setSheet('hearts')}
+          disabled={!hearts}
+          className={`${action} gap-1.5 text-sm font-extrabold disabled:opacity-60`}
+          aria-label={
+            hearts
+              ? `${hearts} ${hearts === 1 ? 'heart' : 'hearts'}${photo.newHearts ? `, ${photo.newHearts} new` : ''}. See who`
+              : 'No hearts yet'
+          }
+        >
           <HeartIcon filled={hearts > 0} />
           {hearts ? <span aria-hidden="true">{hearts}</span> : null}
-          {photo.newHearts ? <span aria-hidden="true" className="absolute right-2 top-2 size-2.5 rounded-full bg-mustard" /> : null}
+          {photo.newHearts ? (
+            <span aria-hidden="true" className="absolute right-2 top-2 size-2.5 rounded-full bg-mustard" />
+          ) : null}
         </button>
-        <button type="button" onClick={() => setSheet('collect')} aria-label="Put it in a collection" className={action}>
+        <button
+          type="button"
+          onClick={() => setSheet('collect')}
+          aria-label="Put it in a collection"
+          className={action}
+        >
           <CollectIcon />
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={() => void edit({ private: !photo.private }, photo.private ? 'Shared. Your friends can see this one now.' : 'Just for you now. Your friends can’t see it.')}
+          onClick={() =>
+            void edit(
+              { private: !photo.private },
+              photo.private
+                ? 'Shared. Your friends can see this one now.'
+                : 'Just for you now. Your friends can’t see it.',
+            )
+          }
           aria-label={photo.private ? 'Share with friends' : 'Make it just me'}
           className={action}
         >
           {photo.private ? (
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
           ) : (
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.6" /><path d="M16 14.2c2.8.2 5 2.6 5 5.8" /></svg>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="9" cy="8" r="3.2" />
+              <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+              <circle cx="17" cy="9" r="2.6" />
+              <path d="M16 14.2c2.8.2 5 2.6 5 5.8" />
+            </svg>
           )}
         </button>
         <button type="button" onClick={() => setSheet('delete')} aria-label="Delete" className={action}>
@@ -139,29 +230,82 @@ export function AlbumFooter({ who, album, photo, preview = false }: { who: strin
         </button>
       </div>
 
-      <HeartsSheet open={sheet === 'hearts'} onClose={() => setSheet(null)} photo={photo} onSeen={() => put((a) => ({ ...a, newHearts: Math.max(0, a.newHearts - (photo.newHearts ?? 0)), photos: a.photos.map((p) => (p.id === photo.id ? { ...p, newHearts: 0 } : p)) }))} />
-      <CollectSheet open={sheet === 'collect'} onClose={() => setSheet(null)} album={album} photo={photo} onEdit={edit} onNew={(c) => put((a) => ({ ...a, collections: [...a.collections, c] }))} />
+      <HeartsSheet
+        open={sheet === 'hearts'}
+        onClose={() => setSheet(null)}
+        photo={photo}
+        onSeen={() =>
+          put((a) => ({
+            ...a,
+            newHearts: Math.max(0, a.newHearts - (photo.newHearts ?? 0)),
+            photos: a.photos.map((p) => (p.id === photo.id ? { ...p, newHearts: 0 } : p)),
+          }))
+        }
+      />
+      <CollectSheet
+        open={sheet === 'collect'}
+        onClose={() => setSheet(null)}
+        album={album}
+        photo={photo}
+        onEdit={edit}
+        onNew={(c) => put((a) => ({ ...a, collections: [...a.collections, c] }))}
+      />
       <DeletePhotoSheet open={sheet === 'delete'} onClose={() => setSheet(null)} who={who} photo={photo} />
     </div>
   );
 }
 
-export const CollectIcon = () => (
-  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="6" width="14" height="14" rx="2" /><path d="M7 3h12a2 2 0 0 1 2 2v12M10 10v6M7 13h6" /></svg>
+const CollectIcon = () => (
+  <svg
+    aria-hidden="true"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
+    <rect x="3" y="6" width="14" height="14" rx="2" />
+    <path d="M7 3h12a2 2 0 0 1 2 2v12M10 10v6M7 13h6" />
+  </svg>
 );
-export const TrashIcon = () => (
-  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+const TrashIcon = () => (
+  <svg
+    aria-hidden="true"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+  </svg>
 );
 
 /** "Delete this photo?" — used from the open photo and from press-and-hold on the grid. */
-export function DeletePhotoSheet({ open, onClose, who, photo }: { open: boolean; onClose: () => void; who: string; photo: AlbumPhoto }) {
+export function DeletePhotoSheet({
+  open,
+  onClose,
+  who,
+  photo,
+}: {
+  open: boolean;
+  onClose: () => void;
+  who: string;
+  photo: AlbumPhoto;
+}) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [busy, setBusy] = useState(false);
   return (
     <Sheet open={open} onClose={onClose} title="Delete this photo?">
       <div className="flex gap-2.5">
-        <Button variant="secondary" className="flex-1" onClick={onClose}>Keep it</Button>
+        <Button variant="secondary" className="flex-1" onClick={onClose}>
+          Keep it
+        </Button>
         <Button
           className="flex-1 !bg-rust-deep"
           disabled={busy}
@@ -170,7 +314,9 @@ export function DeletePhotoSheet({ open, onClose, who, photo }: { open: boolean;
             try {
               await albumApi.remove(photo.id);
               onClose();
-              qc.setQueryData<Album>(albumKey(who), (a) => (a ? { ...a, photos: a.photos.filter((p) => p.id !== photo.id) } : a));
+              qc.setQueryData<Album>(albumKey(who), (a) =>
+                a ? { ...a, photos: a.photos.filter((p) => p.id !== photo.id) } : a,
+              );
               say('Deleted from your album.');
             } catch (e) {
               say(describeError(e));
@@ -186,7 +332,17 @@ export function DeletePhotoSheet({ open, onClose, who, photo }: { open: boolean;
   );
 }
 
-function HeartsSheet({ open, onClose, photo, onSeen }: { open: boolean; onClose: () => void; photo: AlbumPhoto; onSeen: () => void }) {
+function HeartsSheet({
+  open,
+  onClose,
+  photo,
+  onSeen,
+}: {
+  open: boolean;
+  onClose: () => void;
+  photo: AlbumPhoto;
+  onSeen: () => void;
+}) {
   const myId = useAuth((s) => s.user?.id);
   const { data, isPending } = useQuery({
     queryKey: ['album', 'hearts', photo.id],
@@ -241,7 +397,10 @@ export function CollectSheet({
       const c = await albumApi.addCollection(n);
       onNew(c);
       setName('');
-      await onEdit({ collections: [...photo.collections, c.id] }, `${c.name}: a new collection, with this photo in it.`);
+      await onEdit(
+        { collections: [...photo.collections, c.id] },
+        `${c.name}: a new collection, with this photo in it.`,
+      );
     } catch (err) {
       say(errorCode(err) === 'too_many_collections' ? 'You have 20 collections already.' : describeError(err));
     }
@@ -275,7 +434,9 @@ export function CollectSheet({
           onChange={(e) => setName(e.target.value)}
           className="min-h-12 min-w-0 flex-1 rounded-2xl border-[1.5px] border-ink bg-paper px-3.5 text-[15px] text-ink"
         />
-        <Button type="submit" disabled={!name.trim()}>Make it</Button>
+        <Button type="submit" disabled={!name.trim()}>
+          Make it
+        </Button>
       </form>
     </Sheet>
   );

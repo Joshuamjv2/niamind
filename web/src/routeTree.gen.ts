@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
-import { Route as KitRouteImport } from './routes/kit'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCircleRouteImport } from './routes/_app/circle'
@@ -39,14 +38,11 @@ import { Route as AppPostsIdRouteImport } from './routes/_app/posts.$id'
 import { Route as AppRoomsIdRouteImport } from './routes/_app/rooms.$id'
 import { Route as AppSentIdRouteImport } from './routes/_app/sent.$id'
 import { Route as AppSpaceSlugRouteImport } from './routes/_app/space.$slug'
+import { Route as AppTeamIndexRouteImport } from './routes/_app/team.index'
+import { Route as AppTeamPartRouteImport } from './routes/_app/team.$part'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const KitRoute = KitRouteImport.update({
-  id: '/kit',
-  path: '/kit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -189,10 +185,19 @@ const AppSpaceSlugRoute = AppSpaceSlugRouteImport.update({
   path: '/space/$slug',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTeamIndexRoute = AppTeamIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppTeamRoute,
+} as any)
+const AppTeamPartRoute = AppTeamPartRouteImport.update({
+  id: '/$part',
+  path: '/$part',
+  getParentRoute: () => AppTeamRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/kit': typeof KitRoute
   '/welcome': typeof WelcomeRoute
   '/circle': typeof AppCircleRoute
   '/journal': typeof AppJournalRoute
@@ -201,7 +206,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
-  '/team': typeof AppTeamRoute
+  '/team': typeof AppTeamRouteWithChildren
   '/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
@@ -219,10 +224,11 @@ export interface FileRoutesByFullPath {
   '/rooms/$id': typeof AppRoomsIdRoute
   '/sent/$id': typeof AppSentIdRoute
   '/space/$slug': typeof AppSpaceSlugRoute
+  '/team/$part': typeof AppTeamPartRoute
   '/album/': typeof AppAlbumIndexRoute
+  '/team/': typeof AppTeamIndexRoute
 }
 export interface FileRoutesByTo {
-  '/kit': typeof KitRoute
   '/welcome': typeof WelcomeRoute
   '/circle': typeof AppCircleRoute
   '/journal': typeof AppJournalRoute
@@ -231,7 +237,6 @@ export interface FileRoutesByTo {
   '/search': typeof AppSearchRoute
   '/settings': typeof AppSettingsRoute
   '/spaces': typeof AppSpacesRoute
-  '/team': typeof AppTeamRoute
   '/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
@@ -250,12 +255,13 @@ export interface FileRoutesByTo {
   '/rooms/$id': typeof AppRoomsIdRoute
   '/sent/$id': typeof AppSentIdRoute
   '/space/$slug': typeof AppSpaceSlugRoute
+  '/team/$part': typeof AppTeamPartRoute
   '/album': typeof AppAlbumIndexRoute
+  '/team': typeof AppTeamIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
-  '/kit': typeof KitRoute
   '/welcome': typeof WelcomeRoute
   '/_app/circle': typeof AppCircleRoute
   '/_app/journal': typeof AppJournalRoute
@@ -264,7 +270,7 @@ export interface FileRoutesById {
   '/_app/search': typeof AppSearchRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/spaces': typeof AppSpacesRoute
-  '/_app/team': typeof AppTeamRoute
+  '/_app/team': typeof AppTeamRouteWithChildren
   '/_app/updates': typeof AppUpdatesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/finish': typeof AuthFinishRoute
@@ -283,13 +289,14 @@ export interface FileRoutesById {
   '/_app/rooms/$id': typeof AppRoomsIdRoute
   '/_app/sent/$id': typeof AppSentIdRoute
   '/_app/space/$slug': typeof AppSpaceSlugRoute
+  '/_app/team/$part': typeof AppTeamPartRoute
   '/_app/album/': typeof AppAlbumIndexRoute
+  '/_app/team/': typeof AppTeamIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/kit'
     | '/welcome'
     | '/circle'
     | '/journal'
@@ -316,10 +323,11 @@ export interface FileRouteTypes {
     | '/rooms/$id'
     | '/sent/$id'
     | '/space/$slug'
+    | '/team/$part'
     | '/album/'
+    | '/team/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/kit'
     | '/welcome'
     | '/circle'
     | '/journal'
@@ -328,7 +336,6 @@ export interface FileRouteTypes {
     | '/search'
     | '/settings'
     | '/spaces'
-    | '/team'
     | '/updates'
     | '/auth/callback'
     | '/auth/finish'
@@ -347,11 +354,12 @@ export interface FileRouteTypes {
     | '/rooms/$id'
     | '/sent/$id'
     | '/space/$slug'
+    | '/team/$part'
     | '/album'
+    | '/team'
   id:
     | '__root__'
     | '/_app'
-    | '/kit'
     | '/welcome'
     | '/_app/circle'
     | '/_app/journal'
@@ -379,12 +387,13 @@ export interface FileRouteTypes {
     | '/_app/rooms/$id'
     | '/_app/sent/$id'
     | '/_app/space/$slug'
+    | '/_app/team/$part'
     | '/_app/album/'
+    | '/_app/team/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
-  KitRoute: typeof KitRoute
   WelcomeRoute: typeof WelcomeRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthFinishRoute: typeof AuthFinishRoute
@@ -405,13 +414,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/kit': {
-      id: '/kit'
-      path: '/kit'
-      fullPath: '/kit'
-      preLoaderRoute: typeof KitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -610,8 +612,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSpaceSlugRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/team/': {
+      id: '/_app/team/'
+      path: '/'
+      fullPath: '/team/'
+      preLoaderRoute: typeof AppTeamIndexRouteImport
+      parentRoute: typeof AppTeamRoute
+    }
+    '/_app/team/$part': {
+      id: '/_app/team/$part'
+      path: '/$part'
+      fullPath: '/team/$part'
+      preLoaderRoute: typeof AppTeamPartRouteImport
+      parentRoute: typeof AppTeamRoute
+    }
   }
 }
+
+interface AppTeamRouteChildren {
+  AppTeamPartRoute: typeof AppTeamPartRoute
+  AppTeamIndexRoute: typeof AppTeamIndexRoute
+}
+
+const AppTeamRouteChildren: AppTeamRouteChildren = {
+  AppTeamPartRoute: AppTeamPartRoute,
+  AppTeamIndexRoute: AppTeamIndexRoute,
+}
+
+const AppTeamRouteWithChildren =
+  AppTeamRoute._addFileChildren(AppTeamRouteChildren)
 
 interface AppRouteChildren {
   AppCircleRoute: typeof AppCircleRoute
@@ -621,7 +650,7 @@ interface AppRouteChildren {
   AppSearchRoute: typeof AppSearchRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSpacesRoute: typeof AppSpacesRoute
-  AppTeamRoute: typeof AppTeamRoute
+  AppTeamRoute: typeof AppTeamRouteWithChildren
   AppUpdatesRoute: typeof AppUpdatesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAlbumIdRoute: typeof AppAlbumIdRoute
@@ -641,7 +670,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSearchRoute: AppSearchRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSpacesRoute: AppSpacesRoute,
-  AppTeamRoute: AppTeamRoute,
+  AppTeamRoute: AppTeamRouteWithChildren,
   AppUpdatesRoute: AppUpdatesRoute,
   AppIndexRoute: AppIndexRoute,
   AppAlbumIdRoute: AppAlbumIdRoute,
@@ -657,7 +686,6 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
-  KitRoute: KitRoute,
   WelcomeRoute: WelcomeRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthFinishRoute: AuthFinishRoute,

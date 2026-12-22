@@ -20,7 +20,9 @@ import { watchForProblems } from './app/crash';
 // The person's theme and fonts go on before the first paint, so there is no flash of the default look.
 applyAppearance(loadAppearance());
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } } });
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
+});
 
 // A hosted preview cannot use the address bar, so it keeps the route in memory.
 const history = import.meta.env.VITE_MEMORY_HISTORY ? createMemoryHistory({ initialEntries: ['/'] }) : undefined;

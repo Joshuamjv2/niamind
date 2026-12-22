@@ -1,12 +1,38 @@
 import type {
-  Circle, CreateSpaceInput, Letter, MyPost, Person, NewPostInput, OpenRoomInput, Post, PersonCard, Relation, Room, RoomView, SendLetterInput, Space, Stamps, Thread, VoiceRef, UpdateSpaceInput, Topic, Interests, ShareLinks, ReportKind, ReportReason, Update, SendLine, Sent, SentPost } from './types';
+  Circle,
+  CreateSpaceInput,
+  Letter,
+  MyPost,
+  Person,
+  NewPostInput,
+  OpenRoomInput,
+  Post,
+  PersonCard,
+  Relation,
+  Room,
+  RoomView,
+  SendLetterInput,
+  Space,
+  Stamps,
+  Thread,
+  VoiceRef,
+  UpdateSpaceInput,
+  Topic,
+  Interests,
+  ShareLinks,
+  ReportKind,
+  ReportReason,
+  Update,
+  SendLine,
+  Sent,
+  SentPost,
+} from './types';
 
 /**
- * Everything the app asks of the server. The mock (mockDb.ts) implements it today; the HTTP client for the FastAPI
- * backend will implement the same interface, so swapping one for the other changes a single line in ./index.ts.
+ * Everything the app asks of the server. The real one is http.ts; mockDb.ts pretends to be it, for tests.
  * Calls that only acknowledge return `unknown` (the server may answer 204). Errors are thrown as Error(code), where
  * `code` is the backend's error code (e.g. 'space_cap', 'full'); screens turn codes into words.
- * See docs/API_CONTRACT.md for the endpoint each method maps to.
+ * http.ts shows the endpoint each method maps to.
  */
 export interface NiamindApi {
   // spaces
@@ -31,13 +57,16 @@ export interface NiamindApi {
   joinSpace(id: string, agreeRules?: boolean, via?: 'page'): Promise<Space['status']>;
   /** The starter edits their space. */
   updateSpace(id: string, input: UpdateSpaceInput): Promise<unknown>;
-  /** The starter deletes their space, only while it forms. */
+  /** The starter deletes their space, only before it opens. */
   deleteSpace(id: string): Promise<unknown>;
   /** Those who look after a space can ask another member to look after it too, or step someone off. */
   addKeeper(spaceId: string, handle: string): Promise<unknown>;
   removeKeeper(spaceId: string, handle: string): Promise<unknown>;
   leaveSpace(id: string): Promise<unknown>;
-  createSpace(input: CreateSpaceInput): Promise<string>;
+  /** waiting: the team has a look first */
+  createSpace(input: CreateSpaceInput): Promise<{ id: string; status: 'open' | 'waiting' }>;
+  /** After a no: changed, and back to the team. */
+  sendSpaceAgain(id: string): Promise<unknown>;
   inviteToSpace(id: string, people: string[]): Promise<number>;
 
   // posts, hearts, comments

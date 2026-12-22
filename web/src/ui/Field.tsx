@@ -2,7 +2,8 @@ import { useId, useState, type FocusEvent, type InputHTMLAttributes, type ReactN
 
 type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string };
 
-const input = 'min-h-12 w-full rounded-2xl border-[1.5px] border-ink bg-paper px-4 text-base placeholder:text-muted aria-[invalid=true]:border-rust';
+const input =
+  'min-h-12 w-full rounded-2xl border-[1.5px] border-ink bg-paper px-4 text-base placeholder:text-muted aria-[invalid=true]:border-rust';
 
 /**
  * The name of the field sits inside the box as its placeholder; the label is still there for screen readers.
@@ -40,7 +41,17 @@ function Note({ id, error, hint, show }: { id: string; error?: string; hint?: st
 }
 
 /** A text input named by its placeholder, with a hint and an error that screen readers announce. */
-export function Field({ label, error, hint, id, className, placeholder: _placeholder, onFocus, onBlur, ...rest }: Props) {
+export function Field({
+  label,
+  error,
+  hint,
+  id,
+  className,
+  placeholder: _placeholder,
+  onFocus,
+  onBlur,
+  ...rest
+}: Props) {
   const auto = useId();
   const fid = id ?? auto;
   const note = `${fid}-note`;
@@ -89,7 +100,12 @@ export function PasswordField({ label, error, hint, id, placeholder: _placeholde
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}
         />
-        <button type="button" onClick={() => setShown((s) => !s)} aria-pressed={shown} className="absolute right-1 top-1 min-h-10 rounded-xl px-3 text-sm font-bold text-link">
+        <button
+          type="button"
+          onClick={() => setShown((s) => !s)}
+          aria-pressed={shown}
+          className="absolute right-1 top-1 min-h-10 rounded-xl px-3 text-sm font-bold text-link"
+        >
           {shown ? 'Hide' : 'Show'}
         </button>
       </div>
@@ -104,7 +120,11 @@ export function Check({ label, error, className, ...rest }: CheckProps) {
   return (
     <div className="mt-3">
       <label className="flex min-h-11 items-start gap-3 text-[15px]">
-        <input type="checkbox" className={['mt-0.5 size-6 flex-none accent-teal', className].filter(Boolean).join(' ')} {...rest} />
+        <input
+          type="checkbox"
+          className={['mt-0.5 size-6 flex-none accent-teal', className].filter(Boolean).join(' ')}
+          {...rest}
+        />
         <span>{label}</span>
       </label>
       {error ? (

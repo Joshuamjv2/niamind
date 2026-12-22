@@ -1,37 +1,61 @@
 import { env } from '@/lib/env';
 import { api } from '../http/client';
-import type { ApiIdentities, ApiSession, ApiUser, AuthResponse, HandleCheck, LoginInput, OAuthCompleteInput, OAuthPending, OAuthProvider, OAuthProviderId, SignupInput } from './dto';
+import type {
+  ApiIdentities,
+  ApiSession,
+  ApiUser,
+  AuthResponse,
+  HandleCheck,
+  LoginInput,
+  OAuthCompleteInput,
+  OAuthPending,
+  OAuthProvider,
+  OAuthProviderId,
+  SignupInput,
+} from './dto';
 
 const none = { auth: 'none' } as const;
 
 export const authApi = {
   signup: (body: SignupInput) => api<AuthResponse>('/v1/auth/signup', { method: 'POST', body, ...none }),
   /** `two_step`: the password was right, and the 6 digits come next (the team only) */
-  login: (body: LoginInput) => api<AuthResponse | { two_step: true }>('/v1/auth/login', { method: 'POST', body, ...none }),
+  login: (body: LoginInput) =>
+    api<AuthResponse | { two_step: true }>('/v1/auth/login', { method: 'POST', body, ...none }),
   logout: () => api<void>('/v1/auth/logout', { method: 'POST', ...none }),
   sessions: () => api<ApiSession[]>('/v1/auth/sessions'),
   endSession: (id: string) => api<void>(`/v1/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   endOtherSessions: () => api<void>('/v1/auth/sessions/end-others', { method: 'POST' }),
-  logoutAll: () => api<void>('/v1/auth/logout-all', { method: 'POST' }),
   forgot: (email: string, turnstile_token?: string) =>
     api<{ message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email, turnstile_token }, ...none }),
-  reset: (body: { email: string; code: string; new_password: string }) => api<void>('/v1/auth/password/reset', { method: 'POST', body, ...none }),
-  changePassword: (body: { current_password: string; new_password: string }) => api<AuthResponse>('/v1/auth/password/change', { method: 'POST', body }),
+  reset: (body: { email: string; code: string; new_password: string }) =>
+    api<void>('/v1/auth/password/reset', { method: 'POST', body, ...none }),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    api<AuthResponse>('/v1/auth/password/change', { method: 'POST', body }),
   sendVerifyCode: () => api<{ message: string }>('/v1/auth/email/send-code', { method: 'POST' }),
   verifyEmail: (code: string) => api<ApiUser>('/v1/auth/email/verify', { method: 'POST', body: { code } }),
   me: () => api<ApiUser>('/v1/me'),
-  updateProfile: (body: { display_name?: string; bio?: string; about?: string; link?: string; avatar_drawn?: Record<string, string> | null; posts_shareable?: boolean }) =>
-    api<ApiUser>('/v1/me/profile', { method: 'PATCH', body }),
-  checkHandle: (h: string, signal?: AbortSignal) => api<HandleCheck>(`/v1/handles/check?h=${encodeURIComponent(h)}`, { ...none, signal }),
+  updateProfile: (body: {
+    display_name?: string;
+    bio?: string;
+    about?: string;
+    link?: string;
+    avatar_drawn?: Record<string, string> | null;
+    posts_shareable?: boolean;
+  }) => api<ApiUser>('/v1/me/profile', { method: 'PATCH', body }),
+  checkHandle: (h: string, signal?: AbortSignal) =>
+    api<HandleCheck>(`/v1/handles/check?h=${encodeURIComponent(h)}`, { ...none, signal }),
 
   providers: () => api<OAuthProvider[]>('/v1/auth/oauth/providers', none),
   /** The address the "Continue with Google" button goes to (a normal link, not a fetch). */
   oauthStartUrl: (id: OAuthProviderId, returnTo?: string) =>
     `${env.apiUrl}/v1/auth/oauth/${id}/start${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`,
   oauthPending: () => api<OAuthPending>('/v1/auth/oauth/pending', none),
-  oauthComplete: (body: OAuthCompleteInput) => api<AuthResponse>('/v1/auth/oauth/complete', { method: 'POST', body, ...none }),
+  oauthComplete: (body: OAuthCompleteInput) =>
+    api<AuthResponse>('/v1/auth/oauth/complete', { method: 'POST', body, ...none }),
   identities: () => api<ApiIdentities>('/v1/me/identities'),
   unlink: (id: OAuthProviderId) => api<void>(`/v1/me/identities/${id}`, { method: 'DELETE' }),
   link: (id: OAuthProviderId, returnTo?: string) =>
-    api<{ url: string }>(`/v1/auth/oauth/${id}/link${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`, { method: 'POST' }),
+    api<{ url: string }>(`/v1/auth/oauth/${id}/link${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`, {
+      method: 'POST',
+    }),
 };

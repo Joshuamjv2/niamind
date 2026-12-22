@@ -21,9 +21,16 @@ describe('taking someone out of a space', () => {
     renderApp('/out-there');
     const c = (await screen.findByText(/It has not stopped raining/)).closest('article') as HTMLElement;
     await userEvent.click(within(c).getByRole('button', { name: 'More for Amina’s post' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Amina’s post' })).getByRole('button', { name: 'Remove Amina from Night owls' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Amina’s post' })).getByRole('button', {
+        name: 'Remove Amina from Night owls',
+      }),
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Remove Amina from Night owls?' });
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Why, just for the keepers (optional)' }), 'Third time.');
+    await userEvent.type(
+      within(sheet).getByRole('textbox', { name: 'Why, just for the keepers (optional)' }),
+      'Third time.',
+    );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('night', 'amina', 'Third time.'));
     expect(await screen.findByText('Amina is out of Night owls.')).toBeInTheDocument();
@@ -60,7 +67,10 @@ describe('taking someone out of a space', () => {
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Ask to come back' }));
     const sheet = await screen.findByRole('dialog', { name: `Ask the keepers of ${money.title}` });
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Add a few words (optional)' }), 'It was a joke between friends.');
+    await userEvent.type(
+      within(sheet).getByRole('textbox', { name: 'Add a few words (optional)' }),
+      'It was a joke between friends.',
+    );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('You asked to come back. The keepers will answer.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ask to come back' })).toBeNull();
@@ -68,7 +78,12 @@ describe('taking someone out of a space', () => {
 });
 
 describe('keepers answering', () => {
-  const ask = { person: { id: 'brian', name: 'Brian', handle: '@brian', avatar: ME.avatar }, words: 'I was having a rough week.', reason: 'Kept mocking posts', removedAt: '2026-12-03T10:00:00Z' };
+  const ask = {
+    person: { id: 'brian', name: 'Brian', handle: '@brian', avatar: ME.avatar },
+    words: 'I was having a rough week.',
+    reason: 'Kept mocking posts',
+    removedAt: '2026-12-03T10:00:00Z',
+  };
 
   it('see who asked on the space page, and let them back in', async () => {
     const night = db.spaces.find((s) => s.id === 'night')!;
@@ -108,11 +123,47 @@ describe('keepers answering', () => {
 describe('the team’s Handled list', () => {
   it('undoes a removal and a suspension', async () => {
     const calls: string[] = [];
-    const base = { reasons: ['Unkind or bullying'], danger: false, count: 1, place: '', notes: [], held: false, first_at: '2026-12-19T10:00:00Z', reporters: [] };
+    const base = {
+      reasons: ['Unkind or bullying'],
+      danger: false,
+      count: 1,
+      place: '',
+      notes: [],
+      held: false,
+      first_at: '2026-12-19T10:00:00Z',
+      reporters: [],
+    };
     let handled = [
-      { ...base, kind: 'post', id: 'p1', excerpt: 'A post that was fine', person: { id: 'a1', name: 'Amina', handle: '@amina' }, status: 'removed', handled_at: '2026-12-21T09:00:00Z', undo: 'put_back' },
-      { ...base, kind: 'person', id: 'k1', excerpt: 'Kito', person: { id: 'k1', name: 'Kito', handle: '@kito' }, status: 'suspended', handled_at: '2026-12-20T09:00:00Z', undo: 'lift' },
-      { ...base, kind: 'comment', id: 'c1', excerpt: 'old', person: { id: 'a1', name: 'Amina', handle: '@amina' }, status: 'kept', handled_at: '2026-12-18T09:00:00Z', undo: null },
+      {
+        ...base,
+        kind: 'post',
+        id: 'p1',
+        excerpt: 'A post that was fine',
+        person: { id: 'a1', name: 'Amina', handle: '@amina' },
+        status: 'removed',
+        handled_at: '2026-12-21T09:00:00Z',
+        undo: 'put_back',
+      },
+      {
+        ...base,
+        kind: 'person',
+        id: 'k1',
+        excerpt: 'Kito',
+        person: { id: 'k1', name: 'Kito', handle: '@kito' },
+        status: 'suspended',
+        handled_at: '2026-12-20T09:00:00Z',
+        undo: 'lift',
+      },
+      {
+        ...base,
+        kind: 'comment',
+        id: 'c1',
+        excerpt: 'old',
+        person: { id: 'a1', name: 'Amina', handle: '@amina' },
+        status: 'kept',
+        handled_at: '2026-12-18T09:00:00Z',
+        undo: null,
+      },
     ];
     server.use(
       ...signedInHandlers({ is_staff: true }),
@@ -124,10 +175,14 @@ describe('the team’s Handled list', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderApp('/team');
+    renderApp('/team/reports');
     const box = await screen.findByRole('region', { name: 'Handled' });
     const items = await within(box).findAllByRole('listitem');
-    expect(items.map((li) => li.textContent?.slice(0, 14))).toEqual(['RemovedPost · ', 'SuspendedPerso', 'Nothing wrongC']);
+    expect(items.map((li) => li.textContent?.slice(0, 14))).toEqual([
+      'RemovedPost · ',
+      'SuspendedPerso',
+      'Nothing wrongC',
+    ]);
     await userEvent.click(within(box).getByRole('button', { name: 'Put it back' }));
     await userEvent.click(within(box).getByRole('button', { name: 'Lift suspension' }));
     await waitFor(() => expect(calls).toEqual(['put-back p1', 'lift k1']));

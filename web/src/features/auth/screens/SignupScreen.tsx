@@ -32,7 +32,10 @@ export function useHandleCheck(handle: string) {
   }, [handle]);
   const h = handle.trim().toLowerCase();
   if (h && !HANDLE_OK.test(h)) return { error: 'Use 3 to 20 letters, numbers or underscores.', ok: false };
-  if (state && state.checked === h) return state.available ? { error: undefined, ok: true } : { error: state.reason ?? 'That handle is taken.', ok: false };
+  if (state && state.checked === h)
+    return state.available
+      ? { error: undefined, ok: true }
+      : { error: state.reason ?? 'That handle is taken.', ok: false };
   return { error: undefined, ok: false };
 }
 
@@ -93,11 +96,48 @@ export function SignupScreen() {
     <AuthLayout title="Join Niamind" intro="Free, with no ads and no audience to play to.">
       <OAuthButtons verb="Sign up" />
       <form onSubmit={submit} noValidate>
-        <Field label="Name (optional)" autoComplete="nickname" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} error={fields.display_name} />
-        <Field label="Handle" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} value={handle} onChange={(e) => setHandle(e.target.value)} hint={handleState.ok ? 'Nice, that one is free.' : '3 to 20 letters, numbers or underscores.'} error={fields.handle ?? handleState.error} />
-        <Field label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} />
-        <PasswordField label="Password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 10 characters. A few words together works well." error={fields.password} />
-        <Check label="I am 18 or older." checked={adult} onChange={(e) => setAdult(e.target.checked)} error={fields.adult_18} />
+        <Field
+          label="Name (optional)"
+          autoComplete="nickname"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={fields.display_name}
+        />
+        <Field
+          label="Handle"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={20}
+          value={handle}
+          onChange={(e) => setHandle(e.target.value)}
+          hint={handleState.ok ? 'Nice, that one is free.' : '3 to 20 letters, numbers or underscores.'}
+          error={fields.handle ?? handleState.error}
+        />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={fields.email}
+        />
+        <PasswordField
+          label="Password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          hint="At least 10 characters. A few words together works well."
+          error={fields.password}
+        />
+        <Check
+          label="I am 18 or older."
+          checked={adult}
+          onChange={(e) => setAdult(e.target.checked)}
+          error={fields.adult_18}
+        />
         <Check label={<TermsLabel />} checked={terms} onChange={(e) => setTerms(e.target.checked)} />
         <Turnstile onToken={setToken} resetSignal={resetSignal} />
         <FormError message={error} />

@@ -2,8 +2,8 @@
 
 FastAPI, async SQLAlchemy 2.0, PostgreSQL (asyncpg), Alembic, Redis. Python 3.13.
 
-This first slice is **email + password accounts** plus two small services that show how an authenticated
-route is built. Everything else in `NIAMIND_BACKEND_SPEC.md` grows from this shape.
+Everything the app does goes through here: accounts, spaces, posts, rooms, letters, the team's tools and the public
+pages. The full list of addresses is at `/docs` when it runs locally.
 
 ## Run it
 
@@ -22,7 +22,7 @@ Redis first (Docker Desktop is the easy way, and these match the defaults in `.e
     docker run -d --name niamind-redis -p 127.0.0.1:6379:6379 redis:7-alpine
     docker exec niamind-pg createdb -U niamind niamind_test
 
-Then, in the `api` folder:
+Then, in the `backend` folder:
 
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
@@ -69,9 +69,13 @@ API host only. Create two roles when you can: one for migrations (may alter sche
 | `GET /v1/handles/check?h=` | is this handle free |
 | `GET /v1/me`, `PATCH /v1/me/profile` | your account and profile (bio ≤ 80, about ≤ 300, drawn avatar) |
 | `GET /v1/spaces?joined=true` | the open spaces you are in (`joined=false`: all open spaces). No member counts |
-| `GET /v1/spaces/discover?q=` | spaces you could join, plus forming ones you wait on; a forming space shows `members` of `min_members` |
-| `POST /v1/spaces` | start a space: it is `forming` until `SPACE_MIN_MEMBERS` (8) people are in, then opens by itself |
-| `POST /v1/spaces/{slug}/join` · `/leave` | open: you are in. Forming: the waiting list. Soft cap of 12 open spaces |
+| `GET /v1/spaces/discover?q=` | spaces you could join, plus yours that aren't open yet (`waiting`, or `declined` with `no`) |
+| `POST /v1/spaces` | start a space: it is `waiting` until the team approves it (they can turn that off) |
+| `POST /v1/spaces/{slug}/send-again` | after a no: changed, and back to the team |
+| `POST /v1/admin/spaces/{slug}/approve` · `/say-no` · `GET`/`PUT /v1/admin/approving` | the team's answer · whether new spaces wait at all |
+| `GET /v1/journal` · `GET`/`PUT /v1/journal/entries` · `PUT`/`GET /v1/journal/recordings/{id}` | your journal: is it locked, what's in it, voice notes |
+| `PUT`/`DELETE /v1/journal/lock` · `POST /open` · `/forgot` | the lock you put on it; `open` gives a key sent back as `X-Journal-Key` |
+| `POST /v1/spaces/{slug}/join` · `/leave` | join and leave an open space. Soft cap of 12 open spaces |
 | `GET /v1/feed?space=&muted=` | newest posts from your open spaces (or one), with your private `liked` and a `comment_count` |
 | `POST /v1/posts` · `GET /v1/posts/{id}` | words (styled), a list, or a recording (`voice.ref`: `device:` stays on the phone) |
 | `PUT` / `DELETE /v1/posts/{id}/heart` | a private heart: nobody sees totals; the author sees who |
@@ -237,7 +241,7 @@ long-expired sessions and codes, sweeps photos, and deletes closed or empty room
       security/        passwords.py  tokens.py  ratelimit.py  api_limit.py  turnstile.py  breach.py  disposable.py  oidc.py
       modules/
         accounts/      models  schemas  deps  service  router      (auth, me, profile)
-        spaces/        models  schemas  service  router  seed   (membership, forming spaces)
+        spaces/        models  schemas  service  router  seed   (membership; approving.py: new spaces wait for the team)
         posts/         models  schemas  service  router        (posts, private hearts, comments)
         rooms/         models  schemas  service  router  seed   (live rooms, the porch)
         circle/        models  schemas  service  router        (friends, letters, stamps)

@@ -10,7 +10,8 @@ export const Route = createFileRoute('/join/$slug')({
   beforeLoad: async ({ params }) => {
     await useAuth.getState().bootstrap();
     const { status } = useAuth.getState();
-    if (status === 'signedIn') throw redirect({ to: '/space/$slug', params: { slug: params.slug }, search: { via: 'page' } });
+    if (status === 'signedIn')
+      throw redirect({ to: '/space/$slug', params: { slug: params.slug }, search: { via: 'page' } });
     if (status === 'unreachable') throw redirect({ to: '/auth/offline' });
     rememberJoin(params.slug);
     throw redirect({ to: '/auth/signup' });

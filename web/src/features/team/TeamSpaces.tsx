@@ -1,0 +1,242 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminApi, type AdminSpace } from '@/data/api/admin';
+import { describeError } from '@/features/auth/messages';
+import { useCreate } from '@/features/create/createStore';
+import { spaceError } from '@/features/spaces/messages';
+import { SpaceBadge } from '@/features/spaces/SpaceBadge';
+import { Button, Chip, Sheet, TypeToConfirm, useToast } from '@/ui';
+
+const SHOW = { all: 'All', waiting: 'Waiting', nobody: 'Nobody in charge' } as const;
+const numbers = (s: AdminSpace) =>
+  `${s.memberCount} ${s.memberCount === 1 ? 'person' : 'people'} · ${s.postCount} ${s.postCount === 1 ? 'post' : 'posts'}`;
+const CHIP: Partial<Record<AdminSpace['status'], string>> = { waiting: 'Waiting', declined: 'Not approved' };
+
+/** Every space: find one, start one, and a tap for what can be done with it. */
+export function TeamSpaces() {
+  const startSpace = useCreate((s) => s.startSpace);
+  const spaces = useQuery({ queryKey: ['admin', 'spaces'], queryFn: adminApi.spaces });
+  const [q, setQ] = useState('');
+  const [show, setShow] = useState<keyof typeof SHOW>('all');
+  const [open, setOpen] = useState<string | null>(null);
+  const all = spaces.data ?? [];
+  const t = q.trim().toLowerCase();
+  const list = all.filter(
+    (s) =>
+      (!t || `${s.title} ${s.about}`.toLowerCase().includes(t)) &&
+      (show === 'all' || (show === 'waiting' ? s.status !== 'open' : s.status === 'open' && !s.keepers?.length)),
+  );
+  const one = all.find((s) => s.id === open);
+
+  return (
+    <div>
+      <div className="flex gap-2.5">
+        <input
+          className="nm-field min-w-0 flex-1"
+          type="search"
+          aria-label="Find a space"
+          placeholder="Find a space"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Button onClick={startSpace}>New</Button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => (
+          <Chip key={k} pressed={show === k} className="min-h-11" onClick={() => setShow(k)}>
+            {SHOW[k]}
+          </Chip>
+        ))}
+      </div>
+      {spaces.isPending ? <p className="mt-6 text-muted">One moment…</p> : null}
+      {spaces.isError ? (
+        <p role="alert" className="mt-6 font-bold text-rust-deep">
+          {describeError(spaces.error)}
+        </p>
+      ) : null}
+      {spaces.isSuccess && !list.length ? (
+        <p className="mt-6 text-muted">{all.length ? 'None.' : 'No spaces yet. Start the first one.'}</p>
+      ) : null}
+      <ul className="m-0 mt-2 list-none p-0">
+        {list.map((s) => (
+          <li key={s.id}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setOpen(s.id)}
+              className="flex min-h-16 w-full items-center gap-3 border-b-[1.5px] border-dashed border-line bg-transparent py-3 text-left text-ink"
+            >
+              <SpaceBadge space={s} size={44} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-1.5 font-bold leading-tight">
+                  {s.title}
+                  {CHIP[s.status] ? (
+                    <span className="rounded-full border-[1.5px] border-ink bg-butter px-2 text-[12px]">
+                      {CHIP[s.status]}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-sm text-muted">{numbers(s)}</span>
+              </span>
+              <span className="max-w-[34%] flex-none truncate text-sm text-muted">
+                {s.keepers?.map((k) => k.name.split(' ')[0]).join(', ')}
+              </span>
+              <span aria-hidden="true" className="text-2xl">
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Sheet open={!!one} onClose={() => setOpen(null)} title={one?.title ?? ''}>
+        {one ? <OneSpace key={one.id} s={one} done={() => setOpen(null)} /> : null}
+      </Sheet>
+    </div>
+  );
+}
+
+function OneSpace({ s, done }: { s: AdminSpace; done: () => void }) {
+  const qc = useQueryClient();
+  const say = useToast((x) => x.say);
+  const navigate = useNavigate();
+  const editSpace = useCreate((x) => x.editSpace);
+  const [handle, setHandle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
+
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await refresh();
+      void qc.invalidateQueries({ queryKey: ['spaces'] });
+      say(done);
+      return true;
+    } catch (e) {
+      setError(spaceError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const h = handle.trim().replace(/^@/, '');
+    if (!h) return;
+    if (await run(() => adminApi.addKeeper(s.id, h), `@${h} now looks after ${s.title}.`)) setHandle('');
+  };
+
+  return (
+    <div>
+      <p className="m-0 text-[15px] text-muted">
+        {numbers(s)}
+        {s.fromPage ? ` · ${s.fromPage} from its page` : ''}
+      </p>
+      <div className="mt-3">
+        <p className="m-0 text-[13px] font-bold">In charge</p>
+        {s.keepers?.length ? (
+          <ul className="m-0 mt-1.5 flex list-none flex-wrap gap-1.5 p-0">
+            {s.keepers.map((k) => (
+              <li
+                key={k.handle}
+                className="flex items-center gap-1 rounded-full border-[1.5px] border-ink bg-mint py-0.5 pl-3 pr-1 text-[14px] font-bold"
+              >
+                {k.name} <span className="font-semibold text-muted">{k.handle}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Take ${k.name} off ${s.title}`}
+                  onClick={() =>
+                    void run(() => adminApi.removeKeeper(s.id, k.handle), `${k.name} no longer looks after ${s.title}.`)
+                  }
+                  className="grid size-8 place-items-center rounded-full text-[17px] leading-none"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 mt-0.5 text-[14px] text-muted">Nobody yet.</p>
+        )}
+        <form onSubmit={(e) => void add(e)} className="mt-2 flex gap-2">
+          <input
+            className="nm-field !min-h-11 min-w-0 flex-1 !py-2"
+            aria-label={`Handle of someone to put in charge of ${s.title}`}
+            placeholder="@handle"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={21}
+            value={handle}
+            onChange={(e) => setHandle(e.target.value)}
+          />
+          <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>
+            Add
+          </Button>
+        </form>
+      </div>
+
+      {error ? (
+        <p role="alert" className="m-0 mt-2 text-sm font-bold text-rust-deep">
+          {error}
+        </p>
+      ) : null}
+
+      {confirming ? (
+        <div
+          role="alertdialog"
+          aria-label={`Delete ${s.title}?`}
+          className="mt-4 rounded-2xl border-[1.5px] border-rust-deep p-3"
+        >
+          <p className="m-0 mb-3 font-bold">Delete {s.title} for good?</p>
+          <TypeToConfirm
+            name={s.title}
+            busy={busy}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() =>
+              void run(() => adminApi.deleteSpace(s.id), `${s.title} is deleted.`).then((ok) => ok && done())
+            }
+          />
+        </div>
+      ) : (
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          {s.status === 'open' ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                done();
+                // in it: straight in. Not in it: the page anyone sees before joining
+                if (s.joined) void navigate({ to: '/out-there', search: { space: s.id } });
+                else void navigate({ to: '/space/$slug', params: { slug: s.id } });
+              }}
+            >
+              Open
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              done();
+              editSpace(s);
+            }}
+          >
+            Edit
+          </Button>
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            className="ml-auto min-h-11 bg-transparent px-1.5 text-[15px] font-bold text-rust-deep"
+          >
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

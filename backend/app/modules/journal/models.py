@@ -1,11 +1,10 @@
-"""The optional copy of someone's journal, kept in their account.
+"""Someone's journal, kept in their account: pages, drafts, notes, to-dos, notes to self and recordings.
 
-Everything here is locked on the person's own device before it is sent. The server holds locked bytes and a
-key that is itself locked with the person's journal code, which is never sent. Nobody at Niamind can read a
-journal, and nobody can reset the code.
+Only they ever see it. What it says is sealed before it's saved (see security/box.py), so it can't be read from the
+database, a backup or the file storage, and no screen for the team shows any of it.
 
-If they like, their Niamind password can open it too: their device locks the same key a second time, with the
-password. Nothing kept here opens either lock.
+They can put a lock of their own on it. While it's locked, nothing in it is handed out, not even to them, until they
+type it.
 """
 
 import uuid
@@ -26,6 +25,43 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
+
+
+class Journal(Base):
+    """One per person, made the first time they write something or lock it."""
+
+    __tablename__ = "journals"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # goes up by one with every entry saved: a device asks for everything after the last one it has
+    seq: Mapped[int] = mapped_column(BigInteger, server_default="0", default=0)
+    lock_hash: Mapped[str | None] = mapped_column(Text)
+    # a new lock closes the journal everywhere it was open
+    lock_no: Mapped[int] = mapped_column(Integer, server_default="0", default=0)
+
+
+class JournalEntry(Base):
+    __tablename__ = "journal_entries"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    seq: Mapped[int] = mapped_column(BigInteger)
+    # sealed. None once it's removed: the person's other devices still need to hear that it's gone
+    body: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # a recording's sound is a file of its own, sealed too
+    file: Mapped[str | None] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(Integer, server_default="0")
+
+    __table_args__ = (Index("ix_journal_entries_user_seq", "user_id", "seq"),)
+
+
+# ---- until 23 Dec 2026 a journal stayed on the phone, with an optional copy here that only a code could open. Those
+# copies wait until their owner opens them once more (which moves everything into `journal_entries`)
 
 
 class JournalCopy(Base):

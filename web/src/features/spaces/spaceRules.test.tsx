@@ -28,10 +28,13 @@ describe('starting a space with a look and house rules', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Move rule 2 up' }));
     expect(within(sheet).getByLabelText('Rule 1')).toHaveValue('No spoilers before the highlights');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Start it' }));
-    await screen.findByRole('dialog', { name: 'Invite friends' });
+    await screen.findByText('Sent. We’ll tell you when it’s open.');
     const made = (await api.findSpaces('football'))[0]!;
     expect(made.initial).toBe('⚽');
-    expect(made.rules).toEqual([{ title: 'No spoilers before the highlights' }, { title: 'Be kind', detail: 'Disagree with ideas, never with people.' }]);
+    expect(made.rules).toEqual([
+      { title: 'No spoilers before the highlights' },
+      { title: 'Be kind', detail: 'Disagree with ideas, never with people.' },
+    ]);
   });
 
   it('will not start with an empty rule', async () => {
@@ -47,7 +50,12 @@ describe('starting a space with a look and house rules', () => {
 
 describe('joining a space that has house rules', () => {
   it('shows the rules first, and joining agrees to them', async () => {
-    await api.createSpace({ title: 'Quiet readers', about: ABOUT, colour: '#FFF1C7', rules: [{ title: 'No spoilers', detail: 'Mark them, or wait a week.' }] });
+    await api.createSpace({
+      title: 'Quiet readers',
+      about: ABOUT,
+      colour: '#FFF1C7',
+      rules: [{ title: 'No spoilers', detail: 'Mark them, or wait a week.' }],
+    });
     // someone else's space: pretend we didn't start it
     const { useCreate } = await import('@/features/create/createStore');
     const s = { ...(await api.findSpaces('quiet'))[0]!, mine: false, joined: false };
@@ -58,9 +66,8 @@ describe('joining a space that has house rules', () => {
     expect(rules).toHaveTextContent('No spoilers');
     expect(rules).toHaveTextContent('Mark them, or wait a week.');
     expect(within(sheet).getByText('By joining, you agree to keep these house rules.')).toBeInTheDocument();
-    expect(within(sheet).getByRole('button', { name: 'Agree and join the waiting list' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Agree and join' })).toBeInTheDocument();
   });
-
 });
 
 describe('editing your space', () => {
@@ -84,7 +91,10 @@ describe('editing your space', () => {
     // it holds things, so you type its name first
     const del = within(again).getAllByRole('button', { name: 'Delete' }).at(-1)!;
     expect(del).toBeDisabled();
-    await userEvent.type(within(again).getByRole('textbox', { name: /Type Changed my mind to delete it/ }), 'changed my mind');
+    await userEvent.type(
+      within(again).getByRole('textbox', { name: /Type Changed my mind to delete it/ }),
+      'changed my mind',
+    );
     await userEvent.click(del);
     await waitFor(async () => expect(await api.findSpaces('changed')).toEqual([]));
   });

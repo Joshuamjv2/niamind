@@ -1,4 +1,4 @@
-"""Spaces: who is in which, joining and leaving, and starting new ones that open at enough members."""
+"""Spaces: who is in which, joining and leaving, and starting new ones."""
 
 import re
 import uuid
@@ -24,12 +24,13 @@ from app.modules.spaces.schemas import (
     CreateSpaceIn,
     Keeper,
     Rule,
+    SaidNo,
     SpaceOut,
     UpdateSpaceIn,
 )
 from app.modules.teamlog import service as teamlog
 from app.modules.topics import service as topics
-from app.modules.updates import service as updates
+from app.modules.updates.models import Update
 from app.search import closeness, matches
 
 
@@ -41,6 +42,14 @@ def slugify(title: str) -> str:
 async def get_by_slug(db: AsyncSession, slug: str) -> Space:
     space = await db.scalar(select(Space).where(Space.slug == slug))
     if space is None:
+        raise not_found("We could not find that space.")
+    return space
+
+
+async def get_open(db: AsyncSession, slug: str) -> Space:
+    """One that isn't open is nobody's business but its starter's and the team's."""
+    space = await get_by_slug(db, slug)
+    if space.status != "open":
         raise not_found("We could not find that space.")
     return space
 
@@ -113,15 +122,6 @@ async def _out(
             )
         )
     )
-    counts = dict(
-        (
-            await db.execute(
-                select(SpaceMember.space_id, func.count())
-                .where(SpaceMember.space_id.in_(ids))
-                .group_by(SpaceMember.space_id)
-            )
-        ).all()
-    )
     now = datetime.now(UTC)
     # live: a room is on right now; fresh: someone else posted in the last day
     live = set(
@@ -144,7 +144,6 @@ async def _out(
             )
         )
     )
-    minimum = get_settings().space_min_members
     covers = await media.covers(db, ids)
     photos = await media.galleries(db, ids)
     keepers = await _keepers(db, ids)
@@ -153,7 +152,6 @@ async def _out(
     knows = await known_in(db, user_id, ids)
     out = []
     for s in spaces:
-        forming = s.status == "forming"
         kept_by = keepers.get(s.id, [])
         starter = s.created_by == user_id
         out.append(
@@ -163,11 +161,12 @@ async def _out(
                 initial=s.initial,
                 colour=s.colour,
                 about=s.about,
-                status="forming" if forming else "open",
+                status=s.status,
+                no=SaidNo(reason=s.no_reason, words=s.no_words)
+                if s.no_reason and (staff or starter)
+                else None,
                 joined=s.id in mine,
                 mine=s.created_by == user_id,
-                members=counts.get(s.id, 0) if forming else None,
-                min_members=minimum if forming else None,
                 live=s.id in live,
                 fresh=s.id in fresh,
                 rules=[Rule(**r) for r in s.rules or []],
@@ -175,7 +174,7 @@ async def _out(
                 photos=photos.get(s.id, []),
                 keepers=[Keeper(name=u.display_name, handle=f"@{u.handle}") for u in kept_by],
                 can_edit=staff or starter or any(u.id == user_id for u in kept_by),
-                can_delete=staff or (starter and forming),
+                can_delete=staff or (starter and s.status != "open"),
                 topics=about.get(s.id, []),
                 own_topics=own.get(s.id, [])
                 if staff or starter or any(u.id == user_id for u in kept_by)
@@ -202,9 +201,14 @@ async def list_spaces(
 async def discover(
     db: AsyncSession, user_id: uuid.UUID, q: str, staff: bool = False
 ) -> list[SpaceOut]:
-    """Spaces you could join, and forming ones you are waiting on. Yours first."""
+    """Spaces you could join, and the ones you started that aren't open yet. Yours first."""
     in_it = exists().where(SpaceMember.space_id == Space.id, SpaceMember.user_id == user_id)
-    query = select(Space).where(or_(Space.status == "forming", ~in_it))
+    query = select(Space).where(
+        or_(
+            and_(Space.status == "open", ~in_it),
+            and_(Space.status != "open", Space.created_by == user_id),
+        )
+    )
     t = q.strip()
     if t:
         query = query.where(matches(t, Space.title, Space.about))
@@ -223,7 +227,14 @@ async def for_you(
     """Spaces you're not in yet, the ones about your interests first, then the liveliest (posts in the
     last two weeks). With no interests picked, simply the liveliest."""
     in_it = exists().where(SpaceMember.space_id == Space.id, SpaceMember.user_id == user_id)
-    rows = list(await db.scalars(select(Space).where(~in_it).order_by(Space.sort_order).limit(200)))
+    rows = list(
+        await db.scalars(
+            select(Space)
+            .where(Space.status == "open", ~in_it)
+            .order_by(Space.sort_order)
+            .limit(200)
+        )
+    )
     if not rows:
         return []
     ids = [s.id for s in rows]
@@ -245,9 +256,7 @@ async def for_you(
         .tuples()
         .all()
     )
-    rows.sort(
-        key=lambda s: (-shared.get(s.id, 0), s.status != "open", -lively.get(s.id, 0), s.sort_order)
-    )
+    rows.sort(key=lambda s: (-shared.get(s.id, 0), -lively.get(s.id, 0), s.sort_order))
     return await _out(db, rows[:limit], user_id, staff)
 
 
@@ -262,7 +271,10 @@ async def search(
     rows = list(
         await db.scalars(
             select(Space)
-            .where(matches(t, Space.title, Space.about))
+            .where(
+                matches(t, Space.title, Space.about),
+                or_(Space.status == "open", Space.created_by == user_id),
+            )
             .order_by(closeness(t, Space.title).desc(), Space.title)
             .limit(30)
         )
@@ -277,7 +289,8 @@ async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = Fal
     """One space, joined or not: what you see before deciding to join."""
     space = await get_by_slug(db, slug)
     gone = await db.get(SpaceRemoval, (space.id, user_id))
-    if gone is not None and gone.upheld_at is not None:
+    hidden = space.status != "open" and not staff and space.created_by != user_id
+    if hidden or (gone is not None and gone.upheld_at is not None):
         raise not_found("We could not find that space.")
     out = (await _out(db, [space], user_id, staff))[0]
     if gone is not None:
@@ -316,11 +329,11 @@ async def join(
     slug: str,
     agree_rules: bool = False,
     via: str | None = None,
-) -> str:
+) -> None:
     settings = get_settings()
-    space = await get_by_slug(db, slug)
+    space = await get_open(db, slug)
     if await is_member(db, space.id, user_id):
-        return space.status
+        return
     gone = await db.get(SpaceRemoval, (space.id, user_id))
     if gone is not None and gone.upheld_at is not None:
         raise not_found("We could not find that space.")
@@ -328,43 +341,19 @@ async def join(
         raise AppError("removed", "You were removed from this space.", 403)
     if space.rules and not agree_rules:
         raise conflict("rules_unagreed", "This space has house rules. Read them, then join.")
-    if space.status == "open" and len(await member_ids_open(db, user_id)) >= settings.space_cap:
+    if len(await member_ids_open(db, user_id)) >= settings.space_cap:
         raise conflict(
             "space_cap",
             f"You are in {settings.space_cap} spaces. Leave one first so each stays meaningful.",
         )
     db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via))
-    await db.flush()
-    if space.status == "forming":
-        have = await _members(db, space.id)
-        if have >= settings.space_min_members:
-            space.status = "open"
-            space.opened_at = func.now()
-            for uid in await db.scalars(
-                select(SpaceMember.user_id).where(SpaceMember.space_id == space.id)
-            ):
-                if uid != user_id:
-                    updates.tell(db, uid, "space_opened", space=space.slug, title=space.title)
-        elif space.created_by and space.created_by != user_id:
-            joiner = await db.get(User, user_id)
-            updates.tell(
-                db,
-                space.created_by,
-                "space_waitlist",
-                space=space.slug,
-                title=space.title,
-                who=joiner.display_name if joiner else None,
-                have=have,
-                need=settings.space_min_members,
-            )
     await db.commit()
-    return space.status
 
 
 async def leave(db: AsyncSession, user_id: uuid.UUID, slug: str) -> None:
     space = await get_by_slug(db, slug)
-    if space.status == "forming" and space.created_by == user_id:
-        raise conflict("starter", "You started this space, so you stay while it forms.")
+    if space.status != "open" and space.created_by == user_id:
+        raise conflict("starter", "You started this space, so you stay until it opens.")
     await db.execute(
         delete(SpaceMember).where(SpaceMember.space_id == space.id, SpaceMember.user_id == user_id)
     )
@@ -372,9 +361,14 @@ async def leave(db: AsyncSession, user_id: uuid.UUID, slug: str) -> None:
 
 
 async def create(
-    db: AsyncSession, user_id: uuid.UUID, body: CreateSpaceIn, staff: bool = False
-) -> str:
-    """Start a space. Anyone's forms until enough people are in; the Niamind team's opens straight away."""
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    body: CreateSpaceIn,
+    staff: bool = False,
+    *,
+    opens: bool = True,
+) -> Space:
+    """Start a space: it opens straight away, or (`opens` false) waits for the team. The caller commits."""
     settings = get_settings()
     if len(body.title) < 3:
         raise AppError("title_short", "Give it a name of at least 3 letters.", 422)
@@ -388,14 +382,14 @@ async def create(
     )
     if taken:
         raise conflict("title_taken", "There is already a space with that name.")
-    forming = await db.scalar(
+    waiting = await db.scalar(
         select(func.count())
         .select_from(Space)
-        .where(Space.created_by == user_id, Space.status == "forming")
+        .where(Space.created_by == user_id, Space.status != "open")
     )
-    if not staff and (forming or 0) >= settings.space_forming_per_person:
+    if not staff and (waiting or 0) >= settings.spaces_waiting_per_person:
         raise conflict(
-            "too_many_forming", "Let one of your forming spaces open before starting another."
+            "too_many_waiting", "Wait for an answer on one of yours before starting another."
         )
     space = Space(
         slug=slug,
@@ -404,8 +398,8 @@ async def create(
         colour=body.colour,
         about=body.about,
         rules=[r.model_dump() for r in body.rules],
-        status="open" if staff else "forming",
-        opened_at=datetime.now(UTC) if staff else None,
+        status="open" if opens else "waiting",
+        opened_at=datetime.now(UTC) if opens else None,
         created_by=user_id,
     )
     db.add(space)
@@ -423,8 +417,7 @@ async def create(
         await media.set_gallery(
             db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
         )
-    await db.commit()
-    return slug
+    return space
 
 
 async def is_keeper(db: AsyncSession, space_id: uuid.UUID, user_id: uuid.UUID) -> bool:
@@ -487,17 +480,22 @@ async def update(
 
 
 async def remove(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> None:
-    """A starter deletes their space only while it forms: once open, other people's posts live there.
+    """A starter deletes their space only before it opens: once open, other people's posts live there.
     The Niamind team can delete any space, with everything in it."""
     space = await get_by_slug(db, slug)
     if not staff and space.created_by != user_id:
         raise AppError("not_yours", "Only the person who started this space can delete it.", 403)
-    if not staff and space.status != "forming":
+    if not staff and space.status == "open":
         raise conflict(
             "space_open",
             "Once a space is open, it holds other people's posts, so it can't be deleted. You can still edit it.",
         )
     await media.purge_space_media(db, space.id)
+    await db.execute(
+        delete(Update).where(
+            Update.kind == "space_asked", Update.data["space"].astext == space.slug
+        )
+    )
     await db.delete(space)
     await db.commit()
 
@@ -506,8 +504,8 @@ async def remove(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = 
 
 
 async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut]:
-    """Every space, open and forming, with how many people and posts are in each."""
-    spaces = list(await db.scalars(select(Space).order_by(Space.status.desc(), Space.title)))
+    """Every space, open or not, with how many people and posts are in each."""
+    spaces = list(await db.scalars(select(Space).order_by(Space.title)))
     base = await _out(db, spaces, user_id, staff=True)
     ids = [s.id for s in spaces]
     members = dict(
@@ -537,12 +535,15 @@ async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut
             )
         ).all()
     )
+    starters = await people_by_id(db, {s.created_by for s in spaces if s.created_by})
     return [
         AdminSpaceOut(
             **o.model_dump(),
             member_count=members.get(s.id, 0),
             post_count=posts.get(s.id, 0),
             from_page=from_page.get(s.id, 0),
+            started_by=starters.get(s.created_by) if s.created_by else None,
+            asked_at=s.asked_at,
         )
         for s, o in zip(spaces, base, strict=True)
     ]

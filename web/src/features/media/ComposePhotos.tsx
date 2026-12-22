@@ -37,7 +37,12 @@ export function ComposePhotos<T extends PostPhoto>({
   const ctl = useRef<AbortController | null>(null);
   const latest = useRef(value);
   latest.current = value;
-  const limits = useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 });
+  const limits = useQuery({
+    queryKey: ['media', 'limits'],
+    queryFn: mediaApi.limits,
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
   const [sending, setSending] = useState<Sending[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [describing, setDescribing] = useState<string | null>(null); // the photo whose description is open
@@ -70,7 +75,8 @@ export function ComposePhotos<T extends PostPhoto>({
         const m = await uploadPhoto(file, {
           limits: limits.data,
           signal: c.signal,
-          onProgress: (p) => setSending((s) => s.map((x) => (x.key === key ? { ...x, percent: p.percent, stage: p.stage } : x))),
+          onProgress: (p) =>
+            setSending((s) => s.map((x) => (x.key === key ? { ...x, percent: p.percent, stage: p.stage } : x))),
         });
         latest.current = [...latest.current, m as unknown as T]; // an upload is a full Media, so it fits any T; two can finish before the next render
         onChange(latest.current);
@@ -92,7 +98,10 @@ export function ComposePhotos<T extends PostPhoto>({
   return (
     <div className="mt-3">
       {value.length || sending.length ? (
-        <ul className="m-0 mb-2.5 grid list-none grid-cols-4 gap-2 p-0" aria-label={what === 'post' ? 'Photos in this post' : 'Photos of this space'}>
+        <ul
+          className="m-0 mb-2.5 grid list-none grid-cols-4 gap-2 p-0"
+          aria-label={what === 'post' ? 'Photos in this post' : 'Photos of this space'}
+        >
           {value.map((m, i) => (
             <li key={m.id} className="relative">
               <Photo media={m} ratio="1 / 1" frameless rounded="rounded-xl" sizes="96px" eager />
@@ -100,8 +109,15 @@ export function ComposePhotos<T extends PostPhoto>({
                 type="button"
                 onClick={() => setDescribing(describing === m.id ? null : m.id)}
                 aria-expanded={describing === m.id}
-                aria-label={m.alt_text ? `Photo ${i + 1} description: ${m.alt_text}. Change it` : `Add a description to photo ${i + 1}, for people who can’t see it`}
-                className={['absolute bottom-1 left-1 min-h-7 rounded-full px-2 text-[11px] font-extrabold leading-none', m.alt_text ? 'bg-teal text-white' : 'bg-ink/80 text-paper'].join(' ')}
+                aria-label={
+                  m.alt_text
+                    ? `Photo ${i + 1} description: ${m.alt_text}. Change it`
+                    : `Add a description to photo ${i + 1}, for people who can’t see it`
+                }
+                className={[
+                  'absolute bottom-1 left-1 min-h-7 rounded-full px-2 text-[11px] font-extrabold leading-none',
+                  m.alt_text ? 'bg-teal text-white' : 'bg-ink/80 text-paper',
+                ].join(' ')}
               >
                 {m.alt_text ? 'ALT ✓' : 'ALT'}
               </button>
@@ -116,8 +132,15 @@ export function ComposePhotos<T extends PostPhoto>({
             </li>
           ))}
           {sending.map((s) => (
-            <li key={s.key} role="status" aria-label={`Adding ${s.name}`} className="grid aspect-square place-items-center rounded-xl border-[1.5px] border-dashed border-line bg-cream text-center">
-              <span className="text-[12px] font-bold text-muted">{s.stage === 'uploading' ? `${s.percent}%` : s.stage === 'processing' ? 'Almost…' : 'Getting ready…'}</span>
+            <li
+              key={s.key}
+              role="status"
+              aria-label={`Adding ${s.name}`}
+              className="grid aspect-square place-items-center rounded-xl border-[1.5px] border-dashed border-line bg-cream text-center"
+            >
+              <span className="text-[12px] font-bold text-muted">
+                {s.stage === 'uploading' ? `${s.percent}%` : s.stage === 'processing' ? 'Almost…' : 'Getting ready…'}
+              </span>
             </li>
           ))}
         </ul>
@@ -152,7 +175,17 @@ export function ComposePhotos<T extends PostPhoto>({
         onClick={() => input.current?.click()}
         className="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink disabled:opacity-50"
       >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <rect x="3" y="5" width="18" height="14" rx="3" />
           <circle cx="9" cy="10" r="1.6" />
           <path d="m21 16-5-5-9 8" />
@@ -170,7 +203,15 @@ export function ComposePhotos<T extends PostPhoto>({
 }
 
 /** Say what a photo shows, for people using a screen reader. Saved on the photo straight away. */
-function Describe({ photo, n, onDone }: { photo: PostPhoto | undefined; n: number; onDone: (alt?: string | null) => void }) {
+function Describe({
+  photo,
+  n,
+  onDone,
+}: {
+  photo: PostPhoto | undefined;
+  n: number;
+  onDone: (alt?: string | null) => void;
+}) {
   const [text, setText] = useState(photo?.alt_text ?? '');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -201,12 +242,25 @@ function Describe({ photo, n, onDone }: { photo: PostPhoto | undefined; n: numbe
         onChange={(e) => setText(e.target.value)}
         autoFocus
       />
-      {problem ? <p role="alert" className="m-0 mt-1.5 text-sm font-semibold text-rust">{problem}</p> : null}
-      <div className="mt-2 flex gap-2">
-        <button type="button" disabled={busy} onClick={() => void save()} className="min-h-11 rounded-full border-[1.5px] border-ink bg-teal px-4 text-[14px] font-bold text-white">
+      {problem ? (
+        <p role="alert" className="m-0 mt-1.5 text-sm font-semibold text-rust">
+          {problem}
+        </p>
+      ) : null}
+      <div className="mt-4 flex gap-2.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void save()}
+          className="min-h-11 rounded-full border-[1.5px] border-ink bg-teal px-4 text-[14px] font-bold text-white"
+        >
           {busy ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={() => onDone()} className="min-h-11 bg-transparent px-2 text-[14px] font-semibold text-muted">
+        <button
+          type="button"
+          onClick={() => onDone()}
+          className="min-h-11 bg-transparent px-2 text-[14px] font-semibold text-muted"
+        >
           Cancel
         </button>
       </div>

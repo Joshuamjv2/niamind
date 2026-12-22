@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { deviceDb, journalRepo } from '@/data/device/db';
-import { resetJournalCopy } from '@/data/journal/sync';
+import { emptyBook } from '@/data/journal/book';
+import { mockJournal } from '@/data/api/journal';
+import { ownName, PhoneJournal } from '@/data/device/db';
+import { useOldPages } from '@/data/journal/moving';
 import { browser, placeFor, type Place } from '@/data/push/browser';
 import { pushApi, usePush } from '@/data/push/push';
-import { useCopySheet } from '@/features/journalCopy/copyStore';
 import { useAuth } from '@/features/auth/store';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
@@ -17,23 +18,29 @@ function phone(place: Place, answer: NotificationPermission = 'granted') {
   vi.spyOn(browser, 'allowed').mockReturnValue(answer === 'granted');
   vi.spyOn(browser, 'address').mockResolvedValue(ADDRESS);
   const forget = vi.spyOn(browser, 'forget').mockResolvedValue(ADDRESS.endpoint);
-  return { ask: vi.spyOn(browser, 'ask').mockResolvedValue(answer), forget, on: vi.spyOn(pushApi, 'on'), off: vi.spyOn(pushApi, 'off') };
+  return {
+    ask: vi.spyOn(browser, 'ask').mockResolvedValue(answer),
+    forget,
+    on: vi.spyOn(pushApi, 'on'),
+    off: vi.spyOn(pushApi, 'off'),
+  };
 }
-beforeEach(async () => {
+beforeEach(() => {
   server.use(...signedInHandlers());
-  await resetJournalCopy();
-  useCopySheet.getState().go(null);
   usePushSheet.setState({ step: null, who: '' });
   for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.push')) localStorage.removeItem(k);
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 afterEach(() => void vi.restoreAllMocks());
 const dialog = (name: string) => screen.findByRole('dialog', { name });
 const toggle = (name: RegExp) => screen.findByRole('switch', { name });
 
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
-const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
-const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15';
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
+const MAC =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15';
 it.each<[string, Partial<Parameters<typeof placeFor>[0]>, Place]>([
   ['iPhone in Safari', { userAgent: IPHONE }, 'home'],
   ['iPhone from the Home Screen', { userAgent: IPHONE, home: true, can: true, permission: 'default' }, 'ready'],
@@ -104,26 +111,29 @@ it('asks once after a letter, and says what to do if the browser says no', async
   const box = await dialog('Your letter is on its way');
   expect(within(box).getByText('Want to know when Sam writes back?')).toBeInTheDocument();
   await userEvent.click(within(box).getByRole('button', { name: 'Turn on' }));
-  await userEvent.click(within(await dialog('Notifications are blocked')).getAllByRole('button', { name: 'Close' }).at(-1)!);
+  await userEvent.click(
+    within(await dialog('Notifications are blocked'))
+      .getAllByRole('button', { name: 'Close' })
+      .at(-1)!,
+  );
   offerAfterLetter('u1', 'Sam');
   expect(usePushSheet.getState().step).toBeNull();
 });
 
-it('on an iPhone: the journal first, then the Home Screen steps', async () => {
-  await journalRepo.add('Dear me');
-  const p = phone('home');
+it('on an iPhone: pages still on the phone move first, then the Home Screen steps', async () => {
+  const old = new PhoneJournal(ownName('u1'));
+  await old.journal.put({ id: 'p1', date: Date.now(), text: 'Dear me', ctx: null });
+  localStorage.setItem('niamind.push.asked.move.u1', '1'); // asked before, and put off
+  phone('home');
   renderApp('/settings');
+  await waitFor(() => expect(useOldPages.getState().found).toMatchObject({ pages: 1, sure: true }));
   await userEvent.click(await toggle(/On this device/));
-  await userEvent.click(within(await dialog('Bring your journal with you')).getByRole('button', { name: 'Keep a copy' }));
-  await userEvent.click(within(await dialog('Is this your journal?')).getByRole('button', { name: 'It’s mine' }));
-  const code = await dialog('Your journal code');
-  await userEvent.click(within(code).getByRole('checkbox'));
-  await userEvent.click(within(code).getByRole('button', { name: 'Continue' }));
-  await userEvent.click(within(await dialog('Your journal is ready')).getByRole('button', { name: 'Next' }));
-  const steps = within(await dialog('Add Niamind to your Home Screen')).getAllByRole('listitem').map((l) => l.textContent);
-  expect(steps).toHaveLength(4);
-  expect(steps.at(-1)).toBe('Enter your journal code');
-  expect(p.ask).not.toHaveBeenCalled();
+  await userEvent.click(
+    within(await dialog('Move your journal to your account?')).getByRole('button', { name: 'Move it' }),
+  );
+  await dialog('Add Niamind to your Home Screen');
+  expect(mockJournal.entries.get('p1')?.row).toMatchObject({ text: 'Dear me' });
+  expect(await old.journal.count()).toBe(0);
 });
 
 it('on an iPhone with an empty journal: straight to the steps', async () => {

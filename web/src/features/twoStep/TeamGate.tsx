@@ -17,14 +17,16 @@ export function TeamGate({ children }: { children: ReactNode }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
 
   if (status.isPending) return <p className="nm-muted mt-4">One moment…</p>;
-  if (!status.data) return <p role="alert" className="mt-4 font-bold text-rust-deep">{describeError(status.error)}</p>;
+  if (!status.data)
+    return (
+      <p role="alert" className="mt-4 font-bold text-rust-deep">
+        {describeError(status.error)}
+      </p>
+    );
   if (settingUp || (!status.data.on && !status.data.open))
     return (
       <div className={card}>
-        <SetUpFirst
-          onStart={() => setSettingUp(true)}
-          onDone={() => void refresh().then(() => setSettingUp(false))}
-        />
+        <SetUpFirst onStart={() => setSettingUp(true)} onDone={() => void refresh().then(() => setSettingUp(false))} />
       </div>
     );
   if (!status.data.open)

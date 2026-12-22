@@ -2,15 +2,26 @@ import { useEffect, useState } from 'react';
 import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { api, qk } from '@/data/api';
 import { Avatar, Button, Dot, Tabs, useToast } from '@/ui';
-import { affirmRepo, draftRepo, journalRepo, quickRepo, todoRepo, type JournalPage, type Todo } from '@/data/device/db';
+import {
+  affirmRepo,
+  draftRepo,
+  journalRepo,
+  quickRepo,
+  todoRepo,
+  type JournalPage,
+  type Todo,
+  useLiveQuery,
+} from '@/data/journal/book';
 import { SparkIcon, PauseIcon, PlayIcon, CheckIcon, CloseIcon } from '@/app/shell/icons';
 import { pageDate, remText } from '@/features/journal/dates';
+import { needsOpening } from '@/features/journal/lockStore';
 import { toggleAffirmation, usePlayer } from '@/features/journal/affirmationAudio';
 import { useNoteToSelf, type NoteToSelf } from '@/features/journal/noteToSelf';
-import { FRESH, useWriting } from '@/features/journal/draftStore';
+import { useJournal } from '@/data/journal/keeper';
+import { LockedOnHome } from '@/features/journal/JournalLock';
+import { FRESH, putAway, useWriting } from '@/features/journal/draftStore';
 import { keepLook } from '@/features/journal/look';
 import { IDLE_MS, lastPlace } from '@/features/journal/lastPlace';
 import { LiveRooms } from '@/features/rooms/LiveRooms';
@@ -28,7 +39,6 @@ import { useFolds, type Fold } from './folds';
  * On wide screens the rooms on now also sit on the right.
  */
 
-
 const linkBtn = 'min-h-11 bg-transparent p-0 text-[15px] font-bold text-link';
 
 function AffirmationCard({ n }: { n: NoteToSelf }) {
@@ -44,7 +54,12 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
     <div className="rounded-[22px] border-[1.5px] border-ink bg-mustard p-3.5 shadow-[3px_3px_0_var(--color-shadow)]">
       {pinned ? null : <p className="m-0 mb-1.5 text-[13px] font-bold">A note for today</p>}
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid size-12 flex-none place-items-center rounded-[14px] border-[1.5px] border-ink bg-paper"><SparkIcon size={30} /></span>
+        <span
+          aria-hidden="true"
+          className="grid size-12 flex-none place-items-center rounded-[14px] border-[1.5px] border-ink bg-paper"
+        >
+          <SparkIcon size={30} />
+        </span>
         <p className="m-0 min-w-0 flex-1 font-hand text-[26px] font-semibold leading-none">{note.text}</p>
       </div>
       {playing ? (
@@ -53,23 +68,45 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
             <span aria-hidden="true" className="nm-breathe block size-4 flex-none rounded-full bg-ink" />
             <p className="m-0 text-sm font-bold">Saying it slowly.</p>
           </div>
-          <div className="mt-2 h-[5px] overflow-hidden rounded-[3px] bg-ink/20"><div className="nm-fill h-full bg-ink" /></div>
+          <div className="mt-2 h-[5px] overflow-hidden rounded-[3px] bg-ink/20">
+            <div className="nm-fill h-full bg-ink" />
+          </div>
         </>
       ) : null}
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" aria-label={playing ? 'Pause your note to self' : 'Play your note to self'} onClick={() => toggleAffirmation(note)} className="grid size-[52px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-teal shadow-[2px_2px_0_var(--color-shadow)]">
+        <button
+          type="button"
+          aria-label={playing ? 'Pause your note to self' : 'Play your note to self'}
+          onClick={() => toggleAffirmation(note)}
+          className="grid size-[52px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-teal shadow-[2px_2px_0_var(--color-shadow)]"
+        >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         {pinned ? (
           <>
-            {own.length > 1 ? <button type="button" onClick={next} className="min-h-11 bg-transparent px-3 text-[15px] font-bold underline">Show another</button> : null}
-            <Link to="/journal" search={{ tab: 'line' }} className="ml-auto inline-flex min-h-11 items-center px-1.5 text-[15px] font-bold underline">Manage</Link>
+            {own.length > 1 ? (
+              <button
+                type="button"
+                onClick={next}
+                className="min-h-11 bg-transparent px-3 text-[15px] font-bold underline"
+              >
+                Show another
+              </button>
+            ) : null}
+            <Link
+              to="/journal"
+              search={{ tab: 'line' }}
+              className="ml-auto inline-flex min-h-11 items-center px-1.5 text-[15px] font-bold underline"
+            >
+              Manage
+            </Link>
           </>
         ) : (
           <>
             <button
               type="button"
               onClick={async () => {
+                if (needsOpening()) return;
                 const id = await affirmRepo.add(note.text);
                 if (id) await affirmRepo.setShown(id);
                 say('Pinned. It stays here until you change it.');
@@ -78,7 +115,13 @@ function AffirmationCard({ n }: { n: NoteToSelf }) {
             >
               Pin it
             </button>
-            <Link to="/journal" search={{ tab: 'line' }} className="ml-auto inline-flex min-h-11 items-center px-1.5 text-[15px] font-bold underline">Write your own</Link>
+            <Link
+              to="/journal"
+              search={{ tab: 'line' }}
+              className="ml-auto inline-flex min-h-11 items-center px-1.5 text-[15px] font-bold underline"
+            >
+              Write your own
+            </Link>
           </>
         )}
       </div>
@@ -122,14 +165,23 @@ function Journal({ todos }: { todos: Todo[] }) {
       />
       {view === 'todos' ? <Today todos={todos} /> : <Notebook resumed={resumed} onResumed={setResumed} />}
       <div className="mt-1 flex items-center gap-4">
-        <Link to="/journal" search={{ tab: 'notes' }} className={quiet} aria-label={`Your notes${notes ? ` (${notes})` : ''}`}>
+        <Link
+          to="/journal"
+          search={{ tab: 'notes' }}
+          className={quiet}
+          aria-label={`Your notes${notes ? ` (${notes})` : ''}`}
+        >
           Notes{notes ? ` · ${notes}` : ''}
         </Link>
         <Link to="/journal" search={{ tab: 'album' }} className={quiet} aria-label="Your album">
           Album
         </Link>
         {view === 'notebook' && !writing && pages[0] ? (
-          <Link to="/journal" search={{ tab: 'notebook' }} className="ml-auto inline-flex min-h-11 items-center text-[13px] font-semibold text-muted no-underline">
+          <Link
+            to="/journal"
+            search={{ tab: 'notebook' }}
+            className="ml-auto inline-flex min-h-11 items-center text-[13px] font-semibold text-muted no-underline"
+          >
             Last page · {pageDate(pages[0].date)}
           </Link>
         ) : null}
@@ -163,9 +215,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
     }
     return () => {
       live = false;
-      const w = useWriting.getState();
-      if (w.writing && (w.text.trim() || w.voice)) void draftRepo.add(w.text, keepLook(w.look), w.voice, true);
-      w.set(FRESH);
+      putAway();
     };
   }, [set, onResumed]);
 
@@ -189,7 +239,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
         onChange={(e) => set({ writing: true, text: e.target.value })}
       />
       {started ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
           <Button
             onClick={async () => {
               await journalRepo.add(text, null, keepLook(look), voice);
@@ -209,7 +259,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
 }
 
 /** Today's reminders first, then the rest; a few at most so Home never turns into a long list. */
-export function todayFirst(todos: Todo[], today: string): Todo[] {
+function todayFirst(todos: Todo[], today: string): Todo[] {
   const due = (t: Todo) => !t.done && !!t.rem && (t.rem.kind === 'daily' || t.rem.date <= today);
   return [...todos].sort((a, b) => Number(a.done) - Number(b.done) || Number(due(b)) - Number(due(a)));
 }
@@ -223,26 +273,69 @@ function Today({ todos }: { todos: Todo[] }) {
     <div className="mt-2">
       <div className="flex min-h-[30px] items-center justify-between">
         <span className="nm-heading">To-do</span>
-        {todos.length ? <span className="nm-muted text-[13px] font-bold">{done} of {todos.length} done</span> : null}
+        {todos.length ? (
+          <span className="nm-muted text-[13px] font-bold">
+            {done} of {todos.length} done
+          </span>
+        ) : null}
       </div>
       {shown.map((t) => (
         <div key={t.id} className="flex items-center gap-1 border-b-[1.5px] border-dashed border-ink/20">
-          <button type="button" aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.text} aria-pressed={t.done} onClick={() => todoRepo.toggle(t.id)} className="-ml-2.5 grid h-12 w-11 flex-none place-items-center bg-transparent">
-            <span className="grid size-6 place-items-center rounded-lg border-[1.5px] border-ink" style={{ background: t.done ? 'var(--color-mint)' : 'var(--color-paper)' }}>
-              <span style={{ opacity: t.done ? 1 : 0 }}><CheckIcon /></span>
+          <button
+            type="button"
+            aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.text}
+            aria-pressed={t.done}
+            onClick={() => todoRepo.toggle(t.id)}
+            className="-ml-2.5 grid h-12 w-11 flex-none place-items-center bg-transparent"
+          >
+            <span
+              className="grid size-6 place-items-center rounded-lg border-[1.5px] border-ink"
+              style={{ background: t.done ? 'var(--color-mint)' : 'var(--color-paper)' }}
+            >
+              <span style={{ opacity: t.done ? 1 : 0 }}>
+                <CheckIcon />
+              </span>
             </span>
           </button>
           <span className="min-w-0 flex-1 py-1">
-            <span className="block text-[17px] font-bold leading-tight [overflow-wrap:anywhere]" style={{ textDecoration: t.done ? 'line-through' : 'none', opacity: t.done ? 0.55 : 1 }}>{t.text}</span>
+            <span
+              className="block text-[17px] font-bold leading-tight [overflow-wrap:anywhere]"
+              style={{ textDecoration: t.done ? 'line-through' : 'none', opacity: t.done ? 0.55 : 1 }}
+            >
+              {t.text}
+            </span>
             {t.rem ? <span className="nm-muted mt-px block text-[13px] font-semibold">{remText(t.rem)}</span> : null}
           </span>
-          <button type="button" aria-label={`Remove: ${t.text}`} onClick={() => todoRepo.remove(t.id)} className="-mr-2.5 grid h-11 w-10 flex-none place-items-center bg-transparent text-muted"><CloseIcon size={14} /></button>
+          <button
+            type="button"
+            aria-label={`Remove: ${t.text}`}
+            onClick={() => todoRepo.remove(t.id)}
+            className="-mr-2.5 grid h-11 w-10 flex-none place-items-center bg-transparent text-muted"
+          >
+            <CloseIcon size={14} />
+          </button>
         </div>
       ))}
-      {todos.length === 0 ? <p className="nm-muted mb-1.5 mt-1 text-base">Nothing on your list. A fresh page.</p> : null}
+      {todos.length === 0 ? (
+        <p className="nm-muted mb-1.5 mt-1 text-base">Nothing on your list. A fresh page.</p>
+      ) : null}
       <div className="flex min-h-11 items-center justify-between">
-        <Link to="/journal" search={{ tab: 'todo' }} className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">+ Add a to-do</Link>
-        {todos.length > 4 ? <Link to="/journal" search={{ tab: 'todo' }} className="nm-muted inline-flex min-h-11 items-center text-[13px]">+ {todos.length - 4} more in your journal</Link> : null}
+        <Link
+          to="/journal"
+          search={{ tab: 'todo' }}
+          className="inline-flex min-h-11 items-center text-[15px] font-bold text-link"
+        >
+          + Add a to-do
+        </Link>
+        {todos.length > 4 ? (
+          <Link
+            to="/journal"
+            search={{ tab: 'todo' }}
+            className="nm-muted inline-flex min-h-11 items-center text-[13px]"
+          >
+            + {todos.length - 4} more in your journal
+          </Link>
+        ) : null}
       </div>
     </div>
   );
@@ -255,6 +348,7 @@ export function HomeScreen() {
   const asking = circle?.requests ?? [];
   const { data: sent = [] } = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
   const note = useNoteToSelf();
+  const journal = useJournal((s) => s.status);
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const { data: myPosts = [] } = useMyPosts();
@@ -264,7 +358,13 @@ export function HomeScreen() {
   const openTodos = todos.filter((t) => !t.done).length;
 
   const posts = (
-    <HomeSection label="your posts" marker={<Marker colour="var(--color-lavender)" />} {...fold('posts')} badge={myPosts.length || undefined} dot={mineNew}>
+    <HomeSection
+      label="your posts"
+      marker={<Marker colour="var(--color-lavender)" />}
+      {...fold('posts')}
+      badge={myPosts.length || undefined}
+      dot={mineNew}
+    >
       <YourPosts posts={myPosts} spaces={spaces} />
     </HomeSection>
   );
@@ -277,15 +377,39 @@ export function HomeScreen() {
         <HomeSection label="note to self" marker={<SparkIcon />} {...fold('note')}>
           {note ? <AffirmationCard n={note} /> : <div aria-hidden="true" className="min-h-[148px]" />}
         </HomeSection>
-        <HomeSection label="your journal" marker={<Marker colour="var(--color-mint)" />} {...fold('journal')} badge={openTodos ? `${openTodos} to do` : undefined}>
-          <Journal todos={todos} />
+        <HomeSection
+          label="your journal"
+          marker={<Marker colour="var(--color-mint)" />}
+          {...fold('journal')}
+          badge={openTodos ? `${openTodos} to do` : undefined}
+        >
+          {journal === 'locked' ? (
+            <LockedOnHome />
+          ) : journal === 'loading' || journal === 'none' ? (
+            <div aria-hidden="true" className="min-h-[260px]" />
+          ) : (
+            <Journal todos={todos} />
+          )}
         </HomeSection>
         {mineNew ? posts : null}
-        <HomeSection label="from friends" marker={<Marker colour="var(--color-mustard)" />} {...fold('friends')} badge={sent.length + waiting.length + asking.length || undefined} dot={sent.length + waiting.length > 0}>
-          {sent.length + waiting.length + asking.length === 0 ? <p className="nm-muted m-0">Nothing waiting. That is fine too.</p> : null}
+        <HomeSection
+          label="from friends"
+          marker={<Marker colour="var(--color-mustard)" />}
+          {...fold('friends')}
+          badge={sent.length + waiting.length + asking.length || undefined}
+          dot={sent.length + waiting.length > 0}
+        >
+          {sent.length + waiting.length + asking.length === 0 ? (
+            <p className="nm-muted m-0">Nothing waiting. That is fine too.</p>
+          ) : null}
           <div className="flex flex-col gap-2">
             {sent.map((s) => (
-              <Link key={s.id} to="/sent/$id" params={{ id: s.id }} className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
+              <Link
+                key={s.id}
+                to="/sent/$id"
+                params={{ id: s.id }}
+                className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline"
+              >
                 <Avatar a={s.sender.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{s.sender.name} sent you a post</span>
@@ -295,7 +419,12 @@ export function HomeScreen() {
               </Link>
             ))}
             {waiting.map((l) => (
-              <Link key={l.id} to="/letters/$id" params={{ id: l.id }} className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
+              <Link
+                key={l.id}
+                to="/letters/$id"
+                params={{ id: l.id }}
+                className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline"
+              >
                 <Avatar a={l.person.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">A letter from {l.person.name}</span>
@@ -305,7 +434,11 @@ export function HomeScreen() {
               </Link>
             ))}
             {asking.map((r) => (
-              <Link key={r.id} to="/circle" className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline">
+              <Link
+                key={r.id}
+                to="/circle"
+                className="flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-ink no-underline"
+              >
                 <Avatar a={r.person.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{r.person.name} asked to be friends</span>
@@ -315,7 +448,11 @@ export function HomeScreen() {
             ))}
           </div>
         </HomeSection>
-        <HomeSection label="on now: rooms and spaces" marker={<Marker colour="var(--color-lavender)" />} {...fold('live')}>
+        <HomeSection
+          label="on now: rooms and spaces"
+          marker={<Marker colour="var(--color-lavender)" />}
+          {...fold('live')}
+        >
           <SpaceTiles />
           <LiveRooms bare heading="Live now, and coming up" className="mt-4 xl:hidden" />
         </HomeSection>

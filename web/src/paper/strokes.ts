@@ -22,9 +22,13 @@ function pathWithGap(strokes: Stroke[], w: number, h: number, gap: number): stri
   if (!usable.length) return '';
   const xs = usable.flatMap((s) => s.map((p) => p[0]));
   const ys = usable.flatMap((s) => s.map((p) => p[1]));
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    y0 = Math.min(...ys),
+    y1 = Math.max(...ys);
   const sc = Math.min((w - 6) / Math.max(1, x1 - x0), (h - 6) / Math.max(1, y1 - y0), 3);
-  const ox = 3 - x0 * sc, oy = 3 - y0 * sc;
+  const ox = 3 - x0 * sc,
+    oy = 3 - y0 * sc;
   const f = (n: number) => n.toFixed(1);
   return usable
     .map((s) => {

@@ -14,7 +14,9 @@ export function useOverscroll(anchor: RefObject<HTMLElement | null>, { endReacha
   endOk.current = endReachable;
 
   useEffect(() => {
-    const box = (anchor.current?.closest('.nm-scroll') as HTMLElement | null) ?? (document.scrollingElement as HTMLElement | null);
+    const box =
+      (anchor.current?.closest('.nm-scroll') as HTMLElement | null) ??
+      (document.scrollingElement as HTMLElement | null);
     if (!box) return;
     let hide: ReturnType<typeof setTimeout> | undefined;
     let startY: number | null = null;

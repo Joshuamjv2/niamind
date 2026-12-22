@@ -29,18 +29,34 @@ export function TabIsland() {
         className="group relative flex h-12 items-center justify-center text-muted"
         activeProps={{ className: '!text-ink', 'aria-current': 'page' }}
       >
-        <span className="grid h-8 w-12 place-items-center rounded-full group-aria-[current=page]:bg-mustard/60">{t.icon}</span>
-        {t.to === '/circle' && unread ? <span className="absolute right-[calc(50%-18px)] top-1.5"><Dot label="A letter has arrived" /></span> : null}
+        <span className="grid h-8 w-12 place-items-center rounded-full group-aria-[current=page]:bg-mustard/60">
+          {t.icon}
+        </span>
+        {t.to === '/circle' && unread ? (
+          <span className="absolute right-[calc(50%-18px)] top-1.5">
+            <Dot label="A letter has arrived" />
+          </span>
+        ) : null}
       </Link>
     </li>
   );
   return (
-    <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 border-t-[1.5px] border-ink bg-paper md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)', zIndex: 'var(--z-bar)' as unknown as number }}>
+    <nav
+      aria-label="Tabs"
+      className="fixed inset-x-0 bottom-0 border-t-[1.5px] border-ink bg-paper md:hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)', zIndex: 'var(--z-bar)' as unknown as number }}
+    >
       <ul className="m-0 mx-auto flex max-w-[480px] list-none items-center p-0 px-2">
         {link(tabs[0])}
         {link(tabs[1])}
         <li className="flex flex-1 justify-center">
-          <button type="button" aria-label="Start something" aria-haspopup="dialog" onClick={openMenu} className="nm-press grid h-9 w-12 place-items-center rounded-[12px] border-[1.5px] border-ink bg-teal text-white">
+          <button
+            type="button"
+            aria-label="Start something"
+            aria-haspopup="dialog"
+            onClick={openMenu}
+            className="nm-press grid h-9 w-12 place-items-center rounded-[12px] border-[1.5px] border-ink bg-teal text-white"
+          >
             <PlusIcon size={22} />
           </button>
         </li>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from '@/ui';
-import { todoRepo, type Reminder, type Todo } from '@/data/device/db';
+import { todoRepo, type Reminder, type Todo, useLiveQuery } from '@/data/journal/book';
 import { BellIcon, CheckIcon } from '@/app/shell/icons';
 import { remText } from './dates';
 import { ReminderSheet } from './ReminderSheet';
@@ -33,25 +32,58 @@ export function TodoTab() {
           void add();
         }}
       >
-        <input className="nm-field min-w-0 flex-1" aria-label="New to-do" placeholder="Something to do" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <Button type="submit" className="px-5">Add</Button>
+        <input
+          className="nm-field min-w-0 flex-1"
+          aria-label="New to-do"
+          placeholder="Something to do"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <Button type="submit" className="px-5">
+          Add
+        </Button>
       </form>
-      <button type="button" onClick={() => setSheet({ id: 'new', title: 'New to-do', rem: remNew })} aria-label="Set a reminder for this to-do" className="mt-1.5 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-ink">
-        <span style={{ opacity: remNew ? 1 : 0.45 }}><BellIcon filled={!!remNew} /></span>
+      <button
+        type="button"
+        onClick={() => setSheet({ id: 'new', title: 'New to-do', rem: remNew })}
+        aria-label="Set a reminder for this to-do"
+        className="mt-1.5 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-ink"
+      >
+        <span style={{ opacity: remNew ? 1 : 0.45 }}>
+          <BellIcon filled={!!remNew} />
+        </span>
         <span>{remNew ? remText(remNew) : 'No reminder'}</span>
-        <span className="nm-muted" aria-hidden="true">›</span>
+        <span className="nm-muted" aria-hidden="true">
+          ›
+        </span>
       </button>
 
       <div className="mt-2.5">
         {todos.map((t) => (
           <div key={t.id} className="nm-line flex items-center gap-1.5 py-0.5">
-            <button type="button" aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.text} aria-pressed={t.done} onClick={() => todoRepo.toggle(t.id)} className="grid size-11 flex-none place-items-center bg-transparent">
-              <span className="grid size-[26px] place-items-center rounded-lg border-[1.5px] border-ink" style={{ background: t.done ? 'var(--color-mint)' : 'var(--color-paper)' }}>
-                <span style={{ opacity: t.done ? 1 : 0 }}><CheckIcon /></span>
+            <button
+              type="button"
+              aria-label={(t.done ? 'Mark not done: ' : 'Mark done: ') + t.text}
+              aria-pressed={t.done}
+              onClick={() => todoRepo.toggle(t.id)}
+              className="grid size-11 flex-none place-items-center bg-transparent"
+            >
+              <span
+                className="grid size-[26px] place-items-center rounded-lg border-[1.5px] border-ink"
+                style={{ background: t.done ? 'var(--color-mint)' : 'var(--color-paper)' }}
+              >
+                <span style={{ opacity: t.done ? 1 : 0 }}>
+                  <CheckIcon />
+                </span>
               </span>
             </button>
             <span className="min-w-0 flex-1 py-1">
-              <span className="block text-[17px] leading-tight [overflow-wrap:anywhere]" style={{ textDecoration: t.done ? 'line-through' : 'none', opacity: t.done ? 0.55 : 1 }}>{t.text}</span>
+              <span
+                className="block text-[17px] leading-tight [overflow-wrap:anywhere]"
+                style={{ textDecoration: t.done ? 'line-through' : 'none', opacity: t.done ? 0.55 : 1 }}
+              >
+                {t.text}
+              </span>
               {t.rem ? <span className="nm-muted mt-px block text-[13px] font-semibold">{remText(t.rem)}</span> : null}
             </span>
             <button

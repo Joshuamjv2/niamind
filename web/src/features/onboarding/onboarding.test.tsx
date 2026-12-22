@@ -57,7 +57,9 @@ describe('the welcome', () => {
     expect(go).toBeDisabled();
     // pretend the late-night room is on in Money worries, a space this account has not joined yet
     const real = await api.rooms();
-    const spy = vi.spyOn(api, 'rooms').mockImplementation(async () => real.map((r) => (r.id === 'r1' ? { ...r, spaceId: 'money' } : r)));
+    const spy = vi
+      .spyOn(api, 'rooms')
+      .mockImplementation(async () => real.map((r) => (r.id === 'r1' ? { ...r, spaceId: 'money' } : r)));
     await userEvent.click(await screen.findByRole('button', { name: /Money worries/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
 
@@ -138,7 +140,10 @@ describe('choosing a space', () => {
     useRoomUi.getState().startRoom(null);
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Money talk');
-    await userEvent.selectOptions(await within(sheet).findByRole('combobox', { name: 'In which space' }), 'Another space…');
+    await userEvent.selectOptions(
+      await within(sheet).findByRole('combobox', { name: 'In which space' }),
+      'Another space…',
+    );
     await userEvent.click(await within(sheet).findByRole('button', { name: /Money worries/ }));
     expect(within(sheet).getByText('You’ll join Money worries when you do this.')).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
@@ -158,6 +163,8 @@ describe('choosing a space', () => {
     await userEvent.selectOptions(which, 'Animals');
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'The cat approves.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
-    await waitFor(async () => expect((await api.feed('pets', [])).some((p) => p.text === 'The cat approves.')).toBe(true));
+    await waitFor(async () =>
+      expect((await api.feed('pets', [])).some((p) => p.text === 'The cat approves.')).toBe(true),
+    );
   });
 });

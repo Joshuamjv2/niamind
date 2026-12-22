@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useToast } from '@/ui';
 import { env } from '@/lib/env';
 
-export const MAX_FAVOURITES = 4;
+const MAX_FAVOURITES = 4;
 
 type SpacesState = {
   favourites: string[];
@@ -29,8 +29,10 @@ export const useSpaces = create<SpacesState>((set, get) => ({
   toggleFavourite: (id) => {
     const { favourites } = get();
     if (favourites.includes(id)) return set({ favourites: favourites.filter((f) => f !== id) });
-    if (favourites.length >= MAX_FAVOURITES) return useToast.getState().say('Four favourites at most. Un-star one first.');
+    if (favourites.length >= MAX_FAVOURITES)
+      return useToast.getState().say('Four favourites at most. Un-star one first.');
     set({ favourites: [...favourites, id] });
   },
-  toggleMute: (id) => set((s) => ({ muted: s.muted.includes(id) ? s.muted.filter((m) => m !== id) : [...s.muted, id] })),
+  toggleMute: (id) =>
+    set((s) => ({ muted: s.muted.includes(id) ? s.muted.filter((m) => m !== id) : [...s.muted, id] })),
 }));

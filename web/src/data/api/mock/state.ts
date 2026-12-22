@@ -1,6 +1,21 @@
 /** The pretend server's memory, and the small helpers every part of it uses. */
-import { COMMENTS, DISCOVER, FRIENDS, LETTERS, LIKES_ON, ME, PEOPLE, POSTS, REQUESTS, ROOMS, ROOM_CHATTER, ROOM_NOTES, ROOM_PINS, SEEN, SPACES } from '@/mocks/data';
-import { SPACE_MIN_MEMBERS } from '../types';
+import {
+  COMMENTS,
+  DISCOVER,
+  FRIENDS,
+  LETTERS,
+  LIKES_ON,
+  ME,
+  PEOPLE,
+  POSTS,
+  REQUESTS,
+  ROOMS,
+  ROOM_CHATTER,
+  ROOM_NOTES,
+  ROOM_PINS,
+  SEEN,
+  SPACES,
+} from '@/mocks/data';
 import { postmarkOf } from '../postmark';
 import type { KnownPerson, Letter, Person, SendLine, Update, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
 
@@ -14,11 +29,25 @@ const fresh = () => ({
     { id: 'u1', kind: 'letter', data: { who: 'Sam' }, at: ago(0.2), new: true },
     { id: 'u2', kind: 'space_opened', data: { space: 'walks', title: 'Slow walks' }, at: ago(0.1), new: true },
     { id: 'u5', kind: 'letter_arrived', data: { who: 'Amina' }, at: ago(28), new: false },
-    { id: 'u3', kind: 'space_waitlist', data: { who: 'Ruth', space: 'far', title: 'Far from home', have: 6, need: 8 }, at: ago(30), new: false },
+    {
+      id: 'u3',
+      kind: 'space_declined',
+      data: { space: 'late', title: 'Football at 2am', reason: 'name' },
+      at: ago(30),
+      new: false,
+    },
     { id: 'u4', kind: 'report_handled', data: {}, at: ago(54), new: false },
   ] as Update[],
   /** posts friends sent you, and who you sent posts to */
-  sent: [{ id: 'sent1', from: 'sam', postId: 'p6', line: 'thought', at: ago(1), opened: false, inside: false }] as { id: string; from: string; postId: string; line?: SendLine; at: string; opened: boolean; inside: boolean }[],
+  sent: [{ id: 'sent1', from: 'sam', postId: 'p6', line: 'thought', at: ago(1), opened: false, inside: false }] as {
+    id: string;
+    from: string;
+    postId: string;
+    line?: SendLine;
+    at: string;
+    opened: boolean;
+    inside: boolean;
+  }[],
   sentOut: {} as Record<string, string[]>,
   updatesSeen: ago(26) as string | null,
   letters: LETTERS.map((l) => ({ ...l })),
@@ -27,7 +56,11 @@ const fresh = () => ({
   stamps: 3,
   asked: [] as string[],
   nextId: 100,
-  spaces: [...SPACES, ...DISCOVER].map((s) => ({ ...s, topics: s.topics ?? MOCK_SPACE_TOPICS[s.id] ?? [], ...(MOCK_KNOWN[s.id] ? { known: MOCK_KNOWN[s.id] } : {}) })),
+  spaces: [...SPACES, ...DISCOVER].map((s) => ({
+    ...s,
+    topics: s.topics ?? MOCK_SPACE_TOPICS[s.id] ?? [],
+    ...(MOCK_KNOWN[s.id] ? { known: MOCK_KNOWN[s.id] } : {}),
+  })),
   interests: { topics: [] as string[], own: [] as string[] },
   posts: POSTS.map((p) => ({ ...p })),
   liked: new Set<string>(),
@@ -36,11 +69,51 @@ const fresh = () => ({
   likedComments: new Set<string>(),
   seen: structuredClone(SEEN),
   comments: COMMENTS.map((c) => ({ ...c })),
-  rooms: ROOMS.map(({ endsIn, ...r }) => ({ ...r, hosts: [...r.hosts], faces: [...r.faces], going: !!r.going, inLine: false, closing: false, ...(endsIn ? { endsAt: Date.now() + endsIn * 60_000 } : {}) })) as {
-    id: string; spaceId: string; title: string; topic: string; hosts: string[]; cap: number; faces: string[]; here: number; going: boolean; inLine: boolean; closing: boolean; closesAt?: number; startsAt?: string; endsAt?: number; hostApprovesTime?: boolean; timeAsk?: { minutes: number; by: string };
+  rooms: ROOMS.map(({ endsIn, ...r }) => ({
+    ...r,
+    hosts: [...r.hosts],
+    faces: [...r.faces],
+    going: !!r.going,
+    inLine: false,
+    closing: false,
+    ...(endsIn ? { endsAt: Date.now() + endsIn * 60_000 } : {}),
+  })) as {
+    id: string;
+    spaceId: string;
+    title: string;
+    topic: string;
+    hosts: string[];
+    cap: number;
+    faces: string[];
+    here: number;
+    going: boolean;
+    inLine: boolean;
+    closing: boolean;
+    closesAt?: number;
+    startsAt?: string;
+    endsAt?: number;
+    hostApprovesTime?: boolean;
+    timeAsk?: { minutes: number; by: string };
   }[],
-  roomMsgs: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_PINS[r.id] ?? []).map((m, i) => ({ id: `${r.id}-pin${i}`, author: m.author, text: m.text, at: i, pinned: true, suggested: false }))])) as Record<string, { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }[]>,
-  roomNotes: Object.fromEntries(ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))])) as Record<string, { id: string; author: string; text: string }[]>,
+  roomMsgs: Object.fromEntries(
+    ROOMS.map((r) => [
+      r.id,
+      (ROOM_PINS[r.id] ?? []).map((m, i) => ({
+        id: `${r.id}-pin${i}`,
+        author: m.author,
+        text: m.text,
+        at: i,
+        pinned: true,
+        suggested: false,
+      })),
+    ]),
+  ) as Record<
+    string,
+    { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }[]
+  >,
+  roomNotes: Object.fromEntries(
+    ROOMS.map((r) => [r.id, (ROOM_NOTES[r.id] ?? []).map((n, i) => ({ id: `${r.id}-n${i}`, ...n }))]),
+  ) as Record<string, { id: string; author: string; text: string }[]>,
   inRoom: null as string | null,
   joinedAt: 0,
   blocked: [] as string[],
@@ -66,9 +139,20 @@ export const MOCK_TOPICS: Topic[] = [
 ];
 /** what the sample spaces are about */
 const MOCK_SPACE_TOPICS: Record<string, string[]> = {
-  night: ['sleep'], scared: ['work', 'making'], grief: ['missing'], work: ['work'], walks: ['walking', 'slowing'], garden: ['nature'],
-  creative: ['making', 'drawing'], parents: ['parenting'], pets: ['animals'], moving: ['new-place', 'walking'], money: ['work'], faith: ['faith'],
-  morning: ['slowing', 'sleep'], home: ['new-place', 'missing'],
+  night: ['sleep'],
+  scared: ['work', 'making'],
+  grief: ['missing'],
+  work: ['work'],
+  walks: ['walking', 'slowing'],
+  garden: ['nature'],
+  creative: ['making', 'drawing'],
+  parents: ['parenting'],
+  pets: ['animals'],
+  moving: ['new-place', 'walking'],
+  money: ['work'],
+  faith: ['faith'],
+  morning: ['slowing', 'sleep'],
+  home: ['new-place', 'missing'],
 };
 
 /** People you know in a few sample spaces: friends first, then someone from another space. */
@@ -80,7 +164,10 @@ const MOCK_KNOWN: Record<string, KnownPerson[]> = {
     { person: who('wanjiru'), friend: false, via: 'Night owls' },
   ],
   faith: [{ person: who('sam'), friend: true }],
-  night: [{ person: who('sam'), friend: true }, { person: who('amara'), friend: true }],
+  night: [
+    { person: who('sam'), friend: true },
+    { person: who('amara'), friend: true },
+  ],
 };
 
 export const db = fresh();
@@ -91,7 +178,7 @@ export const resetMockDb = () => {
 };
 
 /** How long the pretend person takes to answer you. Tests set it to 0. */
-export const mockTiming = { replyMs: 4000, chatterMs: 9000, closeMs: 60_000, inviteMs: 3000 };
+export const mockTiming = { replyMs: 4000, chatterMs: 9000, closeMs: 60_000 };
 let chatter: ReturnType<typeof setInterval> | undefined;
 const stopChatter = () => clearInterval(chatter);
 export const startChatter = (roomId: string) => {
@@ -101,11 +188,18 @@ export const startChatter = (roomId: string) => {
     if (db.inRoom !== roomId || !lines.length) return stopChatter();
     const line = lines[db.chatterAt++ % lines.length]!;
     db.nextId += 1;
-    db.roomMsgs[roomId]!.push({ id: 'm' + db.nextId, author: line.author, text: line.text, at: Date.now(), pinned: false, suggested: false });
+    db.roomMsgs[roomId]!.push({
+      id: 'm' + db.nextId,
+      author: line.author,
+      text: line.text,
+      at: Date.now(),
+      pinned: false,
+      suggested: false,
+    });
   }, mockTiming.chatterMs);
 };
 
-export const wait = <T,>(v: T, ms = 120): Promise<T> => new Promise((r) => setTimeout(() => r(structuredClone(v)), ms));
+export const wait = <T>(v: T, ms = 120): Promise<T> => new Promise((r) => setTimeout(() => r(structuredClone(v)), ms));
 export const person = (id: string): Person => (id === 'me' ? ME : PEOPLE.find((p) => p.id === id)!);
 export const commentsOn = (postId: string) => db.comments.filter((c) => c.postId === postId);
 export const withState = (p: (typeof db.posts)[number]): Post => ({
@@ -118,16 +212,23 @@ export const withState = (p: (typeof db.posts)[number]): Post => ({
   commentsOff: !!p.commentsOff,
   pinned: !!p.pinned,
   canShare: !p.private && (!!p.mine || (p.shareOpen ?? true)),
-  ...(p.mine ? { shareOpen: p.shareOpen ?? true, shareNamed: !!p.shareNamed, shared: !!p.shared, shareCount: p.shareCount ?? 0 } : {}),
+  ...(p.mine
+    ? { shareOpen: p.shareOpen ?? true, shareNamed: !!p.shareNamed, shared: !!p.shared, shareCount: p.shareCount ?? 0 }
+    : {}),
 });
 /** someone you blocked, or something you reported: out of sight for you */
-export const hiddenPost = (p: (typeof db.posts)[number]) => !p.mine && (db.blocked.includes(p.authorId) || db.reported.has(`post:${p.id}`));
+export const hiddenPost = (p: (typeof db.posts)[number]) =>
+  !p.mine && (db.blocked.includes(p.authorId) || db.reported.has(`post:${p.id}`));
 export const ownPost = (id: string) => {
   const p = db.posts.find((x) => x.id === id);
   if (!p?.mine) throw new Error('not_yours');
   return p;
 };
-export const letterOut = (l: (typeof db.letters)[number]): Letter => ({ ...l, person: person(l.personId), postmark: postmarkOf(new Date()) });
+export const letterOut = (l: (typeof db.letters)[number]): Letter => ({
+  ...l,
+  person: person(l.personId),
+  postmark: postmarkOf(new Date()),
+});
 export function nextMonday(now = new Date()) {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
@@ -139,7 +240,15 @@ export const roomOut = (r: (typeof db.rooms)[number]): Room => {
   const spaceName = rest.spaceId === 'open' ? 'The porch' : (SPACES.find((s) => s.id === rest.spaceId)?.title ?? '');
   return { ...rest, spaceName, ...(startsAt ? { startsAt } : {}), hosts: hosts.map(person), faces: faces.map(person) };
 };
-export const msgOut = (m: { id: string; author: string; text: string; at: number; pinned: boolean; suggested: boolean; voice?: VoiceRef }): RoomMessage => ({ ...m, author: person(m.author) });
+export const msgOut = (m: {
+  id: string;
+  author: string;
+  text: string;
+  at: number;
+  pinned: boolean;
+  suggested: boolean;
+  voice?: VoiceRef;
+}): RoomMessage => ({ ...m, author: person(m.author) });
 export const inRoom = () => {
   const r = db.rooms.find((x) => x.id === db.inRoom);
   if (!r) throw new Error('not_in_room');
@@ -160,15 +269,9 @@ export function leave() {
   db.speaking = false;
   stopChatter();
 }
-export function bumpMembers(s: (typeof db.spaces)[number], n: number) {
-  if (s.status !== 'forming') return;
-  s.members = (s.members ?? 0) + n;
-  if (s.members >= SPACE_MIN_MEMBERS) {
-    s.status = 'open';
-    s.activity = 'Just opened';
-    delete s.members;
-  }
-}
-export const REPLIES = ['Thank you. That means a lot.', 'I needed that today.', 'Same here, honestly.', 'Really kind of you to say.'];
-
-
+export const REPLIES = [
+  'Thank you. That means a lot.',
+  'I needed that today.',
+  'Same here, honestly.',
+  'Really kind of you to say.',
+];

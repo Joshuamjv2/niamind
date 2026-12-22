@@ -18,12 +18,16 @@ export function SignaturePad({ onChange, label = 'Signature pad. Draw with your 
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, r.width, r.height);
-    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#262C4E';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#262C4E';
     for (const s of strokes.current) {
       if (s.length < 2) continue;
       ctx.beginPath();
       ctx.moveTo(s[0][0], s[0][1]);
-      for (let i = 1; i < s.length - 1; i++) ctx.quadraticCurveTo(s[i][0], s[i][1], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2);
+      for (let i = 1; i < s.length - 1; i++)
+        ctx.quadraticCurveTo(s[i][0], s[i][1], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2);
       ctx.lineTo(s[s.length - 1][0], s[s.length - 1][1]);
       ctx.stroke();
     }

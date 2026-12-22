@@ -5,7 +5,17 @@ describe('safeNext', () => {
     expect(safeNext('/letters/new?to=a')).toBe('/letters/new?to=a');
     expect(safeNext('/')).toBe('/');
   });
-  it.each(['//evil.com', 'https://evil.com', 'javascript:alert(1)', '/\\evil.com', '/a\nb', undefined, 42, '/auth/login', ''])('refuses %s', (v) => {
+  it.each([
+    '//evil.com',
+    'https://evil.com',
+    'javascript:alert(1)',
+    '/\\evil.com',
+    '/a\nb',
+    undefined,
+    42,
+    '/auth/login',
+    '',
+  ])('refuses %s', (v) => {
     expect(safeNext(v)).toBe('/');
   });
   it('refuses very long values and uses the fallback', () => {

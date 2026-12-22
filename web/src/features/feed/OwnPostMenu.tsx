@@ -36,7 +36,12 @@ export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: ()
       void qc.invalidateQueries({ queryKey: ['person-posts'] });
       say(done);
     } catch (e) {
-      say((e as { code?: string; message?: string })?.code === 'too_many_pins' || (e as Error)?.message === 'too_many_pins' ? 'You can pin 2 posts. Unpin one first.' : 'That did not work. Try again.');
+      say(
+        (e as { code?: string; message?: string })?.code === 'too_many_pins' ||
+          (e as Error)?.message === 'too_many_pins'
+          ? 'You can pin 2 posts. Unpin one first.'
+          : 'That did not work. Try again.',
+      );
     }
   };
 
@@ -67,7 +72,11 @@ export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: ()
         onClick={() => setSheet('menu')}
         className="-mr-2 grid size-11 flex-none place-items-center rounded-full bg-transparent text-muted"
       >
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="12" cy="19" r="2" />
+        </svg>
       </button>
       <QuickMenu
         open={sheet === 'menu'}
@@ -80,26 +89,42 @@ export function OwnPostMenu({ post, onGone, onShare }: { post: Post; onGone?: ()
             : [
                 post.pinned
                   ? { label: 'Unpin from your profile', onSelect: () => void change({ pinned: false }, 'Unpinned.') }
-                  : { label: 'Pin to your profile', onSelect: () => void change({ pinned: true }, 'Pinned to your profile.') },
+                  : {
+                      label: 'Pin to your profile',
+                      onSelect: () => void change({ pinned: true }, 'Pinned to your profile.'),
+                    },
               ]),
           post.commentsOff
             ? { label: 'Turn on comments', onSelect: () => void change({ commentsOff: false }, 'Comments are on.') }
-            : { label: 'Turn off comments', onSelect: () => void change({ commentsOff: true }, 'Comments are off. What was said stays.') },
+            : {
+                label: 'Turn off comments',
+                onSelect: () => void change({ commentsOff: true }, 'Comments are off. What was said stays.'),
+              },
           ...(post.private
             ? []
-            : [{
-                label: 'Let others share it',
-                on: post.shareOpen !== false,
-                onSelect: () => void change({ shareOpen: post.shareOpen === false }, post.shareOpen === false ? 'Others can share it now.' : 'Only you can share it now.'),
-              }]),
+            : [
+                {
+                  label: 'Let others share it',
+                  on: post.shareOpen !== false,
+                  onSelect: () =>
+                    void change(
+                      { shareOpen: post.shareOpen === false },
+                      post.shareOpen === false ? 'Others can share it now.' : 'Only you can share it now.',
+                    ),
+                },
+              ]),
           { label: post.private ? 'Make public' : 'Make private', onSelect: () => void setPrivate(!post.private) },
           { label: 'Delete', danger: true, onSelect: () => setSheet('delete') },
         ]}
       />
       <Sheet open={sheet === 'delete'} onClose={() => setSheet(null)} title="Delete this post?">
         <div className="flex gap-2.5">
-          <Button variant="secondary" className="flex-1" onClick={() => setSheet(null)}>Keep it</Button>
-          <Button className="flex-1 !bg-rust-deep" disabled={busy} onClick={() => void remove()}>Delete</Button>
+          <Button variant="secondary" className="flex-1" onClick={() => setSheet(null)}>
+            Keep it
+          </Button>
+          <Button className="flex-1 !bg-rust-deep" disabled={busy} onClick={() => void remove()}>
+            Delete
+          </Button>
         </div>
       </Sheet>
     </span>

@@ -3,9 +3,7 @@
  * a fresh token made in one tab is handed to the others (so they do not all refresh), and signing out
  * in one tab signs out all of them. Same-origin only; nothing leaves the browser.
  */
-export type TabMessage =
-  | { type: 'token'; token: string; expiresAt: number }
-  | { type: 'signed_out' };
+export type TabMessage = { type: 'token'; token: string; expiresAt: number } | { type: 'signed_out' };
 
 const NAME = 'niamind-auth';
 let channel: BroadcastChannel | null = null;
@@ -26,7 +24,12 @@ export function listen(handler: (msg: TabMessage) => void): () => void {
   if (!c) return () => {};
   const fn = (e: MessageEvent<TabMessage>) => {
     const m = e.data;
-    if (m && (m.type === 'signed_out' || (m.type === 'token' && typeof m.token === 'string' && typeof m.expiresAt === 'number'))) handler(m);
+    if (
+      m &&
+      (m.type === 'signed_out' ||
+        (m.type === 'token' && typeof m.token === 'string' && typeof m.expiresAt === 'number'))
+    )
+      handler(m);
   };
   c.addEventListener('message', fn);
   return () => c.removeEventListener('message', fn);

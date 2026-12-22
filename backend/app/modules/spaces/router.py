@@ -1,15 +1,21 @@
-from fastapi import APIRouter, Query, Response
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 
 from app.config import get_settings
+from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import CurrentUser, Session, StaffUser
-from app.modules.spaces import service
+from app.modules.spaces import approving, invites, service
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
+    ApprovingIO,
     CreatedOut,
     CreateSpaceIn,
+    InviteIn,
     JoinIn,
     JoinOut,
     KeeperIn,
+    SayNoIn,
     SpaceOut,
     UpdateSpaceIn,
 )
@@ -19,6 +25,13 @@ from app.redis import Cache
 from app.security import ratelimit
 
 router = APIRouter(prefix="/v1/spaces", tags=["spaces"])
+Mailing = Annotated[Mailer, Depends(get_mailer)]
+
+
+def _post(tasks: BackgroundTasks, mailer: Mailer, mails: list[Mail | None]) -> None:
+    for m in mails:
+        if m is not None:
+            tasks.add_task(send_quietly, mailer, m)
 
 
 @router.get("", response_model=list[SpaceOut])
@@ -33,20 +46,30 @@ async def list_spaces(
 async def discover(
     db: Session, user: CurrentUser, q: str = Query(default="", max_length=60)
 ) -> list[SpaceOut]:
-    """Spaces you could join, plus forming ones you are waiting on."""
+    """Spaces you could join, plus the ones you started that aren't open yet."""
     return await service.discover(db, user.id, q, staff=user.acts_as_staff)
 
 
 @router.post("", response_model=CreatedOut, status_code=201)
 async def create_space(
-    body: CreateSpaceIn, db: Session, user: CurrentUser, redis: Cache
+    body: CreateSpaceIn,
+    db: Session,
+    user: CurrentUser,
+    redis: Cache,
+    tasks: BackgroundTasks,
+    mailer: Mailing,
 ) -> CreatedOut:
-    """Start a space. It forms until enough people are in, then opens by itself. The team's opens now."""
+    """Start a space. It waits for the team to say yes, unless the team turned that off. The team's opens now."""
     if not user.acts_as_staff:
         await ratelimit.enforce(
             redis, f"rl:space-create:{user.id}", get_settings().spaces_created_per_day, 86_400
         )
-    return CreatedOut(id=await service.create(db, user.id, body, staff=user.acts_as_staff))
+    opens = user.acts_as_staff or not await approving.is_on(db)
+    space = await service.create(db, user.id, body, staff=user.acts_as_staff, opens=opens)
+    mails = [] if opens else await approving.ask(db, space, user)
+    await db.commit()
+    _post(tasks, mailer, [*mails])
+    return CreatedOut(id=space.slug, status="open" if opens else "waiting")
 
 
 @router.get("/for-you", response_model=list[SpaceOut])
@@ -71,11 +94,30 @@ async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
 
 @router.post("/{slug}/join", response_model=JoinOut)
 async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = None) -> JoinOut:
-    """Open: you are in. Forming: you are on the waiting list. A space with house rules needs agree_rules."""
-    status = await service.join(
+    """A space with house rules needs agree_rules."""
+    await service.join(
         db, user.id, slug, body.agree_rules if body else False, body.via if body else None
     )
-    return JoinOut(status="open" if status == "open" else "forming")
+    return JoinOut()
+
+
+@router.post("/{slug}/send-again", status_code=204)
+async def send_again(
+    slug: str, db: Session, user: CurrentUser, tasks: BackgroundTasks, mailer: Mailing
+) -> Response:
+    """The team said no, its starter changed it: have another look. `not_yours`, `already_sent`."""
+    _post(tasks, mailer, [*await approving.send_again(db, user, slug)])
+    return Response(status_code=204)
+
+
+@router.post("/{slug}/invites", status_code=204)
+async def invite(
+    slug: str, body: InviteIn, db: Session, user: CurrentUser, redis: Cache
+) -> Response:
+    """Invite friends to a space you're in. The answer is the same whoever it reached."""
+    await ratelimit.enforce(redis, f"rl:invites:{user.id}", 20, 86_400)
+    await invites.invite(db, user, slug, set(body.to))
+    return Response(status_code=204)
 
 
 @router.patch("/{slug}", status_code=204)
@@ -90,7 +132,7 @@ async def update_space(slug: str, body: UpdateSpaceIn, db: Session, user: Curren
 
 @router.delete("/{slug}", status_code=204)
 async def delete_space(slug: str, db: Session, user: CurrentUser) -> Response:
-    """The starter deletes it while it is still forming; the team can delete any space."""
+    """The starter deletes it before it opens; the team can delete any space."""
     space = await get_by_slug(db, slug)
     if await teamlog.only_as_team(db, user, space) or (
         user.acts_as_staff and space.status == "open"
@@ -131,8 +173,43 @@ admin = APIRouter(prefix="/v1/admin", tags=["admin"])
 
 @admin.get("/spaces", response_model=list[AdminSpaceOut])
 async def admin_spaces(db: Session, user: StaffUser) -> list[AdminSpaceOut]:
-    """The team: every space, open and forming, with its numbers and keepers."""
+    """The team: every space, open or not, with its numbers and keepers."""
     return await service.admin_list(db, user.id)
+
+
+@admin.get("/approving", response_model=ApprovingIO)
+async def approving_now(db: Session, _: StaffUser) -> ApprovingIO:
+    """Do new spaces wait for the team?"""
+    return ApprovingIO(on=await approving.is_on(db))
+
+
+@admin.put("/approving", response_model=ApprovingIO)
+async def switch_approving(body: ApprovingIO, db: Session, user: StaffUser) -> ApprovingIO:
+    await approving.switch(db, user, body.on)
+    return body
+
+
+@admin.post("/spaces/{slug}/approve", status_code=204)
+async def approve(
+    slug: str, db: Session, user: StaffUser, tasks: BackgroundTasks, mailer: Mailing
+) -> Response:
+    """It opens, and its starter hears. `already_open`."""
+    _post(tasks, mailer, [await approving.approve(db, user, slug)])
+    return Response(status_code=204)
+
+
+@admin.post("/spaces/{slug}/say-no", status_code=204)
+async def say_no(
+    slug: str,
+    body: SayNoIn,
+    db: Session,
+    user: StaffUser,
+    tasks: BackgroundTasks,
+    mailer: Mailing,
+) -> Response:
+    """Its starter sees why, and can change it and send it again. `already_open`."""
+    _post(tasks, mailer, [await approving.say_no(db, user, slug, body.reason, body.words)])
+    return Response(status_code=204)
 
 
 @admin.post("/spaces/{slug}/keepers", status_code=204)

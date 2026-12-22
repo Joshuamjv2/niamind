@@ -11,8 +11,7 @@ import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
 import { LetterTestingCard } from './LetterTestingCard';
-import { CopyCard } from '@/features/journalCopy/CopyCard';
-import { keepSpare, useJournalCopy } from '@/data/journal/sync';
+import { LockCard } from '@/features/journal/JournalLock';
 import { PushCard } from '@/features/push/PushCard';
 import { usePush } from '@/data/push/push';
 import { BlockedCard } from '@/features/safety/BlockedCard';
@@ -34,31 +33,52 @@ export function SettingsScreen() {
   if (!user) return null;
   return (
     <div className="pb-6">
-      <h1 className="m-0 mt-2 font-display md:flex md:min-h-12 md:items-center text-[25px] font-bold tracking-tight">Settings</h1>
+      <h1 className="m-0 mt-2 font-display md:flex md:min-h-12 md:items-center text-[25px] font-bold tracking-tight">
+        Settings
+      </h1>
       <Card title="You">
         <div className="mt-2 flex items-center gap-3">
           <Avatar a={myFace(user)} size={64} label="Your face" />
           <div className="min-w-0">
-            <p className="m-0 font-bold"><PersonName p={{ name: user.display_name, avatar: myFace(user) }} /></p>
+            <p className="m-0 font-bold">
+              <PersonName p={{ name: user.display_name, avatar: myFace(user) }} />
+            </p>
             <p className="m-0 text-muted">@{user.handle}</p>
-            <p className="m-0 truncate text-muted" title={user.email}>{user.email}</p>
+            <p className="m-0 truncate text-muted" title={user.email}>
+              {user.email}
+            </p>
           </div>
         </div>
         {user.profile.avatar?.ours ? null : <ChangeFace />}
-        {user.email_verified ? <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p> : <ConfirmEmail />}
+        {user.email_verified ? (
+          <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p>
+        ) : (
+          <ConfirmEmail />
+        )}
       </Card>
       {user.is_staff ? (
         <Card title="The Niamind team">
-          <p className="m-0 mt-1 text-[15px] leading-snug text-muted">Who’s on the team, and every space: start them, add photos, put people in charge.</p>
-          <Link to="/team" className="nm-press mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">
+          <p className="m-0 mt-1 text-[15px] leading-snug text-muted">
+            Who’s on the team, and every space: start them, add photos, put people in charge.
+          </p>
+          <Link
+            to="/team"
+            className="nm-press mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]"
+          >
             Open the team page
           </Link>
         </Card>
       ) : null}
       <AppearanceCard />
       <InterestsCard />
-      <Card title="Your journal"><CopyCard /></Card>
-      {push ? <Card title="Notifications"><PushCard /></Card> : null}
+      <Card title="Your journal">
+        <LockCard />
+      </Card>
+      {push ? (
+        <Card title="Notifications">
+          <PushCard />
+        </Card>
+      ) : null}
       <SharingCard />
       <BlockedCard />
       <TipsCard />
@@ -96,7 +116,9 @@ function ChangeFace() {
       >
         Change your face
       </Button>
-      <Link to="/profile" className="ml-4 mt-3 inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
+      <Link to="/profile" className="ml-4 mt-3 inline-flex min-h-11 items-center text-[15px] font-bold text-link">
+        Your profile
+      </Link>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
@@ -104,7 +126,9 @@ function ChangeFace() {
         size="full"
         footer={
           <div className="flex gap-3">
-            <Button variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="quiet" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
             <Button className="flex-1" disabled={save.isPending} onClick={done}>
               {save.isPending ? 'Saving…' : 'Done'}
             </Button>
@@ -140,11 +164,22 @@ function ConfirmEmail() {
   if (!sent) {
     return (
       <div className="mt-2">
-        <p className="m-0 text-sm text-muted">Please confirm your email so you can get back in if you forget your password.</p>
-        <Button variant="secondary" className="mt-2" disabled={send.isPending} onClick={() => (setError(null), send.mutate())}>
+        <p className="m-0 text-sm text-muted">
+          Please confirm your email so you can get back in if you forget your password.
+        </p>
+        <Button
+          variant="secondary"
+          className="mt-2"
+          disabled={send.isPending}
+          onClick={() => (setError(null), send.mutate())}
+        >
           {send.isPending ? 'Sending…' : 'Send me a code'}
         </Button>
-        {error ? <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -157,7 +192,15 @@ function ConfirmEmail() {
         verify.mutate();
       }}
     >
-      <Field label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} error={error ?? undefined} />
+      <Field
+        label="6-digit code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+        error={error ?? undefined}
+      />
       <Button type="submit" className="mt-3" disabled={verify.isPending || code.length !== 6}>
         Confirm
       </Button>
@@ -169,8 +212,18 @@ function SignInMethods() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   // In mock mode there is no server to ask; the card stays hidden.
-  const providers = useQuery({ queryKey: ['oauth-providers'], queryFn: authApi.providers, retry: false, enabled: !env.useMocks });
-  const ids = useQuery({ queryKey: ['me', 'identities'], queryFn: authApi.identities, retry: false, enabled: !env.useMocks });
+  const providers = useQuery({
+    queryKey: ['oauth-providers'],
+    queryFn: authApi.providers,
+    retry: false,
+    enabled: !env.useMocks,
+  });
+  const ids = useQuery({
+    queryKey: ['me', 'identities'],
+    queryFn: authApi.identities,
+    retry: false,
+    enabled: !env.useMocks,
+  });
   const [error, setError] = useState<string | null>(null);
 
   const unlink = useMutation({
@@ -204,11 +257,20 @@ function SignInMethods() {
                 {isLinked && email ? <span className="block text-sm text-muted">{email}</span> : null}
               </span>
               {isLinked ? (
-                <Button variant="secondary" disabled={methods < 2 || unlink.isPending} title={methods < 2 ? 'This is your only way in' : undefined} onClick={() => (setError(null), unlink.mutate(p.id))}>
+                <Button
+                  variant="secondary"
+                  disabled={methods < 2 || unlink.isPending}
+                  title={methods < 2 ? 'This is your only way in' : undefined}
+                  onClick={() => (setError(null), unlink.mutate(p.id))}
+                >
                   Disconnect
                 </Button>
               ) : (
-                <Button variant="secondary" disabled={link.isPending} onClick={() => (setError(null), link.mutate(p.id))}>
+                <Button
+                  variant="secondary"
+                  disabled={link.isPending}
+                  onClick={() => (setError(null), link.mutate(p.id))}
+                >
                   Connect
                 </Button>
               )}
@@ -216,7 +278,11 @@ function SignInMethods() {
           );
         })}
       </ul>
-      {error ? <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">
+          {error}
+        </p>
+      ) : null}
     </Card>
   );
 }
@@ -233,8 +299,6 @@ function ChangePassword() {
     mutationFn: () => authApi.changePassword({ current_password: current, new_password: next }),
     onSuccess: (auth) => {
       accept(auth); // this device stays signed in; every other one is signed out
-      // the old password no longer opens the journal's copy: let the new one, if that was how they had it
-      if (useJournalCopy.getState().spare) void keepSpare(auth.user.id, next).catch(() => {});
       setCurrent('');
       setNext('');
       say('Password changed. Other devices were signed out.');
@@ -248,7 +312,10 @@ function ChangePassword() {
   if (ids.data && !ids.data.has_password) {
     return (
       <Card title="Password">
-        <p className="m-0 mt-1 text-muted">You sign in with Google or Apple. To add a password, sign out and use &quot;Forgot your password?&quot; on the sign-in screen.</p>
+        <p className="m-0 mt-1 text-muted">
+          You sign in with Google or Apple. To add a password, sign out and use &quot;Forgot your password?&quot; on the
+          sign-in screen.
+        </p>
       </Card>
     );
   }
@@ -263,9 +330,25 @@ function ChangePassword() {
           change.mutate();
         }}
       >
-        <PasswordField label="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-        <PasswordField label="New password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} hint="At least 10 characters." error={fields.new_password} />
-        {error ? <p role="alert" className="m-0 mt-3 text-sm font-semibold text-rust">{error}</p> : null}
+        <PasswordField
+          label="Current password"
+          autoComplete="current-password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+        <PasswordField
+          label="New password"
+          autoComplete="new-password"
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+          hint="At least 10 characters."
+          error={fields.new_password}
+        />
+        {error ? (
+          <p role="alert" className="m-0 mt-3 text-sm font-semibold text-rust">
+            {error}
+          </p>
+        ) : null}
         <Button type="submit" className="mt-4" disabled={change.isPending || !current || !next}>
           {change.isPending ? 'Saving…' : 'Change password'}
         </Button>
@@ -285,7 +368,11 @@ function SharingCard() {
   const flip = async (next: boolean) => {
     setBusy(true);
     try {
-      setUser(env.useMocks ? { ...user, profile: { ...user.profile, posts_shareable: next } } : await authApi.updateProfile({ posts_shareable: next }));
+      setUser(
+        env.useMocks
+          ? { ...user, profile: { ...user.profile, posts_shareable: next } }
+          : await authApi.updateProfile({ posts_shareable: next }),
+      );
     } catch {
       say('That did not work. Try again.');
     } finally {
@@ -307,7 +394,15 @@ function TipsCard() {
   return (
     <Card title="Tips">
       <div className="mt-3">
-        <Button variant="secondary" onClick={() => { resetHints(); say('Tips will show once more.'); }}>Show tips again</Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            resetHints();
+            say('Tips will show once more.');
+          }}
+        >
+          Show tips again
+        </Button>
       </div>
     </Card>
   );

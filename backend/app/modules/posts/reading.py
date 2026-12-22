@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, select, tuple_
+from sqlalchemy import Text, cast, delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,7 +79,7 @@ async def search(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PostOut]:
     rows = (
         await db.execute(
             _visible(user_id)
-            .where(~Post.private, matches(t, Post.text))
+            .where(~Post.private, matches(t, Post.text, cast(Post.list, Text)))
             .order_by(Post.created_at.desc(), Post.id.desc())
             .limit(20)
         )

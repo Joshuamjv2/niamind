@@ -18,7 +18,11 @@ export function PersonSheet() {
   const { openReport, openBlock } = useSafety();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { data: card, isPending } = useQuery({ queryKey: ['person', id], queryFn: () => api.personCard(id!), enabled: !!id });
+  const { data: card, isPending } = useQuery({
+    queryKey: ['person', id],
+    queryFn: () => api.personCard(id!),
+    enabled: !!id,
+  });
   const done = () => {
     void qc.invalidateQueries({ queryKey: ['person', id] });
     void qc.invalidateQueries({ queryKey: qk.circle });
@@ -29,9 +33,16 @@ export function PersonSheet() {
       done();
       say(r === 'friends' ? 'You are friends now.' : 'Asked. They will see it in their circle.');
     },
-    onError: (e) => say(errorCode(e) === 'forbidden' ? 'You can ask people you share a space with.' : 'Could not ask right now.'),
+    onError: (e) =>
+      say(errorCode(e) === 'forbidden' ? 'You can ask people you share a space with.' : 'Could not ask right now.'),
   });
-  const accept = useMutation({ mutationFn: () => api.acceptRequest(card!.requestId!), onSuccess: () => { done(); say('Added to your circle.'); } });
+  const accept = useMutation({
+    mutationFn: () => api.acceptRequest(card!.requestId!),
+    onSuccess: () => {
+      done();
+      say('Added to your circle.');
+    },
+  });
 
   const p = card?.person;
   return (
@@ -43,32 +54,85 @@ export function PersonSheet() {
           <div className="flex items-center gap-3">
             <FaceButton a={p.avatar} label={p.name} size={56} />
             <div className="min-w-0">
-              <p className="m-0 text-lg font-bold"><PersonName p={p} /></p>
+              <p className="m-0 text-lg font-bold">
+                <PersonName p={p} />
+              </p>
               <p className="nm-muted m-0 text-sm">{p.handle}</p>
             </div>
           </div>
-          {card.shared.length ? <p className="mb-0 mt-3 text-[15px]">You are both in {card.shared.join(', ')}.</p> : null}
-          {card.relation !== 'me' && said[card.relation] ? <p className="nm-muted mb-0 mt-1 text-sm">{said[card.relation]}</p> : null}
+          {card.shared.length ? (
+            <p className="mb-0 mt-3 text-[15px]">You are both in {card.shared.join(', ')}.</p>
+          ) : null}
+          {card.relation !== 'me' && said[card.relation] ? (
+            <p className="nm-muted mb-0 mt-1 text-sm">{said[card.relation]}</p>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
-            {card.relation === 'none' ? <Button disabled={ask.isPending} onClick={() => ask.mutate()}>Ask to be friends</Button> : null}
-            {card.relation === 'asking' ? <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Accept</Button> : null}
+            {card.relation === 'none' ? (
+              <Button disabled={ask.isPending} onClick={() => ask.mutate()}>
+                Ask to be friends
+              </Button>
+            ) : null}
+            {card.relation === 'asking' ? (
+              <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
+                Accept
+              </Button>
+            ) : null}
             {card.relation === 'friends' ? (
               <>
-                <Link to="/letters/new" search={{ to: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Write a letter</Link>
-                <Link to="/people/$id" params={{ id: p.id }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Profile</Link>
+                <Link
+                  to="/letters/new"
+                  search={{ to: p.id }}
+                  onClick={close}
+                  className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline"
+                >
+                  Write a letter
+                </Link>
+                <Link
+                  to="/people/$id"
+                  params={{ id: p.id }}
+                  onClick={close}
+                  className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline"
+                >
+                  Profile
+                </Link>
               </>
             ) : null}
             {card.relation === 'me' ? (
               <>
-                <Link to="/profile" onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline">Your profile</Link>
-                <Link to="/journal" search={{ tab: 'album' }} onClick={close} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline">Your album</Link>
+                <Link
+                  to="/profile"
+                  onClick={close}
+                  className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white no-underline"
+                >
+                  Your profile
+                </Link>
+                <Link
+                  to="/journal"
+                  search={{ tab: 'album' }}
+                  onClick={close}
+                  className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-5 text-[15px] font-bold text-ink no-underline"
+                >
+                  Your album
+                </Link>
               </>
             ) : null}
           </div>
           {card.relation !== 'me' ? (
             <p className="m-0 mt-4 flex gap-5 text-sm">
-              <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => openReport({ kind: 'person', id: p.id, about: { id: p.id, name: p.name } })}>Report</button>
-              <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => openBlock({ id: p.id, name: p.name })}>Block</button>
+              <button
+                type="button"
+                className="min-h-11 bg-transparent p-0 font-bold text-muted"
+                onClick={() => openReport({ kind: 'person', id: p.id, about: { id: p.id, name: p.name } })}
+              >
+                Report
+              </button>
+              <button
+                type="button"
+                className="min-h-11 bg-transparent p-0 font-bold text-muted"
+                onClick={() => openBlock({ id: p.id, name: p.name })}
+              >
+                Block
+              </button>
             </p>
           ) : null}
         </div>

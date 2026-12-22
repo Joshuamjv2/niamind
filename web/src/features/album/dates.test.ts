@@ -9,11 +9,19 @@ describe('album dates', () => {
 
   it('groups photos by month, keeping their order', () => {
     const got = byMonth([{ takenOn: '2026-12-14' }, { takenOn: '2026-12-01' }, { takenOn: '2026-11-30' }]);
-    expect(got.map((g) => [g.title, g.items.length])).toEqual([['December 2026', 2], ['November 2026', 1]]);
+    expect(got.map((g) => [g.title, g.items.length])).toEqual([
+      ['December 2026', 2],
+      ['November 2026', 1],
+    ]);
   });
 
   it('finds the nearest year back on this day', () => {
-    const items = [{ takenOn: '2026-12-15' }, { takenOn: '2023-12-15' }, { takenOn: '2025-12-15' }, { takenOn: '2025-12-14' }];
+    const items = [
+      { takenOn: '2026-12-15' },
+      { takenOn: '2023-12-15' },
+      { takenOn: '2025-12-15' },
+      { takenOn: '2025-12-14' },
+    ];
     expect(onThisDay(items, '2026-12-15')).toEqual({ item: { takenOn: '2025-12-15' }, years: 1 });
     expect(onThisDay([{ takenOn: '2026-12-15' }], '2026-12-15')).toBeNull();
   });

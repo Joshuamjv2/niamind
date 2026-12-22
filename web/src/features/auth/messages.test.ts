@@ -18,7 +18,12 @@ describe('messages', () => {
     expect(describeError(new Error('boom'))).toMatch(/went wrong/);
   });
   it('reads per-field messages of a 422', () => {
-    const e = new ApiError(422, 'validation_error', 'x', { fields: [{ field: 'handle', message: 'Taken.' }, { field: 'password', message: 'Short.' }] });
+    const e = new ApiError(422, 'validation_error', 'x', {
+      fields: [
+        { field: 'handle', message: 'Taken.' },
+        { field: 'password', message: 'Short.' },
+      ],
+    });
     expect(fieldErrors(e)).toEqual({ handle: 'Taken.', password: 'Short.' });
     expect(fieldErrors(new Error('x'))).toEqual({});
   });

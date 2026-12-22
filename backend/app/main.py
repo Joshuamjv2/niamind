@@ -90,7 +90,7 @@ def create_app() -> FastAPI:
         allow_origins=s.cors_origins,
         allow_credentials=True,  # the refresh cookie
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Journal-Key"],
         max_age=600,
     )
 

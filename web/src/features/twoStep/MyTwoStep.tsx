@@ -23,13 +23,21 @@ export function MyTwoStep() {
   };
   return (
     <section aria-labelledby="my-two-step" className="mt-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
-      <h2 id="my-two-step" className="nm-heading">Your two-step sign-in</h2>
-      <p className={['m-0 mt-1 text-[15px]', data.codes_left < 3 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}>
+      <h2 id="my-two-step" className="nm-heading">
+        Your two-step sign-in
+      </h2>
+      <p
+        className={['m-0 mt-1 text-[15px]', data.codes_left < 3 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}
+      >
         {data.codes_left === 1 ? '1 backup code left' : `${data.codes_left} backup codes left`}
       </p>
       <div className="mt-3 flex flex-wrap gap-2.5">
-        <Button variant="secondary" onClick={() => setSheet('codes')}>New backup codes</Button>
-        <Button variant="secondary" onClick={() => setSheet('move')}>Move to a new phone</Button>
+        <Button variant="secondary" onClick={() => setSheet('codes')}>
+          New backup codes
+        </Button>
+        <Button variant="secondary" onClick={() => setSheet('move')}>
+          Move to a new phone
+        </Button>
       </div>
       <Sheet open={sheet === 'codes'} onClose={close} title="New backup codes">
         {codes ? (
@@ -43,7 +51,14 @@ export function MyTwoStep() {
       </Sheet>
       <Sheet open={sheet === 'move'} onClose={close} title="Move to a new phone">
         {first ? (
-          <SetUp first={first} moving onDone={() => { close(); say('Done. Your codes come from this phone now.'); }} />
+          <SetUp
+            first={first}
+            moving
+            onDone={() => {
+              close();
+              say('Done. Your codes come from this phone now.');
+            }}
+          />
         ) : (
           <CodeForm button="Next" backup onCode={async (code) => setFirst(await twoStepApi.start(code))} />
         )}

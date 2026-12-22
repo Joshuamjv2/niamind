@@ -4,11 +4,11 @@ import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
-import { deviceDb } from '@/data/device/db';
+import { emptyBook } from '@/data/journal/book';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 const card = async (text: RegExp | string) => (await screen.findByText(text)).closest('article') as HTMLElement;
@@ -29,7 +29,10 @@ describe('sharing a post outside Niamind', () => {
   });
 
   it('your own post: choose your name, then stop sharing', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
     renderApp('/out-there');
     const c = await card(/Could not sleep/);
     await userEvent.click(within(c).getByRole('button', { name: 'Share this post' }));

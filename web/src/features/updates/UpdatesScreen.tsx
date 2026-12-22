@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Update } from '@/data/api';
+import { NO_LINES } from '@/features/spaces/messages';
 import { SEND_LINES } from '@/features/feed/sendLines';
 import { BackIcon } from '@/app/shell/icons';
 
@@ -23,7 +24,9 @@ export function UpdatesScreen() {
   return (
     <div className="pb-6">
       <header className="flex items-center gap-1.5 pb-2.5 pt-3.5 md:min-h-12">
-        <Link to="/" aria-label="Back to Home" className="-ml-2 grid size-11 flex-none place-items-center text-ink"><BackIcon /></Link>
+        <Link to="/" aria-label="Back to Home" className="-ml-2 grid size-11 flex-none place-items-center text-ink">
+          <BackIcon />
+        </Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Updates</h1>
       </header>
       {isPending ? <p className="nm-muted">One moment…</p> : null}
@@ -31,9 +34,13 @@ export function UpdatesScreen() {
       {items && !items.length ? <p className="nm-muted mt-4 text-[17px]">Nothing new.</p> : null}
       {groups.map((g) => (
         <section key={g.title} aria-labelledby={`up-${g.title}`} className="mt-3">
-          <h2 id={`up-${g.title}`} className="nm-heading">{g.title}</h2>
+          <h2 id={`up-${g.title}`} className="nm-heading">
+            {g.title}
+          </h2>
           <ul className="m-0 mt-1 list-none p-0">
-            {g.list.map((u) => <Row key={u.id} u={u} />)}
+            {g.list.map((u) => (
+              <Row key={u.id} u={u} />
+            ))}
           </ul>
         </section>
       ))}
@@ -42,7 +49,14 @@ export function UpdatesScreen() {
 }
 
 /** `go` makes the link: the whole row (no label), or a button with `label` under the words */
-type Said = { mark: string; bg: string; line: string; sub?: string; label?: string; go?: (props: { className: string; children?: ReactNode; 'aria-label'?: string }) => ReactNode };
+type Said = {
+  mark: string;
+  bg: string;
+  line: string;
+  sub?: string;
+  label?: string;
+  go?: (props: { className: string; children?: ReactNode; 'aria-label'?: string }) => ReactNode;
+};
 
 function said(u: Update): Said {
   const d = u.data;
@@ -51,31 +65,105 @@ function said(u: Update): Said {
   switch (u.kind) {
     case 'letter':
       return {
-        mark: '✉', bg: 'var(--color-peach)', line: d.who ? `A letter from ${d.who} is here` : 'A letter is here',
+        mark: '✉',
+        bg: 'var(--color-peach)',
+        line: d.who ? `A letter from ${d.who} is here` : 'A letter is here',
         go: (p) => <Link to="/circle" {...p} />,
       };
     case 'letter_arrived':
-      return { mark: '✉', bg: 'var(--color-mint)', line: d.who ? `Your letter to ${d.who} arrived` : 'Your letter arrived', go: (p) => <Link to="/circle" {...p} /> };
+      return {
+        mark: '✉',
+        bg: 'var(--color-mint)',
+        line: d.who ? `Your letter to ${d.who} arrived` : 'Your letter arrived',
+        go: (p) => <Link to="/circle" {...p} />,
+      };
     case 'post_sent':
-      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mustard)', line: `${d.who ?? 'A friend'} sent you a post`, sub: d.line ? SEND_LINES[d.line] : undefined, go: d.send ? (p) => <Link to="/sent/$id" params={{ id: d.send! }} {...p} /> : undefined };
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-mustard)',
+        line: `${d.who ?? 'A friend'} sent you a post`,
+        sub: d.line ? SEND_LINES[d.line] : undefined,
+        go: d.send ? (p) => <Link to="/sent/$id" params={{ id: d.send! }} {...p} /> : undefined,
+      };
     case 'friend_request':
-      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mint)', line: `${d.who ?? 'Someone'} asked to be friends`, sub: d.via ? `From ${d.via}` : undefined, go: (p) => <Link to="/circle" {...p} /> };
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-mint)',
+        line: `${d.who ?? 'Someone'} asked to be friends`,
+        sub: d.via ? `From ${d.via}` : undefined,
+        go: (p) => <Link to="/circle" {...p} />,
+      };
+    case 'space_invite':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-mustard)',
+        line: `${d.who ?? 'A friend'} invited you to ${title}`,
+        label: `See ${title}`,
+        go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} />,
+      };
     case 'space_opened':
-      return { mark: title[0]!.toUpperCase(), bg: 'var(--color-mint)', line: `${title} opened`, sub: 'Everyone on the waiting list is in', label: `Go to ${title}`, go: (p) => <Link to="/out-there" search={{ space } as never} {...p} /> };
-    case 'space_waitlist':
-      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-mustard)', line: `${d.who ?? 'Someone'} joined the waiting list for ${title}`, sub: d.have && d.need ? `${d.have} of ${d.need} · opens at ${d.need}` : undefined, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-mint)',
+        line: `${title} is open`,
+        sub: 'People can find it and join now',
+        label: `Go to ${title}`,
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
+    case 'space_declined':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-lavender)',
+        line: `${title} wasn’t approved`,
+        sub: d.reason ? NO_LINES[d.reason] : undefined,
+        label: 'See why',
+        go: (p) => <Link to="/spaces" {...p} />,
+      };
+    case 'space_asked':
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-butter)',
+        line: `${d.who ?? 'Someone'} wants to start ${title}`,
+        label: 'Have a look',
+        go: (p) => <Link to="/team/$part" params={{ part: 'approve' }} {...p} />,
+      };
     case 'asked_back':
-      return { mark: (d.who ?? '?')[0]!.toUpperCase(), bg: 'var(--color-peach)', line: `${d.who ?? 'Someone'} asked to come back to ${title}`, label: `See ${title}`, go: (p) => <Link to="/out-there" search={{ space } as never} {...p} /> };
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-peach)',
+        line: `${d.who ?? 'Someone'} asked to come back to ${title}`,
+        label: `See ${title}`,
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
     case 'removed':
-      return { mark: title[0]!.toUpperCase(), bg: 'var(--color-lavender)', line: `You were removed from ${title}`, label: `See ${title}`, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-lavender)',
+        line: `You were removed from ${title}`,
+        label: `See ${title}`,
+        go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} />,
+      };
     case 'let_back':
-      return { mark: title[0]!.toUpperCase(), bg: 'var(--color-lavender)', line: `The keepers of ${title} let you back in`, label: `Go to ${title}`, go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} /> };
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-lavender)',
+        line: `The keepers of ${title} let you back in`,
+        label: `Go to ${title}`,
+        go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} />,
+      };
     case 'report_handled':
-      return { mark: '✓', bg: 'var(--color-butter)', line: 'Your report was looked at', sub: 'Thank you for telling us' };
+      return {
+        mark: '✓',
+        bg: 'var(--color-butter)',
+        line: 'Your report was looked at',
+        sub: 'Thank you for telling us',
+      };
     case 'post_back':
     case 'comment_back':
       return {
-        mark: '↺', bg: 'var(--color-mint)', line: u.kind === 'post_back' ? 'Your post is back up' : 'Your comment is back up',
+        mark: '↺',
+        bg: 'var(--color-mint)',
+        line: u.kind === 'post_back' ? 'Your post is back up' : 'Your comment is back up',
         go: d.post ? (p) => <Link to="/posts/$id" params={{ id: d.post! }} {...p} /> : undefined,
       };
     default:
@@ -86,7 +174,8 @@ function said(u: Update): Said {
 function when(iso: string) {
   const t = new Date(iso);
   const mins = Math.round((Date.now() - t.getTime()) / 60000);
-  if (t.toDateString() === new Date().toDateString()) return mins < 60 ? `${Math.max(1, mins)} min` : `${Math.round(mins / 60)} h`;
+  if (t.toDateString() === new Date().toDateString())
+    return mins < 60 ? `${Math.max(1, mins)} min` : `${Math.round(mins / 60)} h`;
   return t.toLocaleDateString(undefined, mins < 7 * 1440 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
 }
 
@@ -95,12 +184,22 @@ function Row({ u }: { u: Update }) {
   return (
     <li className="relative flex gap-3 border-b-[1.5px] border-dashed border-line py-3.5 pl-3.5 pr-1">
       {u.new ? <span aria-label="New" className="absolute left-0 top-5 size-2 rounded-full bg-rust" /> : null}
-      <span aria-hidden="true" className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-ink font-display font-extrabold" style={{ background: s.bg }}>{s.mark}</span>
+      <span
+        aria-hidden="true"
+        className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-ink font-display font-extrabold"
+        style={{ background: s.bg }}
+      >
+        {s.mark}
+      </span>
       <div className="min-w-0 flex-1">
         <p className={['m-0 leading-snug', u.new ? 'font-extrabold' : 'font-semibold'].join(' ')}>{s.line}</p>
         {s.sub ? <p className="nm-muted m-0 mt-0.5 text-[14px]">{s.sub}</p> : null}
         {s.go && s.label
-          ? s.go({ className: 'mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-extrabold text-ink no-underline', children: s.label })
+          ? s.go({
+              className:
+                'mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-extrabold text-ink no-underline',
+              children: s.label,
+            })
           : s.go
             ? s.go({ className: 'absolute inset-0', 'aria-label': s.line })
             : null}

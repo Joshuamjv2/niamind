@@ -4,11 +4,11 @@ import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
-import { deviceDb } from '@/data/device/db';
+import { emptyBook } from '@/data/journal/book';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 const card = async (text: RegExp | string) => (await screen.findByText(text)).closest('article') as HTMLElement;
@@ -18,7 +18,9 @@ describe('reporting', () => {
     renderApp('/out-there');
     const c = await card(/It has not stopped raining/);
     await userEvent.click(within(c).getByRole('button', { name: /More for .*’s post/ }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: /’s post$/ })).getByRole('button', { name: 'Report this post' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: /’s post$/ })).getByRole('button', { name: 'Report this post' }),
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Report this post' });
     expect(within(sheet).getByRole('button', { name: 'Send report' })).toBeDisabled();
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Someone may be in danger' }));

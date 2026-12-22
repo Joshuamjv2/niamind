@@ -15,16 +15,22 @@ export function KnownHere({ space, full = false }: { space: Pick<Space, 'known' 
     <div className={`flex items-center gap-2.5 ${full ? 'my-3.5' : 'mt-2'}`}>
       <span className="flex flex-none" aria-hidden="true">
         {known.map((k, i) => (
-          <span key={k.person.id} className="rounded-full ring-2 ring-paper" style={{ marginLeft: i ? -9 : 0, zIndex: known.length - i }}>
+          <span
+            key={k.person.id}
+            className="rounded-full ring-2 ring-paper"
+            style={{ marginLeft: i ? -9 : 0, zIndex: known.length - i }}
+          >
             <Avatar a={k.person.avatar} size={size} />
           </span>
         ))}
       </span>
       <div className="min-w-0">
-        <p className={`m-0 font-bold leading-snug text-ink ${full ? 'text-[15px]' : 'text-[14px]'}`}>
+        <p className={`m-0 font-bold leading-snug ${full ? 'text-[15px]' : 'text-[14px]'}`}>
           {who} {here}
         </p>
-        {full && from.length ? <p className="m-0 text-[13px] leading-snug text-muted">You know {listOf(from)}</p> : null}
+        {full && from.length ? (
+          <p className="m-0 text-[13px] leading-snug text-muted">You know {listOf(from)}</p>
+        ) : null}
       </div>
     </div>
   );

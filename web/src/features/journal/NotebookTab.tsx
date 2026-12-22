@@ -1,8 +1,7 @@
 import { splitPrompt } from './prompts';
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Button, useToast } from '@/ui';
-import { draftRepo, isToday, journalRepo, type Draft, type JournalPage } from '@/data/device/db';
+import { draftRepo, isToday, journalRepo, type Draft, type JournalPage, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from './dates';
 import { FRESH, useWriting } from './draftStore';
 import { DEFAULT_LOOK, isDefaultLook, keepLook, type Look } from './look';
@@ -20,7 +19,13 @@ function PageText({ page: p }: { page: JournalPage }) {
   return (
     <div className="mt-1.5">
       {prompt ? <p className="m-0 mb-2 text-[15px] font-bold leading-snug">{prompt}</p> : null}
-      {rest ? isDefaultLook(p.look) || !p.look ? <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{rest}</p> : <StyledPage text={rest} look={p.look} /> : null}
+      {rest ? (
+        isDefaultLook(p.look) || !p.look ? (
+          <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{rest}</p>
+        ) : (
+          <StyledPage text={rest} look={p.look} />
+        )
+      ) : null}
     </div>
   );
 }
@@ -40,11 +45,34 @@ export function NotebookTab() {
       {!writing ? <Button onClick={() => set({ writing: true })}>New page</Button> : null}
       {writing ? (
         <div className="nm-pop">
-          <StyledTextarea look={look} aria-label="Write a page" rows={8} placeholder="Start anywhere." value={text} onChange={(e) => set({ text: e.target.value })} autoFocus />
-          <div className="mt-2.5">
-            {voice ? <VoicePlayer voice={voice} onRemove={() => { void dropVoice(voice); set({ voice: undefined }); }} /> : <VoiceRecorder label="Add a voice note" onDone={(v) => set({ voice: v })} />}
+          <StyledTextarea
+            look={look}
+            aria-label="Write a page"
+            rows={8}
+            placeholder="Start anywhere."
+            value={text}
+            onChange={(e) => set({ text: e.target.value })}
+            autoFocus
+          />
+          <div className="mt-4">
+            {voice ? (
+              <VoicePlayer
+                voice={voice}
+                onRemove={() => {
+                  void dropVoice(voice);
+                  set({ voice: undefined });
+                }}
+              />
+            ) : (
+              <VoiceRecorder label="Add a voice note" onDone={(v) => set({ voice: v })} />
+            )}
           </div>
-          <button type="button" aria-expanded={styling} onClick={() => set({ styling: !styling })} className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link">
+          <button
+            type="button"
+            aria-expanded={styling}
+            onClick={() => set({ styling: !styling })}
+            className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
+          >
             {styling ? 'Done styling' : 'Make it yours'}
           </button>
           {styling ? <LookPicker look={look} onChange={(l) => set({ look: l })} /> : null}
@@ -70,7 +98,15 @@ export function NotebookTab() {
             >
               Save draft
             </Button>
-            <Button variant="secondary" onClick={() => { if (voice) void dropVoice(voice); set(FRESH); }}>Discard</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (voice) void dropVoice(voice);
+                set(FRESH);
+              }}
+            >
+              Discard
+            </Button>
           </div>
         </div>
       ) : null}
@@ -80,13 +116,22 @@ export function NotebookTab() {
           <p className="nm-label mb-2 text-[22px]">drafts</p>
           {drafts.map((d) => (
             <div key={d.id} className="mb-2.5 rounded-[14px] border-2 border-dashed border-ink bg-paper px-3.5 py-3">
-              <p className="m-0 text-base leading-snug">{d.text ? clip(d.text, 80) : 'A voice note'}{d.text && d.voice ? ' · with a voice note' : ''}</p>
+              <p className="m-0 text-base leading-snug">
+                {d.text ? clip(d.text, 80) : 'A voice note'}
+                {d.text && d.voice ? ' · with a voice note' : ''}
+              </p>
               <div className="mt-0.5 flex gap-4">
                 <button
                   type="button"
                   className="min-h-11 bg-transparent p-0 text-[15px] font-bold text-link"
                   onClick={async () => {
-                    set({ writing: true, text: d.text, look: d.look ?? { ...DEFAULT_LOOK }, styling: false, voice: d.voice });
+                    set({
+                      writing: true,
+                      text: d.text,
+                      look: d.look ?? { ...DEFAULT_LOOK },
+                      styling: false,
+                      voice: d.voice,
+                    });
                     await draftRepo.remove(d.id);
                   }}
                 >
@@ -113,7 +158,11 @@ export function NotebookTab() {
           <article key={p.id} className="nm-line py-3.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="nm-label text-[22px]">{pageDate(p.date)}</p>
-              {p.look?.mood ? <span className="rounded-full border-[1.5px] border-ink bg-paper px-2.5 py-px text-[13px] font-bold">Feeling {p.look.mood.toLowerCase()}</span> : null}
+              {p.look?.mood ? (
+                <span className="rounded-full border-[1.5px] border-ink bg-paper px-2.5 py-px text-[13px] font-bold">
+                  Feeling {p.look.mood.toLowerCase()}
+                </span>
+              ) : null}
             </div>
             {p.ctx ? <p className="nm-muted m-0 mt-0.5 text-[13px] font-bold">In “{p.ctx.title}”</p> : null}
             {editing === p.id ? (
@@ -121,20 +170,48 @@ export function NotebookTab() {
             ) : p.text ? (
               <PageText page={p} />
             ) : null}
-            {p.voice ? <div className="mt-2"><VoicePlayer voice={p.voice} /></div> : null}
+            {p.voice ? (
+              <div className="mt-2">
+                <VoicePlayer voice={p.voice} />
+              </div>
+            ) : null}
             {editing === p.id ? null : (
               <div className="flex gap-4">
                 {isToday(p.date) ? (
-                  <button type="button" onClick={() => setEditing(p.id)} aria-label={`Edit the page from ${pageDate(p.date)}`} className="min-h-11 bg-transparent p-0 text-sm font-bold text-link">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(p.id)}
+                    aria-label={`Edit the page from ${pageDate(p.date)}`}
+                    className="min-h-11 bg-transparent p-0 text-sm font-bold text-link"
+                  >
                     Edit
                   </button>
                 ) : null}
                 {p.text || p.voice ? (
-                  <button type="button" onClick={() => compose(null, { text: p.text, look: p.look ?? DEFAULT_LOOK, ...(p.voice ? { voice: p.voice } : {}) })} aria-label={`Post the page from ${pageDate(p.date)} to a space`} className="min-h-11 bg-transparent p-0 text-sm font-bold text-link">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      compose(null, {
+                        text: p.text,
+                        look: p.look ?? DEFAULT_LOOK,
+                        ...(p.voice ? { voice: p.voice } : {}),
+                      })
+                    }
+                    aria-label={`Post the page from ${pageDate(p.date)} to a space`}
+                    className="min-h-11 bg-transparent p-0 text-sm font-bold text-link"
+                  >
                     Post it
                   </button>
                 ) : null}
-                <button type="button" onClick={() => { if (p.voice) void dropVoice(p.voice); void journalRepo.remove(p.id); }} aria-label={`Delete the page from ${pageDate(p.date)}`} className="min-h-11 bg-transparent p-0 text-sm font-semibold text-muted underline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (p.voice) void dropVoice(p.voice);
+                    void journalRepo.remove(p.id);
+                  }}
+                  aria-label={`Delete the page from ${pageDate(p.date)}`}
+                  className="min-h-11 bg-transparent p-0 text-sm font-semibold text-muted underline"
+                >
                   Delete
                 </button>
               </div>
@@ -154,8 +231,20 @@ function PageEditor({ page, onDone }: { page: JournalPage; onDone: () => void })
   const [styling, setStyling] = useState(false);
   return (
     <div className="mt-1.5">
-      <StyledTextarea look={look} aria-label="Change this page" rows={6} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-      <button type="button" aria-expanded={styling} onClick={() => setStyling((v) => !v)} className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link">
+      <StyledTextarea
+        look={look}
+        aria-label="Change this page"
+        rows={6}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        autoFocus
+      />
+      <button
+        type="button"
+        aria-expanded={styling}
+        onClick={() => setStyling((v) => !v)}
+        className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
+      >
         {styling ? 'Done styling' : 'Make it yours'}
       </button>
       {styling ? <LookPicker look={look} onChange={setLook} /> : null}
@@ -171,7 +260,9 @@ function PageEditor({ page, onDone }: { page: JournalPage; onDone: () => void })
         >
           Save page
         </Button>
-        <Button variant="secondary" onClick={onDone}>Cancel</Button>
+        <Button variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
       </div>
     </div>
   );

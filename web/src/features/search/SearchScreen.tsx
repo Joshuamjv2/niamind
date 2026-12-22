@@ -1,10 +1,9 @@
 import { useDeferredValue, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
-import { deviceDb } from '@/data/device/db';
+import { book, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from '@/features/journal/dates';
 import { Avatar, Button, EmptyPage, PersonName } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
@@ -35,38 +34,55 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * One search box for everything you can reach: spaces (yours too), people in your circle and your spaces,
- * posts you can see, live rooms, your album's words, and your journal (searched on this phone only).
+ * posts you can see, live rooms, your album's words, and your journal (unless it's locked).
  */
 export function SearchScreen() {
   const [text, setText] = useState('');
   const startSpace = useCreate((s) => s.startSpace);
   const q = useDeferredValue(text.trim().toLowerCase());
   const on = q.length > 0;
-  const spaces = useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
-  const people = useQuery({ queryKey: ['search', 'people', q], queryFn: () => api.findPeople(q), enabled: on }).data ?? [];
-  const posts = useQuery({ queryKey: ['search', 'posts', q], queryFn: () => api.searchPosts(q), enabled: q.length > 1 }).data ?? [];
+  const spaces =
+    useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
+  const people =
+    useQuery({ queryKey: ['search', 'people', q], queryFn: () => api.findPeople(q), enabled: on }).data ?? [];
+  const posts =
+    useQuery({ queryKey: ['search', 'posts', q], queryFn: () => api.searchPosts(q), enabled: q.length > 1 }).data ?? [];
   const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms });
   // before you type: rooms on now, your spaces, and the friends you're most in touch with
   const { data: mySpaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces, enabled: !on });
   const { data: close = [] } = useQuery({ queryKey: ['search', 'close'], queryFn: api.closePeople, enabled: !on });
   const onNow = rooms.filter((r) => !r.startsAt && !r.closing).slice(0, 4);
-  const { data: album } = useQuery({ queryKey: albumKey('me'), queryFn: () => albumApi.get('me'), enabled: on, retry: false });
+  const { data: album } = useQuery({
+    queryKey: albumKey('me'),
+    queryFn: () => albumApi.get('me'),
+    enabled: on,
+    retry: false,
+  });
   const liveRooms = on ? rooms.filter((r) => has(r.title, q) || has(r.topic, q)).slice(0, 5) : [];
   const photos = on ? (album?.photos ?? []).filter((p) => has(p.words, q)).slice(0, 6) : [];
   const mine = useLiveQuery(
-    async () => {
+    () => {
       if (!q) return [];
-      const [pages, notes, todos] = await Promise.all([deviceDb.journal.toArray(), deviceDb.quick.toArray(), deviceDb.todos.toArray()]);
+      const [pages, notes, todos] = [book.journal.toArray(), book.quick.toArray(), book.todos.toArray()];
       return [
-        ...pages.filter((p) => has(p.text, q)).map((p) => ({ id: p.id, text: p.text, date: p.date, tab: 'notebook' as const, kind: 'Page' })),
-        ...notes.filter((n) => has(n.text, q)).map((n) => ({ id: n.id, text: n.text, date: n.date, tab: 'notes' as const, kind: 'Note' })),
-        ...todos.filter((t) => has(t.text, q)).map((t) => ({ id: t.id, text: t.text, date: t.date, tab: 'todo' as const, kind: 'To-do' })),
-      ].sort((a, b) => b.date - a.date).slice(0, 8);
+        ...pages
+          .filter((p) => has(p.text, q))
+          .map((p) => ({ id: p.id, text: p.text, date: p.date, tab: 'notebook' as const, kind: 'Page' })),
+        ...notes
+          .filter((n) => has(n.text, q))
+          .map((n) => ({ id: n.id, text: n.text, date: n.date, tab: 'notes' as const, kind: 'Note' })),
+        ...todos
+          .filter((t) => has(t.text, q))
+          .map((t) => ({ id: t.id, text: t.text, date: t.date, tab: 'todo' as const, kind: 'To-do' })),
+      ]
+        .sort((a, b) => b.date - a.date)
+        .slice(0, 8);
     },
     [q],
     [],
   );
-  const nothing = on && !spaces.length && !people.length && !posts.length && !liveRooms.length && !photos.length && !mine.length;
+  const nothing =
+    on && !spaces.length && !people.length && !posts.length && !liveRooms.length && !photos.length && !mine.length;
 
   return (
     <div className="pb-6">
@@ -80,13 +96,20 @@ export function SearchScreen() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      {nothing ? <EmptyPage art="search" line={`Nothing for “${text.trim()}”`}><Button onClick={startSpace}>Start a space</Button></EmptyPage> : null}
+      {nothing ? (
+        <EmptyPage art="search" line={`Nothing for “${text.trim()}”`}>
+          <Button onClick={startSpace}>Start a space</Button>
+        </EmptyPage>
+      ) : null}
       {!on && onNow.length ? (
         <Group title="Live now">
           {onNow.map((r) => (
             <li key={r.id}>
               <Link to="/rooms/$id" params={{ id: r.id }} className={row}>
-                <span aria-hidden="true" className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal" />
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal"
+                />
                 <span className="min-w-0">
                   <span className="block font-bold">{r.title}</span>
                   <span className="block truncate text-[13px] text-muted">{r.topic}</span>
@@ -101,9 +124,13 @@ export function SearchScreen() {
           {mySpaces.slice(0, 6).map((s) => (
             <li key={s.id}>
               {s.status === 'open' ? (
-                <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
+                <Link to="/out-there" search={{ space: s.id }} className={row}>
+                  {spaceRow(s)}
+                </Link>
               ) : (
-                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
+                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>
+                  {spaceRow(s)}
+                </Link>
               )}
             </li>
           ))}
@@ -115,7 +142,9 @@ export function SearchScreen() {
             <li key={p.id}>
               <Link to="/people/$id" params={{ id: p.id }} className={row}>
                 <Avatar a={p.avatar} size={36} />
-                <span className="font-bold"><PersonName p={p} /></span>
+                <span className="font-bold">
+                  <PersonName p={p} />
+                </span>
                 <span className="text-sm text-muted">{p.handle}</span>
               </Link>
             </li>
@@ -127,9 +156,13 @@ export function SearchScreen() {
           {spaces.slice(0, 8).map((s) => (
             <li key={s.id}>
               {s.joined && s.status === 'open' ? (
-                <Link to="/out-there" search={{ space: s.id }} className={row}>{spaceRow(s)}</Link>
+                <Link to="/out-there" search={{ space: s.id }} className={row}>
+                  {spaceRow(s)}
+                </Link>
               ) : (
-                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>{spaceRow(s)}</Link>
+                <Link to="/space/$slug" params={{ slug: s.id }} className={row}>
+                  {spaceRow(s)}
+                </Link>
               )}
             </li>
           ))}
@@ -141,7 +174,9 @@ export function SearchScreen() {
             <li key={p.id}>
               <Link to="/people/$id" params={{ id: p.id }} className={row}>
                 <Avatar a={p.avatar} size={36} />
-                <span className="font-bold"><PersonName p={p} /></span>
+                <span className="font-bold">
+                  <PersonName p={p} />
+                </span>
                 <span className="text-sm text-muted">{p.handle}</span>
               </Link>
             </li>
@@ -153,7 +188,10 @@ export function SearchScreen() {
           {liveRooms.map((r) => (
             <li key={r.id}>
               <Link to="/rooms/$id" params={{ id: r.id }} className={row}>
-                <span aria-hidden="true" className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal" />
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 flex-none rounded-full border-[1.5px] border-ink bg-teal"
+                />
                 <span className="min-w-0">
                   <span className="block font-bold">{r.title}</span>
                   <span className="block truncate text-[13px] text-muted">{r.topic}</span>
@@ -168,7 +206,9 @@ export function SearchScreen() {
           {posts.slice(0, 8).map((p) => (
             <li key={p.id}>
               <Link to="/posts/$id" params={{ id: p.id }} className="block py-2 text-ink no-underline">
-                <span className="block text-[13px] font-bold text-muted">{p.mine ? 'You' : p.author.name} · {p.ago}</span>
+                <span className="block text-[13px] font-bold text-muted">
+                  {p.mine ? 'You' : p.author.name} · {p.ago}
+                </span>
                 <span className="block truncate">{snippetOf(p, 100)}</span>
               </Link>
             </li>
@@ -192,7 +232,9 @@ export function SearchScreen() {
           {mine.map((m) => (
             <li key={m.id}>
               <Link to="/journal" search={{ tab: m.tab }} className="block py-2 text-ink no-underline">
-                <span className="block text-[13px] font-bold text-muted">{m.kind} · {pageDate(m.date)}</span>
+                <span className="block text-[13px] font-bold text-muted">
+                  {m.kind} · {pageDate(m.date)}
+                </span>
                 <span className="block truncate">{clip(m.text, 100)}</span>
               </Link>
             </li>

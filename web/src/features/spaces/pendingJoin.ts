@@ -16,7 +16,14 @@ export function rememberJoin(slug: string) {
 export function pendingJoin(): string | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { slug?: unknown; at?: unknown } | null;
-    if (v && typeof v.slug === 'string' && typeof v.at === 'number' && Date.now() - v.at < DAY && /^[a-z0-9-]{1,80}$/.test(v.slug)) return v.slug;
+    if (
+      v &&
+      typeof v.slug === 'string' &&
+      typeof v.at === 'number' &&
+      Date.now() - v.at < DAY &&
+      /^[a-z0-9-]{1,80}$/.test(v.slug)
+    )
+      return v.slug;
   } catch {
     /* nothing remembered */
   }

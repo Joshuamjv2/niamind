@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { useToast } from '@/ui';
-import { deviceDb, todoRepo } from '@/data/device/db';
+import { book, todoRepo } from '@/data/journal/book';
 import { dueKey } from './dates';
 import { systemNotify } from './notify';
 
 /** While Niamind is open: every half minute, say any to-do whose reminder time has come (once each). */
 export async function checkReminders(now = new Date()) {
-  const todos = await deviceDb.todos.toArray();
+  const todos = book.todos.toArray();
   for (const t of todos) {
     if (t.done || !t.rem) continue;
     const key = dueKey(t.rem, now);

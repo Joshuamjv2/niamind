@@ -48,7 +48,7 @@ const digits = () => screen.findByRole('textbox', { name: 'The 6 digits from you
 describe('two-step sign-in on the Team page', () => {
   it('is closed until it’s set up, and shows the backup codes before opening', async () => {
     server.use(...team({ on: false, open: false }));
-    renderApp('/team');
+    renderApp('/team/us');
     await userEvent.click(await screen.findByRole('button', { name: 'Set it up' }));
     expect(screen.queryByText('On the team')).toBeNull();
     expect(await screen.findByRole('img', { name: 'Square code to scan' })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe('two-step sign-in on the Team page', () => {
   it('after 30 days it asks again, or takes a backup code', async () => {
     const calls: string[] = [];
     server.use(...team({ on: true, open: false }, calls));
-    renderApp('/team');
+    renderApp('/team/us');
     await digits();
     await userEvent.click(screen.getByRole('button', { name: 'I lost my phone' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Backup code' }), 'abc2-wxyz');
@@ -83,7 +83,7 @@ describe('two-step sign-in on the Team page', () => {
   it('shows who has it, and resets a teammate’s with your own code', async () => {
     const calls: string[] = [];
     server.use(...team({ on: true, open: true }, calls));
-    renderApp('/team');
+    renderApp('/team/us');
     expect(await screen.findByText('7 backup codes left')).toBeInTheDocument();
     expect(await screen.findAllByText('Two-step sign-in is on')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Reset two-step sign-in for Ruth' })).toBeNull();
@@ -97,7 +97,7 @@ describe('two-step sign-in on the Team page', () => {
   it('moves to a new phone with a code from the old one', async () => {
     const calls: string[] = [];
     server.use(...team({ on: true, open: true }, calls));
-    renderApp('/team');
+    renderApp('/team/us');
     await userEvent.click(await screen.findByRole('button', { name: 'Move to a new phone' }));
     const sheet = await screen.findByRole('dialog', { name: 'Move to a new phone' });
     await userEvent.type(within(sheet).getByRole('textbox', { name: /6 digits/ }), '123456');
@@ -132,6 +132,9 @@ describe('signing in with two steps', () => {
     renderApp('/auth/callback?status=code&return_to=%2Fteam');
     await userEvent.type(await digits(), '482913');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/auth/login?next=%2Fteam');
+    expect(await screen.findByRole('link', { name: 'Sign in again' })).toHaveAttribute(
+      'href',
+      '/auth/login?next=%2Fteam',
+    );
   });
 });

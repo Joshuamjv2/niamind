@@ -14,10 +14,10 @@ CLOSE_ENOUGH = 0.45
 
 def matches(t: str, *cols: Any) -> ColumnElement[bool]:
     """The words appear as typed, or something close to them does (pg_trgm), in any of these columns.
-    Very short searches (under 3 letters) only match as typed: there is too little to go on."""
+    Short searches (under 4 letters) only match as typed: there is too little to go on."""
     like = f"%{like_safe(t)}%"
     exact = [c.ilike(like, escape="\\") for c in cols]
-    if len(t) < 3:
+    if len(t) < 4:
         return or_(*exact)
     return or_(*exact, *[func.word_similarity(t, c) >= CLOSE_ENOUGH for c in cols])
 

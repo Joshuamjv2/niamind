@@ -3,17 +3,26 @@ import { authApi } from '@/data/api/auth';
 import type { ApiUser, AuthResponse } from '@/data/api/dto';
 import { broadcast, listen } from '@/data/http/crossTab';
 import { refreshAccessToken } from '@/data/http/refresh';
-import { clearAccessToken, getExpiry, setAccessToken, setAccessTokenUntil, setSessionLostHandler } from '@/data/http/session';
+import {
+  clearAccessToken,
+  getExpiry,
+  setAccessToken,
+  setAccessTokenUntil,
+  setSessionLostHandler,
+} from '@/data/http/session';
 import { isApiError } from '@/data/http/errors';
 import { forgetPush, pushOff, usePush } from '@/data/push/push';
+import { flush } from '@/data/journal/keeper';
 import { env } from '@/lib/env';
 
 /** loading: finding out. unreachable: the server could not be reached at start-up (not the same as signed out). */
-export type AuthStatus = 'loading' | 'signedIn' | 'signedOut' | 'unreachable';
+type AuthStatus = 'loading' | 'signedIn' | 'signedOut' | 'unreachable';
 
 type AuthState = {
   status: AuthStatus;
   user: ApiUser | null;
+  /** they signed in just now, rather than being signed in already when the app opened */
+  fresh: boolean;
   /** Finds out who is signed in. Safe to call many times: it runs once until retry(). */
   bootstrap: () => Promise<void>;
   retry: () => Promise<void>;
@@ -21,7 +30,6 @@ type AuthState = {
   acceptSession: (auth: AuthResponse) => void;
   setUser: (user: ApiUser) => void;
   signOut: () => Promise<void>;
-  signOutEverywhere: () => Promise<void>;
 };
 
 const DEMO_USER: ApiUser = {
@@ -40,6 +48,7 @@ let booting: Promise<void> | null = null;
 export const useAuth = create<AuthState>((set, get) => ({
   status: 'loading',
   user: null,
+  fresh: false,
 
   bootstrap() {
     booting ??= (async () => {
@@ -58,7 +67,8 @@ export const useAuth = create<AuthState>((set, get) => ({
         set({ status: 'signedIn', user });
       } catch (e) {
         // me() failing with "sign in again" already signed us out; anything else means we could not reach it
-        if (get().status === 'loading') set({ status: isApiError(e) && e.status === 401 ? 'signedOut' : 'unreachable', user: null });
+        if (get().status === 'loading')
+          set({ status: isApiError(e) && e.status === 401 ? 'signedOut' : 'unreachable', user: null });
       }
     })();
     return booting;
@@ -74,24 +84,21 @@ export const useAuth = create<AuthState>((set, get) => ({
     setAccessToken(auth.access_token, auth.expires_in);
     broadcast({ type: 'token', token: auth.access_token, expiresAt: getExpiry() });
     booting = Promise.resolve();
-    set({ status: 'signedIn', user: auth.user });
+    set({ status: 'signedIn', user: auth.user, fresh: true });
   },
 
   setUser: (user) => set({ user }),
 
   async signOut() {
-    // tell the server while we still can, but never keep someone waiting to sign out
-    if (usePush.getState().on) await Promise.race([pushOff().catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
+    // save the last of the journal and tell the server while we still can, but never keep someone waiting to sign out
+    await Promise.race([flush(), new Promise((ok) => setTimeout(ok, 2000))]);
+    if (usePush.getState().on)
+      await Promise.race([pushOff().catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
     try {
       await authApi.logout(); // ends this session on the server and clears the cookie
     } catch {
       /* offline: the cookie will simply expire; the screen should still sign out */
     }
-    endSession(true);
-  },
-
-  async signOutEverywhere() {
-    await authApi.logoutAll(); // needs the server's answer: if it fails, the person should know
     endSession(true);
   },
 }));
@@ -123,5 +130,5 @@ export function startAuthSync(): () => void {
 export function resetAuthStore(): void {
   booting = null;
   clearAccessToken();
-  useAuth.setState({ status: 'loading', user: null });
+  useAuth.setState({ status: 'loading', user: null, fresh: false });
 }

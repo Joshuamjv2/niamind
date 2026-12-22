@@ -24,22 +24,24 @@ export function JoinSpaceScreen() {
   const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
   useEffect(() => forgetJoin(), []);
 
-  if (isPending) return <p className="nm-muted mt-6" role="status">Opening the space…</p>;
+  if (isPending)
+    return (
+      <p className="nm-muted mt-6" role="status">
+        Opening the space…
+      </p>
+    );
   if (isError || !space) return <p className="nm-muted mt-6">That space isn’t here any more.</p>;
-  if (space.joined && space.status === 'open') return <Navigate to="/out-there" search={{ space: space.id }} replace />;
+  // yours, and not open yet: what's happening with it is on the list of your spaces
+  if (space.status !== 'open') return <Navigate to="/spaces" replace />;
+  if (space.joined) return <Navigate to="/out-there" search={{ space: space.id }} replace />;
 
-  const forming = space.status === 'forming';
   const join = async () => {
     setBusy(true);
     try {
       // the house rules are on this screen, above the button, so joining agrees to them
-      const status = await api.joinSpace(space.id, !!space.rules?.length, via);
+      await api.joinSpace(space.id, !!space.rules?.length, via);
       await qc.invalidateQueries({ queryKey: ['spaces'] });
-      if (status === 'open') void navigate({ to: '/out-there', search: { space: space.id } });
-      else {
-        say(`You’re on the waiting list for ${space.title}.`);
-        void navigate({ to: '/spaces' });
-      }
+      void navigate({ to: '/out-there', search: { space: space.id } });
     } catch (e) {
       // removed while this was open: show that, with the way to ask, in place of Join
       if (errorCode(e) === 'removed') await qc.invalidateQueries({ queryKey: qk.space(slug) });
@@ -58,7 +60,9 @@ export function JoinSpaceScreen() {
       ) : null}
       <div className="flex items-center gap-3">
         {space.cover ? null : <SpaceBadge space={space} size={48} />}
-        <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">{space.title}</h1>
+        <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">
+          {space.title}
+        </h1>
       </div>
       <p className="m-0 mt-2.5 whitespace-pre-line text-base leading-snug text-muted">{space.about}</p>
       <KnownHere space={space} full />
@@ -71,11 +75,9 @@ export function JoinSpaceScreen() {
       <div className="mt-5">
         {space.removed ? (
           <RemovedBox slug={space.id} title={space.title} state={space.removed} />
-        ) : space.joined ? (
-          <p className="m-0 font-bold">You’re on the waiting list.</p>
         ) : (
           <Button onClick={() => void join()} disabled={busy}>
-            {forming ? 'Join the waiting list' : space.rules?.length ? 'Agree and join' : 'Join'}
+            {space.rules?.length ? 'Agree and join' : 'Join'}
           </Button>
         )}
       </div>

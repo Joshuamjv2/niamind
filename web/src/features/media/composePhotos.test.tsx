@@ -7,14 +7,31 @@ import { ComposePhotos } from './ComposePhotos';
 import { Photos } from '@/features/feed/PostBody';
 
 const photo = (id: string, width = 1200, height = 900): Media => ({
-  id, kind: 'photo', status: 'ready', alt_text: null, width, height, placeholder: '#ccbbaa', failure_code: null,
-  variants: [{ width: 320, height: 240, url: `https://media.test/${id}/320.webp` }, { width: 800, height: 600, url: `https://media.test/${id}/800.webp` }],
+  id,
+  kind: 'photo',
+  status: 'ready',
+  alt_text: null,
+  width,
+  height,
+  placeholder: '#ccbbaa',
+  failure_code: null,
+  variants: [
+    { width: 320, height: 240, url: `https://media.test/${id}/320.webp` },
+    { width: 800, height: 600, url: `https://media.test/${id}/800.webp` },
+  ],
 });
 
 const removed: string[] = [];
 vi.mock('@/data/api/media', () => ({
   mediaApi: {
-    limits: async () => ({ kinds: ['photo'], content_types: ['image/jpeg', 'image/png'], max_bytes: 10_000_000, daily_uploads: 20, max_per_post: 2, sizes: [320, 800] }),
+    limits: async () => ({
+      kinds: ['photo'],
+      content_types: ['image/jpeg', 'image/png'],
+      max_bytes: 10_000_000,
+      daily_uploads: 20,
+      max_per_post: 2,
+      sizes: [320, 800],
+    }),
     remove: async (id: string) => void removed.push(id),
     describe: async (id: string, alt: string | null) => ({ ...photo(id), alt_text: alt }),
   },
@@ -39,7 +56,11 @@ const file = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
 
 describe('photos in the composer', () => {
   it('uploads picked photos in order, stops at the limit, and lets you take one out', async () => {
-    render(<QueryClientProvider client={new QueryClient()}><Harness /></QueryClientProvider>);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Harness />
+      </QueryClientProvider>,
+    );
     const button = await screen.findByRole('button', { name: 'Photos' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.upload(screen.getByLabelText('Choose photos'), [file('a.jpg'), file('b.jpg'), file('c.jpg')]);
@@ -56,10 +77,16 @@ describe('photos in the composer', () => {
 
 describe('describing a photo', () => {
   it('each photo can be described for people who cannot see it', async () => {
-    render(<QueryClientProvider client={new QueryClient()}><Harness /></QueryClientProvider>);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Harness />
+      </QueryClientProvider>,
+    );
     await waitFor(() => expect(screen.getByRole('button', { name: 'Photos' })).toBeEnabled());
     await userEvent.upload(screen.getByLabelText('Choose photos'), [file('a.jpg')]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a description to photo 1, for people who can’t see it' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add a description to photo 1, for people who can’t see it' }),
+    );
     await userEvent.type(screen.getByLabelText('Describe photo 1 for people who can’t see it'), 'Tea on a windowsill');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByTestId('alts')).toHaveTextContent('Tea on a windowsill'));

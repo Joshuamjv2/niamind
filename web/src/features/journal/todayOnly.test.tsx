@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
-import { deviceDb, isToday, journalRepo, quickRepo } from '@/data/device/db';
+import { book, emptyBook, isToday, journalRepo, quickRepo } from '@/data/journal/book';
 
 const DAY = 24 * 3_600_000;
 
 beforeEach(async () => {
   server.use(...signedInHandlers());
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 describe('only today can be changed', () => {
@@ -21,7 +21,7 @@ describe('only today can be changed', () => {
 
   it('today’s page can be edited; an earlier day’s cannot', async () => {
     await journalRepo.add('Today, slowly.');
-    await deviceDb.journal.add({ id: 'old', date: Date.now() - 2 * DAY, text: 'Two days back.', ctx: null });
+    await book.journal.add({ id: 'old', date: Date.now() - 2 * DAY, text: 'Two days back.', ctx: null });
     const user = userEvent.setup();
     renderApp('/journal?tab=notebook');
     expect(await screen.findByText('Two days back.')).toBeInTheDocument();
@@ -33,17 +33,21 @@ describe('only today can be changed', () => {
     await user.clear(box);
     await user.type(box, 'Today, slowly, then all at once.');
     await user.click(screen.getByRole('button', { name: 'Save page' }));
-    await waitFor(async () => expect((await deviceDb.journal.toArray()).map((p) => p.text)).toContain('Today, slowly, then all at once.'), { timeout: 3000 });
+    await waitFor(
+      async () =>
+        expect((await book.journal.toArray()).map((p) => p.text)).toContain('Today, slowly, then all at once.'),
+      { timeout: 3000 },
+    );
     expect(await screen.findByText('Today, slowly, then all at once.', {}, { timeout: 3000 })).toBeInTheDocument();
 
     // and the store itself refuses an earlier day, whatever asks
     expect(await journalRepo.edit('old', { text: 'Changed?' })).toBe(false);
-    expect((await deviceDb.journal.get('old'))!.text).toBe('Two days back.');
+    expect((await book.journal.get('old'))!.text).toBe('Two days back.');
   });
 
   it('today’s sticky note can be edited; an earlier day’s cannot', async () => {
     await quickRepo.add('Buy bread');
-    await deviceDb.quick.add({ id: 'old', date: Date.now() - DAY - 60_000, text: 'Yesterday’s thing' });
+    await book.quick.add({ id: 'old', date: Date.now() - DAY - 60_000, text: 'Yesterday’s thing' });
     const user = userEvent.setup();
     renderApp('/journal?tab=notes');
     expect(await screen.findByText('Yesterday’s thing')).toBeInTheDocument();

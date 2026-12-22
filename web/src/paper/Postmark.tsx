@@ -17,11 +17,37 @@ export function Postmark({ date, time = '4 PM', place = 'KAMPALA' }: { date: str
         <circle cx="56" cy="56" r="45" />
         <circle cx="56" cy="56" r="30" strokeWidth="1.2" />
       </g>
-      <text fontFamily="Figtree Variable, sans-serif" fontWeight="700" fontSize="8.6" letterSpacing="1.6" fill="#1B2240">
+      <text
+        fontFamily="Figtree Variable, sans-serif"
+        fontWeight="700"
+        fontSize="8.6"
+        letterSpacing="1.6"
+        fill="#1B2240"
+      >
         <textPath href={`#${id}`}>{ring}</textPath>
       </text>
-      <text x="56" y="53" textAnchor="middle" fontFamily="Figtree Variable, sans-serif" fontWeight="800" fontSize="12" fill="#1B2240">{date.toUpperCase()}</text>
-      <text x="56" y="67" textAnchor="middle" fontFamily="Figtree Variable, sans-serif" fontWeight="700" fontSize="9" fill="#1B2240">{time}</text>
+      <text
+        x="56"
+        y="53"
+        textAnchor="middle"
+        fontFamily="Figtree Variable, sans-serif"
+        fontWeight="800"
+        fontSize="12"
+        fill="#1B2240"
+      >
+        {date.toUpperCase()}
+      </text>
+      <text
+        x="56"
+        y="67"
+        textAnchor="middle"
+        fontFamily="Figtree Variable, sans-serif"
+        fontWeight="700"
+        fontSize="9"
+        fill="#1B2240"
+      >
+        {time}
+      </text>
       <g fill="none" stroke="#1B2240" strokeWidth="1.6" strokeLinecap="round" opacity=".9" transform="translate(-4 0)">
         <path d="M-30 44q8-6 16 0t16 0t16 0t16 0t16 0" />
         <path d="M-30 54q8-6 16 0t16 0t16 0t16 0t16 0" />

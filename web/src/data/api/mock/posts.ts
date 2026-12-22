@@ -1,12 +1,41 @@
 /** Posts, comments, hearts, keeping, sharing and safety (block, report), on the pretend server. */
 import { FEED_PAGE } from '../feedPage';
-import type { Comment, MyPost, NewPostInput, Post, Thread, ReportKind, ReportReason, Update, SendLine, Sent, SentPost } from '../types';
-import { SAMPLE_START, db, mockTiming, wait, person, commentsOn, withState, hiddenPost, ownPost, REPLIES } from './state';
+import type {
+  Comment,
+  MyPost,
+  NewPostInput,
+  Post,
+  Thread,
+  ReportKind,
+  ReportReason,
+  Update,
+  SendLine,
+  Sent,
+  SentPost,
+} from '../types';
+import {
+  SAMPLE_START,
+  db,
+  mockTiming,
+  wait,
+  person,
+  commentsOn,
+  withState,
+  hiddenPost,
+  ownPost,
+  REPLIES,
+} from './state';
 import { toFace } from '@/ui/face';
 
-const sentRow = (s: (typeof db.sent)[number]): Sent => ({ id: s.id, sender: person(s.from), ...(s.line ? { line: s.line } : {}), at: s.at });
+const sentRow = (s: (typeof db.sent)[number]): Sent => ({
+  id: s.id,
+  sender: person(s.from),
+  ...(s.line ? { line: s.line } : {}),
+  at: s.at,
+});
 /** the post behind it, while it may still be shown */
-const sentPost = (s: (typeof db.sent)[number]) => db.posts.find((p) => p.id === s.postId && !p.private && !hiddenPost(p) && !db.blocked.includes(s.from));
+const sentPost = (s: (typeof db.sent)[number]) =>
+  db.posts.find((p) => p.id === s.postId && !p.private && !hiddenPost(p) && !db.blocked.includes(s.from));
 
 export const postsMock = {
   feed: (spaceId: string | undefined, muted: string[], before?: string): Promise<Post[]> => {
@@ -35,7 +64,12 @@ export const postsMock = {
     return wait(true, 40);
   },
   keptPosts: (): Promise<Post[]> =>
-    wait(db.kept.map((id) => db.posts.find((p) => p.id === id)).filter((p): p is (typeof db.posts)[number] => !!p).map(withState)),
+    wait(
+      db.kept
+        .map((id) => db.posts.find((p) => p.id === id))
+        .filter((p): p is (typeof db.posts)[number] => !!p)
+        .map(withState),
+    ),
 
   /** A heart is private: the person who posted sees who, nobody sees a total. */
   likePost: (id: string, on: boolean) => {
@@ -43,10 +77,10 @@ export const postsMock = {
     else db.liked.delete(id);
     return wait(true, 40);
   },
-  // the mock keeps the sound on this device (the real API uploads it)
+  // the mock keeps the sound in memory (the real API uploads it)
   uploadVoice: async (blob: Blob, secs: number) => {
-    const { deviceTransport } = await import('@/features/voice/transport');
-    return deviceTransport.send(blob, secs);
+    const { journalTransport } = await import('@/features/voice/transport');
+    return journalTransport.send(blob, secs);
   },
   likeComment: (id: string, on: boolean) => {
     if (on) db.likedComments.add(id);
@@ -55,12 +89,14 @@ export const postsMock = {
   },
   comments: (postId: string): Promise<Thread> =>
     wait({
-      comments: commentsOn(postId).filter((c) => c.authorId === 'me' || (!db.blocked.includes(c.authorId) && !db.reported.has(`comment:${c.id}`))).map((c): Comment => ({
-        ...c,
-        author: person(c.authorId),
-        liked: db.likedComments.has(c.id),
-        ...(c.authorId === 'me' ? { likeCount: db.likedComments.has(c.id) ? 1 : 0 } : {}),
-      })),
+      comments: commentsOn(postId)
+        .filter((c) => c.authorId === 'me' || (!db.blocked.includes(c.authorId) && !db.reported.has(`comment:${c.id}`)))
+        .map((c): Comment => ({
+          ...c,
+          author: person(c.authorId),
+          liked: db.likedComments.has(c.id),
+          ...(c.authorId === 'me' ? { likeCount: db.likedComments.has(c.id) ? 1 : 0 } : {}),
+        })),
     }),
   addComment: (postId: string, text: string, parent?: string) => {
     const t = text.trim();
@@ -76,7 +112,14 @@ export const postsMock = {
     const who = root && root.authorId !== 'me' ? root.authorId : post.mine ? 'amina' : post.authorId;
     setTimeout(() => {
       db.nextId += 1;
-      db.comments.push({ id: 'c' + db.nextId, postId, authorId: who, text: REPLIES[db.nextId % REPLIES.length]!, ago: 'now', parent: parent ?? id });
+      db.comments.push({
+        id: 'c' + db.nextId,
+        postId,
+        authorId: who,
+        text: REPLIES[db.nextId % REPLIES.length]!,
+        ago: 'now',
+        parent: parent ?? id,
+      });
     }, mockTiming.replyMs);
     return wait(id, 60);
   },
@@ -93,16 +136,26 @@ export const postsMock = {
   /** Your posts with what happened on them. Only you get this. */
   myPosts: (): Promise<MyPost[]> =>
     wait(
-      db.posts.filter((p) => p.mine).map((p): MyPost => {
-        const likers = (db.likesOn[p.id] ?? []).map(person);
-        const seen = db.seen[p.id] ?? { likes: 0, comments: 0 };
-        const n = commentsOn(p.id).filter((c) => c.authorId !== 'me').length;
-        return { ...withState(p), likers, newLikes: Math.max(0, likers.length - seen.likes), newComments: Math.max(0, n - seen.comments) };
-      }),
+      db.posts
+        .filter((p) => p.mine)
+        .map((p): MyPost => {
+          const likers = (db.likesOn[p.id] ?? []).map(person);
+          const seen = db.seen[p.id] ?? { likes: 0, comments: 0 };
+          const n = commentsOn(p.id).filter((c) => c.authorId !== 'me').length;
+          return {
+            ...withState(p),
+            likers,
+            newLikes: Math.max(0, likers.length - seen.likes),
+            newComments: Math.max(0, n - seen.comments),
+          };
+        }),
     ),
   markActivitySeen: async (id: string) => {
     const p = ownPost(id);
-    db.seen[p.id] = { likes: (db.likesOn[p.id] ?? []).length, comments: commentsOn(p.id).filter((c) => c.authorId !== 'me').length };
+    db.seen[p.id] = {
+      likes: (db.likesOn[p.id] ?? []).length,
+      comments: commentsOn(p.id).filter((c) => c.authorId !== 'me').length,
+    };
     return wait(true, 40);
   },
   setPostPrivate: async (id: string, isPrivate: boolean) => {
@@ -111,7 +164,8 @@ export const postsMock = {
   },
   updatePost: async (id: string, c: { commentsOff?: boolean; shareOpen?: boolean; pinned?: boolean }) => {
     const p = ownPost(id);
-    if (c.pinned && !p.pinned && db.posts.filter((x) => x.mine && x.pinned).length >= 2) throw new Error('too_many_pins');
+    if (c.pinned && !p.pinned && db.posts.filter((x) => x.mine && x.pinned).length >= 2)
+      throw new Error('too_many_pins');
     if (c.pinned !== undefined) p.pinned = c.pinned;
     if (c.commentsOff !== undefined) p.commentsOff = c.commentsOff;
     if (c.shareOpen !== undefined) p.shareOpen = c.shareOpen;
@@ -124,7 +178,10 @@ export const postsMock = {
       p.shared = true;
       if (named !== undefined) p.shareNamed = named;
     }
-    return wait({ url: `https://niamind.com/posts/${id}`, image: `https://api.niamind.com/p/posts/${id}/image.png` }, 60);
+    return wait(
+      { url: `https://niamind.com/posts/${id}`, image: `https://api.niamind.com/p/posts/${id}/image.png` },
+      60,
+    );
   },
   sendPost: async (id: string, to: string[], _line?: SendLine) => {
     const p = db.posts.find((x) => x.id === id);
@@ -142,8 +199,18 @@ export const postsMock = {
     const spaceTitle = db.spaces.find((x) => x.id === p.spaceId)?.title ?? '';
     const post = withState(p);
     return wait({
-      ...sentRow(s), spaceTitle, inside: s.inside,
-      post: s.inside ? post : { ...post, authorId: 'someone', author: { id: 'someone', name: `Someone in ${spaceTitle}`, handle: '', avatar: toFace({}) }, canShare: false, commentCount: 0 },
+      ...sentRow(s),
+      spaceTitle,
+      inside: s.inside,
+      post: s.inside
+        ? post
+        : {
+            ...post,
+            authorId: 'someone',
+            author: { id: 'someone', name: `Someone in ${spaceTitle}`, handle: '', avatar: toFace({}) },
+            canShare: false,
+            commentCount: 0,
+          },
     });
   },
   markSentOpened: async (sendId: string) => {
@@ -172,7 +239,12 @@ export const postsMock = {
     if (s) s.asking = (s.asking ?? []).filter((a) => a.person.id !== personId);
     return wait(true, 60);
   },
-  updates: async (): Promise<Update[]> => wait([...db.updates].sort((a, b) => b.at.localeCompare(a.at)).map((u) => ({ ...u, new: db.updatesSeen === null || u.at > db.updatesSeen }))),
+  updates: async (): Promise<Update[]> =>
+    wait(
+      [...db.updates]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((u) => ({ ...u, new: db.updatesSeen === null || u.at > db.updatesSeen })),
+    ),
   updatesNew: async () => wait(db.updates.some((u) => db.updatesSeen === null || u.at > db.updatesSeen)),
   seenUpdates: async () => {
     db.updatesSeen = new Date().toISOString();

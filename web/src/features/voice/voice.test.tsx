@@ -5,9 +5,9 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
-import { deviceDb } from '@/data/device/db';
+import { book, emptyBook } from '@/data/journal/book';
 import { FRESH, useWriting } from '@/features/journal/draftStore';
-import { deviceTransport, localVoiceId, voiceTransport } from './transport';
+import { journalTransport, localVoiceId, voiceTransport } from './transport';
 
 // No microphone in tests: a pretend recorder that hands back a 12-second clip.
 vi.mock('./recorder', () => ({
@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(async () => {
   useWriting.getState().set(FRESH);
   await api.leaveRoom();
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 async function record(scope: HTMLElement | typeof screen, label: string) {
@@ -31,12 +31,12 @@ async function record(scope: HTMLElement | typeof screen, label: string) {
 }
 
 describe('the transport', () => {
-  it('keeps the sound on the device and hands out only a reference', async () => {
-    expect(voiceTransport).toBe(deviceTransport);
+  it('puts the sound in the journal and hands out only a reference', async () => {
+    expect(voiceTransport).toBe(journalTransport);
     const v = await voiceTransport.send(new Blob(['x']), 5);
     expect(v.ref).toMatch(/^device:/);
     expect(v.secs).toBe(5);
-    expect(await deviceDb.voices.get(localVoiceId(v)!)).toBeTruthy();
+    expect(await book.voices.get(localVoiceId(v)!)).toBeTruthy();
     expect(localVoiceId({ ref: 'media:abc', secs: 1 })).toBeNull();
   });
 });
@@ -48,7 +48,7 @@ describe('voice in the notebook', () => {
     await record(document.body, 'Add a voice note');
     expect(await screen.findByRole('button', { name: 'Play voice note, 0:12' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save page' }));
-    await waitFor(async () => expect((await deviceDb.journal.toArray())[0]?.voice?.secs).toBe(12));
+    await waitFor(async () => expect((await book.journal.toArray())[0]?.voice?.secs).toBe(12));
     expect(await screen.findByRole('button', { name: 'Play voice note, 0:12' })).toBeInTheDocument();
   });
 
@@ -56,9 +56,9 @@ describe('voice in the notebook', () => {
     renderApp('/journal?tab=notebook');
     await userEvent.click(await screen.findByRole('button', { name: 'New page' }));
     await record(document.body, 'Add a voice note');
-    await waitFor(async () => expect(await deviceDb.voices.count()).toBe(1));
+    await waitFor(async () => expect(await book.voices.count()).toBe(1));
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    await waitFor(async () => expect(await deviceDb.voices.count()).toBe(0));
+    await waitFor(async () => expect(await book.voices.count()).toBe(0));
   });
 });
 

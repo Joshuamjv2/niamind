@@ -19,8 +19,11 @@ const set = usePush.setState;
 export const pushApi = {
   key: async () => (env.mockData ? 'BA' : (await call<{ key: string | null }>('/v1/push')).key),
   on: async (a: Address, c: Choices) =>
-    env.mockData ? undefined : call<void>('/v1/push/device', { method: 'PUT', body: { ...a, quiet: c.quiet, hide_names: c.hide } }),
-  off: async (endpoint: string) => (env.mockData ? undefined : call<void>('/v1/push/device/off', { method: 'POST', body: { endpoint } })),
+    env.mockData
+      ? undefined
+      : call<void>('/v1/push/device', { method: 'PUT', body: { ...a, quiet: c.quiet, hide_names: c.hide } }),
+  off: async (endpoint: string) =>
+    env.mockData ? undefined : call<void>('/v1/push/device/off', { method: 'POST', body: { endpoint } }),
 };
 
 const SAVED = 'niamind.push';
@@ -41,7 +44,7 @@ const write = (s: Saved | null) => {
 };
 
 /** Things we ask only once on this device. True the first time. */
-export function firstTime(what: 'letter' | 'home' | 'journal', user: string): boolean {
+export function firstTime(what: 'letter' | 'home' | 'move', user: string): boolean {
   const k = `niamind.push.asked.${what}.${user}`;
   try {
     if (localStorage.getItem(k)) return false;

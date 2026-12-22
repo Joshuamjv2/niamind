@@ -31,13 +31,23 @@ export function SpacePicker({ current }: { current?: string } = {}) {
   return (
     <Sheet open={pickerOpen} onClose={closePicker} title="Choose a space" size="tall">
       <label className="relative mb-3 block">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><SearchIcon /></span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your spaces" placeholder="Search your spaces" className="min-h-11 w-full rounded-full border-[1.5px] border-ink bg-paper pl-10 pr-4 text-base" />
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+          <SearchIcon />
+        </span>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Search your spaces"
+          placeholder="Search your spaces"
+          className="min-h-11 w-full rounded-full border-[1.5px] border-ink bg-paper pl-10 pr-4 text-base"
+        />
       </label>
       <ul className="m-0 list-none p-0">
         {rows.map((r, i) =>
           'head' in r ? (
-            <li key={'h' + r.head + i} className="px-1 pb-1 pt-4 text-xs font-bold uppercase tracking-wider text-muted">{r.head}</li>
+            <li key={'h' + r.head + i} className="px-1 pb-1 pt-4 text-xs font-bold uppercase tracking-wider text-muted">
+              {r.head}
+            </li>
           ) : (
             <li key={r.space.id + i} className="flex items-center gap-1 border-b border-ink/10">
               <button
@@ -51,13 +61,20 @@ export function SpacePicker({ current }: { current?: string } = {}) {
                 <SpaceTile initial={r.space.initial} colour={r.space.colour} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{r.space.title}</span>
-                  <span className="block truncate text-sm text-muted">{r.space.live ? '● ' : ''}{r.space.activity}</span>
+                  <span className="block truncate text-sm text-muted">
+                    {r.space.live ? '● ' : ''}
+                    {r.space.activity}
+                  </span>
                 </span>
                 {current === r.space.id ? <CheckIcon /> : null}
               </button>
               <button
                 type="button"
-                aria-label={favourites.includes(r.space.id) ? `Remove ${r.space.title} from favourites` : `Add ${r.space.title} to favourites`}
+                aria-label={
+                  favourites.includes(r.space.id)
+                    ? `Remove ${r.space.title} from favourites`
+                    : `Add ${r.space.title} to favourites`
+                }
                 aria-pressed={favourites.includes(r.space.id)}
                 onClick={() => toggleFavourite(r.space.id)}
                 className="grid size-11 flex-none place-items-center rounded-full bg-transparent"

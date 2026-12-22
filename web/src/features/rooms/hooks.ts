@@ -16,7 +16,12 @@ export const useCurrentRoom = () => {
 };
 export const useRoomView = (id: string | null | undefined, live = true) => {
   const on = useLive((s) => s.on);
-  return useQuery({ queryKey: qk.room(id ?? ''), queryFn: () => api.roomView(id!), enabled: !!id, refetchInterval: live ? every(on, 2_500, 30_000) : false });
+  return useQuery({
+    queryKey: qk.room(id ?? ''),
+    queryFn: () => api.roomView(id!),
+    enabled: !!id,
+    refetchInterval: live ? every(on, 2_500, 30_000) : false,
+  });
 };
 
 export function useRefreshRooms() {
@@ -29,7 +34,10 @@ export function useRefreshRooms() {
     ]);
 }
 
-export function roomSub(r: { here: number; cap: number; startsAt?: string; closing?: boolean }, youAreIn: boolean): string {
+export function roomSub(
+  r: { here: number; cap: number; startsAt?: string; closing?: boolean },
+  youAreIn: boolean,
+): string {
   if (youAreIn) return 'You’re here';
   if (r.closing) return 'Closing';
   if (r.startsAt) return `Starts ${r.startsAt}`;

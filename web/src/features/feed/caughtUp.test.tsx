@@ -15,7 +15,11 @@ const texts = () => [...document.querySelectorAll('article')].map((a) => a.textC
 
 describe('knowing where you got up to', () => {
   it('counts the new posts at the top', () => {
-    const posts = [{ createdAt: '2026-12-15T09:00:00Z' }, { createdAt: '2026-12-15T08:00:00Z' }, { createdAt: '2026-12-15T07:00:00Z' }];
+    const posts = [
+      { createdAt: '2026-12-15T09:00:00Z' },
+      { createdAt: '2026-12-15T08:00:00Z' },
+      { createdAt: '2026-12-15T07:00:00Z' },
+    ];
     expect(newCount(posts, null)).toBe(3);
     expect(newCount(posts, '2026-12-15T08:00:00Z')).toBe(1);
     expect(newCount(posts, '2026-12-15T10:00:00Z')).toBe(0);

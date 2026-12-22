@@ -1,7 +1,15 @@
 import { TopicPicker } from '@/features/interests/TopicPicker';
 import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { SPACE_ABOUT_MAX, SPACE_ABOUT_MIN, SPACE_PHOTOS_MAX, SPACE_RULES_MAX, type PostPhoto, type Rule, type Space } from '@/data/api';
+import {
+  SPACE_ABOUT_MAX,
+  SPACE_ABOUT_MIN,
+  SPACE_PHOTOS_MAX,
+  SPACE_RULES_MAX,
+  type PostPhoto,
+  type Rule,
+  type Space,
+} from '@/data/api';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
 import type { Media } from '@/data/api/dto';
 import { mediaApi } from '@/data/api/media';
@@ -40,12 +48,43 @@ const STARTER_RULES: Rule[] = [
   { title: 'Ask before sharing a photo of someone' },
 ];
 
-export type SpaceDraft = { title: string; about: string; colour: string; mark: string | null; cover: Media | Space['cover'] | null; rules: Rule[]; photos: PostPhoto[]; topics: string[]; ownTopics: string[] };
+export type SpaceDraft = {
+  title: string;
+  about: string;
+  colour: string;
+  mark: string | null;
+  cover: Media | Space['cover'] | null;
+  rules: Rule[];
+  photos: PostPhoto[];
+  topics: string[];
+  ownTopics: string[];
+};
 
 export function draftOf(s?: Space): SpaceDraft {
-  if (!s) return { title: '', about: '', colour: SPACE_COLOURS[0]!.hex, mark: null, cover: null, rules: [], photos: [], topics: [], ownTopics: [] };
+  if (!s)
+    return {
+      title: '',
+      about: '',
+      colour: SPACE_COLOURS[0]!.hex,
+      mark: null,
+      cover: null,
+      rules: [],
+      photos: [],
+      topics: [],
+      ownTopics: [],
+    };
   const letter = s.title[0]?.toUpperCase();
-  return { title: s.title, about: s.about, colour: s.colour, mark: s.initial === letter ? null : s.initial, cover: s.cover ?? null, rules: s.rules ?? [], photos: s.photos ?? [], topics: s.topics ?? [], ownTopics: s.ownTopics ?? [] };
+  return {
+    title: s.title,
+    about: s.about,
+    colour: s.colour,
+    mark: s.initial === letter ? null : s.initial,
+    cover: s.cover ?? null,
+    rules: s.rules ?? [],
+    photos: s.photos ?? [],
+    topics: s.topics ?? [],
+    ownTopics: s.ownTopics ?? [],
+  };
 }
 
 type Look = 'letter' | 'emoji' | 'photo';
@@ -63,7 +102,9 @@ type Props = {
 /** Name, what it's about, how it looks and its house rules. Used to start a space and to edit one. */
 export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, footer }: Props) {
   // how many photos a space may have: the team sets it in the app
-  const photosMax = useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 }).data?.space_photos ?? SPACE_PHOTOS_MAX;
+  const photosMax =
+    useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 }).data
+      ?.space_photos ?? SPACE_PHOTOS_MAX;
   const uid = useId();
   const [d, setD] = useState<SpaceDraft>(initial);
   const [look, setLook] = useState<Look>(initial.cover ? 'photo' : initial.mark ? 'emoji' : 'letter');
@@ -74,22 +115,53 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
   const about = d.about.trim().length;
   const short = SPACE_ABOUT_MIN - about;
   const rulesOk = d.rules.every((r) => r.title.trim().length >= 3);
-  const ready = d.title.trim().length >= 3 && short <= 0 && rulesOk && !uploading && !sendingPhotos && (look !== 'photo' || !!d.cover);
+  const ready =
+    d.title.trim().length >= 3 &&
+    short <= 0 &&
+    rulesOk &&
+    !uploading &&
+    !sendingPhotos &&
+    (look !== 'photo' || !!d.cover);
   const label = 'mb-1.5 mt-5 block text-[13px] font-bold text-muted';
-  const preview = { title: d.title || 'Your space', initial: (look === 'emoji' && d.mark) || (d.title.trim()[0] ?? 'S').toUpperCase(), colour: d.colour, cover: look === 'photo' ? d.cover : null };
+  const preview = {
+    title: d.title || 'Your space',
+    initial: (look === 'emoji' && d.mark) || (d.title.trim()[0] ?? 'S').toUpperCase(),
+    colour: d.colour,
+    cover: look === 'photo' ? d.cover : null,
+  };
 
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onSubmit({ ...d, mark: look === 'emoji' ? d.mark : null, cover: look === 'photo' ? d.cover : null, rules: d.rules.map((r) => ({ title: r.title.trim(), ...(r.detail?.trim() ? { detail: r.detail.trim() } : {}) })) });
+        if (ready)
+          onSubmit({
+            ...d,
+            mark: look === 'emoji' ? d.mark : null,
+            cover: look === 'photo' ? d.cover : null,
+            rules: d.rules.map((r) => ({
+              title: r.title.trim(),
+              ...(r.detail?.trim() ? { detail: r.detail.trim() } : {}),
+            })),
+          });
       }}
     >
-      <label className={label} htmlFor={`${uid}-name`}>Name</label>
-      <input id={`${uid}-name`} className="nm-field" placeholder="Slow mornings" value={d.title} onChange={(e) => set({ title: e.target.value })} maxLength={40} />
+      <label className={label} htmlFor={`${uid}-name`}>
+        Name
+      </label>
+      <input
+        id={`${uid}-name`}
+        className="nm-field"
+        placeholder="Slow mornings"
+        value={d.title}
+        onChange={(e) => set({ title: e.target.value })}
+        maxLength={40}
+      />
 
-      <label className={label} htmlFor={`${uid}-about`}>What’s it about?</label>
+      <label className={label} htmlFor={`${uid}-about`}>
+        What’s it about?
+      </label>
       <textarea
         id={`${uid}-about`}
         className="nm-field resize-none"
@@ -100,8 +172,13 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
         maxLength={SPACE_ABOUT_MAX}
         aria-describedby={`${uid}-count`}
       />
-      <p id={`${uid}-count`} className={['m-0 mt-1 text-right text-xs', short > 0 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}>
-        {short > 0 ? `${short} more ${short === 1 ? 'character' : 'characters'}, so people know what they’re joining` : `${about}/${SPACE_ABOUT_MAX}`}
+      <p
+        id={`${uid}-count`}
+        className={['m-0 mt-1 text-right text-xs', short > 0 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}
+      >
+        {short > 0
+          ? `${short} more ${short === 1 ? 'character' : 'characters'}, so people know what they’re joining`
+          : `${about}/${SPACE_ABOUT_MAX}`}
       </p>
 
       <fieldset className="m-0 mt-5 border-0 p-0">
@@ -113,9 +190,19 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
             <p className="m-0 text-[13px] text-muted">This is how it shows in lists.</p>
           </div>
         </div>
-        <div role="radiogroup" aria-label="Show it with" className="mt-3 grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label="Show it with" className="mt-4 grid grid-cols-3 gap-2">
           {(['letter', 'emoji', 'photo'] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={look === k} onClick={() => setLook(k)} className={['min-h-11 rounded-full border-[1.5px] border-ink text-[15px] font-bold', look === k ? 'bg-ink text-paper' : 'bg-paper text-ink'].join(' ')}>
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={look === k}
+              onClick={() => setLook(k)}
+              className={[
+                'min-h-11 rounded-full border-[1.5px] border-ink text-[15px] font-bold',
+                look === k ? 'bg-ink text-paper' : 'bg-paper text-ink',
+              ].join(' ')}
+            >
               {k === 'letter' ? 'Letter' : k === 'emoji' ? 'Emoji' : 'Photo'}
             </button>
           ))}
@@ -125,19 +212,36 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
           <div className="mt-3">
             <div className="flex flex-wrap gap-1.5">
               {EMOJI.map((e) => (
-                <button key={e} type="button" aria-label={`Use ${e}`} aria-pressed={d.mark === e} onClick={() => set({ mark: e })} className={['grid size-11 place-items-center rounded-xl border-[1.5px] text-[22px]', d.mark === e ? 'border-ink bg-butter' : 'border-ink/20 bg-paper'].join(' ')}>
+                <button
+                  key={e}
+                  type="button"
+                  aria-label={`Use ${e}`}
+                  aria-pressed={d.mark === e}
+                  onClick={() => set({ mark: e })}
+                  className={[
+                    'grid size-11 place-items-center rounded-xl border-[1.5px] text-[22px]',
+                    d.mark === e ? 'border-ink bg-butter' : 'border-ink/20 bg-paper',
+                  ].join(' ')}
+                >
                   {e}
                 </button>
               ))}
             </div>
             <label className="mt-2 flex items-center gap-2 text-[14px] text-muted">
               Or type your own
-              <input className="nm-field !w-20 text-center text-[20px]" aria-label="Your own emoji" value={d.mark && !EMOJI.includes(d.mark) ? d.mark : ''} onChange={(e) => set({ mark: firstEmoji(e.target.value) })} />
+              <input
+                className="nm-field !w-20 text-center text-[20px]"
+                aria-label="Your own emoji"
+                value={d.mark && !EMOJI.includes(d.mark) ? d.mark : ''}
+                onChange={(e) => set({ mark: firstEmoji(e.target.value) })}
+              />
             </label>
           </div>
         ) : null}
 
-        {look === 'photo' ? <CoverPicker cover={d.cover} onChange={(cover) => set({ cover })} onBusy={setUploading} /> : null}
+        {look === 'photo' ? (
+          <CoverPicker cover={d.cover} onChange={(cover) => set({ cover })} onBusy={setUploading} />
+        ) : null}
 
         {look !== 'photo' ? (
           <div className="mt-3">
@@ -153,13 +257,24 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
                     aria-checked={on}
                     onClick={() => set({ colour: c.hex })}
                     className="aspect-square min-h-11 w-full rounded-xl"
-                    style={{ background: c.hex, border: on ? '3px solid var(--color-ink)' : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)', boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined }}
+                    style={{
+                      background: c.hex,
+                      border: on
+                        ? '3px solid var(--color-ink)'
+                        : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
+                      boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined,
+                    }}
                   />
                 );
               })}
             </div>
             <label className="mt-2.5 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold text-muted">
-              <input type="color" className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1" value={d.colour} onChange={(e) => set({ colour: e.target.value.toUpperCase() })} />
+              <input
+                type="color"
+                className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1"
+                value={d.colour}
+                onChange={(e) => set({ colour: e.target.value.toUpperCase() })}
+              />
               {SPACE_COLOURS.some((c) => c.hex === d.colour.toUpperCase()) ? 'Or pick any colour' : 'Your own colour'}
             </label>
           </div>
@@ -167,22 +282,50 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
       </fieldset>
 
       <fieldset className="m-0 mt-6 border-0 p-0">
-        <legend className="p-0 text-[13px] font-bold text-muted">Photos <span className="font-semibold">(optional, up to {photosMax})</span></legend>
-        <p className="m-0 mt-1 text-[14px] leading-snug text-muted">A few pictures of what happens here. People see them before they join.</p>
-        <ComposePhotos what="space" max={photosMax} kept={kept} value={d.photos} onChange={(photos) => set({ photos })} onBusy={setSendingPhotos} />
+        <legend className="p-0 text-[13px] font-bold text-muted">
+          Photos <span className="font-semibold">(optional, up to {photosMax})</span>
+        </legend>
+        <p className="m-0 mt-1 text-[14px] leading-snug text-muted">
+          A few pictures of what happens here. People see them before they join.
+        </p>
+        <ComposePhotos
+          what="space"
+          max={photosMax}
+          kept={kept}
+          value={d.photos}
+          onChange={(photos) => set({ photos })}
+          onBusy={setSendingPhotos}
+        />
       </fieldset>
 
       <fieldset className="m-0 mt-6 border-0 p-0">
-        <legend className="p-0 text-[13px] font-bold text-muted">Topics <span className="font-semibold">(up to 3)</span></legend>
+        <legend className="p-0 text-[13px] font-bold text-muted">
+          Topics <span className="font-semibold">(up to 3)</span>
+        </legend>
         <div className="mt-2">
-          <TopicPicker label="Topics" grouped={false} max={3} ownMax={3} picked={d.topics} onPicked={(topics) => set({ topics })} own={d.ownTopics} onOwn={(ownTopics) => set({ ownTopics })} />
+          <TopicPicker
+            label="Topics"
+            grouped={false}
+            max={3}
+            ownMax={3}
+            picked={d.topics}
+            onPicked={(topics) => set({ topics })}
+            own={d.ownTopics}
+            onOwn={(ownTopics) => set({ ownTopics })}
+          />
         </div>
       </fieldset>
 
       <RulesEditor rules={d.rules} onChange={(rules) => set({ rules })} />
 
-      {error ? <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">{error}</p> : null}
-      <Button type="submit" className="mt-6 w-full" disabled={busy || !ready}>{busy ? 'Saving…' : submitLabel}</Button>
+      {error ? (
+        <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" className="mt-6 w-full" disabled={busy || !ready}>
+        {busy ? 'Saving…' : submitLabel}
+      </Button>
       {footer}
     </form>
   );
@@ -194,9 +337,22 @@ function firstEmoji(v: string): string | null {
   return seg && !/[\p{L}\p{N}\s]/u.test(seg) && seg.length <= 8 ? seg : null;
 }
 
-function CoverPicker({ cover, onChange, onBusy }: { cover: SpaceDraft['cover']; onChange: (m: Media | null) => void; onBusy: (b: boolean) => void }) {
+function CoverPicker({
+  cover,
+  onChange,
+  onBusy,
+}: {
+  cover: SpaceDraft['cover'];
+  onChange: (m: Media | null) => void;
+  onBusy: (b: boolean) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
-  const limits = useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 });
+  const limits = useQuery({
+    queryKey: ['media', 'limits'],
+    queryFn: mediaApi.limits,
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
   const [progress, setProgress] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -218,21 +374,52 @@ function CoverPicker({ cover, onChange, onBusy }: { cover: SpaceDraft['cover']; 
 
   return (
     <div className="mt-3">
-      <input ref={input} type="file" accept={(limits.data?.content_types ?? ['image/jpeg', 'image/png', 'image/webp']).join(',')} className="sr-only" tabIndex={-1} aria-label="Choose a cover photo" onChange={(e) => void picked(e.target.files?.[0])} />
+      <input
+        ref={input}
+        type="file"
+        accept={(limits.data?.content_types ?? ['image/jpeg', 'image/png', 'image/webp']).join(',')}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Choose a cover photo"
+        onChange={(e) => void picked(e.target.files?.[0])}
+      />
       <div className="flex flex-wrap items-center gap-2.5">
-        <Button type="button" variant="secondary" disabled={progress !== null || limits.isError} onClick={() => input.current?.click()}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={progress !== null || limits.isError}
+          onClick={() => input.current?.click()}
+        >
           {progress !== null ? `Uploading… ${progress}%` : cover ? 'Choose another photo' : 'Choose a photo'}
         </Button>
-        {cover && progress === null ? <button type="button" onClick={() => onChange(null)} className="min-h-11 bg-transparent px-1 text-sm font-semibold text-muted underline">Remove</button> : null}
+        {cover && progress === null ? (
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="min-h-11 bg-transparent px-1 text-sm font-semibold text-muted underline"
+          >
+            Remove
+          </button>
+        ) : null}
       </div>
-      <p className="m-0 mt-1.5 text-[13px] text-muted">{limits.isError ? 'Photos are switched off for now. Use a letter or an emoji.' : 'Something that says what the space is about: your street, your team, your shelf of books.'}</p>
-      {problem ? <p role="alert" className="m-0 mt-1.5 text-sm font-semibold text-rust">{problem}</p> : null}
+      <p className="m-0 mt-1.5 text-[13px] text-muted">
+        {limits.isError
+          ? 'Photos are switched off for now. Use a letter or an emoji.'
+          : 'Something that says what the space is about: your street, your team, your shelf of books.'}
+      </p>
+      {problem ? (
+        <p role="alert" className="m-0 mt-1.5 text-sm font-semibold text-rust">
+          {problem}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 function RulesEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[]) => void }) {
-  const unused = STARTER_RULES.filter((s) => !rules.some((r) => r.title.trim().toLowerCase() === s.title.toLowerCase()));
+  const unused = STARTER_RULES.filter(
+    (s) => !rules.some((r) => r.title.trim().toLowerCase() === s.title.toLowerCase()),
+  );
   const full = rules.length >= SPACE_RULES_MAX;
   const edit = (i: number, patch: Partial<Rule>) => onChange(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const move = (i: number, by: -1 | 1) => {
@@ -243,22 +430,68 @@ function RulesEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[])
 
   return (
     <fieldset className="m-0 mt-6 border-0 p-0">
-      <legend className="p-0 text-[13px] font-bold text-muted">House rules <span className="font-semibold">(optional)</span></legend>
-      <p className="m-0 mt-1 text-[14px] leading-snug text-muted">People see these before they join, and agree to them as they do. A few clear ones work better than many.</p>
+      <legend className="p-0 text-[13px] font-bold text-muted">
+        House rules <span className="font-semibold">(optional)</span>
+      </legend>
+      <p className="m-0 mt-1 text-[14px] leading-snug text-muted">
+        People see these before they join, and agree to them as they do. A few clear ones work better than many.
+      </p>
 
       {rules.length ? (
         <ol className="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">
           {rules.map((r, i) => (
             <li key={i} className="rounded-2xl border-[1.5px] border-ink bg-paper p-2.5">
               <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-full bg-ink text-[13px] font-bold text-paper">{i + 1}</span>
-                <input className="nm-field min-w-0 flex-1 !min-h-10 font-bold" aria-label={`Rule ${i + 1}`} placeholder="Be kind" maxLength={60} value={r.title} onChange={(e) => edit(i, { title: e.target.value })} />
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 flex-none place-items-center rounded-full bg-ink text-[13px] font-bold text-paper"
+                >
+                  {i + 1}
+                </span>
+                <input
+                  className="nm-field min-w-0 flex-1 !min-h-10 font-bold"
+                  aria-label={`Rule ${i + 1}`}
+                  placeholder="Be kind"
+                  maxLength={60}
+                  value={r.title}
+                  onChange={(e) => edit(i, { title: e.target.value })}
+                />
               </div>
-              <input className="nm-field mt-2 !min-h-10 text-[14px]" aria-label={`What rule ${i + 1} means (optional)`} placeholder="What it means here (optional)" maxLength={160} value={r.detail ?? ''} onChange={(e) => edit(i, { detail: e.target.value })} />
-              <div className="mt-1.5 flex justify-end gap-1">
-                <button type="button" aria-label={`Move rule ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-muted disabled:opacity-30">↑ Up</button>
-                <button type="button" aria-label={`Move rule ${i + 1} down`} disabled={i === rules.length - 1} onClick={() => move(i, 1)} className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-muted disabled:opacity-30">↓ Down</button>
-                <button type="button" aria-label={`Remove rule ${i + 1}`} onClick={() => onChange(rules.filter((_, j) => j !== i))} className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-rust-deep">Remove</button>
+              <input
+                className="nm-field mt-3 !min-h-10 text-[14px]"
+                aria-label={`What rule ${i + 1} means (optional)`}
+                placeholder="What it means here (optional)"
+                maxLength={160}
+                value={r.detail ?? ''}
+                onChange={(e) => edit(i, { detail: e.target.value })}
+              />
+              <div className="mt-2.5 flex justify-end gap-1">
+                <button
+                  type="button"
+                  aria-label={`Move rule ${i + 1} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                  className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-muted disabled:opacity-30"
+                >
+                  ↑ Up
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move rule ${i + 1} down`}
+                  disabled={i === rules.length - 1}
+                  onClick={() => move(i, 1)}
+                  className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-muted disabled:opacity-30"
+                >
+                  ↓ Down
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove rule ${i + 1}`}
+                  onClick={() => onChange(rules.filter((_, j) => j !== i))}
+                  className="min-h-9 rounded-full bg-transparent px-2.5 text-[13px] font-bold text-rust-deep"
+                >
+                  Remove
+                </button>
               </div>
             </li>
           ))}
@@ -270,13 +503,22 @@ function RulesEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[])
           <p className="m-0 mb-1.5 text-[13px] font-semibold text-muted">Quick start</p>
           <div className="flex flex-wrap gap-1.5">
             {unused.map((s) => (
-              <button key={s.title} type="button" onClick={() => onChange([...rules, s])} className="min-h-10 rounded-full border-[1.5px] border-dashed border-ink/50 bg-transparent px-3 text-[14px] font-semibold text-ink">+ {s.title}</button>
+              <button
+                key={s.title}
+                type="button"
+                onClick={() => onChange([...rules, s])}
+                className="min-h-10 rounded-full border-[1.5px] border-dashed border-ink/50 bg-transparent px-3 text-[14px] font-semibold text-ink"
+              >
+                + {s.title}
+              </button>
             ))}
           </div>
         </div>
       ) : null}
       {!full ? (
-        <Button type="button" variant="secondary" className="mt-3" onClick={() => onChange([...rules, { title: '' }])}>Write your own rule</Button>
+        <Button type="button" variant="secondary" className="mt-3" onClick={() => onChange([...rules, { title: '' }])}>
+          Write your own rule
+        </Button>
       ) : (
         <p className="m-0 mt-3 text-[13px] text-muted">That’s {SPACE_RULES_MAX}, the most a space can have.</p>
       )}

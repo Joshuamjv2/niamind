@@ -11,9 +11,14 @@ function MiniStamp() {
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="block">
       <rect width={W} height={H} rx="1" fill="#F5C242" />
-      {holes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.1" fill="var(--color-paper)" />)}
+      {holes.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="1.1" fill="var(--color-paper)" />
+      ))}
       <rect x="3" y="3" width={W - 6} height={H - 6} fill="#FFF1C7" stroke="#1B2240" strokeWidth=".8" />
-      <path d="M11 19c-3.6-2.4-5.4-4-5.4-6.2a2.7 2.7 0 0 1 5.4-.8 2.7 2.7 0 0 1 5.4.8c0 2.2-1.8 3.8-5.4 6.2z" fill="#C2410C" />
+      <path
+        d="M11 19c-3.6-2.4-5.4-4-5.4-6.2a2.7 2.7 0 0 1 5.4-.8 2.7 2.7 0 0 1 5.4.8c0 2.2-1.8 3.8-5.4 6.2z"
+        fill="#C2410C"
+      />
     </svg>
   );
 }
@@ -32,7 +37,11 @@ export function StampRow({ caption = true }: { caption?: boolean }) {
           i < left ? (
             <MiniStamp key={i} />
           ) : (
-            <span key={i} aria-hidden="true" className="block h-7 w-[22px] rounded-[2px] border-[1.5px] border-dashed border-ink/35" />
+            <span
+              key={i}
+              aria-hidden="true"
+              className="block h-7 w-[22px] rounded-[2px] border-[1.5px] border-dashed border-ink/35"
+            />
           ),
         )}
       </div>

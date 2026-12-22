@@ -7,15 +7,33 @@ describe('playing a note to self', () => {
     vi.useFakeTimers();
     spoken.length = 0;
     tones = 0;
-    class Utterance { rate = 1; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(public text: string) {} }
+    class Utterance {
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public text: string) {}
+    }
     vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
     vi.stubGlobal('speechSynthesis', { speak: (u: Utterance) => spoken.push(u.text), cancel: () => undefined });
     class Ctx {
       currentTime = 0;
       destination = {};
-      resume() { return Promise.resolve(); }
-      createOscillator() { return { frequency: { value: 0 }, connect: (g: unknown) => g, start: () => { tones++; }, stop: () => undefined }; }
-      createGain() { return { gain: { value: 1 }, connect: (d: unknown) => d }; }
+      resume() {
+        return Promise.resolve();
+      }
+      createOscillator() {
+        return {
+          frequency: { value: 0 },
+          connect: (g: unknown) => g,
+          start: () => {
+            tones++;
+          },
+          stop: () => undefined,
+        };
+      }
+      createGain() {
+        return { gain: { value: 1 }, connect: (d: unknown) => d };
+      }
     }
     vi.stubGlobal('AudioContext', Ctx);
   });

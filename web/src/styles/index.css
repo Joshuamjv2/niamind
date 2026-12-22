@@ -1,25 +1,25 @@
-@import "tailwindcss";
-@import "./paper.css";
+@import 'tailwindcss';
+@import './paper.css';
 
 /* Design tokens. One place; Tailwind reads them through @theme. */
 @theme {
-  --color-cream: #FCF4E7;
-  --color-ink: #1B2240;
-  --color-muted: #4A5170;
-  --color-rust: #C2410C;
-  --color-mustard: #F5C242;
-  --color-teal: #1C8174;
-  --color-link: #0B6B63;
-  --color-peach: #FBD8C4;
-  --color-mint: #CBEAE4;
-  --color-lavender: #E4DDF5;
-  --color-sand: #F3E6CF;
-  --color-paper: #FFFDF8;
-  --color-rust-deep: #8A2D07;
-  --color-butter: #FFF1C7;
-  --color-line: #D9CBB0;
+  --color-cream: #fcf4e7;
+  --color-ink: #1b2240;
+  --color-muted: #4a5170;
+  --color-rust: #c2410c;
+  --color-mustard: #f5c242;
+  --color-teal: #1c8174;
+  --color-link: #0b6b63;
+  --color-peach: #fbd8c4;
+  --color-mint: #cbeae4;
+  --color-lavender: #e4ddf5;
+  --color-sand: #f3e6cf;
+  --color-paper: #fffdf8;
+  --color-rust-deep: #8a2d07;
+  --color-butter: #fff1c7;
+  --color-line: #d9cbb0;
   /* hard shadows have their own colour so a dark theme can keep them dark */
-  --color-shadow: #1B2240;
+  --color-shadow: #1b2240;
   --font-display: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
   --font-body: 'Figtree Variable', system-ui, sans-serif;
   --font-hand: 'Caveat Variable', cursive;
@@ -37,9 +37,15 @@
   color-scheme: light;
 }
 
-html, body, #root { height: 100%; }
+html,
+body,
+#root {
+  height: 100%;
+}
 /* the page behind a long screen takes the theme too (boot.css paints it cream before the app starts) */
-html { background: var(--color-cream); }
+html {
+  background: var(--color-cream);
+}
 body {
   margin: 0;
   background: var(--color-cream);
@@ -50,68 +56,274 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 @layer base {
-  button { font: inherit; color: inherit; cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
 }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.nm-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.nm-scroll::-webkit-scrollbar { display: none; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.nm-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.nm-scroll::-webkit-scrollbar {
+  display: none;
+}
 /* Wide screens: the shell owns the space above each screen, so every screen's first row
    starts on the same line as the logo and the right rail (20px down, like the side rails). */
 @media (min-width: 48rem) {
   .nm-main > :first-child,
-  .nm-main > :first-child > :first-child { margin-top: 0; padding-top: 0; }
+  .nm-main > :first-child > :first-child {
+    margin-top: 0;
+    padding-top: 0;
+  }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
 
-@keyframes nm-rise { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
-@keyframes nm-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes nm-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes nm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 
 /* On tablets and desktops the scrolling column gets a slim visible scrollbar (a mouse needs one). */
 @media (min-width: 768px) {
-  .nm-scroll.nm-scroll-y { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-ink) 30%, transparent) transparent; }
-  .nm-scroll.nm-scroll-y::-webkit-scrollbar { display: block; width: 8px; }
-  .nm-scroll.nm-scroll-y::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-ink) 30%, transparent); border-radius: 8px; }
+  .nm-scroll.nm-scroll-y {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 30%, transparent) transparent;
+  }
+  .nm-scroll.nm-scroll-y::-webkit-scrollbar {
+    display: block;
+    width: 8px;
+  }
+  .nm-scroll.nm-scroll-y::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+    border-radius: 8px;
+  }
 }
 
 /* In a layer, so spacing utilities (mt-6, mb-2) on the same element win over the margin reset. */
 @layer components {
   /* The handwritten voice, kept for a few moments (the notebook, a room you step into), not for every heading. */
-  .nm-label { margin: 0; font-family: var(--font-hand); font-size: 22px; line-height: 1; color: var(--color-rust); }
+  .nm-label {
+    margin: 0;
+    font-family: var(--font-hand);
+    font-size: 22px;
+    line-height: 1;
+    color: var(--color-rust);
+  }
   /* A plain section heading: small, bold capitals. Used for most section names. */
   /* the Night owl theme: a post's own bright colour, softened so it doesn't glare in the dark */
-  [data-theme='night'] .nm-postcolour { filter: brightness(.8) saturate(.85); }
-  .nm-heading { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
+  [data-theme='night'] .nm-postcolour {
+    filter: brightness(0.8) saturate(0.85);
+  }
+  .nm-heading {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
 }
-.nm-line { border: 0; border-bottom: 2px dashed rgba(27, 34, 64, .25); }
-.nm-pop { animation: nm-pop .25s ease both; }
-.nm-breathe { animation: nm-breathe 8s ease-in-out infinite; }
-.nm-fill { animation: nm-fill 12s linear both; }
-@keyframes nm-pop { from { transform: scale(.97); opacity: 0 } to { transform: none; opacity: 1 } }
-@keyframes nm-breathe { 0%, 100% { transform: scale(.55) } 50% { transform: scale(1) } }
-@keyframes nm-fill { from { width: 0 } to { width: 100% } }
-@keyframes nm-splash { 0%, 100% { transform: scale(.9) } 50% { transform: scale(1) } }
-.nm-splash { animation: nm-splash 2.4s ease-in-out infinite; transform-origin: center; }
-.nm-field { display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid var(--color-ink); border-radius: 12px; background: var(--color-cream); color: var(--color-ink); font-size: 16px; line-height: 1.4; }
-.nm-lined { resize: none; background-color: var(--color-paper); background-image: linear-gradient(to bottom, transparent 0, transparent 23px, rgba(31, 138, 125, .28) 23px, rgba(31, 138, 125, .28) 24px, transparent 24px); background-size: 100% 28px; background-repeat: repeat-y; background-origin: content-box; background-attachment: local; line-height: 28px; }
+.nm-line {
+  border: 0;
+  border-bottom: 2px dashed rgba(27, 34, 64, 0.25);
+}
+.nm-pop {
+  animation: nm-pop 0.25s ease both;
+}
+.nm-breathe {
+  animation: nm-breathe 8s ease-in-out infinite;
+}
+.nm-fill {
+  animation: nm-fill 12s linear both;
+}
+@keyframes nm-pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes nm-breathe {
+  0%,
+  100% {
+    transform: scale(0.55);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+@keyframes nm-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes nm-splash {
+  0%,
+  100% {
+    transform: scale(0.9);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+.nm-splash {
+  animation: nm-splash 2.4s ease-in-out infinite;
+  transform-origin: center;
+}
+.nm-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 12px;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.nm-lined {
+  resize: none;
+  background-color: var(--color-paper);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 23px,
+    rgba(31, 138, 125, 0.28) 23px,
+    rgba(31, 138, 125, 0.28) 24px,
+    transparent 24px
+  );
+  background-size: 100% 28px;
+  background-repeat: repeat-y;
+  background-origin: content-box;
+  background-attachment: local;
+  line-height: 28px;
+}
 
 /* ---------- polish: press, focus, live ---------- */
-:where(button, a, input, textarea, select, summary, [tabindex]):focus-visible { outline: 3px solid var(--color-teal); outline-offset: 2px; }
-.nm-field:focus { outline: none; border-color: var(--color-teal); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-teal) 18%, transparent); }
-.nm-field { transition: border-color .15s ease, box-shadow .15s ease; }
+:where(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 2px;
+}
+.nm-field:focus {
+  outline: none;
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-teal) 18%, transparent);
+}
+.nm-field {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
 /* One hover for everything you can press. Pills, cards and rows get the same faint tint in the text colour,
    laid over whatever background they have (so it shows on clear, light and dark alike and keeps their shape and
    shadow). Plain text links just soften. Only where there is a real pointer. */
-:where(button, a, summary, [role="button"]) { transition: background-color .15s ease, opacity .15s ease; }
-@media (hover: hover) and (pointer: fine) {
-  :where(button, a, summary, [role="button"])[class*="rounded"]:not(:disabled):not([aria-disabled="true"]):hover {
-    background-image: linear-gradient(color-mix(in srgb, var(--color-ink) 7%, transparent), color-mix(in srgb, var(--color-ink) 7%, transparent));
-  }
-  :where(button, a)[class]:not([class*="rounded"]):not(:disabled):hover { opacity: .78; }
+:where(button, a, summary, [role='button']) {
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
 }
-.nm-press { transition: transform .12s ease, box-shadow .12s ease, background-color .15s ease; }
-.nm-press:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--color-shadow); }
-@keyframes nm-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-rust) 55%, transparent) } 70% { box-shadow: 0 0 0 8px transparent } 100% { box-shadow: 0 0 0 0 transparent } }
-.nm-livedot { position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--color-cream); border-radius: 50%; background: var(--color-rust); animation: nm-pulse 2s ease-out infinite; }
-body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-@media (prefers-reduced-motion: reduce) { .nm-livedot { animation: none } .nm-press, :where(button, a, summary, [role="button"]) { transition: none } }
+@media (hover: hover) and (pointer: fine) {
+  :where(button, a, summary, [role='button'])[class*='rounded']:not(:disabled):not([aria-disabled='true']):hover {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--color-ink) 7%, transparent),
+      color-mix(in srgb, var(--color-ink) 7%, transparent)
+    );
+  }
+  :where(button, a)[class]:not([class*='rounded']):not(:disabled):hover {
+    opacity: 0.78;
+  }
+}
+.nm-press {
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.15s ease;
+}
+.nm-press:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--color-shadow);
+}
+@keyframes nm-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-rust) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.nm-livedot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-cream);
+  border-radius: 50%;
+  background: var(--color-rust);
+  animation: nm-pulse 2s ease-out infinite;
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nm-livedot {
+    animation: none;
+  }
+  .nm-press,
+  :where(button, a, summary, [role='button']) {
+    transition: none;
+  }
+}

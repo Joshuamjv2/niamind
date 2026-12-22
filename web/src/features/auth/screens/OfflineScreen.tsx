@@ -19,7 +19,10 @@ export function OfflineScreen() {
   }
 
   return (
-    <AuthLayout title="We can't reach Niamind" intro="Your phone may be offline, or we are having a moment. Nothing is lost.">
+    <AuthLayout
+      title="We can't reach Niamind"
+      intro="Your phone may be offline, or we are having a moment. Nothing is lost."
+    >
       <Button className="mt-5 w-full" onClick={again} disabled={busy}>
         {busy ? 'Trying…' : 'Try again'}
       </Button>

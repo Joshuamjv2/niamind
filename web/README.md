@@ -1,12 +1,11 @@
 # Niamind web (frontend)
 
-React 19 + Vite + TypeScript + Tailwind v4 + TanStack Router/Query + Zustand + Dexie.
-Talks to the FastAPI backend (`niamind-api`) for sign-in, accounts, spaces and photos.
-Feed, circle and letters still use sample data (`src/data/api/mockDb.ts`) until those backend services exist.
+React 19 + Vite + TypeScript + Tailwind v4 + TanStack Router/Query + Zustand.
+Talks to the FastAPI backend (`backend/`) for everything. The journal too (`src/data/journal/`).
 
 ## Run it with the backend
 
-    # 1. backend (in niamind-api): see its README, then
+    # 1. backend (in ../backend): see its README, then
     uvicorn app.main:app --reload          # http://localhost:8000
 
     # 2. frontend
@@ -15,13 +14,14 @@ Feed, circle and letters still use sample data (`src/data/api/mockDb.ts`) until 
     npm run dev                            # http://localhost:5173
 
 The backend's `CORS_ORIGINS` must include `http://localhost:5173` (it does in its `.env.example`).
-Sign up, check `/kit` for the photo upload demo, and open Settings (the person icon, top right).
+For people and posts to look at, run `python -m app.cli demo` in the backend.
 
 No backend? Set `VITE_USE_MOCKS=true`: sign-in is skipped and everything uses sample data.
 
 ## Commands
 
-    npm test           # 204 tests: API client, token refresh, sign-in state, screens, photos
+    npm test           # lint (oxlint), then the tests
+    npm run format     # lay the code out (Prettier)
     npm run typecheck
     npm run build      # route tree + typecheck + production build
 
@@ -43,14 +43,14 @@ No backend? Set `VITE_USE_MOCKS=true`: sign-in is skipped and everything uses sa
   Server unreachable at start shows "We can't reach Niamind" with a retry instead of a false sign-out.
 - **Screens**: sign in, sign up (live handle check), forgot password (code), Continue with Google/Apple
   (buttons appear only for providers the server has set up; `/auth/callback`, `/auth/finish`), and Settings
-  (confirm email, connect/disconnect Google/Apple, change password, sign out here/everywhere).
+  (confirm email, connect/disconnect Google/Apple, change password, see where you're signed in and sign out of any).
 - **Bot check**: set `VITE_TURNSTILE_SITE_KEY` (and `TURNSTILE_SECRET_KEY` on the API) to enable Cloudflare Turnstile.
 - Error codes from the API are turned into kind sentences in `features/auth/messages.ts`.
 
 ## Photos
 
 `features/media/`: `Photo` (srcset so phones fetch the smallest sharp copy, space reserved so nothing jumps, soft
-colour then fade-in, lazy), `PhotoPicker` + `useUploadPhoto` (shrinks the photo on the phone first, uploads straight
+colour then fade-in, lazy), `ComposePhotos` + `upload.ts` (shrinks the photo on the phone first, uploads straight
 to storage with progress and retries, then waits for the server to finish). Photo URLs are public but unguessable.
 Video is not supported yet (the API answers `video_not_supported`).
 
@@ -60,17 +60,13 @@ Video is not supported yet (the API answers `video_not_supported`).
   versions. When updating packages, skip releases younger than 3 days (most poisoned releases are pulled within hours):
   `npm install --before=$(date -d '3 days ago' +%F)`. On Windows PowerShell, use
   `--before=$((Get-Date).AddDays(-3).ToString('yyyy-MM-dd'))`.
-- `deploy/security-headers.md`: Content-Security-Policy and friends, with a Traefik example. Tested: the whole app
-  (sign-up, reload, photo upload, sign-out) runs under that policy.
-- CI (`.github/workflows/ci.yml`): typecheck, tests, build, `npm audit`. Later: pin Actions to commit hashes.
+- `vercel.json` sets the Content-Security-Policy and the other security headers.
+- CI (`.github/workflows/code-quality.yaml`): typecheck, tests, build, `npm audit`. Later: pin Actions to commit hashes.
 
 ## Routes
 
-`/` home, `/out-there` feed (`?space=`), `/circle`, `/letters/:id`, `/letters/new?to=`, `/settings`, `/kit` (component
-gallery incl. photo upload), `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/callback`, `/auth/finish`, `/auth/offline`.
+`/` home, `/out-there` feed (`?space=`), `/circle`, `/letters/:id`, `/letters/new?to=`, `/settings`, `/auth/login`, `/auth/signup`, `/auth/forgot`, `/auth/callback`, `/auth/finish`, `/auth/offline`.
 
 Paper and handwriting components live in `src/paper/` and are reusable anywhere:
-`Paper`, `Handwriting`, `RuledText`, `Stamp`, `Postmark`, `WaxSeal`, `Signature`, `SignaturePad`, `Scrap`.
+`Paper`, `Handwriting`, `RuledText`, `Stamp`, `Postmark`, `WaxSeal`, `Signature`, `SignaturePad`.
 UI pieces: `src/ui/` (Button, Field, PasswordField, Check, Sheet, Chip, ...).
-
-Sample photos in `public/sample/` are stand-ins and are not licensed for release.

@@ -6,11 +6,12 @@ import { LinkIcon, SaveIcon, ShareIcon, StopIcon } from '@/app/shell/icons';
 import { SendToFriends } from './SendToFriends';
 import { env } from '@/lib/env';
 
-const row = 'flex min-h-12 w-full items-center gap-3 border-b border-dashed border-line bg-transparent px-1 text-left text-[16px] font-bold last:border-b-0';
+const row =
+  'flex min-h-12 w-full items-center gap-3 border-b border-dashed border-line bg-transparent px-1 text-left text-[16px] font-bold last:border-b-0';
 const ring = 'grid size-9 flex-none place-items-center rounded-full border-[1.5px] border-ink bg-cream';
 
 /** Where a shared post lives: niamind.com/posts/<id>, and its picture (from the API, so the app may fetch it). */
-export const shareUrl = (id: string) => `${env.siteUrl}/posts/${id}`;
+const shareUrl = (id: string) => `${env.siteUrl}/posts/${id}`;
 /** the biggest size of a post's first photo */
 const photoUrl = (post: Post) => {
   const v = [...(post.photos?.[0]?.variants ?? [])].sort((a, b) => b.width - a.width)[0];
@@ -21,7 +22,17 @@ const photoUrl = (post: Post) => {
  * Share a post: to friends inside Niamind, or outside with the phone's own share sheet, the link, or its picture.
  * Others' posts go out as "From someone in <space>"; on your own you choose, and you can stop sharing.
  */
-export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; spaceTitle?: string; open: boolean; onClose: () => void }) {
+export function ShareSheet({
+  post,
+  spaceTitle,
+  open,
+  onClose,
+}: {
+  post: Post;
+  spaceTitle?: string;
+  open: boolean;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [named, setNamed] = useState(!!post.shareNamed);
@@ -30,7 +41,12 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
   const url = shareUrl(post.id);
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.post(post.id) }), qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.post(post.id) }),
+      qc.invalidateQueries({ queryKey: ['feed'] }),
+      qc.invalidateQueries({ queryKey: qk.myPosts }),
+    ]);
   // puts its page up (and, on someone else's post, counts you once for its author)
   const record = () => api.sharePost(post.id, post.mine ? named : undefined).then(refresh);
 
@@ -100,7 +116,12 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
       <SendToFriends post={post} onSent={onClose} />
       {post.mine ? (
         <label className="mb-1 flex min-h-12 items-center gap-3 text-[16px] font-bold">
-          <input type="checkbox" className="size-5 flex-none accent-teal" checked={named} onChange={(e) => setNamed(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-5 flex-none accent-teal"
+            checked={named}
+            onChange={(e) => setNamed(e.target.checked)}
+          />
           Show my name
         </label>
       ) : (
@@ -109,20 +130,32 @@ export function ShareSheet({ post, spaceTitle, open, onClose }: { post: Post; sp
       <div className="flex flex-col">
         {canNativeShare ? (
           <button type="button" className={row + ' text-ink'} onClick={() => void shareOut()}>
-            <span aria-hidden="true" className={ring}><ShareIcon size={18} /></span>Share outside Niamind
+            <span aria-hidden="true" className={ring}>
+              <ShareIcon size={18} />
+            </span>
+            Share outside Niamind
           </button>
         ) : null}
         <button type="button" className={row + ' text-ink'} onClick={() => void copy()}>
-          <span aria-hidden="true" className={ring}><LinkIcon /></span>Copy link
+          <span aria-hidden="true" className={ring}>
+            <LinkIcon />
+          </span>
+          Copy link
         </button>
         {photoUrl(post) ? (
           <button type="button" className={row + ' text-ink'} disabled={busy} onClick={() => void saveImage()}>
-            <span aria-hidden="true" className={ring}><SaveIcon /></span>{busy ? 'Saving…' : 'Save photo'}
+            <span aria-hidden="true" className={ring}>
+              <SaveIcon />
+            </span>
+            {busy ? 'Saving…' : 'Save photo'}
           </button>
         ) : null}
         {post.mine && post.shared ? (
           <button type="button" className={row + ' text-rust-deep'} onClick={() => void stop()}>
-            <span aria-hidden="true" className={ring}><StopIcon /></span>Stop sharing
+            <span aria-hidden="true" className={ring}>
+              <StopIcon />
+            </span>
+            Stop sharing
           </button>
         ) : null}
       </div>

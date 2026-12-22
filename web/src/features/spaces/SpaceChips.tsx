@@ -6,9 +6,19 @@ import { useSpaces } from './store';
 import { spaceStatus } from './status';
 
 /** The compass on Find: go looking. */
-export function CompassIcon({ size = 18 }: { size?: number }) {
+function CompassIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <circle cx="12" cy="12" r="9" />
       <path d="M15.5 8.5l-2 5-5 2 2-5z" />
     </svg>
@@ -25,7 +35,10 @@ export function SpaceChips({ selected }: { selected?: string }) {
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const mine = spaces
     .filter((s) => (s.joined && s.status === 'open') || s.id === selected)
-    .sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)) || a.title.localeCompare(b.title));
+    .sort(
+      (a, b) =>
+        Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)) || a.title.localeCompare(b.title),
+    );
   const anyNew = spaces.some((s) => spaceStatus(s, seen, muted) !== 'caught-up');
 
   return (

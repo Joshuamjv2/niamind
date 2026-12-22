@@ -23,8 +23,26 @@ export function Stamp({ inline = false }: { inline?: boolean } = {}) {
       <g mask={`url(#${id})`}>
         <rect width={W} height={H} fill="#F5C242" />
         <rect x="7" y="7" width={W - 14} height={H - 14} fill="#FFF1C7" stroke="#1B2240" strokeWidth="1.6" />
-        <path d="M31 50c-9-6-14-10-14-16a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 6-5 10-14 16z" transform="translate(0 -3)" fill="#C2410C" stroke="#1B2240" strokeWidth="1.8" strokeLinejoin="round" />
-        <text x="31" y="66" textAnchor="middle" fontFamily="Figtree Variable, sans-serif" fontWeight="800" fontSize="7" fill="#1B2240" letterSpacing=".5">NIAMIND</text>
+        <path
+          d="M31 50c-9-6-14-10-14-16a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 6-5 10-14 16z"
+          transform="translate(0 -3)"
+          fill="#C2410C"
+          stroke="#1B2240"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <text
+          x="31"
+          y="66"
+          textAnchor="middle"
+          fontFamily="Figtree Variable, sans-serif"
+          fontWeight="800"
+          fontSize="7"
+          fill="#1B2240"
+          letterSpacing=".5"
+        >
+          NIAMIND
+        </text>
       </g>
     </svg>
   );

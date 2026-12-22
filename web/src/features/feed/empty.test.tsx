@@ -5,11 +5,11 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { db } from '@/data/api/mock/state';
 import { PEOPLE } from '@/mocks/data';
-import { deviceDb } from '@/data/device/db';
+import { emptyBook } from '@/data/journal/book';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 describe('pages with nothing on them yet', () => {

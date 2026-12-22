@@ -4,13 +4,27 @@ import { useId, useState } from 'react';
  * Six boxes for six digits. Underneath it's one ordinary field, so pasting, the phone's own code suggestion,
  * deleting and screen readers all work; the boxes only draw what's in it.
  */
-export function CodeBoxes({ value, onChange, label, autoFocus = false, wrong = false }: { value: string; onChange: (v: string) => void; label: string; autoFocus?: boolean; wrong?: boolean }) {
+export function CodeBoxes({
+  value,
+  onChange,
+  label,
+  autoFocus = false,
+  wrong = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  autoFocus?: boolean;
+  wrong?: boolean;
+}) {
   const id = useId();
   const [focused, setFocused] = useState(false);
   const at = Math.min(value.length, 5);
   return (
     <div className="relative">
-      <label htmlFor={id} className="sr-only">{label}</label>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
       <div aria-hidden="true" className="flex gap-[7px]">
         {Array.from({ length: 6 }, (_, i) => (
           <span
@@ -39,7 +53,8 @@ export function CodeBoxes({ value, onChange, label, autoFocus = false, wrong = f
         // the caret is hidden, so typing and deleting always happen at the end
         onSelect={(e) => {
           const el = e.currentTarget;
-          if (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) el.setSelectionRange(el.value.length, el.value.length);
+          if (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length)
+            el.setSelectionRange(el.value.length, el.value.length);
         }}
       />
     </div>

@@ -1,79 +1,157 @@
 import { api as call, apiBytes } from '@/data/http/client';
 import { ApiError } from '@/data/http/errors';
-import { fromB64, toB64, type Lock, type Spare } from '@/data/journal/lock';
+import type { Kind } from '@/data/journal/book';
+import type { OldLock } from '@/data/journal/oldCode';
 import { env } from '@/lib/env';
 
-/** The locked copy of your journal, as the server knows it. It can't open any of this. */
-export type JournalCopy = Lock & { id: string; spare: Spare | null; seq: number; items: number; updated_at: string };
-export type LockedItem = { id: string; seq: number; gone: boolean; data: string | null; big: boolean };
-export type Saved = { before: number; seq: number; seqs: Record<string, number> };
-type Bytes = Uint8Array<ArrayBuffer>;
+/** A copy from when journals were locked with a code before they left the phone. */
+export type OldCopy = OldLock & { id: string; items: number };
+export type OldItem = { id: string; seq: number; gone: boolean; data: string | null; big: boolean };
+export type JournalState = { lock: boolean; open: boolean; old_copy: OldCopy | null };
+export type Row = Record<string, unknown>;
+export type EntryIn = { id: string; kind: Kind; row: Row | null };
+export type Entry = EntryIn & { seq: number };
+export type Saved = { before: number; seq: number };
 
-const at = (copy: string) => `/v1/journal/${encodeURIComponent(copy)}`;
+/** What the server gave when the journal was opened. Only in memory: a reload closes it again. */
+let key: string | null = null;
+export const setJournalKey = (k: string | null) => void (key = k);
+const headers = (): Record<string, string> => (key ? { 'X-Journal-Key': key } : {});
+const J = '/v1/journal';
+const enc = encodeURIComponent;
 
 const real = {
-  find: async () => (await call<{ copy: JournalCopy | null }>('/v1/journal')).copy,
-  start: (lock: Lock) => call<JournalCopy>('/v1/journal', { method: 'POST', body: lock }),
-  changeCode: (copy: string, lock: Lock) => call<void>(`${at(copy)}/code`, { method: 'PUT', body: lock }),
-  /** the password goes along only so the server can check it's right; it isn't kept */
-  keepSpare: (copy: string, spare: Spare, password: string) => call<void>(`${at(copy)}/spare`, { method: 'PUT', body: { ...spare, password } }),
-  stop: (copy: string) => call<void>(at(copy), { method: 'DELETE' }),
-  since: (copy: string, seq: number) => call<{ items: LockedItem[]; more: boolean }>(`${at(copy)}/items?since=${seq}`),
-  save: (copy: string, items: { id: string; data: string | null }[]) => call<Saved>(`${at(copy)}/items`, { method: 'POST', body: { items }, timeoutMs: 60_000 }),
-  saveBig: (copy: string, id: string, data: Bytes) =>
-    call<Saved>(`${at(copy)}/items/${encodeURIComponent(id)}`, { method: 'PUT', body: new Blob([data], { type: 'application/octet-stream' }), timeoutMs: 180_000 }),
-  read: (copy: string, id: string) => apiBytes(`${at(copy)}/items/${encodeURIComponent(id)}/data`),
+  find: () => call<JournalState>(J, { headers: headers() }),
+  since: (seq: number) =>
+    call<{ entries: Entry[]; more: boolean }>(`${J}/entries?since=${seq}`, { headers: headers() }),
+  /** `keep`: anything the account already has stays as it is */
+  save: (entries: EntryIn[], keep = false) =>
+    call<Saved>(`${J}/entries`, { method: 'PUT', body: { entries, keep }, headers: headers(), timeoutMs: 60_000 }),
+  saveSound: (id: string, sound: Blob, secs: number, date: number, keep = false) =>
+    call<Saved>(
+      `${J}/recordings/${enc(id)}?secs=${Math.min(600, Math.max(1, Math.round(secs)))}&date=${Math.round(date)}&keep=${keep}`,
+      { method: 'PUT', body: sound, headers: headers(), timeoutMs: 180_000 },
+    ),
+  sound: async (id: string) =>
+    new Blob([await apiBytes(`${J}/recordings/${enc(id)}`, { headers: headers() })], { type: 'audio/mp4' }),
+  open: async (word: string) => (await call<{ key: string }>(`${J}/open`, { method: 'POST', body: { word } })).key,
+  lock: async (word: string) =>
+    (await call<{ key: string }>(`${J}/lock`, { method: 'PUT', body: { word }, headers: headers() })).key,
+  unlock: () => call<void>(`${J}/lock`, { method: 'DELETE', headers: headers() }),
+  forgotCode: () => call<void>(`${J}/forgot/code`, { method: 'POST' }),
+  forgot: (proof: { password: string } | { code: string }) =>
+    call<void>(`${J}/forgot`, { method: 'POST', body: proof }),
+  oldItems: (copy: string, seq: number) =>
+    call<{ items: OldItem[]; more: boolean }>(`${J}/${enc(copy)}/items?since=${seq}`),
+  oldData: (copy: string, id: string) => apiBytes(`${J}/${enc(copy)}/items/${enc(id)}/data`),
+  oldDone: (copy: string) => call<void>(`${J}/${enc(copy)}`, { method: 'DELETE' }),
 };
 
 // ------------------------------------------------------------ the demo (and tests): the same rules, in memory
 
-type Held = { copy: JournalCopy; items: Map<string, { seq: number; data: string | null; big: boolean }> };
-export const mockJournal: { held: Held | null; offline: boolean; password: string } = { held: null, offline: false, password: 'my password' };
+type Mock = {
+  entries: Map<string, Entry>;
+  sounds: Map<string, Blob>;
+  seq: number;
+  word: string | null;
+  key: string;
+  offline: boolean;
+  password: string;
+  old: { copy: OldCopy; items: Map<string, { data: string }> } | null;
+};
+const fresh = (): Mock => ({
+  entries: new Map(),
+  sounds: new Map(),
+  seq: 0,
+  word: null,
+  key: '',
+  offline: false,
+  password: 'my password',
+  old: null,
+});
+export const mockJournal: Mock = fresh();
+export const resetMockJournal = () => void Object.assign(mockJournal, fresh());
 
-function held(copy?: string): Held {
-  if (mockJournal.offline) throw new ApiError(0, 'network', "We couldn't reach Niamind.");
-  if (!mockJournal.held || (copy && mockJournal.held.copy.id !== copy)) throw new ApiError(404, 'not_found', "That copy of your journal isn't here any more.");
-  return mockJournal.held;
-}
-function put(h: Held, items: { id: string; data: string | null }[], big = false): Saved {
-  const before = h.copy.seq;
-  const seqs: Record<string, number> = {};
-  for (const i of items) {
-    seqs[i.id] = ++h.copy.seq;
-    h.items.set(i.id, { seq: h.copy.seq, data: i.data, big });
-  }
-  h.copy.updated_at = new Date().toISOString();
-  return { before, seq: h.copy.seq, seqs };
-}
+const m = mockJournal;
+const reach = () => {
+  if (m.offline) throw new ApiError(0, 'network', "We couldn't reach Niamind.");
+};
+const isOpen = () => m.word === null || (!!key && key === m.key);
+const opened = () => {
+  reach();
+  if (!isOpen()) throw new ApiError(423, 'journal_locked', 'Your journal is locked.');
+};
+const newKey = () => (m.key = crypto.randomUUID());
 const mock: typeof real = {
   find: async () => {
-    if (mockJournal.offline) held();
-    const h = mockJournal.held;
-    return h ? { ...h.copy, items: [...h.items.values()].filter((i) => i.data !== null).length } : null;
+    reach();
+    return { lock: m.word !== null, open: isOpen(), old_copy: m.old?.copy ?? null };
   },
-  start: async (lock) => {
-    if (mockJournal.offline) held();
-    if (mockJournal.held) throw new ApiError(409, 'copy_exists', 'Your account already keeps a copy of your journal.');
-    mockJournal.held = { copy: { ...lock, id: crypto.randomUUID(), spare: null, seq: 0, items: 0, updated_at: new Date().toISOString() }, items: new Map() };
-    return { ...mockJournal.held.copy };
+  since: async (seq) => {
+    opened();
+    return { entries: [...m.entries.values()].filter((e) => e.seq > seq).sort((a, b) => a.seq - b.seq), more: false };
   },
-  changeCode: async (copy, lock) => void Object.assign(held(copy).copy, lock),
-  keepSpare: async (copy, spare, password) => {
-    const h = held(copy);
-    if (password !== mockJournal.password) throw new ApiError(401, 'invalid_credentials', 'That is not your current password.');
-    h.copy.spare = spare;
+  save: async (entries, keep = false) => {
+    opened();
+    const before = m.seq;
+    for (const e of entries) {
+      if (keep && m.entries.has(e.id)) continue;
+      if (!e.row && !m.entries.has(e.id)) continue;
+      m.entries.set(e.id, structuredClone({ ...e, seq: ++m.seq }));
+      if (!e.row) m.sounds.delete(e.id);
+    }
+    return { before, seq: m.seq };
   },
-  stop: async (copy) => {
-    held(copy);
-    mockJournal.held = null;
+  saveSound: async (id, sound, secs, date, keep = false) => {
+    opened();
+    const before = m.seq;
+    if (!(keep && m.entries.has(id))) {
+      m.sounds.set(id, sound);
+      m.entries.set(id, { id, kind: 'voices', row: { id, date, secs }, seq: ++m.seq });
+    }
+    return { before, seq: m.seq };
   },
-  since: async (copy, seq) => ({
-    items: [...held(copy).items].filter(([, i]) => i.seq > seq).sort((a, b) => a[1].seq - b[1].seq).map(([id, i]) => ({ id, seq: i.seq, gone: i.data === null, data: i.big ? null : i.data, big: i.big && i.data !== null })),
-    more: false,
-  }),
-  save: async (copy, items) => put(held(copy), items),
-  saveBig: async (copy, id, data) => put(held(copy), [{ id, data: toB64(data) }], true),
-  read: async (copy, id) => fromB64(held(copy).items.get(id)?.data ?? ''),
+  sound: async (id) => {
+    opened();
+    const s = m.sounds.get(id);
+    if (!s) throw new ApiError(404, 'not_found', "That recording isn't there any more.");
+    return s;
+  },
+  open: async (word) => {
+    reach();
+    if (m.word !== null && word !== m.word) throw new ApiError(422, 'wrong_word', "That isn't it.");
+    return newKey();
+  },
+  lock: async (word) => {
+    opened();
+    m.word = word;
+    return newKey();
+  },
+  unlock: async () => {
+    opened();
+    m.word = null;
+  },
+  forgotCode: async () => reach(),
+  forgot: async (proof) => {
+    reach();
+    if ('password' in proof ? proof.password !== m.password : proof.code !== '123456')
+      throw 'password' in proof
+        ? new ApiError(401, 'invalid_credentials', 'That is not your current password.')
+        : new ApiError(400, 'code_invalid', 'That code did not work. Ask for a new one and try again.');
+    m.word = null;
+  },
+  oldItems: async () => {
+    reach();
+    return {
+      items: [...(m.old?.items ?? [])].map(([id, i], n) => ({ id, seq: n + 1, gone: false, data: i.data, big: false })),
+      more: false,
+    };
+  },
+  oldData: async () => new Uint8Array(),
+  oldDone: async () => {
+    reach();
+    m.old = null;
+  },
 };
 
 export const journalApi = env.mockData ? mock : real;

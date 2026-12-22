@@ -2,7 +2,8 @@
 export type Recording = { blob: Blob; secs: number };
 export type Recorder = { stop: () => Promise<Recording> };
 
-export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+export const canRecord = () =>
+  typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
 const MAX_SECS = 60;
 
@@ -17,7 +18,10 @@ export async function startRecording(onAutoStop?: (r: Recording) => void): Promi
   rec.onstop = () => {
     stream.getTracks().forEach((t) => t.stop());
     clearTimeout(cap);
-    const r = { blob: new Blob(chunks, { type: rec.mimeType || 'audio/webm' }), secs: Math.max(1, Math.round((Date.now() - t0) / 1000)) };
+    const r = {
+      blob: new Blob(chunks, { type: rec.mimeType || 'audio/webm' }),
+      secs: Math.max(1, Math.round((Date.now() - t0) / 1000)),
+    };
     finish(r);
   };
   const cap = setTimeout(() => {

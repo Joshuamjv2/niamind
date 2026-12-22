@@ -21,7 +21,9 @@ let inflight: Promise<RefreshOutcome> | null = null;
  * - If another tab refreshed while we waited for our turn, its token is used and no call is made.
  */
 export function refreshAccessToken(options: { force?: boolean; minLifeMs?: number } = {}): Promise<RefreshOutcome> {
-  inflight ??= withLock('niamind-refresh', () => run(options.force === true, options.minLifeMs ?? FRESH_ENOUGH_MS)).finally(() => {
+  inflight ??= withLock('niamind-refresh', () =>
+    run(options.force === true, options.minLifeMs ?? FRESH_ENOUGH_MS),
+  ).finally(() => {
     inflight = null;
   });
   return inflight;
@@ -31,7 +33,11 @@ export function refreshAccessToken(options: { force?: boolean; minLifeMs?: numbe
 async function run(force: boolean, minLifeMs: number): Promise<RefreshOutcome> {
   if (!force && getAccessToken() && msUntilExpiry() > minLifeMs) return { status: 'ok' };
   try {
-    const r = await fetch(`${env.apiUrl}/v1/auth/refresh`, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
+    const r = await fetch(`${env.apiUrl}/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
     if (r.status === 401 || r.status === 403) {
       notifySessionLost(); // also covers the background refresh, which has no caller to tell
       return { status: 'expired' };
@@ -50,4 +56,3 @@ async function run(force: boolean, minLifeMs: number): Promise<RefreshOutcome> {
 export function resetRefreshState(): void {
   inflight = null;
 }
-

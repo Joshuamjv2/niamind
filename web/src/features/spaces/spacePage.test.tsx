@@ -4,6 +4,7 @@ import { server } from '@/test/server';
 import { signedInHandlers, signedOutHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
+import { db } from '@/data/api/mock/state';
 import { pendingJoin, rememberJoin } from './pendingJoin';
 
 describe('a space’s public page link', () => {
@@ -25,14 +26,6 @@ describe('a space’s public page link', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/out-there'));
     expect(router.state.location.search).toEqual({ space: 'money' });
     expect(join).toHaveBeenCalledWith('money', false, 'page');
-  });
-
-  it('a forming space puts you on the waiting list', async () => {
-    server.use(...signedInHandlers());
-    const user = userEvent.setup();
-    const { router } = renderApp('/space/morning');
-    await user.click(await screen.findByRole('button', { name: 'Join the waiting list' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/spaces'));
   });
 
   it('a space you’re already in opens straight away', async () => {
@@ -79,19 +72,24 @@ describe('leaving and looking after a space', () => {
     expect(leave).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'More for Night owls' }));
     await user.click(await screen.findByRole('button', { name: 'Leave Night owls' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Leave Night owls?' })).getByRole('button', { name: 'Leave' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Leave Night owls?' })).getByRole('button', { name: 'Leave' }),
+    );
     await waitFor(() => expect(leave).toHaveBeenCalledWith('night'));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
   it('the people who look after a space can add another keeper', async () => {
     server.use(...signedInHandlers());
-    await api.createSpace({ title: 'Ink and healing', about: 'For people getting tattooed at the studio, and healing.', colour: '#FBD8C4' });
+    Object.assign(
+      db.spaces.find((s) => s.id === 'night')!,
+      { mine: true, canEdit: true },
+    );
     const add = vi.spyOn(api, 'addKeeper');
     const user = userEvent.setup();
-    renderApp('/spaces');
-    const row = (await screen.findByRole('heading', { name: 'Ink and healing' })).closest('article') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    renderApp('/out-there?space=night');
+    const head = await screen.findByRole('region', { name: 'Night owls' });
+    await user.click(within(head).getByRole('button', { name: 'Edit' }));
     const sheet = await screen.findByRole('dialog', { name: 'Edit your space' });
     const keepers = within(sheet).getByRole('region', { name: 'Keepers' });
     await user.type(within(keepers).getByRole('textbox', { name: 'Add a keeper by their handle' }), 'kito');

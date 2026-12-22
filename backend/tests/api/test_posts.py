@@ -117,8 +117,11 @@ async def test_bad_posts_are_refused(client: httpx.AsyncClient, body: dict[str, 
 
 
 async def test_you_can_only_post_where_you_are(client: httpx.AsyncClient) -> None:
-    a = await person(client, 1, "night-owls", "slow-mornings")
-    for space in ("animals", "slow-mornings"):  # not in it / still forming
+    a = await person(client, 1, "night-owls")
+    about = "Books, slowly, with tea and no pressure to finish anything."
+    new = {"title": "Slow readers", "about": about, "colour": "#FFF1C7"}
+    assert (await client.post("/v1/spaces", headers=a, json=new)).status_code == 201
+    for space in ("animals", "slow-readers"):  # not in it / waiting for the team
         r = await client.post(
             "/v1/posts", headers=a, json={"space_id": space, "kind": "words", "text": "hi"}
         )

@@ -4,12 +4,12 @@ import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
-import { deviceDb, journalRepo, voiceRepo } from '@/data/device/db';
+import { emptyBook, journalRepo, voiceRepo } from '@/data/journal/book';
 import { useRoomUi } from '@/features/rooms/roomStore';
 
 beforeEach(async () => {
   server.use(...signedInHandlers());
-  await Promise.all(deviceDb.tables.map((t) => t.clear()));
+  emptyBook();
 });
 
 async function pageWithVoice(text: string) {
@@ -22,7 +22,9 @@ async function pageWithVoice(text: string) {
 describe('posting a page that has a voice note', () => {
   it('sends the voice note too, as a recording with the page’s words', async () => {
     const { id } = await pageWithVoice('Said it out loud.');
-    const upload = vi.spyOn(api, 'uploadVoice').mockResolvedValue({ ref: 'voice:abc', secs: 7, url: 'https://cdn.test/abc.m4a' });
+    const upload = vi
+      .spyOn(api, 'uploadVoice')
+      .mockResolvedValue({ ref: 'voice:abc', secs: 7, url: 'https://cdn.test/abc.m4a' });
     const create = vi.spyOn(api, 'createPost');
     const user = userEvent.setup();
     renderApp('/journal?tab=notebook');
@@ -38,7 +40,11 @@ describe('posting a page that has a voice note', () => {
     expect(upload).toHaveBeenCalledTimes(1);
     expect(upload.mock.calls[0]![1]).toBe(7);
     expect(upload.mock.calls[0]![0]).toBeTruthy();
-    expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'voice', text: 'Said it out loud.', voice: { ref: 'voice:abc', secs: 7 } });
+    expect(create.mock.calls[0]![0]).toMatchObject({
+      kind: 'voice',
+      text: 'Said it out loud.',
+      voice: { ref: 'voice:abc', secs: 7 },
+    });
     await waitFor(() => expect(useRoomUi.getState().composeSpace).toBeUndefined());
     expect(await voiceRepo.get(id)).toBeDefined(); // the journal keeps its own copy
   });
@@ -52,7 +58,9 @@ describe('posting a page that has a voice note', () => {
     const sheet = line.closest('dialog') as HTMLElement;
     await user.click(within(sheet).getByRole('button', { name: 'Remove' }));
     await user.click(within(sheet).getByRole('button', { name: 'Remove it' }));
-    await waitFor(() => expect(within(sheet).queryByRole('button', { name: /^Play voice note/ })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(sheet).queryByRole('button', { name: /^Play voice note/ })).not.toBeInTheDocument(),
+    );
     expect(await voiceRepo.get(id)).toBeDefined();
   });
 });

@@ -9,7 +9,13 @@ function Form() {
   return (
     <>
       <Field label="Handle" value={handle} onChange={(e) => setHandle(e.target.value)} hint="3 to 20 letters." />
-      <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 10 characters." error={password === 'bad' ? 'Too short.' : undefined} />
+      <PasswordField
+        label="Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        hint="At least 10 characters."
+        error={password === 'bad' ? 'Too short.' : undefined}
+      />
     </>
   );
 }

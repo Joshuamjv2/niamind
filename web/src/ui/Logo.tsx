@@ -11,11 +11,27 @@ const TONES: Record<Tone, { nia: string; mind: string }> = {
 };
 
 /** The Niamind logo: "nia" handwritten, "mind" set in type. Drawn as shapes, so no font is needed. */
-export function Wordmark({ height = 28, tone = 'brand', title = 'Niamind', className }: { height?: number; tone?: Tone; title?: string | null; className?: string }) {
+export function Wordmark({
+  height = 28,
+  tone = 'brand',
+  title = 'Niamind',
+  className,
+}: {
+  height?: number;
+  tone?: Tone;
+  title?: string | null;
+  className?: string;
+}) {
   const c = TONES[tone];
   const label = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true };
   return (
-    <svg viewBox={WORDMARK.viewBox} width={Math.round(height * WORDMARK.ratio)} height={height} className={className} {...label}>
+    <svg
+      viewBox={WORDMARK.viewBox}
+      width={Math.round(height * WORDMARK.ratio)}
+      height={height}
+      className={className}
+      {...label}
+    >
       <path d={WORDMARK.nia.d} transform={WORDMARK.nia.transform} fill={c.nia} />
       <path d={WORDMARK.mind.d} transform={WORDMARK.mind.transform} fill={c.mind} />
     </svg>
@@ -23,7 +39,17 @@ export function Wordmark({ height = 28, tone = 'brand', title = 'Niamind', class
 }
 
 /** The icon: the handwritten n on mustard, always the brand's own colours (a theme's mustard can be dark). A circle by default, a rounded tile where a square fits better. */
-export function LogoIcon({ size = 32, shape = 'circle', title = null, className }: { size?: number; shape?: 'circle' | 'tile'; title?: string | null; className?: string }) {
+export function LogoIcon({
+  size = 32,
+  shape = 'circle',
+  title = null,
+  className,
+}: {
+  size?: number;
+  shape?: 'circle' | 'tile';
+  title?: string | null;
+  className?: string;
+}) {
   const label = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true };
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} {...label}>

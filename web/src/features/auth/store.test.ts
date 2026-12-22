@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
-import { API, USER, apiError, authBody, signedInHandlers, signedOutHandlers } from '@/test/api';
+import { API, USER, authBody, signedInHandlers, signedOutHandlers } from '@/test/api';
 import { getAccessToken } from '@/data/http/session';
 import { resetRefreshState } from '@/data/http/refresh';
 import { notifySessionLost } from '@/data/http/session';
@@ -60,16 +60,6 @@ describe('auth store', () => {
     expect(useAuth.getState().status).toBe('signedOut');
   });
 
-  it('"sign out everywhere" only signs out here if the server agreed', async () => {
-    useAuth.getState().acceptSession(authBody());
-    server.use(http.post(`${API}/v1/auth/logout-all`, () => apiError(500, 'server_error')));
-    await expect(useAuth.getState().signOutEverywhere()).rejects.toBeTruthy();
-    expect(useAuth.getState().status).toBe('signedIn');
-    server.use(http.post(`${API}/v1/auth/logout-all`, () => new HttpResponse(null, { status: 204 })));
-    await useAuth.getState().signOutEverywhere();
-    expect(useAuth.getState().status).toBe('signedOut');
-  });
-
   it('a lost session (refresh refused) signs out', () => {
     const stop = startAuthSync();
     useAuth.getState().acceptSession(authBody());
@@ -79,7 +69,10 @@ describe('auth store', () => {
   });
 
   it('keeps the user from /me when the refresh answer has none', async () => {
-    server.use(http.post(`${API}/v1/auth/refresh`, () => HttpResponse.json({ ...authBody(), user: undefined })), http.get(`${API}/v1/me`, () => HttpResponse.json(USER)));
+    server.use(
+      http.post(`${API}/v1/auth/refresh`, () => HttpResponse.json({ ...authBody(), user: undefined })),
+      http.get(`${API}/v1/me`, () => HttpResponse.json(USER)),
+    );
     await useAuth.getState().bootstrap();
     expect(useAuth.getState().user?.email).toBe('quiet@example.com');
   });

@@ -15,11 +15,18 @@ export const twoStepApi = {
   /** `code`: only when it's on already (moving to a new phone) */
   start: (code?: string) => api<TwoStepStart>(`${P}/start`, { method: 'POST', body: code ? { code } : {} }),
   /** the first code from the app turns it on. `codes`: the backup codes, only the first time */
-  confirm: (code: string) => api<{ auth: AuthResponse; codes: string[] }>(`${P}/confirm`, { method: 'POST', body: { code } }),
-  newCodes: async (code: string) => (await api<{ codes: string[] }>(`${P}/codes`, { method: 'POST', body: { code } })).codes,
+  confirm: (code: string) =>
+    api<{ auth: AuthResponse; codes: string[] }>(`${P}/confirm`, { method: 'POST', body: { code } }),
+  newCodes: async (code: string) =>
+    (await api<{ codes: string[] }>(`${P}/codes`, { method: 'POST', body: { code } })).codes,
   /** after the password was right: 6 digits, or a backup code */
-  signIn: (code: string, trust: boolean) => api<AuthResponse>(`${P}/sign-in`, { method: 'POST', body: { code, trust }, auth: 'none' }),
+  signIn: (code: string, trust: boolean) =>
+    api<AuthResponse>(`${P}/sign-in`, { method: 'POST', body: { code, trust }, auth: 'none' }),
   /** signed in, but the last code was over 30 days ago */
   again: (code: string, trust: boolean) => api<AuthResponse>(`${P}/again`, { method: 'POST', body: { code, trust } }),
-  reset: (handle: string, code: string) => api<void>(`/v1/admin/team/${encodeURIComponent(handle.replace(/^@/, ''))}/two-step/reset`, { method: 'POST', body: { code } }),
+  reset: (handle: string, code: string) =>
+    api<void>(`/v1/admin/team/${encodeURIComponent(handle.replace(/^@/, ''))}/two-step/reset`, {
+      method: 'POST',
+      body: { code },
+    }),
 };

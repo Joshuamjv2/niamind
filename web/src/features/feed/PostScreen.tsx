@@ -7,7 +7,8 @@ import { PostCard } from './PostCard';
 import { CommentThread } from './CommentThread';
 import { usePostNav } from './postNav';
 
-const arrow = 'grid size-11 place-items-center rounded-full border-[1.5px] border-ink bg-paper text-ink disabled:border-line disabled:text-line';
+const arrow =
+  'grid size-11 place-items-center rounded-full border-[1.5px] border-ink bg-paper text-ink disabled:border-line disabled:text-line';
 
 /** One post, the whole screen: every photo, all of its words in the way they were written, then its comments. */
 export function PostScreen() {
@@ -31,27 +32,80 @@ export function PostScreen() {
   return (
     <div className="pb-8">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full bg-transparent">
+        <button
+          type="button"
+          onClick={back}
+          aria-label="Back"
+          className="-ml-2 grid size-11 place-items-center rounded-full bg-transparent"
+        >
           <BackIcon />
         </button>
         {at >= 0 ? (
           <nav aria-label="Other posts" className="ml-auto flex items-center gap-1.5">
-            <button type="button" className={arrow} aria-label="Previous post" title="Previous post" disabled={!prev} onClick={() => go(prev)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+            <button
+              type="button"
+              className={arrow}
+              aria-label="Previous post"
+              title="Previous post"
+              disabled={!prev}
+              onClick={() => go(prev)}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
             </button>
-            <button type="button" className={arrow} aria-label="Next post" title="Next post" disabled={!next} onClick={() => go(next)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <button
+              type="button"
+              className={arrow}
+              aria-label="Next post"
+              title="Next post"
+              disabled={!next}
+              onClick={() => go(next)}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 6l6 6-6 6" />
+              </svg>
             </button>
           </nav>
         ) : null}
       </div>
-      {isPending ? <p className="nm-muted mt-2" role="status">Opening the post…</p> : null}
+      {isPending ? (
+        <p className="nm-muted mt-2" role="status">
+          Opening the post…
+        </p>
+      ) : null}
       {!isPending && !post ? <p className="mt-2 font-bold">This post isn’t here any more.</p> : null}
       {post ? (
         <>
           <h1 className="sr-only">{post.mine ? 'Your post' : `A post by ${post.author.name}`}</h1>
           <PostCard key={post.id} post={post} author={post.author} space={here} full />
-          <CommentThread key={`c-${post.id}`} postId={post.id} postAuthorId={post.authorId} commentsOff={!!post.commentsOff} keptSpace={here?.canEdit ? { id: here.id, title: here.title } : null} />
+          <CommentThread
+            key={`c-${post.id}`}
+            postId={post.id}
+            postAuthorId={post.authorId}
+            commentsOff={!!post.commentsOff}
+            keptSpace={here?.canEdit ? { id: here.id, title: here.title } : null}
+          />
         </>
       ) : null}
     </div>

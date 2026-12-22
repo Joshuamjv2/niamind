@@ -18,11 +18,22 @@ export function spaceStatus(s: Space, seen: string[], muted: string[]): SpaceSta
 const rank: Record<SpaceStatus, number> = { live: 0, new: 1, 'caught-up': 2 };
 
 /** The spaces shown in the story strip: favourites, anything live or new, and the one you are in. Live first, then new, then caught up. */
-export function storySpaces(spaces: Space[], favourites: string[], seen: string[], muted: string[], selected?: string): Space[] {
+export function storySpaces(
+  spaces: Space[],
+  favourites: string[],
+  seen: string[],
+  muted: string[],
+  selected?: string,
+): Space[] {
   const status = (s: Space) => spaceStatus(s, seen, muted);
   return spaces
     .filter((s) => favourites.includes(s.id) || s.id === selected || status(s) !== 'caught-up')
     .map((s, i) => ({ s, i }))
-    .sort((a, b) => rank[status(a.s)] - rank[status(b.s)] || Number(favourites.includes(b.s.id)) - Number(favourites.includes(a.s.id)) || a.i - b.i)
+    .sort(
+      (a, b) =>
+        rank[status(a.s)] - rank[status(b.s)] ||
+        Number(favourites.includes(b.s.id)) - Number(favourites.includes(a.s.id)) ||
+        a.i - b.i,
+    )
     .map((x) => x.s);
 }

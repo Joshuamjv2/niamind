@@ -72,7 +72,8 @@ describe('writing a letter', () => {
   });
 
   it('with no stamps left, you can look but not seal', async () => {
-    for (let i = 0; i < 3; i += 1) await api.sendLetter({ to: 'sam', body: 'hi', paper: 'cream', style: 'plain', signature: '' });
+    for (let i = 0; i < 3; i += 1)
+      await api.sendLetter({ to: 'sam', body: 'hi', paper: 'cream', style: 'plain', signature: '' });
     renderApp('/letters/new?to=sam');
     expect(await screen.findByRole('img', { name: '0 of 10 stamps left this week' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('out of stamps');
@@ -107,13 +108,22 @@ describe('someone’s card', () => {
     renderApp('/circle');
     await userEvent.click(await screen.findByRole('button', { name: 'About Amara' }));
     const sheet = await screen.findByRole('dialog', { name: 'Amara' });
-    expect(await within(sheet).findByRole('link', { name: 'Write a letter' })).toHaveAttribute('href', '/letters/new?to=amara');
+    expect(await within(sheet).findByRole('link', { name: 'Write a letter' })).toHaveAttribute(
+      'href',
+      '/letters/new?to=amara',
+    );
   });
 });
 
 describe('letters you sent', () => {
   it('your letters list holds letters to you; ones you sent wait under "on their way"', async () => {
-    await api.sendLetter({ to: 'sam', body: 'Thinking of you today.', paper: 'sky', style: 'hand', signature: 'M1 2 C3 4 5 6 7 8' });
+    await api.sendLetter({
+      to: 'sam',
+      body: 'Thinking of you today.',
+      paper: 'sky',
+      style: 'hand',
+      signature: 'M1 2 C3 4 5 6 7 8',
+    });
     renderApp('/circle');
     expect(await screen.findByText('From Sam')).toBeInTheDocument();
     expect(screen.queryByText('To Sam')).not.toBeInTheDocument();

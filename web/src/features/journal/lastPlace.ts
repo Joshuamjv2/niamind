@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/store';
  * while away (IDLE), so someone coming back after a break starts fresh. Kept on this device only.
  */
 // (kept posts moved to your profile; a remembered 'kept' is simply forgotten)
-export const JOURNAL_PLACES = ['notebook', 'notes', 'todo', 'album', 'line'] as const;
+const JOURNAL_PLACES = ['notebook', 'notes', 'todo', 'album', 'line'] as const;
 export type JournalPlace = (typeof JOURNAL_PLACES)[number];
 export const IDLE_MS = 12 * 60 * 60_000;
 

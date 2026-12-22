@@ -1,16 +1,20 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
 import { API, apiError } from '@/test/api';
 import { setAccessToken } from '@/data/http/session';
 import type { Media, MediaLimits } from '@/data/api/dto';
 import { Photo } from './Photo';
-import { PhotoPicker } from './PhotoPicker';
 import { checkFile, uploadPhoto, waitUntilReady } from './upload';
 
-const LIMITS: MediaLimits = { kinds: ['photo'], content_types: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], max_bytes: 10 * 1024 * 1024, daily_uploads: 20, max_per_post: 4, sizes: [320, 800, 1600] };
+const LIMITS: MediaLimits = {
+  kinds: ['photo'],
+  content_types: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+  max_bytes: 10 * 1024 * 1024,
+  daily_uploads: 20,
+  max_per_post: 4,
+  sizes: [320, 800, 1600],
+};
 const READY: Media = {
   id: 'm1',
   kind: 'photo',
@@ -40,15 +44,44 @@ function backend(opts: { statuses?: Media['status'][]; failure?: string; putStat
     http.get(`${API}/v1/media/limits`, () => HttpResponse.json(LIMITS)),
     http.post(`${API}/v1/media/uploads`, async ({ request }) => {
       seen.started = await request.json();
-      return HttpResponse.json({ id: 'm1', upload: { url: UPLOAD_URL, method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, expires_in: 600 }, max_bytes: LIMITS.max_bytes }, { status: 201 });
+      return HttpResponse.json(
+        {
+          id: 'm1',
+          upload: { url: UPLOAD_URL, method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, expires_in: 600 },
+          max_bytes: LIMITS.max_bytes,
+        },
+        { status: 201 },
+      );
     }),
     // the browser asks the storage service for permission first (CORS); the real bucket is set up to say yes
-    http.options(UPLOAD_URL, () => new HttpResponse(null, { status: 204, headers: { ...CORS, 'Access-Control-Allow-Methods': 'PUT', 'Access-Control-Allow-Headers': 'content-type' } })),
+    http.options(
+      UPLOAD_URL,
+      () =>
+        new HttpResponse(null, {
+          status: 204,
+          headers: { ...CORS, 'Access-Control-Allow-Methods': 'PUT', 'Access-Control-Allow-Headers': 'content-type' },
+        }),
+    ),
     http.put(UPLOAD_URL, () => (seen.put++, new HttpResponse(null, { status: puts.shift() ?? 200, headers: CORS }))),
-    http.post(`${API}/v1/media/m1/complete`, async ({ request }) => ((seen.completed = await request.json()), HttpResponse.json({ ...READY, status: 'processing', variants: [] }, { status: 202 }))),
+    http.post(
+      `${API}/v1/media/m1/complete`,
+      async ({ request }) => (
+        (seen.completed = await request.json()),
+        HttpResponse.json({ ...READY, status: 'processing', variants: [] }, { status: 202 })
+      ),
+    ),
     http.get(`${API}/v1/media/m1`, () => {
       const st = statuses.length > 1 ? statuses.shift()! : statuses[0]!;
-      return HttpResponse.json(st === 'ready' ? READY : { ...READY, status: st, variants: [], failure_code: st === 'failed' ? (opts.failure ?? 'not_an_image') : null });
+      return HttpResponse.json(
+        st === 'ready'
+          ? READY
+          : {
+              ...READY,
+              status: st,
+              variants: [],
+              failure_code: st === 'failed' ? (opts.failure ?? 'not_an_image') : null,
+            },
+      );
     }),
   );
   return seen;
@@ -58,12 +91,18 @@ describe('Photo', () => {
   it('offers every size to the browser, reserves the space and shows a colour first', () => {
     render(<Photo media={READY} sizes="(min-width: 480px) 480px, 100vw" />);
     const img = screen.getByRole('img', { name: 'A red wall' });
-    expect(img).toHaveAttribute('srcset', 'https://img.test/photos/t/320.webp 320w, https://img.test/photos/t/800.webp 800w, https://img.test/photos/t/1600.webp 1600w');
+    expect(img).toHaveAttribute(
+      'srcset',
+      'https://img.test/photos/t/320.webp 320w, https://img.test/photos/t/800.webp 800w, https://img.test/photos/t/1600.webp 1600w',
+    );
     expect(img).toHaveAttribute('sizes', '(min-width: 480px) 480px, 100vw');
     expect(img).toHaveAttribute('src', 'https://img.test/photos/t/800.webp');
     expect(img).toHaveAttribute('loading', 'lazy');
     expect(img).toHaveAttribute('width', '1600');
-    expect(img.closest('picture')!.parentElement).toHaveStyle({ aspectRatio: '1600 / 1067', backgroundColor: '#aa3322' });
+    expect(img.closest('picture')!.parentElement).toHaveStyle({
+      aspectRatio: '1600 / 1067',
+      backgroundColor: '#aa3322',
+    });
     expect(document.querySelector('source')).toBeNull(); // photos from before AVIF: WebP only
   });
 
@@ -72,7 +111,10 @@ describe('Photo', () => {
     render(<Photo media={avif} sizes="50vw" />);
     const source = document.querySelector('source')!;
     expect(source).toHaveAttribute('type', 'image/avif');
-    expect(source).toHaveAttribute('srcset', 'https://img.test/photos/t/320.avif 320w, https://img.test/photos/t/800.avif 800w, https://img.test/photos/t/1600.avif 1600w');
+    expect(source).toHaveAttribute(
+      'srcset',
+      'https://img.test/photos/t/320.avif 320w, https://img.test/photos/t/800.avif 800w, https://img.test/photos/t/1600.avif 1600w',
+    );
     expect(source).toHaveAttribute('sizes', '50vw');
     expect(screen.getByRole('img')).toHaveAttribute('src', 'https://img.test/photos/t/800.webp'); // and WebP for the rest
   });
@@ -101,7 +143,11 @@ describe('uploading', () => {
   it('goes through every step and ends with a ready photo', async () => {
     const seen = backend();
     const stages: string[] = [];
-    const m = await uploadPhoto(jpeg('a.jpg', 4321), { limits: LIMITS, pollMs: 5, onProgress: (p) => stages.push(p.stage) });
+    const m = await uploadPhoto(jpeg('a.jpg', 4321), {
+      limits: LIMITS,
+      pollMs: 5,
+      onProgress: (p) => stages.push(p.stage),
+    });
     expect(m.status).toBe('ready');
     expect(seen.started).toEqual({ kind: 'photo', content_type: 'image/jpeg', size_bytes: 4321 });
     expect(seen.put).toBe(1);
@@ -138,7 +184,7 @@ describe('uploading', () => {
     await expect(uploadPhoto(jpeg(), { limits: LIMITS, pollMs: 5 })).rejects.toMatchObject({ code: 'too_many_pixels' });
   });
 
-  it('passes on the server\'s limits (daily cap)', async () => {
+  it("passes on the server's limits (daily cap)", async () => {
     server.use(http.post(`${API}/v1/media/uploads`, () => apiError(429, 'daily_upload_limit')));
     await expect(uploadPhoto(jpeg(), { limits: LIMITS })).rejects.toMatchObject({ code: 'daily_upload_limit' });
   });
@@ -149,35 +195,5 @@ describe('uploading', () => {
     const p = waitUntilReady('m1', ctl.signal, 5);
     setTimeout(() => ctl.abort(), 30);
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
-  });
-});
-
-describe('PhotoPicker', () => {
-  function renderPicker(onReady = vi.fn()) {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <PhotoPicker onReady={onReady} />
-      </QueryClientProvider>,
-    );
-    return onReady;
-  }
-
-  it('shows the finished photo after choosing one', async () => {
-    backend({ statuses: ['ready'] });
-    const onReady = renderPicker();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a photo' })).toBeEnabled());
-    await userEvent.type(screen.getByLabelText(/Describe it/), 'A red wall');
-    await userEvent.upload(screen.getByLabelText('Choose a photo'), jpeg());
-    expect(await screen.findByRole('img', { name: 'A red wall' })).toBeInTheDocument();
-    expect(onReady).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }));
-  });
-
-  it('explains a refused photo in plain words', async () => {
-    backend({ statuses: ['failed'], failure: 'not_an_image' });
-    renderPicker();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a photo' })).toBeEnabled());
-    await userEvent.upload(screen.getByLabelText('Choose a photo'), jpeg());
-    expect(await screen.findByRole('alert')).toHaveTextContent(/doesn't look like a photo/);
   });
 });

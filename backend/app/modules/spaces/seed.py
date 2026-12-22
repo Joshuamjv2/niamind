@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ids import uuid7
 from app.modules.spaces.models import Space
 
-# (slug, title, initial, colour, about, status). Forming spaces open by themselves at SPACE_MIN_MEMBERS.
+# (slug, title, initial, colour, about, status)
 SPACES = [
     (
         "night-owls",
@@ -99,7 +99,7 @@ SPACES = [
         "S",
         "#FFF1C7",
         "Coffee, quiet, and easing into the day.",
-        "forming",
+        "open",
     ),
     (
         "learning-to-cook",
@@ -107,7 +107,7 @@ SPACES = [
         "L",
         "#E4DDF5",
         "Burnt rice, first recipes, and what you made tonight.",
-        "forming",
+        "open",
     ),
     (
         "rest-days",
@@ -115,7 +115,7 @@ SPACES = [
         "R",
         "#FBD8C4",
         "Doing nothing on purpose, and enjoying it.",
-        "forming",
+        "open",
     ),
     (
         "far-from-home",
@@ -123,7 +123,7 @@ SPACES = [
         "F",
         "#D8ECF7",
         "Living away from where you grew up.",
-        "forming",
+        "open",
     ),
 ]
 

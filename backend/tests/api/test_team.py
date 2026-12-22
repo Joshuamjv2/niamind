@@ -66,7 +66,7 @@ async def test_a_team_space_opens_at_once(client: httpx.AsyncClient, team: dict[
     other = bearer(await signup(client, 2))
     j = await client.post(f"/v1/spaces/{s['id']}/join", headers=other)
     assert j.json()["status"] == "open"
-    # and the team can make many without hitting the forming limit
+    # and the team can make many without hitting the limit on waiting ones
     for n in range(4):
         r = await client.post(
             "/v1/spaces",

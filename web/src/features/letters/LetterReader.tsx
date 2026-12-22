@@ -26,10 +26,24 @@ export function LetterReader() {
   });
 
   const back = (
-    <Link to="/circle" className="mt-3 inline-flex min-h-11 items-center gap-1 font-bold text-link"><BackIcon /> Circle</Link>
+    <Link to="/circle" className="mt-3 inline-flex min-h-11 items-center gap-1 font-bold text-link">
+      <BackIcon /> Circle
+    </Link>
   );
-  if (isPending) return <main className="mx-auto max-w-[480px] px-4">{back}<p className="text-muted">Opening…</p></main>;
-  if (!letter) return <main className="mx-auto max-w-[480px] px-4">{back}<p>This letter is not here any more.</p></main>;
+  if (isPending)
+    return (
+      <main className="mx-auto max-w-[480px] px-4">
+        {back}
+        <p className="text-muted">Opening…</p>
+      </main>
+    );
+  if (!letter)
+    return (
+      <main className="mx-auto max-w-[480px] px-4">
+        {back}
+        <p>This letter is not here any more.</p>
+      </main>
+    );
 
   const from = letter.person;
   const sealed = letter.dir === 'in' && !letter.opened && !broken;
@@ -37,13 +51,17 @@ export function LetterReader() {
   return (
     <main className="mx-auto min-h-dvh max-w-[480px] px-4 pb-16">
       {back}
-      <h1 className="mb-4 mt-1 font-display text-2xl font-bold tracking-tight">{letter.dir === 'in' ? `A letter from ${from.name}` : `Your letter to ${from.name}`}</h1>
+      <h1 className="mb-4 mt-1 font-display text-2xl font-bold tracking-tight">
+        {letter.dir === 'in' ? `A letter from ${from.name}` : `Your letter to ${from.name}`}
+      </h1>
 
       {sealed ? (
         <div className="grid place-items-center gap-5 rounded-2xl border-[1.5px] border-ink bg-paper px-6 py-12 text-center shadow-[3px_3px_0_var(--color-shadow)]">
           <WaxSeal seed={letter.id} letter={(from.name ?? 'N').slice(0, 1)} />
           <p className="m-0 font-hand text-[30px] font-semibold leading-tight">{from.name} sealed this for you.</p>
-          <p className="m-0 text-muted">{letter.when}. Open it when you are ready. There is no rush and nobody sees when you read it.</p>
+          <p className="m-0 text-muted">
+            {letter.when}. Open it when you are ready. There is no rush and nobody sees when you read it.
+          </p>
           <Button onClick={() => open.mutate()}>Break the seal</Button>
         </div>
       ) : (
@@ -65,13 +83,33 @@ export function LetterReader() {
 
       {!sealed && letter.dir === 'in' ? (
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link to="/letters/new" search={{ to: letter.personId }} className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]">Write back</Link>
+          <Link
+            to="/letters/new"
+            search={{ to: letter.personId }}
+            className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]"
+          >
+            Write back
+          </Link>
         </div>
       ) : null}
       {!sealed && letter.dir === 'in' ? (
         <p className="mt-6 flex gap-5 text-sm font-bold">
-          <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => safety.openReport({ kind: 'letter', id: letter.id, about: { id: letter.personId, name: from.name } })}>Report</button>
-          <button type="button" className="min-h-11 bg-transparent p-0 font-bold text-muted" onClick={() => safety.openBlock({ id: letter.personId, name: from.name })}>Block</button>
+          <button
+            type="button"
+            className="min-h-11 bg-transparent p-0 font-bold text-muted"
+            onClick={() =>
+              safety.openReport({ kind: 'letter', id: letter.id, about: { id: letter.personId, name: from.name } })
+            }
+          >
+            Report
+          </button>
+          <button
+            type="button"
+            className="min-h-11 bg-transparent p-0 font-bold text-muted"
+            onClick={() => safety.openBlock({ id: letter.personId, name: from.name })}
+          >
+            Block
+          </button>
         </p>
       ) : null}
       <SafetySheets />

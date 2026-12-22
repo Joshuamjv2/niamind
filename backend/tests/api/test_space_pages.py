@@ -7,7 +7,7 @@ import pytest
 
 from app.config import get_settings
 from tests.api.test_team import make_staff
-from tests.helpers import bearer, signup
+from tests.helpers import bearer, signup, spaces_open_at_once
 
 pytestmark = pytest.mark.usefixtures("seeded")
 
@@ -30,6 +30,7 @@ async def started(client: httpx.AsyncClient) -> tuple[dict[str, str], str]:
 
 
 async def test_the_page_is_complete_and_safe(client: httpx.AsyncClient) -> None:
+    await spaces_open_at_once()
     _, slug = await started(client)
     r = await client.get(f"/p/spaces/{slug}")
     assert r.status_code == 200
@@ -41,11 +42,7 @@ async def test_the_page_is_complete_and_safe(client: httpx.AsyncClient) -> None:
     assert f'<link rel="canonical" href="http://localhost:5174/spaces/{slug}">' in page
     assert 'property="og:title" content="Slow readers on Niamind"' in page
     assert "<b>No spoilers</b><span>Say which chapter.</span>" in page
-    # still forming, so the button says what really happens
-    assert (
-        f'href="{get_settings().frontend_url}/join/{slug}">Join the waiting list for Slow readers</a>'
-        in page
-    )
+    assert f'href="{get_settings().frontend_url}/join/{slug}">Join Slow readers</a>' in page
     csp = r.headers["content-security-policy"]
     assert "script-src" not in csp and "default-src 'none'" in csp  # no scripts run here at all
     # its look comes from the site it's shown on, www or not (niamind.com forwards to www)
@@ -77,7 +74,8 @@ async def test_an_unknown_space_is_a_quiet_404(client: httpx.AsyncClient) -> Non
     assert '<meta name="robots" content="noindex">' in r.text
 
 
-async def test_the_sitemap_lists_every_space(client: httpx.AsyncClient) -> None:
+async def test_the_sitemap_lists_every_open_space(client: httpx.AsyncClient) -> None:
+    await spaces_open_at_once()
     _, slug = await started(client)
     r = await client.get("/p/sitemap-spaces.xml")
     assert r.headers["content-type"].startswith("application/xml")

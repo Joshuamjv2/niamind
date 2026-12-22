@@ -1,4 +1,4 @@
-import type { Reminder } from '@/data/device/db';
+import type { Reminder } from '@/data/journal/book';
 
 /** Dates and reminders, all in the person's own clock (never UTC: Kampala is three hours ahead). */
 

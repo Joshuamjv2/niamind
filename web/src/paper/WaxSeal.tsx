@@ -25,9 +25,39 @@ export function WaxSeal({ seed, letter = 'N' }: { seed: string | number; letter?
       </defs>
       <path d={d} fill={`url(#${g})`} stroke="#7A2605" strokeWidth="1" strokeLinejoin="round" />
       <circle cx="34" cy="34" r="19" fill="none" stroke="#8A2C06" strokeWidth="1.6" opacity=".7" />
-      <circle cx="34" cy="34" r="19" fill="none" stroke="#F08A55" strokeWidth=".8" opacity=".55" transform="translate(.6 .8)" />
-      <text x="34" y="43" textAnchor="middle" fontFamily="Bricolage Grotesque Variable, sans-serif" fontWeight="800" fontSize="26" fill="#7A2605" transform="translate(.7 .8)">{letter}</text>
-      <text x="34" y="43" textAnchor="middle" fontFamily="Bricolage Grotesque Variable, sans-serif" fontWeight="800" fontSize="26" fill="#E9733B">{letter}</text>
+      <circle
+        cx="34"
+        cy="34"
+        r="19"
+        fill="none"
+        stroke="#F08A55"
+        strokeWidth=".8"
+        opacity=".55"
+        transform="translate(.6 .8)"
+      />
+      <text
+        x="34"
+        y="43"
+        textAnchor="middle"
+        fontFamily="Bricolage Grotesque Variable, sans-serif"
+        fontWeight="800"
+        fontSize="26"
+        fill="#7A2605"
+        transform="translate(.7 .8)"
+      >
+        {letter}
+      </text>
+      <text
+        x="34"
+        y="43"
+        textAnchor="middle"
+        fontFamily="Bricolage Grotesque Variable, sans-serif"
+        fontWeight="800"
+        fontSize="26"
+        fill="#E9733B"
+      >
+        {letter}
+      </text>
       <ellipse cx="24" cy="21" rx="9" ry="4.5" fill="#fff" opacity=".22" transform="rotate(-28 24 21)" />
     </svg>
   );

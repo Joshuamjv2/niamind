@@ -6,6 +6,5 @@ export { Postmark } from './Postmark';
 export { WaxSeal } from './WaxSeal';
 export { Signature } from './Signature';
 export { SignaturePad } from './SignaturePad';
-export { Scrap } from './Scrap';
 export { PAPER_TINTS, PAPER_TINT_KEYS, LETTER_STYLES } from './fonts';
 export type { PaperTint, LetterStyle } from './fonts';

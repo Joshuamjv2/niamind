@@ -21,7 +21,11 @@ export function LikersSheet() {
           <Avatar a={p.avatar} label={p.id === 'me' ? 'You' : p.name} size={44} />
           <span className="min-w-0 flex-1">
             <span className="block text-[17px] font-bold">{p.id === 'me' ? 'You' : p.name}</span>
-            {p.id === 'me' ? null : <span className="nm-muted block text-[13px]">{friends.has(p.id) ? 'In your circle' : 'In the space'}</span>}
+            {p.id === 'me' ? null : (
+              <span className="nm-muted block text-[13px]">
+                {friends.has(p.id) ? 'In your circle' : 'In the space'}
+              </span>
+            )}
           </span>
         </div>
       ))}

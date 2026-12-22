@@ -25,7 +25,7 @@ from app.modules.pages import share_image
 from app.modules.posts import service as posts
 from app.modules.posts.models import Post
 from app.modules.spaces.models import Space
-from app.modules.spaces.service import get_by_slug
+from app.modules.spaces.service import get_open
 from app.modules.topics import service as topics
 
 router = APIRouter(prefix="/p", tags=["pages"], include_in_schema=False)
@@ -117,11 +117,10 @@ def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) ->
     s = get_settings()
     name = escape(space.title)
     url = f"{s.site_url}/spaces/{space.slug}"
-    forming = space.status == "forming"
     description = _clip(space.about, 160) or f"{space.title}, a space on Niamind."
     img, w, h = _og_image(cover or (photos[0] if photos else None))
     join = f"{s.frontend_url}/join/{space.slug}"
-    cta = f"Join the waiting list for {name}" if forming else f"Join {name}"
+    cta = f"Join {name}"
 
     head = f"""<meta name="description" content="{escape(description)}">
   <link rel="canonical" href="{escape(url)}">
@@ -181,7 +180,7 @@ def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) ->
 @router.get("/spaces/{slug}")
 async def space_page(slug: str, db: Session) -> Response:
     try:
-        space = await get_by_slug(db, slug)
+        space = await get_open(db, slug)
     except AppError:
         body = f'<article class="space"><h1>No space here</h1><p class="cta"><a class="btn" href="{get_settings().site_url}/">Go to Niamind</a></p></article>'
         html = _shell("No space here · Niamind", '<meta name="robots" content="noindex">', body)
@@ -194,9 +193,13 @@ async def space_page(slug: str, db: Session) -> Response:
 
 @router.get("/sitemap-spaces.xml")
 async def sitemap(db: Session) -> Response:
-    """Every space's page, for search engines. The website's robots.txt points here."""
+    """Every open space's page, for search engines. The website's robots.txt points here."""
     site = get_settings().site_url
-    rows = (await db.execute(select(Space.slug, Space.opened_at, Space.created_at))).all()
+    rows = (
+        await db.execute(
+            select(Space.slug, Space.opened_at, Space.created_at).where(Space.status == "open")
+        )
+    ).all()
 
     def day(t: datetime | None) -> str:
         return f"<lastmod>{t.date().isoformat()}</lastmod>" if t else ""
@@ -292,12 +295,6 @@ def _post_card(post: Post, photos: list[MediaOut], where: str, title: str) -> st
 
 
 def _from_space(space: Space, topics: list[str], join: str) -> str:
-    forming = space.status == "forming"
-    status = (
-        f"Forming · opens at {get_settings().space_min_members} people"
-        if forming
-        else "Open · anyone can join"
-    )
     chips = "".join(f"<li>{escape(t)}</li>" for t in topics)
     rules = ""
     if space.rules:
@@ -307,14 +304,14 @@ def _from_space(space: Space, topics: list[str], join: str) -> str:
             f'<p class="rules-short"><b>{n} house {"rule" if n == 1 else "rules"}</b>'
             f"<span>{titles}</span></p>"
         )
-    cta = "Join the waiting list" if forming else f"Join {escape(space.title)}"
+    cta = f"Join {escape(space.title)}"
     return f"""
       <section class="from-space" aria-labelledby="from">
         <p class="label">Where it’s from</p>
         <div class="box">
           <div class="sp">
             <span class="badge small" style="--c:{escape(space.colour)}" aria-hidden="true">{escape(space.initial)}</span>
-            <div><h2 id="from">{escape(space.title)}</h2><span class="status">{status}</span></div>
+            <div><h2 id="from">{escape(space.title)}</h2><span class="status">Open · anyone can join</span></div>
           </div>
           <p class="about-short">{escape(_clip(space.about, 220))}</p>
           {f'<ul class="chips" aria-label="Topics">{chips}</ul>' if chips else ""}

@@ -7,7 +7,7 @@ const PARTS: { colour: string; title: string; line: string; icon: ReactNode }[] 
   {
     colour: 'var(--color-butter)',
     title: 'Journal',
-    line: 'Start with you. It stays on your phone.',
+    line: 'Start with you. It’s only yours.',
     icon: (
       <>
         <rect x="5" y="3" width="14" height="18" rx="2" />
@@ -53,16 +53,22 @@ const PARTS: { colour: string; title: string; line: string; icon: ReactNode }[] 
   },
 ];
 
-export function siteLink(path: string) {
+function siteLink(path: string) {
   return `${env.siteUrl}/${path}`;
 }
 
 function SiteLinks({ className = '' }: { className?: string }) {
   return (
     <nav aria-label="About Niamind" className={['flex flex-wrap gap-x-5 gap-y-1 text-sm', className].join(' ')}>
-      <a href={siteLink('faq.html')} target="_blank" rel="noreferrer">Questions</a>
-      <a href={siteLink('privacy.html')} target="_blank" rel="noreferrer">Privacy</a>
-      <a href={siteLink('terms.html')} target="_blank" rel="noreferrer">Terms</a>
+      <a href={siteLink('faq.html')} target="_blank" rel="noreferrer">
+        Questions
+      </a>
+      <a href={siteLink('privacy.html')} target="_blank" rel="noreferrer">
+        Privacy
+      </a>
+      <a href={siteLink('terms.html')} target="_blank" rel="noreferrer">
+        Terms
+      </a>
     </nav>
   );
 }
@@ -77,13 +83,30 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
       <aside className="relative hidden overflow-hidden bg-[#1B2240] text-[#FFFDF8] md:flex md:flex-col md:justify-between md:p-10 lg:p-14">
         <Wordmark tone="onDark" height={34} />
         <div className="max-w-[460px] py-10">
-          <p className="m-0 font-hand text-[28px] leading-tight text-[#F5C242]">different communities, different vibes</p>
-          <p className="m-0 mt-2 font-display text-[44px] font-extrabold leading-[1.04] tracking-tight lg:text-[52px]">Pull up a chair.</p>
+          <p className="m-0 font-hand text-[28px] leading-tight text-[#F5C242]">
+            different communities, different vibes
+          </p>
+          <p className="m-0 mt-2 font-display text-[44px] font-extrabold leading-[1.04] tracking-tight lg:text-[52px]">
+            Pull up a chair.
+          </p>
           <ul className="m-0 mt-9 flex list-none flex-col gap-4 p-0">
             {PARTS.map((p) => (
               <li key={p.title} className="flex items-center gap-4">
-                <span className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-[#FFFDF8]/80 text-[#1B2240]" style={{ background: p.colour }}>
-                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <span
+                  className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-[#FFFDF8]/80 text-[#1B2240]"
+                  style={{ background: p.colour }}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="21"
+                    height="21"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
                     {p.icon}
                   </svg>
                 </span>
@@ -98,7 +121,10 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
         <SiteLinks className="text-[#FFFDF8]/75 [&_a]:text-[#FFFDF8]/85 [&_a:hover]:text-[#FFFDF8]" />
       </aside>
 
-      <div className="flex min-h-dvh flex-col items-center justify-center px-5 py-10 md:px-10" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
+      <div
+        className="flex min-h-dvh flex-col items-center justify-center px-5 py-10 md:px-10"
+        style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}
+      >
         <header className="mb-7 flex flex-col items-center gap-2 text-center md:hidden">
           <Wordmark height={34} />
           <p className="m-0 font-hand text-[22px] leading-none text-rust">less audience, more people</p>
@@ -139,8 +165,14 @@ export function TermsLabel() {
   return (
     <span>
       I agree to the{' '}
-      <a href={siteLink('terms.html')} target="_blank" rel="noreferrer" className="font-bold text-link">Terms</a> and the{' '}
-      <a href={siteLink('privacy.html')} target="_blank" rel="noreferrer" className="font-bold text-link">Privacy policy</a>.
+      <a href={siteLink('terms.html')} target="_blank" rel="noreferrer" className="font-bold text-link">
+        Terms
+      </a>{' '}
+      and the{' '}
+      <a href={siteLink('privacy.html')} target="_blank" rel="noreferrer" className="font-bold text-link">
+        Privacy policy
+      </a>
+      .
     </span>
   );
 }

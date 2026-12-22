@@ -1,4 +1,3 @@
-
 import { useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,15 +21,31 @@ import { OnThisDay } from './OnThisDay';
 type Filter = 'all' | 'shared' | string;
 type Pending = { key: string; url: string; percent: number };
 
-
-
 /** Your album (who = 'me') or a friend's. Only friends see an album, and never the photos kept "just me". */
 /** `preview`: your own album exactly as a friend sees it (no photos kept just for you, no controls). */
-export function AlbumScreen({ who, embedded = false, preview = false }: { who: string; embedded?: boolean; preview?: boolean }) {
+export function AlbumScreen({
+  who,
+  embedded = false,
+  preview = false,
+}: {
+  who: string;
+  embedded?: boolean;
+  preview?: boolean;
+}) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { data, isPending, error } = useQuery({ queryKey: albumKey(who), queryFn: () => albumApi.get(who), retry: (n, e) => errorCode(e) !== 'not_friends' && n < 2 });
-  const limits = useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1, enabled: who === 'me' });
+  const { data, isPending, error } = useQuery({
+    queryKey: albumKey(who),
+    queryFn: () => albumApi.get(who),
+    retry: (n, e) => errorCode(e) !== 'not_friends' && n < 2,
+  });
+  const limits = useQuery({
+    queryKey: ['media', 'limits'],
+    queryFn: mediaApi.limits,
+    staleTime: 10 * 60_000,
+    retry: 1,
+    enabled: who === 'me',
+  });
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<number | null>(null);
   const [surprise, setSurprise] = useState('');
@@ -43,7 +58,12 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   const mine = owner && !preview;
   const all = useMemo(() => (data?.photos ?? []).filter((p) => !preview || !p.private), [data, preview]);
   const shown = useMemo(
-    () => (filter === 'all' ? all : filter === 'shared' ? all.filter((p) => !p.private) : all.filter((p) => p.collections.includes(filter))),
+    () =>
+      filter === 'all'
+        ? all
+        : filter === 'shared'
+          ? all.filter((p) => !p.private)
+          : all.filter((p) => p.collections.includes(filter)),
     [all, filter],
   );
   // pinned photos sit in their own row at the top of the whole album, and not again in their month
@@ -57,7 +77,11 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
   const [adding, setAdding] = useState(false); // open the collection on choosing photos for it
   const shelfCollection = data?.collections.find((c) => c.id === shelf);
   // a photo's quick options: press and hold, or its ⋮ (`dots`: no Open, you're looking right at it)
-  const [held, setHeld] = useState<{ photo: AlbumPhoto; sheet: null | 'menu' | 'collect' | 'delete'; dots?: boolean } | null>(null);
+  const [held, setHeld] = useState<{
+    photo: AlbumPhoto;
+    sheet: null | 'menu' | 'collect' | 'delete';
+    dots?: boolean;
+  } | null>(null);
   const heldPhoto = held ? (data?.photos.find((p) => p.id === held.photo.id) ?? held.photo) : null;
   const quickEdit = async (id: string, e: Parameters<typeof albumApi.edit>[1], done?: string) => {
     try {
@@ -88,12 +112,26 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       try {
         const media = await uploadPhoto(file, {
           limits: limits.data,
-          onProgress: (p) => setPending((ps) => ps.map((x) => (x.key === key ? { ...x, percent: p.stage === 'uploading' ? p.percent : p.stage === 'processing' ? 100 : 0 } : x))),
+          onProgress: (p) =>
+            setPending((ps) =>
+              ps.map((x) =>
+                x.key === key
+                  ? { ...x, percent: p.stage === 'uploading' ? p.percent : p.stage === 'processing' ? 100 : 0 }
+                  : x,
+              ),
+            ),
         });
         const collections = filter !== 'all' && filter !== 'shared' ? [filter] : [];
         // new photos are just for you until you share them
-        const added = await albumApi.add(media.id, { takenOn: dayOf(file.lastModified || Date.now()), private: true, collections });
-        put((a) => ({ ...a, photos: [added, ...a.photos].sort((x, y) => (x.takenOn < y.takenOn ? 1 : x.takenOn > y.takenOn ? -1 : 0)) }));
+        const added = await albumApi.add(media.id, {
+          takenOn: dayOf(file.lastModified || Date.now()),
+          private: true,
+          collections,
+        });
+        put((a) => ({
+          ...a,
+          photos: [added, ...a.photos].sort((x, y) => (x.takenOn < y.takenOn ? 1 : x.takenOn > y.takenOn ? -1 : 0)),
+        }));
         setFresh((f) => [...f, added.id]);
         kept++;
       } catch (e) {
@@ -103,7 +141,12 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
         setPending((ps) => ps.filter((x) => x.key !== key));
       }
     }
-    if (kept) say(kept === 1 ? 'In your album, just for you. Open it and tap “Share with friends” when you’re ready.' : `${kept} photos in your album, just for you. Share the ones you like.`);
+    if (kept)
+      say(
+        kept === 1
+          ? 'In your album, just for you. Open it and tap “Share with friends” when you’re ready.'
+          : `${kept} photos in your album, just for you. Share the ones you like.`,
+      );
     void qc.invalidateQueries({ queryKey: albumKey(who) });
   };
 
@@ -113,7 +156,9 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
     return (
       <div className="mt-6">
         {embedded ? null : <AlbumHeader who={who} album={data} />}
-        <p className="mt-4">{notFriends ? 'Only friends see each other’s albums.' : 'We could not open this album right now.'}</p>
+        <p className="mt-4">
+          {notFriends ? 'Only friends see each other’s albums.' : 'We could not open this album right now.'}
+        </p>
       </div>
     );
   }
@@ -126,10 +171,16 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
     onHold: owner ? (p: AlbumPhoto) => setHeld({ photo: p, sheet: 'menu' }) : undefined,
     onMenu: mine ? (p: AlbumPhoto) => setHeld({ photo: p, sheet: 'menu', dots: true }) : undefined,
   };
-  const viewer: ViewerPhoto[] = shown.map((p) => ({ key: p.id, ...viewerSource(p.photo.variants), alt: p.photo.alt_text || p.words || `A photo from ${dayLabel(p.takenOn)}` }));
+  const viewer: ViewerPhoto[] = shown.map((p) => ({
+    key: p.id,
+    ...viewerSource(p.photo.variants),
+    alt: p.photo.alt_text || p.words || `A photo from ${dayLabel(p.takenOn)}`,
+  }));
   const shelves = [
     { id: 'all', name: 'All photos', photos: all },
-    ...data.collections.map((c) => ({ id: c.id, name: c.name, photos: all.filter((p) => p.collections.includes(c.id)) })).filter((c) => !preview || c.photos.length),
+    ...data.collections
+      .map((c) => ({ id: c.id, name: c.name, photos: all.filter((p) => p.collections.includes(c.id)) }))
+      .filter((c) => !preview || c.photos.length),
     // your own album: the photos your friends can see, so one is easy to find and make just yours again
     ...(mine && sharedOnes.length ? [{ id: 'shared', name: 'Shared', photos: sharedOnes }] : []),
   ];
@@ -139,7 +190,13 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {embedded ? null : <AlbumHeader who={who} album={data} />}
       {mine ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <Link to="/profile" search={{ tab: 'album' }} className="inline-flex min-h-11 items-center text-[15px] font-bold text-link">Your profile</Link>
+          <Link
+            to="/profile"
+            search={{ tab: 'album' }}
+            className="inline-flex min-h-11 items-center text-[15px] font-bold text-link"
+          >
+            Your profile
+          </Link>
           <button
             type="button"
             onClick={() => pick.current?.click()}
@@ -180,7 +237,21 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
           }}
           className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-lavender px-4 text-[15px] font-bold text-ink"
         >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" /></svg>
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+            <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" />
+          </svg>
           Surprise me
         </button>
       ) : null}
@@ -188,7 +259,15 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {all.length > 0 && shelves.length > 1 ? (
         <section aria-label="Collections" className="mt-4">
           <h2 className="nm-heading">Collections</h2>
-          <Shelves shelves={shelves} filter={filter} onPick={(c, on) => (owner && c.id !== 'all' && c.id !== 'shared' ? setShelf(c.id) : setFilter(on && c.id !== 'all' ? 'all' : c.id))} />
+          <Shelves
+            shelves={shelves}
+            filter={filter}
+            onPick={(c, on) =>
+              owner && c.id !== 'all' && c.id !== 'shared'
+                ? setShelf(c.id)
+                : setFilter(on && c.id !== 'all' ? 'all' : c.id)
+            }
+          />
           {shelfCollection && owner ? (
             <CollectionSheet
               key={shelfCollection.id}
@@ -217,12 +296,16 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       {all.length === 0 && !pending.length ? (
         !owner ? (
           <EmptyPage art="album" line={`${data.owner.name} hasn’t shared a photo yet`}>
-            <Link to="/letters/new" search={{ to: data.owner.id }} className={emptyLinkQuiet}>Write to {data.owner.name}</Link>
+            <Link to="/letters/new" search={{ to: data.owner.id }} className={emptyLinkQuiet}>
+              Write to {data.owner.name}
+            </Link>
           </EmptyPage>
         ) : preview && data.photos.length ? (
           // your profile, as friends see it: you have photos, but none they can see
           <EmptyPage art="album" line="Your photos are just for you">
-            <Link to="/journal" search={{ tab: 'album' }} className={emptyLink}>Choose some to share</Link>
+            <Link to="/journal" search={{ tab: 'album' }} className={emptyLink}>
+              Choose some to share
+            </Link>
           </EmptyPage>
         ) : (
           <EmptyPage art="album" line="Your first photo goes here">
@@ -232,7 +315,16 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
       ) : null}
       {all.length > 0 && shown.length === 0 ? (
         <EmptyPage art="album" line="This one’s waiting for photos">
-          {mine && filter !== 'shared' ? <Button onClick={() => { setAdding(true); setShelf(filter); }}>Add photos</Button> : null}
+          {mine && filter !== 'shared' ? (
+            <Button
+              onClick={() => {
+                setAdding(true);
+                setShelf(filter);
+              }}
+            >
+              Add photos
+            </Button>
+          ) : null}
         </EmptyPage>
       ) : null}
 
@@ -251,7 +343,14 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
         }}
         title={(_, i) => {
           const p = shown[i];
-          return p ? <>{dayLabel(p.takenOn)}{surprise ? <span className="ml-2 rounded-full bg-mustard px-2 py-0.5 font-hand text-lg text-ink">{surprise}</span> : null}</> : null;
+          return p ? (
+            <>
+              {dayLabel(p.takenOn)}
+              {surprise ? (
+                <span className="ml-2 rounded-full bg-mustard px-2 py-0.5 font-hand text-lg text-ink">{surprise}</span>
+              ) : null}
+            </>
+          ) : null;
         }}
         footer={(_, i) => {
           const p = shown[i];
@@ -268,12 +367,22 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
               ...(held?.dots ? [] : [{ label: 'Open', onSelect: () => openPhoto(heldPhoto.id) }]),
               {
                 label: heldPhoto.private ? 'Share with friends' : 'Make it just me',
-                onSelect: () => void quickEdit(heldPhoto.id, { private: !heldPhoto.private }, heldPhoto.private ? 'Shared with your friends.' : 'Just for you now.'),
+                onSelect: () =>
+                  void quickEdit(
+                    heldPhoto.id,
+                    { private: !heldPhoto.private },
+                    heldPhoto.private ? 'Shared with your friends.' : 'Just for you now.',
+                  ),
               },
               { label: 'Put it in a collection', onSelect: () => setHeld({ photo: heldPhoto, sheet: 'collect' }) },
               {
                 label: heldPhoto.pinned ? 'Unpin' : 'Pin to the top',
-                onSelect: () => void quickEdit(heldPhoto.id, { pinned: !heldPhoto.pinned }, heldPhoto.pinned ? 'Unpinned.' : 'Pinned to the top.'),
+                onSelect: () =>
+                  void quickEdit(
+                    heldPhoto.id,
+                    { pinned: !heldPhoto.pinned },
+                    heldPhoto.pinned ? 'Unpinned.' : 'Pinned to the top.',
+                  ),
               },
               { label: 'Delete', danger: true, onSelect: () => setHeld({ photo: heldPhoto, sheet: 'delete' }) },
             ]}
@@ -292,5 +401,3 @@ export function AlbumScreen({ who, embedded = false, preview = false }: { who: s
     </div>
   );
 }
-
-

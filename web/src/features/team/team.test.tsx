@@ -2,14 +2,32 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
+import { START_FACE } from '@/ui';
 import { API, signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 
 const SPACE = {
-  id: 'quiet-readers', title: 'Quiet readers', initial: 'Q', colour: '#FFF1C7', about: 'Books, slowly, with tea and no pressure to finish anything.',
-  status: 'open', joined: false, mine: true, members: null, live: false, fresh: false, rules: [], cover: null,
-  photos: [], keepers: [{ name: 'Amara', handle: '@amara' }], can_edit: true, can_delete: true, member_count: 12, post_count: 40,
+  id: 'quiet-readers',
+  title: 'Quiet readers',
+  initial: 'Q',
+  colour: '#FFF1C7',
+  about: 'Books, slowly, with tea and no pressure to finish anything.',
+  status: 'open',
+  joined: false,
+  mine: true,
+  live: false,
+  fresh: false,
+  rules: [],
+  cover: null,
+  photos: [],
+  keepers: [{ name: 'Amara', handle: '@amara' }],
+  can_edit: true,
+  can_delete: true,
+  member_count: 12,
+  post_count: 40,
 };
+
+const KITO = { id: 'k', name: 'Kito', handle: '@kito', avatar: START_FACE };
 
 function teamHandlers(calls: string[]) {
   let keepers = [...SPACE.keepers];
@@ -29,11 +47,16 @@ function teamHandlers(calls: string[]) {
       team = team.filter((m) => m.handle !== `@${String(params.handle)}`);
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get(`${API}/v1/admin/approving`, () => HttpResponse.json({ on: true })),
     http.get(`${API}/v1/admin/spaces`, () => HttpResponse.json(gone ? [] : [{ ...SPACE, keepers }])),
     http.post(`${API}/v1/admin/spaces/:slug/keepers`, async ({ request }) => {
       const { handle } = (await request.json()) as { handle: string };
       calls.push(`add ${handle}`);
-      if (handle === 'nobody') return HttpResponse.json({ error: { code: 'not_found', message: 'Nobody has that handle.', details: {} } }, { status: 404 });
+      if (handle === 'nobody')
+        return HttpResponse.json(
+          { error: { code: 'not_found', message: 'Nobody has that handle.', details: {} } },
+          { status: 404 },
+        );
       keepers = [...keepers, { name: 'Kito', handle: `@${handle}` }];
       return new HttpResponse(null, { status: 204 });
     }),
@@ -51,38 +74,119 @@ function teamHandlers(calls: string[]) {
 }
 
 describe('the team page', () => {
-  it('finds an account by handle and deletes it, once its handle is typed', async () => {
+  it('finds people, suspends one, and deletes an account once its handle is typed', async () => {
     const calls: string[] = [];
+    let suspended = false;
     server.use(
       ...teamHandlers(calls),
-      http.get(`${API}/v1/admin/people/:handle`, ({ params }) =>
-        params.handle === 'kito'
-          ? HttpResponse.json({ person: { id: 'k', name: 'Kito', handle: '@kito' }, joined: '2026-03-02T10:00:00Z', posts: 4, on_team: false })
-          : HttpResponse.json({ error: { code: 'not_found', message: 'Nobody has that handle.', details: {} } }, { status: 404 }),
+      http.get(`${API}/v1/admin/people`, ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get('q') === '@kito' && !calls.includes('delete kito')
+            ? [
+                {
+                  person: { ...KITO, handle: '@kito' },
+                  joined: '2026-03-02T10:00:00Z',
+                  posts: 4,
+                  spaces: 3,
+                  reports: 1,
+                  upheld: 0,
+                  on_team: false,
+                  suspended,
+                },
+              ]
+            : [],
+        ),
       ),
+      http.post(`${API}/v1/admin/people/:handle/:what`, ({ params }) => {
+        calls.push(`${String(params.what)} ${String(params.handle)}`);
+        suspended = params.what === 'suspend';
+        return new HttpResponse(null, { status: 204 });
+      }),
       http.delete(`${API}/v1/admin/people/:handle`, ({ params }) => {
         calls.push(`delete ${String(params.handle)}`);
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderApp('/team');
-    const box = await screen.findByRole('region', { name: 'Delete an account' });
-    const field = within(box).getByRole('textbox', { name: 'Handle of the account' });
+    renderApp('/team/people');
+    const field = await screen.findByRole('searchbox', { name: 'Find someone' });
     await userEvent.type(field, 'nobody');
-    await userEvent.click(within(box).getByRole('button', { name: 'Find' }));
-    expect(await within(box).findByText('Nobody has that handle.')).toBeInTheDocument();
-
+    expect(await screen.findByText('Nobody by that name.')).toBeInTheDocument();
     await userEvent.clear(field);
     await userEvent.type(field, '@kito');
-    await userEvent.click(within(box).getByRole('button', { name: 'Find' }));
-    expect(await within(box).findByText(/4 posts/)).toBeInTheDocument();
-    await userEvent.click(within(box).getByRole('button', { name: 'Delete account' }));
-    const sure = within(box).getByRole('alertdialog', { name: 'Delete Kito’s account?' });
+    const card = async () => within(await screen.findByRole('listitem', { name: 'Kito' }));
+    expect((await card()).getByText(/3 spaces · 4 posts/)).toHaveTextContent('1 report, nothing wrong');
+    await userEvent.click((await card()).getByRole('button', { name: 'Suspend' }));
+    await userEvent.click((await card()).getByRole('button', { name: 'Yes, suspend' }));
+    await userEvent.click(await (await card()).findByRole('button', { name: 'Lift suspension' }));
+    await (await card()).findByRole('button', { name: 'Suspend' });
+    await userEvent.click((await card()).getByRole('button', { name: 'Delete' }));
+    const sure = (await card()).getByRole('alertdialog', { name: 'Delete Kito’s account?' });
     expect(within(sure).getByRole('button', { name: 'Delete' })).toBeDisabled();
     await userEvent.type(within(sure).getByRole('textbox'), '@kito');
     await userEvent.click(within(sure).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(calls).toEqual(['delete kito']));
-    expect(within(box).queryByText(/4 posts/)).not.toBeInTheDocument();
+    await waitFor(() => expect(calls).toEqual(['suspend kito', 'lift kito', 'delete kito']));
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Kito' })).toBeNull());
+  });
+
+  it('approves a space, says no to another, and can stop asking altogether', async () => {
+    const calls: unknown[] = [];
+    const waiting = (id: string, title: string, at: string) => ({
+      ...SPACE,
+      id,
+      title,
+      status: 'waiting',
+      started_by: KITO,
+      asked_at: at,
+    });
+    let spaces = [
+      waiting('football', 'Football at 2am', '2026-12-20T10:00:00Z'),
+      waiting('bakers', 'Sunday bakers', '2026-12-19T10:00:00Z'),
+      SPACE,
+    ];
+    const answer = (id: string) => (spaces = spaces.filter((s) => s.id !== id));
+    server.use(
+      http.get(`${API}/v1/admin/spaces`, () => HttpResponse.json(spaces)),
+      http.post(`${API}/v1/admin/spaces/:slug/approve`, ({ params }) => {
+        calls.push(`yes ${String(params.slug)}`);
+        answer(String(params.slug));
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${API}/v1/admin/spaces/:slug/say-no`, async ({ params, request }) => {
+        calls.push(await request.json());
+        answer(String(params.slug));
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.put(`${API}/v1/admin/approving`, async ({ request }) => {
+        const body = await request.json();
+        calls.push(body);
+        return HttpResponse.json(body as object);
+      }),
+      ...teamHandlers([]),
+    );
+    renderApp('/team');
+    await userEvent.click(await screen.findByRole('link', { name: /Spaces to approve.*Football at 2am.*2/ }));
+    const names = (await within(await screen.findByRole('main')).findAllByRole('heading', { level: 2 })).map(
+      (h) => h.textContent,
+    );
+    expect(names).toEqual(['Sunday bakers', 'Football at 2am']); // the longest wait first
+    const card = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!);
+    expect(card('Sunday bakers').getByText('Kito')).toBeInTheDocument();
+    await userEvent.click(card('Sunday bakers').getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Sunday bakers' })).toBeNull());
+
+    await userEvent.click(card('Football at 2am').getByRole('button', { name: 'Say no' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Say no to Football at 2am?' }));
+    expect(sheet.getByRole('button', { name: 'Say no' })).toBeDisabled(); // it needs a reason
+    await userEvent.click(sheet.getByRole('button', { name: 'Needs a clearer name' }));
+    await userEvent.type(sheet.getByRole('textbox', { name: 'Add a few words' }), 'Any league?');
+    await userEvent.click(sheet.getByRole('button', { name: 'Say no' }));
+    expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+
+    const ask = screen.getByRole('switch', { name: 'Approve new spaces first' });
+    expect(ask).toBeChecked();
+    await userEvent.click(ask);
+    await waitFor(() => expect(ask).not.toBeChecked());
+    expect(calls).toEqual(['yes bakers', { reason: 'name', words: 'Any league?' }, { on: false }]);
   });
 
   it('sets up Niamind’s own accounts, and never asks for a password', async () => {
@@ -90,17 +194,34 @@ describe('the team page', () => {
     let ready = false;
     server.use(
       ...teamHandlers([]),
-      http.get(`${API}/v1/admin/team/accounts`, () => HttpResponse.json([{ handle: '@niamind', name: 'Niamind team', ready }, { handle: '@niamindhq', name: 'Niamind', ready: true }])),
-      http.get(`${API}/v1/admin/team/accounts/pretending`, () => HttpResponse.json([{ handle: '@john_22', name: 'Niamind Team' }])),
+      http.get(`${API}/v1/admin/team/accounts`, () =>
+        HttpResponse.json([
+          { handle: '@niamind', name: 'Niamind team', ready },
+          { handle: '@niamindhq', name: 'Niamind', ready: true },
+        ]),
+      ),
+      http.get(`${API}/v1/admin/team/accounts/pretending`, () =>
+        HttpResponse.json([{ handle: '@john_22', name: 'Niamind Team' }]),
+      ),
       http.post(`${API}/v1/admin/team/accounts`, async ({ request }) => {
         const body = (await request.json()) as { email: string };
         calls.push(body);
-        if (body.email === 'used@niamind.com') return HttpResponse.json({ error: { code: 'email_taken', message: 'That email already has an account. Use another one.', details: {} } }, { status: 409 });
+        if (body.email === 'used@niamind.com')
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'email_taken',
+                message: 'That email already has an account. Use another one.',
+                details: {},
+              },
+            },
+            { status: 409 },
+          );
         ready = true;
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderApp('/team');
+    renderApp('/team/us');
     const box = await screen.findByRole('region', { name: 'Niamind’s own accounts' });
     await userEvent.click(await within(box).findByRole('button', { name: 'Set up @niamind' }));
     expect(within(box).queryByRole('button', { name: 'Set up @niamindhq' })).toBeNull();
@@ -120,12 +241,15 @@ describe('the team page', () => {
   it('adds people to the team and takes them off', async () => {
     const calls: string[] = [];
     server.use(...teamHandlers(calls));
-    renderApp('/team');
+    renderApp('/team/us');
     const people = await screen.findByRole('region', { name: 'On the team' });
     expect(await within(people).findByText('@quiet_fox')).toBeInTheDocument();
     // alone on the team: no way to leave it
     expect(within(people).queryByRole('button', { name: 'Leave the team' })).not.toBeInTheDocument();
-    await userEvent.type(within(people).getByRole('textbox', { name: 'Handle of someone to add to the team' }), '@kito');
+    await userEvent.type(
+      within(people).getByRole('textbox', { name: 'Handle of someone to add to the team' }),
+      '@kito',
+    );
     await userEvent.click(within(people).getByRole('button', { name: 'Add' }));
     expect(await within(people).findByText('@kito')).toBeInTheDocument();
     await userEvent.click(within(people).getByRole('button', { name: 'Remove' }));
@@ -150,29 +274,37 @@ describe('the team page', () => {
     expect(screen.queryByRole('link', { name: 'Open the team page' })).not.toBeInTheDocument();
   });
 
-  it('puts people in charge, takes them off, and deletes a space', async () => {
+  it('finds a space, puts people in charge, takes them off, and deletes it', async () => {
     const calls: string[] = [];
     server.use(...teamHandlers(calls));
-    renderApp('/team');
-    const row = (await screen.findByText('Quiet readers')).closest('li')!;
-    expect(within(row).getByText('12 people · 40 posts')).toBeInTheDocument();
-
-    await userEvent.type(within(row).getByRole('textbox', { name: /Handle of someone/ }), '@nobody');
-    await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
-    expect(await within(row).findByRole('alert')).toHaveTextContent('Nobody has that handle.');
+    renderApp('/team/spaces');
+    await screen.findByRole('button', { name: /Quiet readers.*12 people · 40 posts.*Amara/ });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a space' }), 'nothing like it');
+    expect(await screen.findByText('None.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Find a space' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nobody in charge' }));
+    expect(screen.queryByRole('button', { name: /Quiet readers/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.click(screen.getByRole('button', { name: /Quiet readers/ }));
+    const row = await screen.findByRole('dialog', { name: 'Quiet readers' });
 
     const box = within(row).getByRole('textbox', { name: /Handle of someone/ });
+    await userEvent.type(box, '@nobody');
+    await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
+    expect(await within(row).findByRole('alert')).toHaveTextContent('Nobody has that handle.');
     await userEvent.clear(box);
     await userEvent.type(box, 'kito');
     await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
     expect(await within(row).findByText('@kito')).toBeInTheDocument();
-
     await userEvent.click(within(row).getByRole('button', { name: 'Take Amara off Quiet readers' }));
     await waitFor(() => expect(within(row).queryByText('@amara')).not.toBeInTheDocument());
 
     await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));
     const confirm = within(row).getByRole('alertdialog', { name: 'Delete Quiet readers?' });
-    await userEvent.type(within(confirm).getByRole('textbox', { name: /Type Quiet readers to delete it/ }), 'Quiet readers');
+    await userEvent.type(
+      within(confirm).getByRole('textbox', { name: /Type Quiet readers to delete it/ }),
+      'Quiet readers',
+    );
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('No spaces yet. Start the first one.')).toBeInTheDocument();
     expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
@@ -181,7 +313,15 @@ describe('the team page', () => {
   it('changes the photo limits, within their ranges', async () => {
     const sent: Record<string, number>[] = [];
     let limits = [
-      { key: 'daily_uploads', label: 'Photos one person can upload in a day', hint: '', value: 20, default: 20, min: 1, max: 500 },
+      {
+        key: 'daily_uploads',
+        label: 'Photos one person can upload in a day',
+        hint: '',
+        value: 20,
+        default: 20,
+        min: 1,
+        max: 500,
+      },
       { key: 'per_post', label: 'Photos in one post', hint: '', value: 4, default: 4, min: 1, max: 10 },
     ];
     server.use(
@@ -194,7 +334,7 @@ describe('the team page', () => {
         return HttpResponse.json(limits);
       }),
     );
-    renderApp('/team');
+    renderApp('/team/limits');
     const box = await screen.findByRole('region', { name: 'Photo limits' });
     const daily = await within(box).findByRole('spinbutton', { name: /Photos one person can upload in a day/ });
     expect(daily).toHaveValue(20);

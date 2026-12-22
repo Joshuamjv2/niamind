@@ -497,6 +497,26 @@ def reset_code_mail(to: str, code: str) -> Mail:
     )
 
 
+def journal_lock_mail(to: str, code: str) -> Mail:
+    return write(
+        to,
+        "Take the lock off your journal",
+        "Your code",
+        Code(code),
+        f"It takes the lock off your journal. It works for {get_settings().code_ttl_minutes} minutes.",
+        Small("If you didn't ask for this, someone may be signed in as you: change your password."),
+    )
+
+
+async def journal_code_mail(db: AsyncSession, redis: Redis, user: User) -> Mail:
+    await ratelimit.enforce(
+        redis, f"rl:journal-code:{user.id}", get_settings().code_requests_per_hour, 3600
+    )
+    mail = await _new_code_mail(db, user.email, ChallengePurpose.JOURNAL_LOCK)
+    await db.commit()
+    return mail
+
+
 async def _new_code_mail(db: AsyncSession, email: str, purpose: ChallengePurpose) -> Mail:
     """Replace any live code for this email and purpose with a fresh one. Caller commits."""
     s = get_settings()
@@ -518,6 +538,8 @@ async def _new_code_mail(db: AsyncSession, email: str, purpose: ChallengePurpose
     )
     if purpose == ChallengePurpose.VERIFY_EMAIL:
         return code_mail(email, code)
+    if purpose == ChallengePurpose.JOURNAL_LOCK:
+        return journal_lock_mail(email, code)
     return reset_code_mail(email, code)
 
 

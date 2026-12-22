@@ -10,7 +10,9 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
     <>
       {post.kind === 'words' && post.words ? <Words post={post} /> : null}
       {/* words posted without a style (the server allows it): plain text */}
-      {post.kind === 'words' && !post.words && post.text ? <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">{post.text}</p> : null}
+      {post.kind === 'words' && !post.words && post.text ? (
+        <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">{post.text}</p>
+      ) : null}
       {post.kind === 'voice' && post.voice ? (
         <div className="mt-3">
           <VoicePlayer voice={post.voice} />
@@ -24,7 +26,12 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
           <h3 className="m-0 font-display text-lg font-bold">{post.list.title}</h3>
           <ul className="mb-0 mt-2 grid list-none gap-1.5 p-0">
             {post.list.items.map((it) => (
-              <li key={it} className="flex gap-2"><span aria-hidden="true" className="text-rust">•</span>{it}</li>
+              <li key={it} className="flex gap-2">
+                <span aria-hidden="true" className="text-rust">
+                  •
+                </span>
+                {it}
+              </li>
             ))}
           </ul>
         </div>
@@ -41,13 +48,31 @@ function Words({ post }: { post: Post }) {
     // plain words: just the text, in the writing the person picked
     const fz = w.font === 'plain' && (w.size ?? 'small') === 'small' ? 17 : s.fz;
     return (
-      <p className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: fz, textAlign: s.align, lineHeight: 1.5 }}>
+      <p
+        className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]"
+        style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: fz, textAlign: s.align, lineHeight: 1.5 }}
+      >
         {post.text}
       </p>
     );
   }
   return (
-    <p className={['mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]', s.paper ? 'border border-line' : 'nm-postcolour'].join(' ')} style={{ background: s.bg, color: w.fg ?? s.fg, fontFamily: s.fam, fontWeight: s.fw, fontSize: s.fz, textAlign: s.align, lineHeight: s.lh, padding: s.pad }}>
+    <p
+      className={[
+        'mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]',
+        s.paper ? 'border border-line' : 'nm-postcolour',
+      ].join(' ')}
+      style={{
+        background: s.bg,
+        color: w.fg ?? s.fg,
+        fontFamily: s.fam,
+        fontWeight: s.fw,
+        fontSize: s.fz,
+        textAlign: s.align,
+        lineHeight: s.lh,
+        padding: s.pad,
+      }}
+    >
       {post.text}
     </p>
   );
@@ -78,11 +103,19 @@ export function Photos({ photos, onOpen }: { photos: PostPhoto[]; onOpen?: (i: n
           />
         );
         return onOpen ? (
-          <button key={m.id} type="button" onClick={() => onOpen(i)} aria-label={photos.length > 1 ? `Open photo ${i + 1} of ${photos.length}` : 'Open the photo'} className={['block w-full bg-transparent p-0', wide ? 'col-span-2' : ''].join(' ')}>
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onOpen(i)}
+            aria-label={photos.length > 1 ? `Open photo ${i + 1} of ${photos.length}` : 'Open the photo'}
+            className={['block w-full bg-transparent p-0', wide ? 'col-span-2' : ''].join(' ')}
+          >
             {pic}
           </button>
         ) : (
-          <div key={m.id} className={wide ? 'col-span-2' : undefined}>{pic}</div>
+          <div key={m.id} className={wide ? 'col-span-2' : undefined}>
+            {pic}
+          </div>
         );
       })}
     </div>

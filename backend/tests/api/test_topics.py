@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 from tests.api.test_team import make_staff
-from tests.helpers import bearer, signup
+from tests.helpers import bearer, signup, spaces_open_at_once
 
 ABOUT = "We meet and draw the city together. Bring a pen, any pen."
 
@@ -112,6 +112,7 @@ async def test_people_write_their_own_and_the_team_sorts_them(client: httpx.Asyn
     await client.put("/v1/me/interests", headers=b, json={"topics": [], "own": ["chess club"]})
     await client.put("/v1/me/interests", headers=c, json={"topics": [], "own": ["Pottery"]})
     # a space's starter can add their own words too
+    await spaces_open_at_once()
     made = await client.post(
         "/v1/spaces",
         headers=c,

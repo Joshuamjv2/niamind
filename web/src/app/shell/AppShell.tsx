@@ -16,15 +16,15 @@ import { ComposeSheet } from '@/features/compose/ComposeSheet';
 import { StartSheet } from '@/features/create/StartSheet';
 import { PauseOverlay } from '@/features/create/PauseOverlay';
 import { CreateSpaceSheet, EditSpaceSheet, InviteSheet, JoinSpaceSheet } from '@/features/spaces/CreateSpaceSheet';
-import { affirmRepo } from '@/data/device/db';
 import { useReminders } from '@/features/journal/useReminders';
 import { useQueryClient } from '@tanstack/react-query';
 import { startLive, stopLive } from '@/data/live';
 import { env } from '@/lib/env';
 import { PushSheet } from '@/features/push/PushSheet';
 import { usePushHere } from '@/features/push/usePushHere';
-import { CopySheet } from '@/features/journalCopy/CopySheet';
-import { watchJournal } from '@/data/journal/sync';
+import { LockSheet } from '@/features/journal/JournalLock';
+import { MoveSheet, useMoveJournal } from '@/features/journal/MoveJournal';
+import { keepJournal } from '@/data/journal/keeper';
 import { useAuth } from '@/features/auth/store';
 import { useNavigate } from '@tanstack/react-router';
 import { pendingJoin } from '@/features/spaces/pendingJoin';
@@ -35,9 +35,6 @@ import { pendingJoin } from '@/features/spaces/pendingJoin';
  * 1280px+: a right rail shows what is live and what is waiting.
  */
 export function AppShell() {
-  useEffect(() => {
-    void affirmRepo.tidyStarters();
-  }, []);
   useReminders();
   // signed in after tapping Join on a space's public page: that space first
   const navigate = useNavigate();
@@ -52,12 +49,16 @@ export function AppShell() {
     startLive(qc);
     return () => stopLive();
   }, [qc]);
-  // your journal and its locked copy, if you keep one
+  // your journal, for as long as you're signed in
   const me = useAuth((s) => s.user?.id);
-  useEffect(() => (me ? watchJournal(me) : undefined), [me]);
+  useEffect(() => (me ? keepJournal(me) : undefined), [me]);
+  useMoveJournal(me);
   usePushHere(me);
   return (
-    <div className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div
+      className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
       <SideNav />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-[660px]">
         <TopBar />
@@ -81,7 +82,8 @@ export function AppShell() {
       <InviteSheet />
       <EditSpaceSheet />
       <JoinSpaceSheet />
-      <CopySheet />
+      <LockSheet />
+      <MoveSheet />
       <PushSheet />
       <PauseOverlay />
     </div>

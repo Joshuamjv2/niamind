@@ -34,7 +34,11 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
   const { data: mine = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const [more, setMore] = useState(false);
   const [q, setQ] = useState('');
-  const { data: found = [] } = useQuery({ queryKey: qk.findSpaces(q), queryFn: () => api.findSpaces(q), enabled: more });
+  const { data: found = [] } = useQuery({
+    queryKey: qk.findSpaces(q),
+    queryFn: () => api.findSpaces(q),
+    enabled: more,
+  });
   const others = found.filter((s) => s.status === 'open' && !mine.some((m) => m.id === s.id));
   const sorted = [...mine].sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)));
   const pickedOther = value && !mine.some((m) => m.id === value) ? found.find((s) => s.id === value) : undefined;
@@ -56,17 +60,35 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
             }
           }}
         >
-          {!value && !more ? <option value="" disabled>Choose a space</option> : null}
-          {sorted.map((s) => <option key={s.id} value={s.id}>{short(s)}</option>)}
+          {!value && !more ? (
+            <option value="" disabled>
+              Choose a space
+            </option>
+          ) : null}
+          {sorted.map((s) => (
+            <option key={s.id} value={s.id}>
+              {short(s)}
+            </option>
+          ))}
           {pickedOther ? <option value={pickedOther.id}>{short(pickedOther)}</option> : null}
           <option value={MORE}>Another space…</option>
         </select>
-        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink">▾</span>
+        <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink">
+          ▾
+        </span>
       </div>
-      {pickedOther ? <p className="nm-muted mb-0 mt-1.5 text-[13px]">You’ll join {short(pickedOther)} when you do this.</p> : null}
+      {pickedOther ? (
+        <p className="nm-muted mb-0 mt-1.5 text-[13px]">You’ll join {short(pickedOther)} when you do this.</p>
+      ) : null}
       {more ? (
         <div className="mt-2 rounded-2xl border-[1.5px] border-ink/20 bg-cream p-2">
-          <input className="nm-field" aria-label="Find a space" placeholder="Find a space" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            className="nm-field"
+            aria-label="Find a space"
+            placeholder="Find a space"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
           <ul className="m-0 mt-1 max-h-52 list-none overflow-y-auto p-0">
             {others.map((s) => (
               <li key={s.id}>
@@ -86,7 +108,11 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
                 </button>
               </li>
             ))}
-            {others.length === 0 ? <li className="nm-muted px-2 py-2 text-sm">{q ? 'Nothing by that name.' : 'You are in every open space.'}</li> : null}
+            {others.length === 0 ? (
+              <li className="nm-muted px-2 py-2 text-sm">
+                {q ? 'Nothing by that name.' : 'You are in every open space.'}
+              </li>
+            ) : null}
           </ul>
         </div>
       ) : null}

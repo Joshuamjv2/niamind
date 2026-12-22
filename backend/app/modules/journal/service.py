@@ -1,234 +1,181 @@
-"""Keeping, handing back and forgetting the locked copy of a journal. Nothing here can look inside it."""
+"""Saving someone's journal, handing it back, and forgetting it."""
 
-import base64
+import json
 import logging
 import uuid
-from datetime import UTC, datetime
+from typing import Any
 
-from redis.asyncio import Redis
-from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.errors import AppError, conflict, not_found
-from app.modules.accounts import service as accounts
-from app.modules.accounts.models import User
-from app.modules.journal.models import JournalCopy, JournalItem
-from app.modules.journal.schemas import (
-    CopyOut,
-    ItemOut,
-    ItemsOut,
-    LockIn,
-    SavedOut,
-    SpareIn,
-    SpareLock,
-)
+from app import audio
+from app.errors import AppError, not_found
+from app.modules.journal.locking import mine
+from app.modules.journal.models import JournalEntry, JournalItem
+from app.modules.journal.schemas import EntriesOut, EntryIn, EntryOut, SavedOut
 from app.modules.media.storage import get_storage
+from app.security import box
 
 log = logging.getLogger(__name__)
 
-SMALL = 64 * 1024  # up to this sits in the database
-ITEM_MAX = 10 * 1024 * 1024
+ROW_MAX = 256 * 1024
+RECORDING_MAX = 10 * 1024 * 1024
 TOTAL_MAX = 500 * 1024 * 1024
 COUNT_MAX = 50_000
-PAGE = 200
+PAGE = 500
+PURPOSE = "journal"
 
 
-async def _copy(
-    db: AsyncSession, user_id: uuid.UUID, copy_id: uuid.UUID, *, lock: bool = False
-) -> JournalCopy:
-    """The person's copy, if it's still the one this device knows. `lock`: one writer at a time, so `seq` never
-    skips past something another device hasn't finished saving."""
-    q = select(JournalCopy).where(JournalCopy.user_id == user_id)
-    c = await db.scalar(q.with_for_update() if lock else q)
-    if c is None or c.id != copy_id:
-        raise not_found("That copy of your journal isn't here any more.")
-    return c
-
-
-async def find(db: AsyncSession, user_id: uuid.UUID) -> CopyOut | None:
-    c = await db.scalar(select(JournalCopy).where(JournalCopy.user_id == user_id))
-    if c is None:
-        return None
-    items = await db.scalar(
-        select(func.count()).where(JournalItem.user_id == user_id, JournalItem.gone.is_(False))
-    )
-    return CopyOut(
-        id=c.id,
-        salt=c.salt,
-        rounds=c.rounds,
-        wrapped=c.wrapped,
-        sealed_code=c.sealed_code,
-        spare=SpareLock(salt=c.spare_salt, rounds=c.spare_rounds, wrapped=c.spare_wrapped)
-        if c.spare_salt and c.spare_rounds and c.spare_wrapped
-        else None,
-        seq=c.seq,
-        items=items or 0,
-        updated_at=c.updated_at,
-    )
-
-
-async def start(db: AsyncSession, user_id: uuid.UUID, body: LockIn) -> CopyOut:
-    made = await db.scalar(
-        insert(JournalCopy)
-        .values(user_id=user_id, id=uuid.uuid4(), seq=0, **body.model_dump())
-        .on_conflict_do_nothing()
-        .returning(JournalCopy.id)
-    )
-    if made is None:
-        raise conflict("copy_exists", "Your account already keeps a copy of your journal.")
-    await db.commit()
-    out = await find(db, user_id)
-    assert out is not None
-    return out
-
-
-async def change_code(
-    db: AsyncSession, user_id: uuid.UUID, copy_id: uuid.UUID, body: LockIn
-) -> None:
-    c = await _copy(db, user_id, copy_id, lock=True)
-    c.salt, c.rounds, c.wrapped, c.sealed_code = (
-        body.salt,
-        body.rounds,
-        body.wrapped,
-        body.sealed_code,
-    )
-    await db.commit()
-
-
-async def keep_spare(
-    db: AsyncSession, user: User, copy_id: uuid.UUID, body: SpareIn, redis: Redis
-) -> None:
-    """Let their password open the copy too. The password is checked, then forgotten."""
-    await accounts.check_password(user, body.password, redis)
-    c = await _copy(db, user.id, copy_id, lock=True)
-    c.spare_salt, c.spare_rounds, c.spare_wrapped = body.salt, body.rounds, body.wrapped
-    await db.commit()
+def _about(user_id: uuid.UUID, entry_id: str) -> str:
+    return f"{user_id}:{entry_id}"
 
 
 async def save(
     db: AsyncSession,
     user_id: uuid.UUID,
-    copy_id: uuid.UUID,
-    items: list[tuple[str, bytes | None]],
+    entries: list[EntryIn],
+    *,
+    keep: bool = False,
+    file: tuple[str, int] | None = None,
 ) -> SavedOut:
-    if any(d is not None and len(d) > ITEM_MAX for _, d in items):
-        raise AppError("too_big", "That's too big to keep.", 413)
-    # files first, each under a new name, so nothing already saved is touched until the rows are in
-    keys: dict[str, str] = {}
-    storage = get_storage()
-    for item_id, data in items:
-        if data is None or len(data) <= SMALL:
-            continue
-        if storage is None:
-            raise AppError("journal_unavailable", "That can't be kept right now.", 503)
-        key = f"journal/{uuid.uuid4().hex}{uuid.uuid4().hex}.bin"
-        await storage.write_public(key, data, "application/octet-stream")
-        keys[item_id] = key
-    try:
-        c = await _copy(db, user_id, copy_id, lock=True)
-        ids = [i for i, _ in items]
-        count, size = (
-            await db.execute(
-                select(func.count(), func.coalesce(func.sum(JournalItem.size), 0)).where(
-                    JournalItem.user_id == user_id, JournalItem.id.not_in(ids)
-                )
+    """`file`: where the sound of a single recording is, and its size."""
+    wanted = {e.id: e for e in entries}  # said twice: the last one counts
+    j = await mine(db, user_id, lock=True)
+    old = {
+        r.id: r
+        for r in await db.scalars(
+            select(JournalEntry).where(JournalEntry.user_id == user_id, JournalEntry.id.in_(wanted))
+        )
+    }
+    if keep:
+        wanted = {i: e for i, e in wanted.items() if i not in old}
+    rows = {
+        e.id: json.dumps(e.row, ensure_ascii=False, separators=(",", ":")).encode()
+        for e in wanted.values()
+        if e.row is not None
+    }
+    if any(len(b) > ROW_MAX for b in rows.values()):
+        raise AppError("too_big", "That's too long to keep in one page.", 413)
+    count, size = (
+        await db.execute(
+            select(func.count(), func.coalesce(func.sum(JournalEntry.size), 0)).where(
+                JournalEntry.user_id == user_id, JournalEntry.id.not_in(list(wanted))
             )
-        ).one()
-        if (
-            count + len(ids) > COUNT_MAX
-            or size + sum(len(d) for _, d in items if d is not None) > TOTAL_MAX
-        ):
-            raise AppError("journal_full", "There's no room left for the copy.", 413)
-        old = {
-            r.id: r
-            for r in await db.scalars(
-                select(JournalItem).where(JournalItem.user_id == user_id, JournalItem.id.in_(ids))
-            )
-        }
-        stale = [r.key for r in old.values() if r.key]
-        before, seqs = c.seq, {}
-        for item_id, data in items:
-            c.seq += 1
-            row = old.get(item_id)
-            if row is None:
-                row = old[item_id] = JournalItem(user_id=user_id, id=item_id)
-                db.add(row)
-            row.seq = seqs[item_id] = c.seq
-            row.gone = data is None
-            row.size = len(data) if data is not None else 0
-            row.key = keys.get(item_id)
-            row.data = data if data is not None and row.key is None else None
-        c.updated_at = datetime.now(UTC)
-        after = c.seq
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        await forget(list(keys.values()))
-        raise
+        )
+    ).one()
+    adding = sum(len(b) for b in rows.values()) + (file[1] if file else 0)
+    if count + len(rows) > COUNT_MAX or size + adding > TOTAL_MAX:
+        raise AppError("journal_full", "Your journal is full.", 413)
+    before = j.seq
+    stale: list[str] = []
+    for e in wanted.values():
+        row = old.get(e.id)
+        if row is None:
+            if e.row is None:
+                continue  # never got here, and it's already gone
+            row = JournalEntry(user_id=user_id, id=e.id)
+            db.add(row)
+        j.seq += 1
+        row.kind, row.seq = e.kind, j.seq
+        if e.row is None:
+            row.body, row.size = None, 0
+        else:
+            row.body = box.seal(PURPOSE, rows[e.id], _about(user_id, e.id))
+            row.size = len(rows[e.id]) + (file[1] if file else 0)
+        if row.file and (e.row is None or file):
+            stale.append(row.file)
+            row.file = None
+        if file and e.row is not None:
+            row.file = file[0]
+    after = j.seq
+    await db.commit()
     await forget(stale)
-    return SavedOut(before=before, seq=after, seqs=seqs)
+    return SavedOut(before=before, seq=after)
 
 
-async def changed_since(
-    db: AsyncSession, user_id: uuid.UUID, copy_id: uuid.UUID, since: int
-) -> ItemsOut:
-    await _copy(db, user_id, copy_id)
-    rows = list(
+async def since(db: AsyncSession, user_id: uuid.UUID, seq: int) -> EntriesOut:
+    found = list(
         await db.scalars(
-            select(JournalItem)
-            .where(JournalItem.user_id == user_id, JournalItem.seq > since)
-            .order_by(JournalItem.seq)
+            select(JournalEntry)
+            .where(JournalEntry.user_id == user_id, JournalEntry.seq > seq)
+            .order_by(JournalEntry.seq)
             .limit(PAGE + 1)
         )
     )
-    return ItemsOut(
-        items=[
-            ItemOut(
-                id=r.id,
-                seq=r.seq,
-                gone=r.gone,
-                data=base64.b64encode(r.data).decode() if r.data is not None else None,
-                big=r.key is not None,
-            )
-            for r in rows[:PAGE]
+    return EntriesOut(
+        entries=[
+            EntryOut(id=r.id, kind=r.kind, seq=r.seq, row=_open(user_id, r)) for r in found[:PAGE]
         ],
-        more=len(rows) > PAGE,
+        more=len(found) > PAGE,
     )
 
 
-async def read(db: AsyncSession, user_id: uuid.UUID, copy_id: uuid.UUID, item_id: str) -> bytes:
-    await _copy(db, user_id, copy_id)
-    row = await db.get(JournalItem, (user_id, item_id))
-    if row is None or row.gone:
-        raise not_found("That isn't in your journal any more.")
-    if row.data is not None:
-        return row.data
+def _open(user_id: uuid.UUID, r: JournalEntry) -> dict[str, Any] | None:
+    if r.body is None:
+        return None
+    row: dict[str, Any] = json.loads(box.unseal(PURPOSE, r.body, _about(user_id, r.id)))
+    return row
+
+
+async def save_recording(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    entry_id: str,
+    data: bytes,
+    *,
+    secs: int,
+    date: int,
+    keep: bool,
+) -> SavedOut:
+    """Made into something every phone plays, then sealed."""
+    if len(data) > RECORDING_MAX:
+        raise AppError("too_big", "That's too big to keep.", 413)
+    # what it is, from its first bytes: older browsers didn't always say
+    ctype = next((t for t in audio.AUDIO if audio.sounds_like(data, t)), None)
+    if ctype is None:
+        raise AppError("bad_audio", "That recording could not be read.", 415)
+    if keep and await db.get(JournalEntry, (user_id, entry_id)) is not None:
+        j = await mine(db, user_id)
+        return SavedOut(before=j.seq, seq=j.seq)
     storage = get_storage()
-    if storage is None or row.key is None:
-        raise AppError("journal_unavailable", "That can't be opened right now.", 503)
-    return await storage.read_public(row.key, ITEM_MAX)
+    if storage is None:
+        raise AppError("journal_unavailable", "Recordings can't be kept right now.", 503)
+    data, ctype, _ = await audio.playable_everywhere(data, ctype)
+    sealed = box.seal(PURPOSE, data, _about(user_id, entry_id))
+    key = f"journal/{uuid.uuid4().hex}{uuid.uuid4().hex}.bin"
+    await storage.write_public(key, sealed, "application/octet-stream")
+    row = {"id": entry_id, "date": date, "secs": secs, "type": ctype}
+    try:
+        return await save(
+            db, user_id, [EntryIn(id=entry_id, kind="voices", row=row)], file=(key, len(sealed))
+        )
+    except Exception:
+        await db.rollback()
+        await forget([key])
+        raise
 
 
-async def stop(db: AsyncSession, user_id: uuid.UUID, copy_id: uuid.UUID) -> None:
-    """Forget the copy, files and all. Devices that have the journal keep theirs."""
-    await _copy(db, user_id, copy_id, lock=True)
-    keys = await files_of(db, user_id)
-    await db.execute(delete(JournalCopy).where(JournalCopy.user_id == user_id))
-    await db.commit()
-    await forget(keys)
+async def recording(db: AsyncSession, user_id: uuid.UUID, entry_id: str) -> tuple[bytes, str]:
+    r = await db.get(JournalEntry, (user_id, entry_id))
+    row = _open(user_id, r) if r is not None and r.file else None
+    if r is None or r.file is None or row is None:
+        raise not_found("That recording isn't there any more.")
+    storage = get_storage()
+    if storage is None:
+        raise AppError("journal_unavailable", "That can't be played right now.", 503)
+    sealed = await storage.read_public(r.file, RECORDING_MAX + 1024)
+    return box.unseal(PURPOSE, sealed, _about(user_id, entry_id)), str(row.get("type", "audio/mp4"))
 
 
 async def files_of(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
-    return [
-        k
-        for k in await db.scalars(
-            select(JournalItem.key).where(
-                JournalItem.user_id == user_id, JournalItem.key.is_not(None)
-            )
-        )
-        if k
-    ]
+    """Everything of theirs in the file storage, an old copy's files too: for when the account goes."""
+    now = select(JournalEntry.file).where(
+        JournalEntry.user_id == user_id, JournalEntry.file.is_not(None)
+    )
+    old = select(JournalItem.key).where(
+        JournalItem.user_id == user_id, JournalItem.key.is_not(None)
+    )
+    return [k for k in [*await db.scalars(now), *await db.scalars(old)] if k]
 
 
 async def forget(keys: list[str]) -> None:
@@ -237,5 +184,5 @@ async def forget(keys: list[str]) -> None:
         return
     try:
         await storage.delete_public(keys)
-    except Exception:  # a locked file left behind is not worth failing what the person asked for
+    except Exception:  # a sealed file left behind is not worth failing what the person asked for
         log.exception("could not delete %d journal files", len(keys))

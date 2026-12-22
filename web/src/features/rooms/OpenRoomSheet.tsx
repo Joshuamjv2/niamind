@@ -60,37 +60,95 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         }
       }}
     >
-      <label className={label} htmlFor="room-name">Room name</label>
-      <input id="room-name" className="nm-field" placeholder="Slow Sunday check-in" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} />
-      <label className={label} htmlFor="room-topic">On the table</label>
-      <input id="room-topic" className="nm-field" placeholder="One thing to talk about" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={120} />
-      <div className="mt-4"><SpaceChoice value={spaceId} onChange={setPicked} /></div>
+      <label className={label} htmlFor="room-name">
+        Room name
+      </label>
+      <input
+        id="room-name"
+        className="nm-field"
+        placeholder="Slow Sunday check-in"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        maxLength={60}
+      />
+      <label className={label} htmlFor="room-topic">
+        On the table
+      </label>
+      <input
+        id="room-topic"
+        className="nm-field"
+        placeholder="One thing to talk about"
+        value={topic}
+        onChange={(e) => setTopic(e.target.value)}
+        maxLength={120}
+      />
+      <div className="mt-4">
+        <SpaceChoice value={spaceId} onChange={setPicked} />
+      </div>
       <p className={label}>How big</p>
       <div className="flex flex-wrap gap-2">
         {SIZES.map((s) => (
-          <Chip key={s.cap} pressed={cap === s.cap} className="min-h-11 text-[15px]" onClick={() => setCap(s.cap)}>{s.label}</Chip>
+          <Chip key={s.cap} pressed={cap === s.cap} className="min-h-11 text-[15px]" onClick={() => setCap(s.cap)}>
+            {s.label}
+          </Chip>
         ))}
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <Button variant="secondary" aria-label="Fewer people" disabled={cap <= ROOM_CAP_MIN} onClick={() => setCap((c) => c - 1)} className="!min-w-12 !px-0 text-[22px]">−</Button>
+        <Button
+          variant="secondary"
+          aria-label="Fewer people"
+          disabled={cap <= ROOM_CAP_MIN}
+          onClick={() => setCap((c) => c - 1)}
+          className="!min-w-12 !px-0 text-[22px]"
+        >
+          −
+        </Button>
         <p className="m-0 flex-1 text-center text-lg font-bold">{`Up to ${cap} people`}</p>
-        <Button variant="secondary" aria-label="More people" disabled={cap >= ROOM_CAP_MAX} onClick={() => setCap((c) => c + 1)} className="!min-w-12 !px-0 text-[22px]">+</Button>
+        <Button
+          variant="secondary"
+          aria-label="More people"
+          disabled={cap >= ROOM_CAP_MAX}
+          onClick={() => setCap((c) => c + 1)}
+          className="!min-w-12 !px-0 text-[22px]"
+        >
+          +
+        </Button>
       </div>
-      <p className="nm-muted m-0 mt-1.5 text-[13px]">Anyone in the space can come in while there’s a place. When it’s full, people can wait in line.</p>
-      <p className={label} id="room-length">How long</p>
+      <p className="nm-muted m-0 mt-1.5 text-[13px]">
+        Anyone in the space can come in while there’s a place. When it’s full, people can wait in line.
+      </p>
+      <p className={label} id="room-length">
+        How long
+      </p>
       <div className="flex flex-wrap gap-2" role="group" aria-labelledby="room-length">
         {ROOM_LENGTHS.map((m) => (
-          <Chip key={m} pressed={minutes === m} className="min-h-11 text-[15px]" onClick={() => setMinutes(m)}>{lengthLabel(m)}</Chip>
+          <Chip key={m} pressed={minutes === m} className="min-h-11 text-[15px]" onClick={() => setMinutes(m)}>
+            {lengthLabel(m)}
+          </Chip>
         ))}
       </div>
-      <p className={label} id="room-more-time">More time</p>
+      <p className={label} id="room-more-time">
+        More time
+      </p>
       <div className="flex flex-wrap gap-2" role="group" aria-labelledby="room-more-time">
-        <Chip pressed={!approve} className="min-h-11 text-[15px]" onClick={() => setApprove(false)}>Anyone inside adds it</Chip>
-        <Chip pressed={approve} className="min-h-11 text-[15px]" onClick={() => setApprove(true)}>I say yes first</Chip>
+        <Chip pressed={!approve} className="min-h-11 text-[15px]" onClick={() => setApprove(false)}>
+          Anyone inside adds it
+        </Chip>
+        <Chip pressed={approve} className="min-h-11 text-[15px]" onClick={() => setApprove(true)}>
+          I say yes first
+        </Chip>
       </div>
-      <p className="nm-muted m-0 mt-1.5 text-[13px]">{approve ? 'Near the end, people inside can ask you for more time.' : 'Near the end, anyone inside can add more time if you’re all still talking.'}</p>
-      <p className="nm-muted m-0 mt-4 text-sm leading-snug">A room is live and small. Nothing is kept when it closes, except the notes people take with them.</p>
-      <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">Open the room</Button>
+      <p className="nm-muted m-0 mt-1.5 text-[13px]">
+        {approve
+          ? 'Near the end, people inside can ask you for more time.'
+          : 'Near the end, anyone inside can add more time if you’re all still talking.'}
+      </p>
+      <p className="nm-muted m-0 mt-4 text-sm leading-snug">
+        A room is live and small. Nothing is kept when it closes, except the notes people take with them.
+      </p>
+      <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">
+        Open the room
+      </Button>
     </form>
   );
 }

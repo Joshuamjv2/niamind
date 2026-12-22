@@ -35,7 +35,8 @@ export const useRoomUi = create<RoomUi>((set) => ({
   seen: {},
   askJoin: (joinId) => set({ joinId }),
   startRoom: (spaceId = null) => set({ openRoomSpace: spaceId }),
-  compose: (spaceId = null, draft, start) => set({ composeSpace: spaceId, composeDraft: draft ?? null, composeStart: start ?? null }),
+  compose: (spaceId = null, draft, start) =>
+    set({ composeSpace: spaceId, composeDraft: draft ?? null, composeStart: start ?? null }),
   markSeen: (roomId, count) => set((s) => (s.seen[roomId] === count ? s : { seen: { ...s.seen, [roomId]: count } })),
   // Each sheet closes only itself (see Sheet: a slow finish must never shut a sheet that just opened).
   closeJoin: () => set({ joinId: null }),

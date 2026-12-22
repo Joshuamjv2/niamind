@@ -128,11 +128,12 @@ class JoinIn(BaseModel):
 
 
 class JoinOut(BaseModel):
-    status: Literal["open", "forming"]
+    status: Literal["open"] = "open"
 
 
 class CreatedOut(BaseModel):
     id: str
+    status: Literal["open", "waiting"]
 
 
 class Keeper(BaseModel):
@@ -148,6 +149,27 @@ class KnownOut(BaseModel):
     via: str | None = None
 
 
+class SaidNo(BaseModel):
+    """Why a space wasn't approved: one of approving.REASONS, and the team's own words, if any."""
+
+    reason: str
+    words: str = ""
+
+
+class SayNoIn(BaseModel):
+    reason: Literal["same", "name", "about", "not_for_us"]
+    words: str = Field(default="", max_length=400)
+
+    @field_validator("words")
+    @classmethod
+    def _tidy(cls, v: str) -> str:
+        return v.strip()
+
+
+class ApprovingIO(BaseModel):
+    on: bool
+
+
 class AskingOut(BaseModel):
     """Someone a keeper removed, asking to come back: for this space's keepers only."""
 
@@ -158,18 +180,17 @@ class AskingOut(BaseModel):
 
 
 class SpaceOut(BaseModel):
-    """A space as the app shows it. `id` is the slug. No member counts, except a forming space's progress."""
+    """A space as the app shows it. `id` is the slug. No member counts."""
 
     id: str
     title: str
     initial: str
     colour: str
     about: str
-    status: Literal["open", "forming"]
+    status: Literal["open", "waiting", "declined"]
+    no: SaidNo | None = None  # for its starter and the team
     joined: bool
     mine: bool = False
-    members: int | None = None
-    min_members: int | None = None
     live: bool = False
     fresh: bool = False
     rules: list[Rule] = []
@@ -191,6 +212,10 @@ class SpaceOut(BaseModel):
     ] = []  # its starter's own words, waiting for the team: only for those who can edit
 
 
+class InviteIn(BaseModel):
+    to: list[uuid.UUID] = Field(min_length=1, max_length=50)
+
+
 class KeeperIn(BaseModel):
     handle: str = Field(min_length=1, max_length=40)
 
@@ -201,3 +226,5 @@ class AdminSpaceOut(SpaceOut):
     member_count: int = 0
     post_count: int = 0
     from_page: int = 0  # people who joined through its public page
+    started_by: PersonOut | None = None
+    asked_at: datetime | None = None

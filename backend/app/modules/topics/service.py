@@ -278,12 +278,6 @@ async def dismiss(db: AsyncSession, spellings: list[str]) -> None:
     await db.commit()
 
 
-async def interest_ids(db: AsyncSession, user_id: uuid.UUID) -> set[uuid.UUID]:
-    return set(
-        await db.scalars(select(UserInterest.topic_id).where(UserInterest.user_id == user_id))
-    )
-
-
 async def overlap(
     db: AsyncSession, user_id: uuid.UUID, space_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, int]:

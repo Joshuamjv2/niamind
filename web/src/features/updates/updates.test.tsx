@@ -19,11 +19,15 @@ describe('the bell', () => {
     const today = await screen.findByRole('region', { name: 'Today' });
     expect(within(today).getByText('A letter from Sam is here')).toBeInTheDocument();
     expect(screen.getByText('Your letter to Amina arrived')).toBeInTheDocument();
-    expect(within(today).getByRole('link', { name: 'Go to Slow walks' })).toHaveAttribute('href', '/out-there?space=walks');
+    expect(within(today).getByRole('link', { name: 'Go to Slow walks' })).toHaveAttribute(
+      'href',
+      '/out-there?space=walks',
+    );
     expect(within(today).getAllByLabelText('New')).toHaveLength(2);
     const earlier = screen.getByRole('region', { name: 'Earlier' });
-    expect(within(earlier).getByText('Ruth joined the waiting list for Far from home')).toBeInTheDocument();
-    expect(within(earlier).getByText('6 of 8 · opens at 8')).toBeInTheDocument();
+    expect(within(earlier).getByText('Football at 2am wasn’t approved')).toBeInTheDocument();
+    expect(within(earlier).getByText('Needs a clearer name')).toBeInTheDocument();
+    expect(within(earlier).getByRole('link', { name: 'See why' })).toHaveAttribute('href', '/spaces');
     expect(within(earlier).getByText('Your report was looked at')).toBeInTheDocument();
     // looking is enough: the dot goes
     await waitFor(() => expect(db.updatesSeen && db.updatesSeen > db.updates[0]!.at).toBe(true));
