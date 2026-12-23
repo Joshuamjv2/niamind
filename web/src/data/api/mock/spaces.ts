@@ -1,7 +1,7 @@
 /** Spaces, search, topics and interests, on the pretend server. */
 import { PEOPLE } from '@/mocks/data';
 import { SPACE_ABOUT_MIN, SPACE_CAP, type CreateSpaceInput, type UpdateSpaceInput } from '../types';
-import type { Person, Post, Space } from '../types';
+import type { JoinOptions, Person, Post, Space } from '../types';
 import { MOCK_TOPICS, db, wait, person, withState } from './state';
 
 export const spacesMock = {
@@ -70,7 +70,7 @@ export const spacesMock = {
         ),
     );
   },
-  joinSpace: async (id: string, agreeRules = false) => {
+  joinSpace: async (id: string, { agreeRules, shown }: JoinOptions = {}) => {
     const s = db.spaces.find((x) => x.id === id);
     if (!s) throw new Error('not_found');
     if (s.joined) return wait(s.status, 20);
@@ -78,7 +78,14 @@ export const spacesMock = {
     if (s.status === 'open' && db.spaces.filter((x) => x.joined && x.status === 'open').length >= SPACE_CAP)
       throw new Error('space_cap');
     s.joined = true;
+    if (shown) s.shown = true;
     return wait(s.status, 60);
+  },
+  showMeIn: async (id: string, on: boolean) => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (!s?.joined) throw new Error('not_found');
+    s.shown = on;
+    return wait(true, 40);
   },
   leaveSpace: async (id: string) => {
     const s = db.spaces.find((x) => x.id === id);

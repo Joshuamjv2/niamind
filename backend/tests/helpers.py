@@ -1,10 +1,13 @@
 import io
 import re
+import uuid
 from typing import Any
 
 import httpx
+from sqlalchemy import func, update
 
 from app.db import SessionLocal
+from app.modules.accounts.models import User
 from app.modules.limits.models import AppLimit
 
 PASSWORD = "correct horse battery"
@@ -21,10 +24,20 @@ def signup_body(n: int = 1, **over: Any) -> dict[str, Any]:
     return body
 
 
-async def signup(client: httpx.AsyncClient, n: int = 1, **over: Any) -> dict[str, Any]:
+async def signup(
+    client: httpx.AsyncClient, n: int = 1, *, confirmed: bool = True, **over: Any
+) -> dict[str, Any]:
     r = await client.post("/v1/auth/signup", json=signup_body(n, **over))
     assert r.status_code == 201, r.text
     data: dict[str, Any] = r.json()
+    if confirmed:
+        async with SessionLocal() as db:
+            await db.execute(
+                update(User)
+                .where(User.id == uuid.UUID(data["user"]["id"]))
+                .values(email_verified_at=func.now())
+            )
+            await db.commit()
     return data
 
 

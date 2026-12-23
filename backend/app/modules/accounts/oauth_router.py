@@ -70,7 +70,7 @@ async def start(
 ) -> RedirectResponse:
     """The "Continue with Google" button points here. Used for both signing in and signing up."""
     p = _provider(provider_id)
-    await ratelimit.enforce(redis, f"rl:oauth-start:{client.ip}", 30, 60)
+    await ratelimit.enforce(redis, f"rl:oauth-start:{client.ip}", 120, 60)
     url, state = await oauth_service.start(redis, p, return_to=return_to)
     response = RedirectResponse(url, status_code=303)
     cookies.set_oauth_cookie(

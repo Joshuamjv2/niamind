@@ -566,13 +566,50 @@ async def _consume_code(db: AsyncSession, email: str, purpose: ChallengePurpose,
     row.consumed_at = _now()
 
 
-async def request_email_code(db: AsyncSession, redis: Redis, user: User) -> Mail | None:
+async def request_email_code(
+    db: AsyncSession, redis: Redis, user: User, *, if_needed: bool = False
+) -> Mail | None:
+    """`if_needed`: only when the last one can't be used any more (or won't be for much longer)."""
     s = get_settings()
     if user.email_verified_at is not None:
+        return None
+    if if_needed and await db.scalar(
+        select(AuthChallenge.id).where(
+            AuthChallenge.email == user.email,
+            AuthChallenge.purpose == ChallengePurpose.VERIFY_EMAIL,
+            AuthChallenge.consumed_at.is_(None),
+            AuthChallenge.expires_at > _now() + timedelta(minutes=3),
+            AuthChallenge.attempts < s.code_max_attempts,
+        )
+    ):
         return None
     await ratelimit.enforce(redis, f"rl:code:{user.id}", s.code_requests_per_hour, 3600)
     mail = await _new_code_mail(db, user.email, ChallengePurpose.VERIFY_EMAIL)
     await db.commit()
+    return mail
+
+
+async def correct_email(db: AsyncSession, redis: Redis, user: User, email: str) -> Mail:
+    """They mistyped it when they signed up: another address, and a code to it. Only until one is confirmed."""
+    s = get_settings()
+    if user.email_verified_at is not None:
+        raise conflict("already_confirmed", "Your email is already confirmed.")
+    await ratelimit.enforce(redis, f"rl:code:{user.id}", s.code_requests_per_hour, 3600)
+    if s.block_disposable_emails and disposable.is_disposable(email):
+        raise field_error("email", "Please use an email address you keep, not a temporary one.")
+    taken = conflict("email_taken", "That email already has an account. Try signing in.")
+    other = await get_user_by_email(db, email)
+    if other is not None and other.id != user.id:
+        raise taken
+    # a code still on its way to the old address must not work for the account any more
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.email == user.email))
+    user.email = email
+    mail = await _new_code_mail(db, email, ChallengePurpose.VERIFY_EMAIL)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise taken from None
     return mail
 
 
@@ -594,7 +631,7 @@ async def forgot_password(
     """Always looks the same from outside. Only sends a code if the account exists."""
     s = get_settings()
     await turnstile.require(turnstile_token, client.ip)
-    await ratelimit.enforce(redis, f"rl:forgot:ip:{client.ip}", s.code_requests_per_hour * 2, 3600)
+    await ratelimit.enforce(redis, f"rl:forgot:ip:{client.ip}", s.forgot_per_ip_per_hour, 3600)
     await ratelimit.enforce(redis, f"rl:forgot:email:{email}", s.code_requests_per_hour, 3600)
     user = await get_user_by_email(db, email)
     if user is None or user.status != UserStatus.ACTIVE:

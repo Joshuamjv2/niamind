@@ -13,6 +13,7 @@ from app.modules.accounts.schemas import (
     AuthOut,
     ChangePasswordIn,
     CodeNextOut,
+    CorrectEmailIn,
     ForgotIn,
     HandleCheckOut,
     IdentitiesOut,
@@ -215,12 +216,32 @@ async def reset_password(
 
 @auth.post("/email/send-code", response_model=MessageOut, status_code=status.HTTP_202_ACCEPTED)
 async def send_email_code(
-    db: Session, redis: Cache, user: CurrentUser, tasks: BackgroundTasks, mailer: MailerDep
+    db: Session,
+    redis: Cache,
+    user: CurrentUser,
+    tasks: BackgroundTasks,
+    mailer: MailerDep,
+    if_needed: bool = False,
 ) -> MessageOut:
-    mail = await service.request_email_code(db, redis, user)
+    mail = await service.request_email_code(db, redis, user, if_needed=if_needed)
     if mail:
         tasks.add_task(send_quietly, mailer, mail)
     return MessageOut(message="A code is on its way.")
+
+
+@auth.post("/email/correct", response_model=UserOut)
+async def correct_email(
+    body: CorrectEmailIn,
+    db: Session,
+    redis: Cache,
+    user: CurrentUser,
+    tasks: BackgroundTasks,
+    mailer: MailerDep,
+) -> UserOut:
+    """A mistyped address, before it's confirmed. `email_taken`, `already_confirmed`."""
+    mail = await service.correct_email(db, redis, user, body.email)
+    tasks.add_task(send_quietly, mailer, mail)
+    return user_out(user)
 
 
 @auth.post("/email/verify", response_model=UserOut)
@@ -245,7 +266,7 @@ async def patch_profile(body: ProfilePatch, db: Session, user: CurrentUser) -> U
 async def check_handle(
     db: Session, redis: Cache, client: Client, h: Annotated[str, Query(min_length=1, max_length=40)]
 ) -> HandleCheckOut:
-    await ratelimit.enforce(redis, f"rl:handle:{client.ip}", 30, 60)
+    await ratelimit.enforce(redis, f"rl:handle:{client.ip}", 300, 60)
     handle = h.strip().lower()
     problem = await service.handle_problem(db, handle)
     return HandleCheckOut(handle=handle, available=problem is None, reason=problem)

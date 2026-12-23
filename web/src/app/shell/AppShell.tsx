@@ -22,6 +22,7 @@ import { startLive, stopLive } from '@/data/live';
 import { env } from '@/lib/env';
 import { PushSheet } from '@/features/push/PushSheet';
 import { usePushHere } from '@/features/push/usePushHere';
+import { ConfirmEmailSheet } from '@/features/auth/ConfirmEmail';
 import { LockSheet } from '@/features/journal/JournalLock';
 import { MoveSheet, useMoveJournal } from '@/features/journal/MoveJournal';
 import { keepJournal } from '@/data/journal/keeper';
@@ -83,6 +84,7 @@ export function AppShell() {
       <EditSpaceSheet />
       <JoinSpaceSheet />
       <LockSheet />
+      <ConfirmEmailSheet />
       <MoveSheet />
       <PushSheet />
       <PauseOverlay />

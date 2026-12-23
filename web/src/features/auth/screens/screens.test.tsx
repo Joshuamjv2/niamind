@@ -324,8 +324,8 @@ describe('settings', () => {
     );
     const user = userEvent.setup();
     renderApp('/settings');
-    await user.click(await screen.findByRole('button', { name: 'Send me a code' }));
-    await user.type(await screen.findByLabelText('6-digit code'), '123456');
+    await user.click(await screen.findByRole('button', { name: 'Confirm your email' }));
+    await user.type(await screen.findByLabelText('The 6 digits from the email'), '123456');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('Email confirmed')).toBeInTheDocument();
   });

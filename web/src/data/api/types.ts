@@ -49,13 +49,17 @@ export type Space = {
   removed?: 'removed' | 'asked';
   /** only for its starter and keepers: people they removed who asked to come back */
   asking?: AskingBack[];
-  /** people you know in it, friends first (at most three; never a count) */
+  /** you're in it, and let your friends see that */
+  shown?: boolean;
+  /** friends of yours in it who let friends see (at most three; never a count) */
   known?: KnownPerson[];
-  /** there are others you know besides these */
+  /** there are other friends besides these */
   knownMore?: boolean;
 };
-/** Someone you know in a space: a friend, or someone you're in another space with (`via` names it). */
-export type KnownPerson = { person: Person; friend: boolean; via?: string | null };
+/** `agreeRules`: to its house rules. `via`: they came from its public page. `shown`: friends may see they're in it. */
+export type JoinOptions = { agreeRules?: boolean; via?: 'page'; shown?: boolean };
+/** A friend of yours in a space. */
+export type KnownPerson = { person: Person };
 type Keeper = { name: string; handle: string };
 /** A house rule: a short title, and a line on what it means here if that helps. */
 export type Rule = { title: string; detail?: string };

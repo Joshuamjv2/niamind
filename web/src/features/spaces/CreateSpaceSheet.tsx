@@ -1,4 +1,5 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { ShowMe } from './ShowMe';
 import { KnownHere } from './KnownHere';
 import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
@@ -324,6 +325,7 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
   const compose = useRoomUi((x) => x.compose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const rules = s.rules ?? [];
   // lists don't say if this person was removed from it; the space itself does
   const { data: now } = useQuery({ queryKey: qk.space(s.id), queryFn: () => api.space(s.id) });
@@ -332,7 +334,7 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
     setBusy(true);
     setError(null);
     try {
-      await api.joinSpace(s.id, rules.length > 0);
+      await api.joinSpace(s.id, { agreeRules: rules.length > 0, shown });
       close();
       void qc.invalidateQueries({ queryKey: ['spaces'] });
       if (then) {
@@ -384,9 +386,12 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
           <RemovedBox slug={s.id} title={s.title} state={now.removed} />
         </div>
       ) : (
-        <Button className="mt-5 w-full" disabled={busy} onClick={() => void join()}>
-          {rules.length ? 'Agree and join' : 'Join'}
-        </Button>
+        <div className="mt-5">
+          <ShowMe on={shown} onChange={setShown} />
+          <Button className="mt-4 w-full" disabled={busy} onClick={() => void join()}>
+            {rules.length ? 'Agree and join' : 'Join'}
+          </Button>
+        </div>
       )}
       {rules.length && !now?.removed ? (
         <p className="m-0 mt-2 text-center text-[13px] text-muted">By joining, you agree to keep these house rules.</p>

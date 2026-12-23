@@ -1,15 +1,13 @@
 import type { Space } from '@/data/api';
 import { Avatar } from '@/ui';
 
-/** "Amina and Amara are here": friends first, then people from your other spaces. Faces and names, never a count.
- * `full` adds where you know the others from ("You know Wanjiru from Night owls"). */
+/** "Amina and Amara are here": friends of yours who let their friends see it. Faces and names, never a count. */
 export function KnownHere({ space, full = false }: { space: Pick<Space, 'known' | 'knownMore'>; full?: boolean }) {
   const known = space.known ?? [];
   if (!known.length) return null;
   const names = known.map((k) => k.person.name);
-  const who = space.knownMore ? `${names.join(', ')} and others you know` : listOf(names);
+  const who = space.knownMore ? `${names.join(', ')} and other friends` : listOf(names);
   const here = known.length === 1 && !space.knownMore ? 'is here' : 'are here';
-  const from = known.filter((k) => !k.friend && k.via).map((k) => `${k.person.name} from ${k.via}`);
   const size = full ? 32 : 24;
   return (
     <div className={`flex items-center gap-2.5 ${full ? 'my-3.5' : 'mt-2'}`}>
@@ -24,14 +22,9 @@ export function KnownHere({ space, full = false }: { space: Pick<Space, 'known' 
           </span>
         ))}
       </span>
-      <div className="min-w-0">
-        <p className={`m-0 font-bold leading-snug ${full ? 'text-[15px]' : 'text-[14px]'}`}>
-          {who} {here}
-        </p>
-        {full && from.length ? (
-          <p className="m-0 text-[13px] leading-snug text-muted">You know {listOf(from)}</p>
-        ) : null}
-      </div>
+      <p className={`m-0 min-w-0 font-bold leading-snug ${full ? 'text-[15px]' : 'text-[14px]'}`}>
+        {who} {here}
+      </p>
     </div>
   );
 }

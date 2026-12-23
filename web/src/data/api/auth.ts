@@ -31,7 +31,11 @@ export const authApi = {
     api<void>('/v1/auth/password/reset', { method: 'POST', body, ...none }),
   changePassword: (body: { current_password: string; new_password: string }) =>
     api<AuthResponse>('/v1/auth/password/change', { method: 'POST', body }),
-  sendVerifyCode: () => api<{ message: string }>('/v1/auth/email/send-code', { method: 'POST' }),
+  /** `ifNeeded`: not when the last code still works */
+  sendVerifyCode: (ifNeeded = false) =>
+    api<{ message: string }>(`/v1/auth/email/send-code${ifNeeded ? '?if_needed=true' : ''}`, { method: 'POST' }),
+  /** a mistyped address, before it's confirmed */
+  correctEmail: (email: string) => api<ApiUser>('/v1/auth/email/correct', { method: 'POST', body: { email } }),
   verifyEmail: (code: string) => api<ApiUser>('/v1/auth/email/verify', { method: 'POST', body: { code } }),
   me: () => api<ApiUser>('/v1/me'),
   updateProfile: (body: {

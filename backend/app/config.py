@@ -66,9 +66,13 @@ class Settings(BaseSettings):
         3  # when Turnstile is on, sign-in asks for it after this many misses
     )
     worker_interval_seconds: int = 300
-    ip_login_max_attempts: int = 40
-    signup_per_ip_per_hour: int = 10
-    code_requests_per_hour: int = 5
+    # One address can be a whole room of people: a meetup's Wi-Fi, or a phone network's shared address.
+    # These only stop floods; guessing at one account is limited per account, above.
+    ip_login_max_attempts: int = 200
+    signup_per_ip_per_hour: int = 100
+    forgot_per_ip_per_hour: int = 60
+    uploads_per_ip_per_hour: int = 600  # each person has their own daily limit too
+    code_requests_per_hour: int = 5  # per account
     rate_limit_fail_open: bool = True  # if Redis is down, allow the request but log loudly
 
     # --- sign in with Google / Apple (a provider is on only when its keys are set) ---
@@ -164,7 +168,7 @@ class Settings(BaseSettings):
     # CF-Connecting-IP, but only when the connection really came from a Cloudflare address.
     behind_cloudflare: bool = False
     # Requests per minute per address for the whole API (a safety net, not a product feature)
-    api_requests_per_minute: int = 300
+    api_requests_per_minute: int = 3000
     # Keep concurrent password hashes bounded: each one needs argon2_memory_kib of RAM
     argon2_concurrency: int = 2
 

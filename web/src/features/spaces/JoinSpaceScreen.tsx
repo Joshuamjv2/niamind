@@ -1,5 +1,6 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { KnownHere } from './KnownHere';
+import { ShowMe } from './ShowMe';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ export function JoinSpaceScreen() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
   const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
   useEffect(() => forgetJoin(), []);
 
@@ -39,7 +41,7 @@ export function JoinSpaceScreen() {
     setBusy(true);
     try {
       // the house rules are on this screen, above the button, so joining agrees to them
-      await api.joinSpace(space.id, !!space.rules?.length, via);
+      await api.joinSpace(space.id, { agreeRules: !!space.rules?.length, via, shown });
       await qc.invalidateQueries({ queryKey: ['spaces'] });
       void navigate({ to: '/out-there', search: { space: space.id } });
     } catch (e) {
@@ -76,9 +78,12 @@ export function JoinSpaceScreen() {
         {space.removed ? (
           <RemovedBox slug={space.id} title={space.title} state={space.removed} />
         ) : (
-          <Button onClick={() => void join()} disabled={busy}>
-            {space.rules?.length ? 'Agree and join' : 'Join'}
-          </Button>
+          <>
+            <ShowMe on={shown} onChange={setShown} />
+            <Button className="mt-4" onClick={() => void join()} disabled={busy}>
+              {space.rules?.length ? 'Agree and join' : 'Join'}
+            </Button>
+          </>
         )}
       </div>
     </section>

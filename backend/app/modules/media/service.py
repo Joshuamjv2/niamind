@@ -134,7 +134,7 @@ async def request_upload(
             422,
             {"max_bytes": s.media_max_bytes},
         )
-    await ratelimit.enforce(redis, f"rl:media:ip:{client.ip}", 60, 3600)
+    await ratelimit.enforce(redis, f"rl:media:ip:{client.ip}", s.uploads_per_ip_per_hour, 3600)
 
     day_ago = datetime.now(UTC) - timedelta(hours=24)
     today = await db.scalar(

@@ -74,6 +74,8 @@ API host only. Create two roles when you can: one for migrations (may alter sche
 | `POST /v1/spaces/{slug}/send-again` | after a no: changed, and back to the team |
 | `POST /v1/admin/spaces/{slug}/approve` · `/say-no` · `GET`/`PUT /v1/admin/approving` | the team's answer · whether new spaces wait at all |
 | `GET /v1/journal` · `GET`/`PUT /v1/journal/entries` · `PUT`/`GET /v1/journal/recordings/{id}` | your journal: is it locked, what's in it, voice notes |
+| `PUT /v1/spaces/{slug}/shown` | let your friends see you're in it, or not (off to start with) |
+| `POST /v1/auth/email/correct` | a mistyped address, before it's confirmed. Posting, commenting, rooms, letters and friend requests need a confirmed email (`confirm_email`) |
 | `PUT`/`DELETE /v1/journal/lock` · `POST /open` · `/forgot` | the lock you put on it; `open` gives a key sent back as `X-Journal-Key` |
 | `POST /v1/spaces/{slug}/join` · `/leave` | join and leave an open space. Soft cap of 12 open spaces |
 | `GET /v1/feed?space=&muted=` | newest posts from your open spaces (or one), with your private `liked` and a `comment_count` |

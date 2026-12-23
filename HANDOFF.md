@@ -41,6 +41,9 @@ Updated: 23 Dec 2026. Read this first, then ask Josh what to work on. How the co
   privacy page says so. People can put a lock of their own on it. Old pages still on a phone move when their owner says
   so (`web/src/data/journal/moving.ts`); that code can go once nobody has any left.
 - **New spaces wait for the team.** The "8 people first" rule is gone. The switch is under Team › Spaces to approve.
+- **Who sees you in a space**: only friends, and only if you switch it on for that space.
+- **Reaching people needs a confirmed email**; reading, joining and the journal don't. The app asks for the 6 digits and
+  then does what you were doing (`web/src/data/http/confirmFirst.ts`).
 - Not doing: a "download my data" button.
 
 ## Waiting on Josh

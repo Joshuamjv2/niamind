@@ -12,6 +12,7 @@ from app.modules.accounts import two_step
 from app.modules.accounts.cookies import DEVICE_COOKIE, TRUSTED_COOKIE
 from app.modules.accounts.models import User, UserStatus
 from app.net import resolve_client_ip
+from app.security.passwords import is_ours
 from app.security.tokens import InvalidToken, decode_access_token
 
 _bearer = HTTPBearer(auto_error=False)
@@ -73,6 +74,17 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_confirmed_user(user: CurrentUser) -> User:
+    """For anything that reaches other people: the email has to be real. The app asks for the 6 digits and then
+    does it by itself. Niamind's own accounts are made by the team, so theirs is known."""
+    if user.email_verified_at is None and not is_ours(user.handle):
+        raise AppError("confirm_email", "Confirm your email first.", 403)
+    return user
+
+
+ConfirmedUser = Annotated[User, Depends(get_confirmed_user)]
 
 
 async def get_team_member(user: CurrentUser) -> User:

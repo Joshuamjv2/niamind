@@ -25,7 +25,7 @@ describe('a space’s public page link', () => {
     await user.click(screen.getByRole('button', { name: 'Join' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/out-there'));
     expect(router.state.location.search).toEqual({ space: 'money' });
-    expect(join).toHaveBeenCalledWith('money', false, 'page');
+    expect(join).toHaveBeenCalledWith('money', { agreeRules: false, via: 'page', shown: false });
   });
 
   it('a space you’re already in opens straight away', async () => {

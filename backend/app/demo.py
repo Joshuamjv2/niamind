@@ -359,6 +359,7 @@ async def seed_demo(db: AsyncSession, with_handle: str | None = None) -> dict[st
                         SpaceMember(
                             space_id=spaces[slug],
                             user_id=ids[h],
+                            shown=True,
                             joined_at=now - timedelta(days=rnd.randint(3, 40)),
                         )
                     )

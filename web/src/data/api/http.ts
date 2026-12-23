@@ -1,6 +1,7 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
 import type {
+  JoinOptions,
   Circle,
   Comment,
   Letter,
@@ -62,7 +63,8 @@ type SpaceDto = {
   removed?: 'removed' | 'asked' | null;
   topics?: string[];
   own_topics?: string[];
-  known?: { person: PersonDto; friend: boolean; via?: string | null }[];
+  shown?: boolean;
+  known?: { person: PersonDto }[];
   known_more?: boolean;
   asking?: { person: PersonDto; words: string; reason: string; removed_at: string }[];
 };
@@ -216,9 +218,8 @@ const space = (s: SpaceDto): Space => ({
         })),
       }
     : {}),
-  ...(s.known?.length
-    ? { known: s.known.map((k) => ({ ...k, person: person(k.person) })), knownMore: !!s.known_more }
-    : {}),
+  ...(s.shown ? { shown: true } : {}),
+  ...(s.known?.length ? { known: s.known.map((k) => ({ person: person(k.person) })), knownMore: !!s.known_more } : {}),
 });
 export const spaceFromApi = space;
 export const personFromApi = person;
@@ -362,8 +363,12 @@ export const httpApi = {
   setInterests: (topics: string[], own?: string[]) =>
     call<Interests>('/v1/me/interests', { method: 'PUT', body: { topics, ...(own ? { own } : {}) } }),
   space: async (id: string) => space(await call<SpaceDto>(`/v1/spaces/${enc(id)}`)),
-  joinSpace: async (id: string, agreeRules = false, via?: 'page') => {
-    const body = { ...(agreeRules ? { agree_rules: true } : {}), ...(via ? { via } : {}) };
+  joinSpace: async (id: string, { agreeRules, via, shown }: JoinOptions = {}) => {
+    const body = {
+      ...(agreeRules ? { agree_rules: true } : {}),
+      ...(via ? { via } : {}),
+      ...(shown ? { shown } : {}),
+    };
     return (
       await call<{ status: Space['status'] }>(`/v1/spaces/${enc(id)}/join`, {
         method: 'POST',
@@ -371,6 +376,7 @@ export const httpApi = {
       })
     ).status;
   },
+  showMeIn: (id: string, on: boolean) => call<void>(`/v1/spaces/${enc(id)}/shown`, { method: 'PUT', body: { on } }),
   updateSpace: (id: string, input: UpdateSpaceInput) =>
     call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
   deleteSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'DELETE' }),

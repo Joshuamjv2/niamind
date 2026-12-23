@@ -93,6 +93,12 @@ class ResetIn(Strict):
     _email = field_validator("email", mode="after")(_norm_email)
 
 
+class CorrectEmailIn(Strict):
+    email: Email
+
+    _email = field_validator("email", mode="after")(_norm_email)
+
+
 class VerifyEmailIn(Strict):
     code: Code
 

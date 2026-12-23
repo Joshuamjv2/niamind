@@ -125,6 +125,11 @@ class JoinIn(BaseModel):
 
     agree_rules: bool = False
     via: Literal["page"] | None = None  # came through the space's public page
+    shown: bool = False  # friends may see you're in it
+
+
+class ShownIn(BaseModel):
+    on: bool
 
 
 class JoinOut(BaseModel):
@@ -142,11 +147,9 @@ class Keeper(BaseModel):
 
 
 class KnownOut(BaseModel):
-    """Someone you know in a space: a friend, or someone you're in another space with (`via` names it)."""
+    """A friend who is in a space and lets their friends see it."""
 
     person: PersonOut
-    friend: bool
-    via: str | None = None
 
 
 class SaidNo(BaseModel):
@@ -202,7 +205,8 @@ class SpaceOut(BaseModel):
     # keepers to let them back. After a no the space is gone for them, so there's no third state.
     removed: Literal["removed", "asked"] | None = None
     asking: list[AskingOut] = []  # only on one space, for its starter and keepers
-    # people you know in it, friends first; never a count, just whether there are others
+    shown: bool = False  # you're in it, and let your friends see that
+    # friends of yours in it who let friends see; never a count, just whether there are others
     known: list[KnownOut] = []
     known_more: bool = False
     can_delete: bool = False

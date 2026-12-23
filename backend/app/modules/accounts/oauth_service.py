@@ -333,7 +333,7 @@ async def complete_signup(
     client: ClientInfo,
 ) -> service.Session_:
     s = get_settings()
-    await ratelimit.enforce(redis, f"rl:oauth-complete:{client.ip}", 20, 3600)
+    await ratelimit.enforce(redis, f"rl:oauth-complete:{client.ip}", 100, 3600)
     pending = await read_pending(redis, ticket)  # the ticket stays valid if the handle is taken
 
     if msg := await service.handle_problem(db, data.handle):

@@ -155,19 +155,12 @@ const MOCK_SPACE_TOPICS: Record<string, string[]> = {
   home: ['new-place', 'missing'],
 };
 
-/** People you know in a few sample spaces: friends first, then someone from another space. */
+/** Friends in a few sample spaces. */
 const who = (id: string) => PEOPLE.find((p) => p.id === id)!;
 const MOCK_KNOWN: Record<string, KnownPerson[]> = {
-  money: [
-    { person: who('sam'), friend: true },
-    { person: who('amara'), friend: true },
-    { person: who('wanjiru'), friend: false, via: 'Night owls' },
-  ],
-  faith: [{ person: who('sam'), friend: true }],
-  night: [
-    { person: who('sam'), friend: true },
-    { person: who('amara'), friend: true },
-  ],
+  money: [{ person: who('sam') }, { person: who('amara') }],
+  faith: [{ person: who('sam') }],
+  night: [{ person: who('sam') }, { person: who('amara') }],
 };
 
 export const db = fresh();

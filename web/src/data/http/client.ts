@@ -1,4 +1,5 @@
 import { env } from '@/lib/env';
+import { confirmFirst } from './confirmFirst';
 import { ApiError } from './errors';
 import { FRESH_ENOUGH_MS, refreshAccessToken } from './refresh';
 import { getAccessToken, msUntilExpiry, notifySessionLost } from './session';
@@ -88,6 +89,11 @@ async function request(path: string, o: Options): Promise<Response> {
       notifySessionLost();
       throw await parseError(r);
     }
+  }
+  if (r.status === 403) {
+    const said = await parseError(r.clone());
+    if (said.code !== 'confirm_email' || !(await confirmFirst(path))) throw said;
+    r = await send(path, o, await ensureToken());
   }
   if (!r.ok) throw await parseError(r);
   return r;

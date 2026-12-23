@@ -1,6 +1,8 @@
 import httpx
+import pytest
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.db import SessionLocal
 from app.mailer import ConsoleMailer
 from app.modules.accounts.models import Consent, RefreshToken, User
@@ -95,8 +97,12 @@ async def test_bad_email(client: httpx.AsyncClient) -> None:
     assert r.status_code == 422
 
 
-async def test_signup_is_rate_limited_per_ip(client: httpx.AsyncClient) -> None:
-    for n in range(10):
+async def test_a_whole_room_can_sign_up_on_one_wifi_but_a_flood_cannot(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert get_settings().signup_per_ip_per_hour >= 100
+    monkeypatch.setattr(get_settings(), "signup_per_ip_per_hour", 12)
+    for n in range(12):
         await signup(client, n)
     r = await client.post("/v1/auth/signup", json=signup_body(99))
     assert r.status_code == 429

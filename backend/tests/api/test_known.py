@@ -1,4 +1,4 @@
-"""People you know in a space: friends first, then people from your other spaces. Never a count."""
+"""Friends in a space: only friends, and only when they let their friends see it. Never a count."""
 
 import httpx
 import pytest
@@ -7,36 +7,48 @@ from tests.api.test_circle import friends
 from tests.api.test_circle import person as someone
 
 pytestmark = pytest.mark.usefixtures("seeded")
+Someone = tuple[dict[str, str], str]
 
 
-async def known(client: httpx.AsyncClient, h: dict[str, str], slug: str) -> dict[str, object]:
+async def known(client: httpx.AsyncClient, h: dict[str, str], slug: str) -> tuple[list[str], bool]:
     s = (await client.get(f"/v1/spaces/{slug}", headers=h)).json()
-    return {
-        "names": [(k["person"]["id"], k["friend"], k["via"]) for k in s["known"]],
-        "more": s["known_more"],
-    }
+    return [k["person"]["id"] for k in s["known"]], s["known_more"]
 
 
-async def test_friends_then_people_from_your_other_spaces(client: httpx.AsyncClient) -> None:
+async def show(client: httpx.AsyncClient, who: Someone, slug: str, on: bool = True) -> int:
+    r = await client.put(f"/v1/spaces/{slug}/shown", headers=who[0], json={"on": on})
+    return r.status_code
+
+
+async def test_only_friends_who_let_friends_see(client: httpx.AsyncClient) -> None:
     me = await someone(client, 1, "night-owls", "slow-walks")
-    friend = await someone(client, 2, "slow-walks", "animals")  # met in Slow walks
-    owl = await someone(client, 3, "night-owls", "animals")  # you know them from Night owls
-    stranger = await someone(client, 4, "animals")
+    friend = await someone(client, 2, "slow-walks", "animals")
+    owl = await someone(client, 3, "night-owls", "animals")  # in a space with you, not a friend
     await friends(client, me, friend)
 
-    seen = await known(client, me[0], "animals")
-    assert seen == {
-        "names": [(friend[1], True, None), (owl[1], False, "Night owls")],
-        "more": False,
-    }
-    assert stranger[1] not in str(seen)
-    # in the space you share, they're just there: nothing to point out
-    assert (await known(client, me[0], "night-owls"))["names"] == []
-
-    # it shows in lists too (Find a space)
+    assert await known(client, me[0], "animals") == ([], False)  # off to start with
+    assert await show(client, friend, "animals") == 204
+    assert await show(client, owl, "animals") == 204
+    assert await known(client, me[0], "animals") == ([friend[1]], False)
     found = (await client.get("/v1/spaces", headers=me[0])).json()
     animals = next(s for s in found if s["id"] == "animals")
-    assert [k["person"]["id"] for k in animals["known"]] == [friend[1], owl[1]]
+    assert [k["person"]["id"] for k in animals["known"]] == [friend[1]]
+    # it's for that one space
+    assert await known(client, me[0], "slow-walks") == ([], False)
+
+    await show(client, friend, "animals", on=False)
+    assert await known(client, me[0], "animals") == ([], False)
+    assert await show(client, me, "animals") == 404  # not in it
+
+
+async def test_choosing_it_while_joining(client: httpx.AsyncClient) -> None:
+    me, friend = await someone(client, 1, "night-owls"), await someone(client, 2, "night-owls")
+    await friends(client, me, friend)
+    r = await client.post("/v1/spaces/animals/join", headers=friend[0], json={"shown": True})
+    assert r.status_code == 200
+    assert await known(client, me[0], "animals") == ([friend[1]], False)
+    mine = {s["id"]: s["shown"] for s in (await client.get("/v1/spaces", headers=friend[0])).json()}
+    assert mine["animals"] is True and mine["night-owls"] is False
 
 
 async def test_never_more_than_three_and_never_someone_kept_apart(
@@ -44,7 +56,9 @@ async def test_never_more_than_three_and_never_someone_kept_apart(
 ) -> None:
     me = await someone(client, 1, "night-owls")
     others = [await someone(client, n, "night-owls", "animals") for n in range(2, 7)]
+    for o in others:
+        await friends(client, me, o)
+        await show(client, o, "animals")
     assert (await client.put(f"/v1/people/{others[0][1]}/block", headers=me[0])).status_code == 204
-    seen = await known(client, me[0], "animals")
-    assert len(seen["names"]) == 3 and seen["more"] is True  # type: ignore[arg-type]
-    assert others[0][1] not in str(seen)
+    who, more = await known(client, me[0], "animals")
+    assert len(who) == 3 and more is True and others[0][1] not in who

@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 
 from app.config import get_settings
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
-from app.modules.accounts.deps import CurrentUser, Session, StaffUser
+from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
 from app.modules.spaces import approving, invites, service
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -16,6 +16,7 @@ from app.modules.spaces.schemas import (
     JoinOut,
     KeeperIn,
     SayNoIn,
+    ShownIn,
     SpaceOut,
     UpdateSpaceIn,
 )
@@ -54,7 +55,7 @@ async def discover(
 async def create_space(
     body: CreateSpaceIn,
     db: Session,
-    user: CurrentUser,
+    user: ConfirmedUser,
     redis: Cache,
     tasks: BackgroundTasks,
     mailer: Mailing,
@@ -96,14 +97,26 @@ async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
 async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = None) -> JoinOut:
     """A space with house rules needs agree_rules."""
     await service.join(
-        db, user.id, slug, body.agree_rules if body else False, body.via if body else None
+        db,
+        user.id,
+        slug,
+        body.agree_rules if body else False,
+        body.via if body else None,
+        body.shown if body else False,
     )
     return JoinOut()
 
 
+@router.put("/{slug}/shown", status_code=204)
+async def show(slug: str, body: ShownIn, db: Session, user: CurrentUser) -> Response:
+    """Let your friends see you're in this space, or not."""
+    await service.show(db, user.id, slug, body.on)
+    return Response(status_code=204)
+
+
 @router.post("/{slug}/send-again", status_code=204)
 async def send_again(
-    slug: str, db: Session, user: CurrentUser, tasks: BackgroundTasks, mailer: Mailing
+    slug: str, db: Session, user: ConfirmedUser, tasks: BackgroundTasks, mailer: Mailing
 ) -> Response:
     """The team said no, its starter changed it: have another look. `not_yours`, `already_sent`."""
     _post(tasks, mailer, [*await approving.send_again(db, user, slug)])
@@ -112,7 +125,7 @@ async def send_again(
 
 @router.post("/{slug}/invites", status_code=204)
 async def invite(
-    slug: str, body: InviteIn, db: Session, user: CurrentUser, redis: Cache
+    slug: str, body: InviteIn, db: Session, user: ConfirmedUser, redis: Cache
 ) -> Response:
     """Invite friends to a space you're in. The answer is the same whoever it reached."""
     await ratelimit.enforce(redis, f"rl:invites:{user.id}", 20, 86_400)

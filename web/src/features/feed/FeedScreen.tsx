@@ -1,4 +1,5 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { SHOW_ME } from '@/features/spaces/ShowMe';
 import { KnownHere } from '@/features/spaces/KnownHere';
 import { AskingBack } from '@/features/spaces/AskingBack';
 import { useEffect, useRef, useState } from 'react';
@@ -128,6 +129,19 @@ export function FeedScreen() {
               onClose={() => setMore(false)}
               title={here.title}
               actions={[
+                {
+                  label: SHOW_ME,
+                  on: !!here.shown,
+                  onSelect: async () => {
+                    try {
+                      await api.showMeIn(here.id, !here.shown);
+                      await qc.invalidateQueries({ queryKey: ['spaces'] });
+                      say(here.shown ? 'Your friends can’t see you’re here.' : 'Your friends can see you’re here.');
+                    } catch {
+                      say('Could not change that. Try again.');
+                    }
+                  },
+                },
                 {
                   label: 'Invite friends',
                   onSelect: () => invite(here.id),

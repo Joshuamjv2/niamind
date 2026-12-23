@@ -95,7 +95,7 @@ describe('the welcome', () => {
     expect(first).toHaveAccessibleName(/Faith and doubt/);
     await userEvent.click(screen.getByRole('button', { name: 'Join 1 space' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(join).toHaveBeenCalledWith('faith', false, 'page');
+    expect(join).toHaveBeenCalledWith('faith', { agreeRules: false, via: 'page' });
     expect(pendingJoin()).toBeNull();
   });
 

@@ -1,4 +1,5 @@
 import type {
+  JoinOptions,
   Circle,
   CreateSpaceInput,
   Letter,
@@ -54,7 +55,9 @@ export interface NiamindApi {
   /** One space, joined or not: the page its link opens. */
   space(id: string): Promise<Space>;
   /** A space with house rules needs agreeRules: true (after showing them). */
-  joinSpace(id: string, agreeRules?: boolean, via?: 'page'): Promise<Space['status']>;
+  joinSpace(id: string, options?: JoinOptions): Promise<Space['status']>;
+  /** Let your friends see you're in this space, or not. */
+  showMeIn(id: string, on: boolean): Promise<unknown>;
   /** The starter edits their space. */
   updateSpace(id: string, input: UpdateSpaceInput): Promise<unknown>;
   /** The starter deletes their space, only before it opens. */

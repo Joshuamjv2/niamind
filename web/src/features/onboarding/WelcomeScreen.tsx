@@ -86,7 +86,10 @@ export function WelcomeScreen() {
     try {
       // the house rules of the spaces you picked are shown above the button, so joining agrees to them
       for (const id of picked) {
-        await api.joinSpace(id, !!open.find((s) => s.id === id)?.rules?.length, id === from ? 'page' : undefined);
+        await api.joinSpace(id, {
+          agreeRules: !!open.find((s) => s.id === id)?.rules?.length,
+          via: id === from ? 'page' : undefined,
+        });
         if (id === from) forgetJoin();
       }
       await qc.invalidateQueries({ queryKey: ['spaces'] });

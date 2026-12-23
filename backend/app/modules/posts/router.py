@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app import live
 from app.config import get_settings
-from app.modules.accounts.deps import CurrentUser, Session
+from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
 from app.modules.posts import service
 from app.modules.posts.models import Comment, Post
 from app.modules.posts.schemas import (
@@ -73,7 +73,9 @@ async def person_posts(
 
 
 @router.post("/posts", response_model=CreatedOut, status_code=201)
-async def create_post(body: NewPostIn, db: Session, user: CurrentUser, redis: Cache) -> CreatedOut:
+async def create_post(
+    body: NewPostIn, db: Session, user: ConfirmedUser, redis: Cache
+) -> CreatedOut:
     await ratelimit.enforce(redis, f"rl:posts:{user.id}", get_settings().posts_per_day, DAY)
     pid = await service.create(db, user.id, body)
     await live.nudge("feed", t="feed", space=body.space_id)
@@ -130,7 +132,7 @@ async def comments(post_id: uuid.UUID, db: Session, user: CurrentUser) -> Thread
 
 @router.post("/posts/{post_id}/comments", response_model=CreatedOut, status_code=201)
 async def add_comment(
-    post_id: uuid.UUID, body: CommentIn, db: Session, user: CurrentUser, redis: Cache
+    post_id: uuid.UUID, body: CommentIn, db: Session, user: ConfirmedUser, redis: Cache
 ) -> CreatedOut:
     await ratelimit.enforce(redis, f"rl:comments:{user.id}", get_settings().comments_per_day, DAY)
     cid = await service.add_comment(db, user.id, post_id, body)
@@ -181,7 +183,7 @@ async def update_post(
 
 @router.post("/posts/{post_id}/share", response_model=ShareOut)
 async def share(
-    post_id: uuid.UUID, body: ShareIn, db: Session, user: CurrentUser, redis: Cache
+    post_id: uuid.UUID, body: ShareIn, db: Session, user: ConfirmedUser, redis: Cache
 ) -> ShareOut:
     """Share a post outside Niamind: its link and picture. Anyone who can see it, unless its author said no."""
     await ratelimit.enforce(redis, f"rl:shares:{user.id}", 200, DAY)
@@ -192,7 +194,7 @@ async def share(
 
 @router.post("/posts/{post_id}/send", status_code=204)
 async def send(
-    post_id: uuid.UUID, body: SendIn, db: Session, user: CurrentUser, redis: Cache
+    post_id: uuid.UUID, body: SendIn, db: Session, user: ConfirmedUser, redis: Cache
 ) -> Response:
     """Send a post to friends in your circle. The same post reaches the same friend once."""
     await ratelimit.enforce(redis, f"rl:sends:{user.id}", 60, DAY)

@@ -102,7 +102,7 @@ async def test_provider_without_keys_is_404(
 
 
 async def test_start_is_rate_limited(client: httpx.AsyncClient) -> None:
-    for _ in range(30):
+    for _ in range(120):
         assert (await client.get(f"{P}/google/start")).status_code == 303
     assert (await client.get(f"{P}/google/start")).status_code == 429
 
@@ -258,7 +258,7 @@ async def test_verified_email_account_is_linked_not_duplicated(
 ) -> None:
     from tests.helpers import code_from
 
-    data = await signup(client, 1, email="amara@example.com")
+    data = await signup(client, 1, email="amara@example.com", confirmed=False)
     code = code_from(mailer.outbox[0].body)
     await client.post("/v1/auth/email/verify", headers=bearer(data), json={"code": code})
     mailer.outbox.clear()
@@ -282,7 +282,7 @@ async def test_unverified_email_account_is_taken_over_by_the_real_owner(
     client: httpx.AsyncClient, idp: FakeIdp
 ) -> None:
     """Pre-hijack defence: an attacker registered the victim's email first and knows that password."""
-    attacker = await signup(client, 1, email="amara@example.com")  # never verified
+    attacker = await signup(client, 1, email="amara@example.com", confirmed=False)  # never verified
     client.cookies.clear()
 
     r = await go(client, idp)  # the real Amara arrives with Google
@@ -301,7 +301,7 @@ async def test_unverified_email_account_is_taken_over_by_the_real_owner(
 async def test_unverified_google_email_is_never_trusted(
     client: httpx.AsyncClient, idp: FakeIdp
 ) -> None:
-    await signup(client, 1, email="amara@example.com")
+    await signup(client, 1, email="amara@example.com", confirmed=False)
     client.cookies.clear()
     for verified in (False, "false"):
         r = await go(client, idp, email_verified=verified)
@@ -317,7 +317,7 @@ async def test_a_second_google_account_cannot_attach_to_the_same_person_by_email
 ) -> None:
     from tests.helpers import code_from
 
-    data = await signup(client, 1, email="amara@example.com")
+    data = await signup(client, 1, email="amara@example.com", confirmed=False)
     await client.post(
         "/v1/auth/email/verify",
         headers=bearer(data),

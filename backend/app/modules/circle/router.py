@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app import live
 from app.config import get_settings
-from app.modules.accounts.deps import CurrentUser, Session
+from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
 from app.modules.accounts.people import PersonOut
 from app.modules.circle import service
 from app.modules.circle.models import FriendRequest
@@ -49,7 +49,7 @@ async def circle(db: Session, user: CurrentUser) -> CircleOut:
 
 
 @router.post("/v1/circle/requests", response_model=AskOut)
-async def ask(body: AskIn, db: Session, user: CurrentUser, redis: Cache) -> AskOut:
+async def ask(body: AskIn, db: Session, user: ConfirmedUser, redis: Cache) -> AskOut:
     """Ask someone you share a space with. If they already asked you, you are friends now."""
     await ratelimit.enforce(
         redis, f"rl:friend-ask:{user.id}", get_settings().friend_requests_per_day, 86_400
@@ -123,7 +123,7 @@ async def letters(db: Session, user: CurrentUser) -> list[LetterOut]:
 
 
 @router.post("/v1/letters", response_model=SentOut, status_code=201)
-async def send(body: LetterIn, db: Session, user: CurrentUser) -> SentOut:
+async def send(body: LetterIn, db: Session, user: ConfirmedUser) -> SentOut:
     """One stamp. Arrives at the next post. `not_friends`, `no_stamps`."""
     lid, at = await service.send(db, user, body)
     return SentOut(id=lid, deliver_at=at)

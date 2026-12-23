@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Request, Response
 from app import live
 from app.config import get_settings
 from app.errors import AppError
-from app.modules.accounts.deps import CurrentUser, Session
+from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
 from app.modules.rooms import service
 from app.modules.rooms.schemas import (
     CapIn,
@@ -47,7 +47,7 @@ async def list_rooms(db: Session, user: CurrentUser) -> list[RoomOut]:
 
 
 @router.post("", response_model=CreatedOut, status_code=201)
-async def open_room(body: OpenRoomIn, db: Session, user: CurrentUser, redis: Cache) -> CreatedOut:
+async def open_room(body: OpenRoomIn, db: Session, user: ConfirmedUser, redis: Cache) -> CreatedOut:
     """Open a room in one of your spaces. You host it, and you are in it (unless it starts later)."""
     await ratelimit.enforce(
         redis, f"rl:room-open:{user.id}", get_settings().rooms_opened_per_day, 86_400
@@ -119,7 +119,7 @@ async def speak(db: Session, user: CurrentUser) -> Response:
 
 
 @mine.post("/messages", response_model=CreatedOut, status_code=201)
-async def send(body: MessageIn, db: Session, user: CurrentUser, redis: Cache) -> CreatedOut:
+async def send(body: MessageIn, db: Session, user: ConfirmedUser, redis: Cache) -> CreatedOut:
     await ratelimit.enforce(
         redis, f"rl:room-msg:{user.id}", get_settings().room_messages_per_minute, 60
     )
@@ -130,7 +130,7 @@ async def send(body: MessageIn, db: Session, user: CurrentUser, redis: Cache) ->
 
 @mine.post("/voice", response_model=CreatedOut, status_code=201)
 async def send_voice(
-    request: Request, db: Session, user: CurrentUser, redis: Cache, secs: int = Query(ge=1, le=60)
+    request: Request, db: Session, user: ConfirmedUser, redis: Cache, secs: int = Query(ge=1, le=60)
 ) -> CreatedOut:
     """A voice note for the room: send the recording itself as the body (audio/webm, ogg, mp4, mpeg or aac),
     up to a minute. Everyone in the room can play it; it is deleted with the room's chat. `bad_audio`, `too_big`."""
@@ -182,7 +182,7 @@ async def unpin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
 
 
 @mine.post("/notes", status_code=204)
-async def share_note(body: NoteIn, db: Session, user: CurrentUser) -> Response:
+async def share_note(body: NoteIn, db: Session, user: ConfirmedUser) -> Response:
     await service.share_note(db, user.id, body.text)
     await _inside(db, user.id)
     return NO_CONTENT

@@ -150,6 +150,13 @@ async def _out(
     about = await topics.for_spaces(db, ids)
     own = await topics.space_own(db, ids)
     knows = await known_in(db, user_id, ids)
+    shown = set(
+        await db.scalars(
+            select(SpaceMember.space_id).where(
+                SpaceMember.user_id == user_id, SpaceMember.space_id.in_(ids), SpaceMember.shown
+            )
+        )
+    )
     out = []
     for s in spaces:
         kept_by = keepers.get(s.id, [])
@@ -179,6 +186,7 @@ async def _out(
                 own_topics=own.get(s.id, [])
                 if staff or starter or any(u.id == user_id for u in kept_by)
                 else [],
+                shown=s.id in shown,
                 known=knows.get(s.id, ([], False))[0],
                 known_more=knows.get(s.id, ([], False))[1],
             )
@@ -329,6 +337,7 @@ async def join(
     slug: str,
     agree_rules: bool = False,
     via: str | None = None,
+    shown: bool = False,
 ) -> None:
     settings = get_settings()
     space = await get_open(db, slug)
@@ -346,7 +355,17 @@ async def join(
             "space_cap",
             f"You are in {settings.space_cap} spaces. Leave one first so each stays meaningful.",
         )
-    db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via))
+    db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via, shown=shown))
+    await db.commit()
+
+
+async def show(db: AsyncSession, user_id: uuid.UUID, slug: str, on: bool) -> None:
+    """Whether your friends can see you're in this space."""
+    space = await get_by_slug(db, slug)
+    you = await db.get(SpaceMember, (space.id, user_id))
+    if you is None:
+        raise not_found("We could not find that space.")
+    you.shown = on
     await db.commit()
 
 

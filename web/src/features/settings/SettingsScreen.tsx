@@ -1,12 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Avatar, Button, Field, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
+import { Avatar, Button, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { OAuthProviderId } from '@/data/api/dto';
 import { SignedInCard } from './SignedIn';
+import { confirmEmail } from '@/features/auth/ConfirmEmail';
 import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
@@ -53,7 +54,9 @@ export function SettingsScreen() {
         {user.email_verified ? (
           <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p>
         ) : (
-          <ConfirmEmail />
+          <Button variant="secondary" className="mt-3" onClick={() => void confirmEmail()}>
+            Confirm your email
+          </Button>
         )}
       </Card>
       {user.is_staff ? (
@@ -138,73 +141,6 @@ function ChangeFace() {
         <FaceMaker value={face} onChange={setFace} />
       </Sheet>
     </>
-  );
-}
-
-function ConfirmEmail() {
-  const setUser = useAuth((s) => s.setUser);
-  const say = useToast((s) => s.say);
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const send = useMutation({
-    mutationFn: authApi.sendVerifyCode,
-    onSuccess: () => setSent(true),
-    onError: (e) => setError(describeError(e)),
-  });
-  const verify = useMutation({
-    mutationFn: () => authApi.verifyEmail(code.trim()),
-    onSuccess: (u) => {
-      setUser(u);
-      say('Email confirmed. Thank you!');
-    },
-    onError: (e) => setError(describeError(e)),
-  });
-
-  if (!sent) {
-    return (
-      <div className="mt-2">
-        <p className="m-0 text-sm text-muted">
-          Please confirm your email so you can get back in if you forget your password.
-        </p>
-        <Button
-          variant="secondary"
-          className="mt-2"
-          disabled={send.isPending}
-          onClick={() => (setError(null), send.mutate())}
-        >
-          {send.isPending ? 'Sending…' : 'Send me a code'}
-        </Button>
-        {error ? (
-          <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-  return (
-    <form
-      className="mt-2"
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        setError(null);
-        verify.mutate();
-      }}
-    >
-      <Field
-        label="6-digit code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-        error={error ?? undefined}
-      />
-      <Button type="submit" className="mt-3" disabled={verify.isPending || code.length !== 6}>
-        Confirm
-      </Button>
-    </form>
   );
 }
 
