@@ -18,6 +18,7 @@ from app.mailer import get_mailer
 from app.modules.accounts import devices, two_step
 from app.modules.accounts.models import AuthChallenge, RefreshToken
 from app.modules.media import service as media
+from app.modules.posts import files as post_files
 from app.modules.posts import service as posts
 from app.modules.problems import catch
 from app.modules.problems import service as problems
@@ -55,6 +56,7 @@ async def run_once() -> dict[str, Any]:
         result["voice"] = await voice.sweep(db)
     async with SessionLocal() as db:
         result["taken_down"] = await safety.sweep_removed(db)
+        result["files_moved"] = await post_files.sweep(db)
     async with SessionLocal() as db:
         result["updates"] = await updates.sweep(db)
         result["trusted_devices"] = await two_step.sweep(db)

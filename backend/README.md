@@ -177,6 +177,11 @@ Processing runs right after `complete` in the API (one photo at a time; `MEDIA_P
 If that fails or the server restarts, the **worker** retries (3 attempts), and also removes abandoned uploads
 (1 h), unused ready photos (24 h) and failed ones.
 
+When the team or a keeper takes a post down, its photos and recording move at once to `removed/` in the private
+bucket, so their addresses stop opening. They move back if it is put back, and are deleted after 30 days
+(`posts/files.py`; the worker retries). So never add a rule in Cloudflare that empties `niamind-incoming`. The key
+the server uses must be able to read, write and delete in both buckets.
+
 For the posts module: call `media.service.attach(db, user_id, [ids])` when a post is created (checks owner,
 ready, unused, max 4) and `media.service.purge(...)` when a post is deleted. Account deletion must call
 `purge_user_media`, because database cascades cannot delete files.

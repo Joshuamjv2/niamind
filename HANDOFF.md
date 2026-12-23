@@ -44,11 +44,11 @@ Updated: 23 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Who sees you in a space**: only friends, and only if you switch it on for that space.
 - **Reaching people needs a confirmed email**; reading, joining and the journal don't. The app asks for the 6 digits and
   then does what you were doing (`web/src/data/http/confirmFirst.ts`).
+- **Taken-down posts**: photos and recordings stop opening by direct link at once; the team can put them back for 30 days.
 - Not doing: a "download my data" button.
 
 ## Waiting on Josh
 
-- Create the private bucket `niamind-incoming` and set `S3_BUCKET_INCOMING` on the server.
 - Set up his own two-step sign-in and save the backup codes; set up @niamind from the Team page.
 - An outside watcher (UptimeRobot, say) on `https://api.niamind.com/readyz`.
 - Try the app on an iPhone: Add to Home Screen, a real notification.

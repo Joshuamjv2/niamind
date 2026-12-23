@@ -62,6 +62,11 @@ def _public_keys(m: Media) -> list[str]:
     return keys
 
 
+async def keys_for_post(db: AsyncSession, post_id: uuid.UUID) -> list[str]:
+    rows = await db.scalars(select(Media).where(Media.post_id == post_id))
+    return [k for m in rows for k in _public_keys(m)]
+
+
 def to_out(m: Media, storage: Storage | None = None) -> MediaOut:
     storage = storage or get_storage()
     variants = []

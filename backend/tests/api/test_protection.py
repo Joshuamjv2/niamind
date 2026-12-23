@@ -348,6 +348,7 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "rooms",
         "voice",
         "taken_down",
+        "files_moved",
         "updates",
         "sends",
         "trusted_devices",

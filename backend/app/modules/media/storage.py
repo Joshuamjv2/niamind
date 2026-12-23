@@ -2,7 +2,8 @@
 
 Uploads go straight from the browser to the private "incoming" place with a short-lived signed address,
 so photo bytes never pass through this server on the way in. Processed copies are written to the
-"public" place under an unguessable folder and served by the CDN.
+"public" place under an unguessable folder and served by the CDN. What the team takes down waits in the
+private place (`put_away`), so its address stops working but it can still be brought back.
 """
 
 import asyncio
@@ -26,6 +27,10 @@ log = logging.getLogger(__name__)
 IMMUTABLE = "public, max-age=31536000, immutable"
 
 
+AWAY = "removed/"  # where files taken down wait, in the private place
+MISSING = ("404", "NoSuchKey", "NotFound")
+
+
 @dataclass(frozen=True)
 class SignedUpload:
     url: str
@@ -47,7 +52,10 @@ class Storage(Protocol):
     async def write_public(self, key: str, data: bytes, content_type: str) -> None: ...
     async def read_public(self, key: str, limit: int) -> bytes: ...
     async def delete_incoming(self, key: str) -> None: ...
-    async def delete_public(self, keys: list[str]) -> None: ...
+    async def delete_public(self, keys: list[str]) -> None: ...  # the put-away copies too
+    def has_private_place(self) -> bool: ...
+    async def put_away(self, keys: list[str]) -> None: ...
+    async def bring_back(self, keys: list[str]) -> None: ...
     def public_url(self, key: str) -> str: ...
 
 
@@ -127,13 +135,50 @@ class S3Storage:
         await asyncio.to_thread(self._client.delete_object, Bucket=self._incoming, Key=key)
 
     async def delete_public(self, keys: list[str]) -> None:
+        await self._delete(self._public, keys)
+        if self.has_private_place():
+            await self._delete(self._incoming, [AWAY + k for k in keys])
+
+    async def _delete(self, bucket: str, keys: list[str]) -> None:
         for i in range(0, len(keys), 1000):
             chunk = keys[i : i + 1000]
             await asyncio.to_thread(
                 self._client.delete_objects,
-                Bucket=self._public,
+                Bucket=bucket,
                 Delete={"Objects": [{"Key": k} for k in chunk], "Quiet": True},
             )
+
+    def has_private_place(self) -> bool:
+        return bool(self._incoming) and self._incoming != self._public
+
+    async def put_away(self, keys: list[str]) -> None:
+        await self._move([(self._public, k, self._incoming, AWAY + k) for k in keys])
+
+    async def bring_back(self, keys: list[str]) -> None:
+        await self._move([(self._incoming, AWAY + k, self._public, k) for k in keys])
+
+    async def _move(self, files: list[tuple[str, str, str, str]]) -> None:
+        """Copy, then delete the original. A file already moved is skipped, so this can be run again."""
+        gate = asyncio.Semaphore(8)
+
+        def one(from_bucket: str, from_key: str, to_bucket: str, to_key: str) -> None:
+            try:
+                self._client.copy_object(
+                    Bucket=to_bucket,
+                    Key=to_key,
+                    CopySource={"Bucket": from_bucket, "Key": from_key},
+                )
+            except ClientError as e:
+                if e.response.get("Error", {}).get("Code") in MISSING:
+                    return
+                raise
+            self._client.delete_object(Bucket=from_bucket, Key=from_key)
+
+        async def gated(f: tuple[str, str, str, str]) -> None:
+            async with gate:
+                await asyncio.to_thread(one, *f)
+
+        await asyncio.gather(*(gated(f) for f in files))
 
     def public_url(self, key: str) -> str:
         return f"{self._base}/{key}"
@@ -210,6 +255,23 @@ class LocalStorage:
     async def delete_public(self, keys: list[str]) -> None:
         for k in keys:
             self._path("public", k).unlink(missing_ok=True)
+            self._path("incoming", AWAY + k).unlink(missing_ok=True)
+
+    def has_private_place(self) -> bool:
+        return True
+
+    async def put_away(self, keys: list[str]) -> None:
+        for k in keys:
+            self._move(self._path("public", k), self._path("incoming", AWAY + k))
+
+    async def bring_back(self, keys: list[str]) -> None:
+        for k in keys:
+            self._move(self._path("incoming", AWAY + k), self._path("public", k))
+
+    def _move(self, source: Path, to: Path) -> None:
+        if source.is_file():
+            to.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(to)
 
     def public_url(self, key: str) -> str:
         return f"{self._base}/{key}"

@@ -41,6 +41,8 @@ class Post(Base):
     # taken down by the team or the space's keepers: gone for everyone, its author too. The team can put it
     # back for 30 days; after that the nightly tidy-up deletes it for good (photos and recording too)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # its photos and recording are in the private place, so their addresses don't open (see posts/files.py)
+    files_away: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # pinned to the top of its author's profile (two at most)
     pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # sharing outside Niamind: others may share it (if the author's setting allows), the author shared it

@@ -22,12 +22,14 @@ from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.posts import files
 from app.modules.posts.models import Comment, Post
 from app.modules.rooms.models import RoomMessage
 from app.modules.safety.models import Block, Report
 from app.modules.safety.schemas import ReportGroupOut, ReportIn
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.updates import service as updates
+from app.modules.voice import service as voice_notes
 
 # danger first, then the rest in the order they're offered
 ORDER = {"danger": 0, "unkind": 1, "sexual": 2, "spam": 3, "other": 4}
@@ -350,9 +352,11 @@ async def remove(
     db: AsyncSession, kind: str, target: uuid.UUID, space_id: uuid.UUID | None = None
 ) -> None:
     """Take the reported thing down for everyone. Posts and comments (with their replies) are only hidden at
-    first, so the team can put them back; the nightly tidy-up deletes them after KEEP_REMOVED."""
+    first, so the team can put them back
+    (a post's photos and recording stop opening at once); the nightly tidy-up deletes them after KEEP_REMOVED."""
     await _close(db, kind, target, "removed", space_id)
     now = _now()
+    sounds: list[str] = []
     if kind == "post":
         await db.execute(update(Post).where(Post.id == target).values(removed_at=now))
     elif kind == "comment":
@@ -363,12 +367,19 @@ async def remove(
             .values(removed_at=now)
         )
     elif kind == "message":
-        await db.execute(delete(RoomMessage).where(RoomMessage.id == target))
+        voice = await db.scalar(
+            delete(RoomMessage).where(RoomMessage.id == target).returning(RoomMessage.voice)
+        )
+        if voice and voice.get("key"):
+            sounds.append(voice["key"])
     elif kind == "letter":
         await db.execute(delete(Letter).where(Letter.id == target))
     else:
         raise AppError("not_removable", "A person can't be removed. Suspend them instead.", 422)
     await db.commit()
+    if kind == "post":
+        await files.match(db, target)
+    await voice_notes.forget(sounds)
 
 
 async def keep(
@@ -418,6 +429,8 @@ async def put_back(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
         .values(status="kept", handled_at=_now())
     )
     await db.commit()
+    if kind == "post":
+        await files.match(db, target)
 
 
 async def lift(db: AsyncSession, kind: str, target: uuid.UUID) -> None:

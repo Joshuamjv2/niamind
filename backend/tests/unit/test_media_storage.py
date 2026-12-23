@@ -104,6 +104,14 @@ async def test_s3_head_read_write_delete(monkeypatch: pytest.MonkeyPatch) -> Non
                 "Delete": {"Objects": [{"Key": "a"}, {"Key": "b"}], "Quiet": True},
             },
         )
+        stub.add_response(
+            "delete_objects",
+            {},
+            {
+                "Bucket": "niamind-incoming",
+                "Delete": {"Objects": [{"Key": "removed/a"}, {"Key": "removed/b"}], "Quiet": True},
+            },
+        )
         stub.add_response("delete_object", {}, {"Bucket": "niamind-incoming", "Key": "k"})
         info = await s3.head_incoming("k")
         assert info is not None and info.size == 42
@@ -132,3 +140,33 @@ def test_s3_needs_all_its_settings() -> None:
             s3_access_key_id="a",
             s3_secret_access_key="b",
         )
+
+
+async def test_s3_moves_taken_down_files_to_the_private_bucket_and_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s3 = _s3(monkeypatch)
+    assert s3.has_private_place()
+    client = boto3.client(
+        "s3",
+        endpoint_url="https://acct.r2.cloudflarestorage.com",
+        region_name="auto",
+        aws_access_key_id="a",
+        aws_secret_access_key="b",
+    )
+    s3._client = client
+    out = {"Bucket": "niamind-public", "Key": "photos/t/320.webp"}
+    away = {"Bucket": "niamind-incoming", "Key": "removed/photos/t/320.webp"}
+    with Stubber(client) as stub:
+        stub.add_response("copy_object", {}, {**away, "CopySource": out})
+        stub.add_response("delete_object", {}, out)
+        # already moved: skipped, and nothing is deleted
+        stub.add_client_error(
+            "copy_object", "NoSuchKey", expected_params={**away, "CopySource": out}
+        )
+        stub.add_response("copy_object", {}, {**out, "CopySource": away})
+        stub.add_response("delete_object", {}, away)
+        await s3.put_away(["photos/t/320.webp"])
+        await s3.put_away(["photos/t/320.webp"])
+        await s3.bring_back(["photos/t/320.webp"])
+        stub.assert_no_pending_responses()
