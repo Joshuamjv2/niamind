@@ -39,9 +39,22 @@ export class PhoneJournal extends Dexie {
   }
 }
 
+/**
+ * Is there one by that name? Dexie's own check makes an empty one and deletes it again, which can take a journal
+ * being written at that moment with it; so read the browser's list, where it has one.
+ */
+async function isHere(name: string): Promise<boolean> {
+  try {
+    if (typeof indexedDB.databases === 'function') return (await indexedDB.databases()).some((d) => d.name === name);
+    return await Dexie.exists(name);
+  } catch {
+    return false;
+  }
+}
+
 /** Do something with an old journal, if this browser has one by that name (looking must not make an empty one). */
 export async function withOld<T>(name: string, otherwise: T, fn: (db: PhoneJournal) => Promise<T>): Promise<T> {
-  if (!(await Dexie.exists(name).catch(() => false))) return otherwise;
+  if (!(await isHere(name))) return otherwise;
   const db = new PhoneJournal(name);
   try {
     return await fn(db);

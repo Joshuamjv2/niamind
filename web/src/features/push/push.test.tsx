@@ -126,9 +126,7 @@ it('on an iPhone: pages still on the phone move first, then the Home Screen step
   localStorage.setItem('niamind.push.asked.move.u1', '1'); // asked before, and put off
   phone('home');
   renderApp('/settings');
-  await waitFor(() => expect(useOldPages.getState().found).toMatchObject({ pages: 1, sure: true }), {
-    timeout: 10_000, // a slow machine takes a while to open the old journal
-  });
+  await waitFor(() => expect(useOldPages.getState().found).toMatchObject({ pages: 1, sure: true }));
   await userEvent.click(await toggle(/On this device/));
   await userEvent.click(
     within(await dialog('Move your journal to your account?')).getByRole('button', { name: 'Move it' }),

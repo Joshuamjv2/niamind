@@ -1,4 +1,4 @@
-import { LEGACY, ownName, PhoneJournal } from './db';
+import { LEGACY, ownName, PhoneJournal, withOld } from './db';
 import { claim, notMine, oldPages, resetWhose } from './whose';
 
 const DAY = 86_400_000;
@@ -58,4 +58,17 @@ it('starter notes from older versions do not count as writing', async () => {
   await db.affirmations.add({ id: 's', date: 1, text: 'Say yes to the walk.' });
   db.close();
   expect(await oldPages('amina', true)).toBeNull();
+});
+
+it('looking for a journal never harms one being written at that moment', async () => {
+  for (let i = 0; i < 10; i++) {
+    const name = ownName(`race${i}`);
+    const looking = withOld(name, 0, (db) => db.journal.count());
+    const db = new PhoneJournal(name);
+    await db.journal.put({ id: 'p1', date: 1 });
+    await looking;
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(await withOld(name, 0, (d) => d.journal.count())).toBe(1);
+    db.close();
+  }
 });
