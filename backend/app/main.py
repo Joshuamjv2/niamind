@@ -91,7 +91,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,  # the refresh cookie
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Journal-Key"],
-        max_age=600,
+        max_age=7200,  # browsers keep the go-ahead for two hours at most; asking costs a round trip
     )
 
     @app.middleware("http")

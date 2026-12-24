@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, type Space } from '@/data/api';
+import { Lock } from '@/ui';
 import { textOn } from '@/ui/contrast';
 import { useCreate } from '@/features/create/createStore';
 import { TopicChips } from './TopicChips';
@@ -36,7 +37,9 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
       className="flex w-[220px] flex-none flex-col rounded-[18px] border-[1.5px] border-ink p-3 shadow-[2px_2px_0_var(--color-shadow)]"
       style={{ background: s.colour, color: on.ink }}
     >
-      <h3 className="m-0 text-[16px] font-bold leading-tight">{s.title}</h3>
+      <h3 className="m-0 text-[16px] font-bold leading-tight">
+        {s.title} {s.private ? <Lock size={13} /> : null}
+      </h3>
       <p className="m-0 mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>
         {s.about}
       </p>
@@ -45,10 +48,10 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
         <button
           type="button"
           onClick={onJoin}
-          aria-label={`Join ${s.title}`}
+          aria-label={`${s.private ? 'Ask to join' : 'Join'} ${s.title}`}
           className="nm-press min-h-10 rounded-full border-[1.5px] border-ink bg-teal px-4 text-[14px] font-bold text-white"
         >
-          Join
+          {s.asked === 'waiting' ? 'Asked' : s.private ? 'Ask to join' : 'Join'}
         </button>
       </div>
     </li>

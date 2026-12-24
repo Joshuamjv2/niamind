@@ -66,9 +66,7 @@ async def _ids(db: AsyncSession, slugs: list[str], most: int) -> list[uuid.UUID]
             await db.execute(
                 select(Topic.slug, Topic.id).where(Topic.slug.in_(wanted), ~Topic.hidden)
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     if len(found) != len(wanted):
         raise AppError("unknown_topic", "One of those topics isn’t offered.", 422)
@@ -86,7 +84,7 @@ async def for_spaces(db: AsyncSession, space_ids: list[uuid.UUID]) -> dict[uuid.
         .order_by(Topic.position)
     )
     out: dict[uuid.UUID, list[str]] = {}
-    for space_id, slug in rows.tuples():
+    for space_id, slug in rows:
         out.setdefault(space_id, []).append(slug)
     return out
 
@@ -164,9 +162,7 @@ async def _suggest(
     """Keep someone's own words (each once). Words that already name a topic just add that topic."""
     seen: set[str] = set()
     by_name: dict[str, uuid.UUID] = dict(
-        (await db.execute(select(func.lower(Topic.name), Topic.id).where(~Topic.hidden)))
-        .tuples()
-        .all()
+        (await db.execute(select(func.lower(Topic.name), Topic.id).where(~Topic.hidden))).all()
     )
     for w in words:
         w = tidy(w)
@@ -203,7 +199,7 @@ async def space_own(db: AsyncSession, space_ids: list[uuid.UUID]) -> dict[uuid.U
         .where(TopicSuggestion.space_id.in_(space_ids))
         .order_by(TopicSuggestion.created_at)
     )
-    for sid, w in rows.tuples():
+    for sid, w in rows:
         if sid is not None:
             out.setdefault(sid, []).append(w)
     return out
@@ -290,7 +286,7 @@ async def overlap(
         .where(SpaceTopic.space_id.in_(space_ids), SpaceTopic.topic_id.in_(mine))
         .group_by(SpaceTopic.space_id)
     )
-    return {s: int(n) for s, n in rows.tuples()}
+    return {s: int(n) for s, n in rows}
 
 
 # the team keeps the list
@@ -302,9 +298,11 @@ def _slug(name: str) -> str:
 
 async def admin_list(db: AsyncSession) -> list[AdminTopicOut]:
     counts = dict(
-        (await db.execute(select(SpaceTopic.topic_id, func.count()).group_by(SpaceTopic.topic_id)))
-        .tuples()
-        .all()
+        (
+            await db.execute(
+                select(SpaceTopic.topic_id, func.count()).group_by(SpaceTopic.topic_id)
+            )
+        ).all()
     )
     rows = await db.scalars(select(Topic).order_by(Topic.position, Topic.name))
     return [

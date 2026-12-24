@@ -38,6 +38,8 @@ class Room(Base):
     emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # chosen on opening: added time waits for a host to say yes (hosts add time straight away)
     host_approves_time: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # a private room's code, like a meeting code: whoever has it comes in. None: a room anyone who can see it joins
+    code: Mapped[str | None] = mapped_column(Text)
     # one ask at a time, waiting for a host: how many minutes, and who asked
     time_asked_minutes: Mapped[int | None] = mapped_column(Integer)
     time_asked_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -50,6 +52,7 @@ class Room(Base):
         CheckConstraint("char_length(topic) <= 140", name="topic_length"),
         CheckConstraint("porch or space_id is not null", name="space_unless_porch"),
         Index("ix_rooms_space", "space_id"),
+        Index("uq_rooms_code", "code", unique=True),
         Index("uq_rooms_one_porch", "porch", unique=True, postgresql_where="porch"),
     )
 
@@ -63,6 +66,21 @@ class RoomHost(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+
+
+class RoomPass(Base):
+    """Someone who gave a private room's code: they can see it and come in, from outside its space too."""
+
+    __tablename__ = "room_passes"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+
+    __table_args__ = (Index("ix_room_passes_user", "user_id"),)
 
 
 class RoomMember(Base):

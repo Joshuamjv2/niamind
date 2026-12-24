@@ -58,7 +58,7 @@ const i = (d: string) => (
 /** "Start something": everything you can begin, from anywhere, behind the + button. */
 export function StartSheet() {
   const { menuOpen, closeMenu, startSpace, pause } = useCreate();
-  const { compose, startRoom } = useRoomUi();
+  const { compose, startRoom, askCode } = useRoomUi();
   const setNotebook = useUi((s) => s.setNotebook);
   const navigate = useNavigate();
   const then = (fn: () => void) => () => {
@@ -120,6 +120,13 @@ export function StartSheet() {
             'M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c.6-3 2.6-5 5-5s4.4 2 5 5M11 20c.6-3 2.6-5 5-5s4.4 2 5 5',
           )}
           onClick={then(() => startRoom())}
+        />
+        <Tile
+          bg="bg-mint"
+          title="Join with a code"
+          sub="Six digits, straight into a private room"
+          icon={i('M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3')}
+          onClick={then(askCode)}
         />
       </div>
     </Sheet>

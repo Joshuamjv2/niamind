@@ -76,14 +76,12 @@ async def search(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PostOut]:
     t = q.strip()
     if len(t) < 2:
         return []
-    rows = (
-        await db.execute(
-            _visible(user_id)
-            .where(~Post.private, matches(t, Post.text, cast(Post.list, Text)))
-            .order_by(Post.created_at.desc(), Post.id.desc())
-            .limit(20)
-        )
-    ).tuples()
+    rows = await db.execute(
+        _visible(user_id)
+        .where(~Post.private, matches(t, Post.text, cast(Post.list, Text)))
+        .order_by(Post.created_at.desc(), Post.id.desc())
+        .limit(20)
+    )
     return await _outs(db, list(rows), user_id)
 
 
@@ -109,4 +107,4 @@ async def kept(db: AsyncSession, user_id: uuid.UUID) -> list[PostOut]:
         .order_by(PostKeep.created_at.desc())
         .limit(200)
     )
-    return await _outs(db, list((await db.execute(q)).tuples()), user_id)
+    return await _outs(db, list(await db.execute(q)), user_id)

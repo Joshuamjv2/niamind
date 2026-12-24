@@ -131,41 +131,29 @@ async def test_signup_needs_the_bot_check_when_it_is_on(
     assert "secret=secret" in body and "remoteip=" in body
 
 
-async def test_forgot_password_needs_the_bot_check_too(
-    client: httpx.AsyncClient, bot_check: list[httpx.Request]
-) -> None:
-    r = await client.post("/v1/auth/password/forgot", json={"email": "a@example.com"})
-    assert r.status_code == 400
-    r = await client.post(
-        "/v1/auth/password/forgot", json={"email": "a@example.com", "turnstile_token": "good-token"}
-    )
-    assert r.status_code == 202
-
-
-async def test_login_only_asks_for_the_bot_check_after_a_few_misses(
+async def test_only_signing_up_asks_for_the_bot_check(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await signup(client)  # bot check still off here
     monkeypatch.setattr(get_settings(), "turnstile_secret_key", "secret")
-    fake_http(
-        monkeypatch,
-        turnstile,
-        lambda r: httpx.Response(200, json={"success": b"good-token" in r.content}),
-    )
     bad = {"email": "person1@example.com", "password": "wrong wrong wrong"}
-    for _ in range(3):
+    for _ in range(4):
         assert (await client.post("/v1/auth/login", json=bad)).status_code == 401
     r = await client.post("/v1/auth/login", json={**bad, "password": PASSWORD})
-    assert r.status_code == 400 and r.json()["error"]["code"] == "bot_check_required"
-    r = await client.post(
-        "/v1/auth/login",
-        json={
-            "email": "person1@example.com",
-            "password": PASSWORD,
-            "turnstile_token": "good-token",
-        },
-    )
     assert r.status_code == 200
+    r = await client.post("/v1/auth/password/forgot", json={"email": "person1@example.com"})
+    assert r.status_code == 202
+
+
+async def test_a_flood_of_signups_is_noticed(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(get_settings(), "signups_worth_a_look", 2)
+    for n in (1, 2, 3):
+        await signup(client, n)
+    assert [r.message for r in caplog.records if "sign-ups" in r.message] == [
+        "unusually many sign-ups: 2 in the last hour"
+    ]
 
 
 async def test_bot_check_outage_does_not_lock_people_out(
@@ -347,6 +335,8 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "media",
         "rooms",
         "voice",
+        "space_asks",
+        "unconfirmed",
         "taken_down",
         "files_moved",
         "updates",
@@ -357,3 +347,15 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "team_log",
     }
     assert out["media"]["abandoned"] == 0
+
+
+async def test_one_person_cant_read_without_end(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.helpers import bearer
+
+    a, b = bearer(await signup(client, 1)), bearer(await signup(client, 2))
+    monkeypatch.setattr(get_settings(), "person_requests_per_minute", 5)
+    got = [(await client.get("/v1/me", headers=a)).status_code for _ in range(7)]
+    assert got == [200] * 5 + [429] * 2
+    assert (await client.get("/v1/me", headers=b)).status_code == 200  # nobody else is held up

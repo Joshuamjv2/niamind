@@ -74,6 +74,12 @@ API host only. Create two roles when you can: one for migrations (may alter sche
 | `POST /v1/spaces/{slug}/send-again` | after a no: changed, and back to the team |
 | `POST /v1/admin/spaces/{slug}/approve` · `/say-no` · `GET`/`PUT /v1/admin/approving` | the team's answer · whether new spaces wait at all |
 | `GET /v1/journal` · `GET`/`PUT /v1/journal/entries` · `PUT`/`GET /v1/journal/recordings/{id}` | your journal: is it locked, what's in it, voice notes |
+| `POST /v1/admin/spaces/{slug}/name/approve` (or `/say-no`) | the team answers a new name for an open space (`{name}` is the one they saw). Until then `title` stays and `new_title` shows only to those who can edit |
+| `POST`/`DELETE /v1/spaces/{slug}/ask` | ask to join a private space (`{words}`), or take it back |
+| `POST /v1/spaces/{slug}/asks` | its keepers answer: `{people: [...], yes}` |
+| `POST /v1/rooms/enter` | give a private room's six-digit code: the room you can now join. `wrong_code`, 10 wrong tries an hour |
+| `POST /v1/me/room/code` | hosts: a new code; the old one and its links stop working |
+| `GET /v1/admin/people?show=&after=&q=` | everyone, newest first, 40 at a time |
 | `PUT /v1/spaces/{slug}/shown` | let your friends see you're in it, or not (off to start with) |
 | `POST /v1/auth/email/correct` | a mistyped address, before it's confirmed. Posting, commenting, rooms, letters and friend requests need a confirmed email (`confirm_email`) |
 | `PUT`/`DELETE /v1/journal/lock` · `POST /open` · `/forgot` | the lock you put on it; `open` gives a key sent back as `X-Journal-Key` |
@@ -200,8 +206,8 @@ short and capped, and never autoplay.
 - **Limits**: per address on the whole API (`API_REQUESTS_PER_MINUTE`), on sign-in (per email+address, per
   address, and per email from anywhere), sign-up, codes, photo uploads. Redis fixed windows; fail-open by default.
 - **Password hashing** runs at most `ARGON2_CONCURRENCY` at a time, so a burst of sign-ins cannot exhaust memory.
-- **Cloudflare Turnstile** (`TURNSTILE_SECRET_KEY`): required on sign-up and "forgot password", and on sign-in
-  after 3 misses. The web app sends `turnstile_token`. Off until the key is set; if Cloudflare is unreachable, people are let through.
+- **Cloudflare Turnstile** (`TURNSTILE_SECRET_KEY`): on signing up only, with email or Google.
+  The web app sends `turnstile_token`. Off until the key is set; if Cloudflare is unreachable, people are let through.
 - **Leaked passwords** (`CHECK_BREACHED_PASSWORDS=true`): Have I Been Pwned range lookup; only 5 characters of
   a hash leave the server. Throw-away email domains are refused (`BLOCK_DISPOSABLE_EMAILS`; the built-in list is short).
 - **Alert email** when a password is changed or reset. (A "new device signed in" email is not built yet.)

@@ -81,7 +81,7 @@ describe('the team page', () => {
       ...teamHandlers(calls),
       http.get(`${API}/v1/admin/people`, ({ request }) =>
         HttpResponse.json(
-          new URL(request.url).searchParams.get('q') === '@kito' && !calls.includes('delete kito')
+          (new URL(request.url).searchParams.get('q') ?? 'kito') === 'kito' && !calls.includes('delete kito')
             ? [
                 {
                   person: { ...KITO, handle: '@kito' },
@@ -108,12 +108,14 @@ describe('the team page', () => {
       }),
     );
     renderApp('/team/people');
+    expect(await screen.findByRole('button', { name: /Kito/ })).toBeInTheDocument(); // everyone, before you search
     const field = await screen.findByRole('searchbox', { name: 'Find someone' });
     await userEvent.type(field, 'nobody');
     expect(await screen.findByText('Nobody by that name.')).toBeInTheDocument();
     await userEvent.clear(field);
     await userEvent.type(field, '@kito');
-    const card = async () => within(await screen.findByRole('listitem', { name: 'Kito' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Kito/ }));
+    const card = async () => within(await screen.findByRole('dialog', { name: 'Kito' }));
     expect((await card()).getByText(/3 spaces · 4 posts/)).toHaveTextContent('1 report, nothing wrong');
     await userEvent.click((await card()).getByRole('button', { name: 'Suspend' }));
     await userEvent.click((await card()).getByRole('button', { name: 'Yes, suspend' }));
@@ -125,7 +127,7 @@ describe('the team page', () => {
     await userEvent.type(within(sure).getByRole('textbox'), '@kito');
     await userEvent.click(within(sure).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(calls).toEqual(['suspend kito', 'lift kito', 'delete kito']));
-    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Kito' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Kito/ })).toBeNull());
   });
 
   it('approves a space, says no to another, and can stop asking altogether', async () => {
@@ -182,11 +184,32 @@ describe('the team page', () => {
     await userEvent.click(sheet.getByRole('button', { name: 'Say no' }));
     expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
 
-    const ask = screen.getByRole('switch', { name: 'Approve new spaces first' });
+    const ask = screen.getByRole('switch', { name: 'Approve new spaces and names first' });
     expect(ask).toBeChecked();
     await userEvent.click(ask);
     await waitFor(() => expect(ask).not.toBeChecked());
     expect(calls).toEqual(['yes bakers', { reason: 'name', words: 'Any league?' }, { on: false }]);
+  });
+
+  it('answers a new name for a space', async () => {
+    const calls: unknown[] = [];
+    let spaces = [{ ...SPACE, new_title: 'Kitchen table', renamed_by: KITO, renamed_at: '2026-12-20T10:00:00Z' }];
+    server.use(
+      http.get(`${API}/v1/admin/spaces`, () => HttpResponse.json(spaces)),
+      http.post(`${API}/v1/admin/spaces/:slug/name/:answer`, async ({ params, request }) => {
+        calls.push([params.answer, await request.json()]);
+        spaces = [{ ...SPACE, title: 'Kitchen table' } as never];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      ...teamHandlers([]),
+    );
+    renderApp('/team');
+    await userEvent.click(await screen.findByRole('link', { name: /Spaces to approve.*Kitchen table.*1/ }));
+    const names = within(await screen.findByRole('region', { name: 'New names' }));
+    expect(names.getByText(SPACE.title)).toBeInTheDocument();
+    await userEvent.click(names.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+    expect(calls).toEqual([['approve', { name: 'Kitchen table' }]]);
   });
 
   it('sets up Niamind’s own accounts, and never asks for a password', async () => {

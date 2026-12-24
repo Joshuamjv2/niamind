@@ -51,7 +51,9 @@ export function WelcomeScreen() {
     enabled: step === 'room',
     refetchInterval: every(liveOn, 10_000),
   });
-  const open = all.filter((s) => s.status === 'open').sort((a, b) => Number(b.id === from) - Number(a.id === from));
+  const open = all
+    .filter((s) => s.status === 'open' && !s.private)
+    .sort((a, b) => Number(b.id === from) - Number(a.id === from));
   // spaces about what you picked, the most of it first; the rest after (the one you came for stays first)
   const shared = (s: Space) => (s.topics ?? []).filter((t) => interests.includes(t));
   const matching = open

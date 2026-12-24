@@ -35,6 +35,8 @@ class Space(Base):
     # house rules: [{"title": "Be kind", "detail": "..."}], shown before anyone joins
     rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     status: Mapped[str] = mapped_column(Text, server_default="open")
+    # private: people ask to join and a keeper lets them in. Its name and description can still be found
+    private: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -43,6 +45,12 @@ class Space(Base):
     # what the team said when it wasn't a yes (approving.REASONS), and any words of theirs
     no_reason: Mapped[str | None] = mapped_column(Text)
     no_words: Mapped[str] = mapped_column(Text, server_default="")
+    # a new name for an open space, waiting for the team's yes; the old one stays up until then
+    new_title: Mapped[str | None] = mapped_column(Text)
+    new_title_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    new_title_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -87,6 +95,30 @@ class SpaceMember(Base):
     shown: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
 
     __table_args__ = (Index("ix_space_members_user", "user_id"),)
+
+
+class SpaceAsk(Base):
+    """Someone asking to join a private space. Gone once they're let in; after a "not now" it stays a while, so
+    they can't ask again straight away."""
+
+    __tablename__ = "space_asks"
+
+    space_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    words: Mapped[str] = mapped_column(Text, server_default="")
+    shown: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    joined_via: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    not_now_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("char_length(words) <= 200", name="words_length"),
+        Index("ix_space_asks_user", "user_id"),
+    )
 
 
 class SpaceKeeper(Base):

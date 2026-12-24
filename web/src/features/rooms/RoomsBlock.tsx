@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
+import { Lock } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { useCurrentRoom, useRooms, roomSub } from './hooks';
 import { useRoomUi } from './roomStore';
@@ -66,7 +67,7 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
                 {live ? <span aria-hidden="true" className="nm-livedot" style={{ top: 2, right: 2 }} /> : null}
               </span>
               <span className="line-clamp-2 max-w-[84px] text-center text-[13px] font-bold leading-tight">
-                {r.title}
+                {r.title} {r.private ? <Lock size={12} /> : null}
               </span>
               <span className="text-xs text-muted">{roomSub(r, here)}</span>
             </button>
@@ -109,11 +110,13 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
               {live ? <span className="nm-livedot" /> : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 text-base font-bold leading-tight [overflow-wrap:anywhere]">{r.title}</span>
+              <span className="line-clamp-2 text-base font-bold leading-tight [overflow-wrap:anywhere]">
+                {r.title} {r.private ? <Lock size={14} /> : null}
+              </span>
               <span className="mt-0.5 block truncate text-[13px] text-muted">
                 {r.startsAt
                   ? `Starts ${r.startsAt}${r.going ? ' · you’re going' : ''}`
-                  : `${r.here} here · ${r.topic || 'whatever comes up'}`}
+                  : `${r.here} here · ${r.locked ? 'private' : r.topic || 'whatever comes up'}`}
               </span>
             </span>
             <span className="flex min-h-9 flex-none items-center rounded-full border-[1.5px] border-ink bg-mustard px-3.5 text-sm font-bold text-ink">

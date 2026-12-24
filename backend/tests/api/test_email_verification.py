@@ -131,3 +131,39 @@ async def test_a_mistyped_address_can_be_put_right(
     # confirmed: it can't be swapped this way any more
     r = await client.post(url, headers=me, json={"email": "other@example.com"})
     assert r.json()["error"]["code"] == "already_confirmed"
+
+
+async def test_only_empty_unconfirmed_accounts_go_after_30_days(client: httpx.AsyncClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select, text
+
+    from app.db import SessionLocal
+    from app.modules.accounts.models import User
+    from app.modules.safety.removal import sweep_unconfirmed
+    from tests.api.test_journal import page
+
+    async def join(n: int, *, confirmed: bool = False) -> dict[str, str]:
+        return bearer(await signup(client, n, confirmed=confirmed))
+
+    await join(1)  # empty and unused: goes
+    await join(2, confirmed=True)
+    writer = await join(3)
+    entry = {"entries": [page("p1", "Dear me")]}
+    assert (await client.put("/v1/journal/entries", headers=writer, json=entry)).status_code == 200
+    await join(4)  # still opens the app
+    async with SessionLocal() as db:
+        old = datetime.now(UTC) - timedelta(days=31)
+        await db.execute(text("update users set created_at = :t"), {"t": old})
+        await db.execute(
+            text(
+                "update refresh_tokens set created_at = :t where user_id not in"
+                " (select id from users where email like 'person4%')"
+            ),
+            {"t": old},
+        )
+        await db.commit()
+        await join(5)  # new today
+        assert await sweep_unconfirmed(db) == 1
+        left = {e.split("@")[0] for e in await db.scalars(select(User.email))}
+    assert {f"person{n}" for n in (2, 3, 4, 5)} <= left and "person1" not in left

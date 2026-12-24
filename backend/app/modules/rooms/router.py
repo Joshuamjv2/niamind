@@ -10,6 +10,8 @@ from app.modules.rooms import service
 from app.modules.rooms.schemas import (
     CapIn,
     CapOut,
+    CodeIn,
+    CodeOut,
     CreatedOut,
     CurrentOut,
     EndsOut,
@@ -29,14 +31,20 @@ mine = APIRouter(prefix="/v1/me/room", tags=["rooms"])
 NO_CONTENT = Response(status_code=204)
 
 
+async def _tell(db: Session, *rooms: uuid.UUID | None, list_too: bool = True) -> None:
+    ids = [r for r in rooms if r]
+    where = await service.spaces_of(db, ids) if list_too else None
+    await live.room_changed(*ids, list_too=list_too, spaces=where)
+
+
 async def _inside(db: Session, user_id: uuid.UUID, *, list_too: bool = False) -> None:
     """Live nudge for the room they are in: everyone there refreshes it."""
-    await live.room_changed(await service.room_of(db, user_id), list_too=list_too)
+    await _tell(db, await service.room_of(db, user_id), list_too=list_too)
 
 
 async def _moved(db: Session, user_id: uuid.UUID, was: uuid.UUID | None) -> None:
     """They joined, left or opened a room: both rooms, the list of rooms, and their own app (to follow it)."""
-    await live.room_changed(was, await service.room_of(db, user_id))
+    await _tell(db, was, await service.room_of(db, user_id))
     await live.user_changed(user_id, "room")
 
 
@@ -55,6 +63,20 @@ async def open_room(body: OpenRoomIn, db: Session, user: ConfirmedUser, redis: C
     was = await service.room_of(db, user.id)
     rid = await service.open_room(db, user.id, body)
     await _moved(db, user.id, was)
+    return CreatedOut(id=rid)
+
+
+@router.post("/enter", response_model=CreatedOut)
+async def enter(
+    body: CodeIn, request: Request, db: Session, user: CurrentUser, redis: Cache
+) -> CreatedOut:
+    """Give a private room's code: answers with the room, which you can now join. `wrong_code`."""
+    key, limit = f"rl:room-code:{user.id}", get_settings().room_wrong_codes_per_hour
+    await ratelimit.ensure_below(redis, key, limit)
+    rid = await service.give_code(db, user.id, body.code)
+    if rid is None:
+        await ratelimit.enforce(redis, key, limit, 3600)
+        raise AppError("wrong_code", "That code doesn’t open a room.", 404)
     return CreatedOut(id=rid)
 
 
@@ -77,7 +99,7 @@ async def join(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
 async def line(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
     """Wait for a place in a full room, or stop waiting."""
     on = await service.toggle_line(db, user.id, room_id)
-    await live.room_changed(room_id)
+    await _tell(db, room_id)
     return ToggleOut(on=on)
 
 
@@ -85,7 +107,7 @@ async def line(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
 async def going(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
     """Say you will come to a room that has not started, or take it back."""
     on = await service.toggle_going(db, user.id, room_id)
-    await live.room_changed(room_id)
+    await _tell(db, room_id)
     return ToggleOut(on=on)
 
 
@@ -100,6 +122,14 @@ async def set_cap(body: CapIn, db: Session, user: CurrentUser) -> CapOut:
     cap = await service.set_cap(db, user.id, body.cap)
     await _inside(db, user.id, list_too=True)
     return CapOut(cap=cap)
+
+
+@mine.post("/code", response_model=CodeOut)
+async def new_code(db: Session, user: CurrentUser) -> CodeOut:
+    """Hosts only: a new code. The old one, and links with it, stop working."""
+    code = await service.new_code(db, user.id)
+    await _inside(db, user.id)
+    return CodeOut(code=code)
 
 
 @mine.post("/leave", status_code=204)

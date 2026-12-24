@@ -46,6 +46,7 @@ def _reaches(me: uuid.UUID) -> Select[PostSend, Post, Space]:
             ~Post.private,
             ~Post.held,
             Space.status == "open",
+            ~Space.private,
             User.status == "active",
             author_in,
             or_(PostSend.from_id == Post.author_id, Post.share_open & lets),

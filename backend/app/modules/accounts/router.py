@@ -106,7 +106,7 @@ async def login(
     tasks: BackgroundTasks,
     mailer: MailerDep,
 ) -> AuthOut | CodeNextOut:
-    sess = await service.login(db, redis, body.email, body.password, client, body.turnstile_token)
+    sess = await service.login(db, redis, body.email, body.password, client)
     if isinstance(sess, service.CodeNext):
         cookies.set_sign_in_cookie(
             response, cookies.TICKET_COOKIE, sess.ticket, max_age=TICKET_SECONDS
@@ -192,7 +192,7 @@ async def forgot_password(
     tasks: BackgroundTasks,
     mailer: MailerDep,
 ) -> MessageOut:
-    mail = await service.forgot_password(db, redis, body.email, client, body.turnstile_token)
+    mail = await service.forgot_password(db, redis, body.email, client)
     if mail:
         tasks.add_task(send_quietly, mailer, mail)
     return MessageOut(message="If that email has an account, a code is on its way.")

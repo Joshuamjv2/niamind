@@ -45,7 +45,7 @@ export type SignupInput = {
   terms_version?: string;
   turnstile_token?: string;
 };
-export type LoginInput = { email: string; password: string; turnstile_token?: string };
+export type LoginInput = { email: string; password: string };
 
 export type OAuthProviderId = 'google' | 'apple';
 export type OAuthProvider = { id: OAuthProviderId; name: string };

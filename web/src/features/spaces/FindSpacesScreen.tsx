@@ -3,7 +3,7 @@ import { KnownHere } from './KnownHere';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
-import { Button, EmptyPage, useToast, Hint } from '@/ui';
+import { Button, EmptyPage, Lock, useToast, Hint } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { useCreate } from '@/features/create/createStore';
 import { NO_LINES, spaceError } from './messages';
@@ -26,6 +26,7 @@ function Row({ s }: { s: Space }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="m-0 text-[17px] font-bold leading-tight">{s.title}</h2>
+            {s.private ? <Lock /> : null}
             {chip ? (
               <span
                 className="rounded-full border-[1.5px] px-2 py-0.5 text-[12px] font-bold"
@@ -57,7 +58,7 @@ function Row({ s }: { s: Space }) {
       ) : null}
       {s.status === 'open' ? (
         <Button variant={main} className="mt-3" onClick={() => previewJoin(s)}>
-          Have a look
+          {s.asked === 'waiting' ? 'Asked' : 'Have a look'}
         </Button>
       ) : (
         <Mine s={s} main={main} edit={() => editSpace(s)} />

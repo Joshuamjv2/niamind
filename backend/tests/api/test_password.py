@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 
 from app.mailer import ConsoleMailer
@@ -140,3 +142,12 @@ async def test_forgot_is_rate_limited(client: httpx.AsyncClient) -> None:
     assert (
         await client.post("/v1/auth/password/forgot", json={"email": "x@example.com"})
     ).status_code == 429
+
+
+async def test_asking_for_a_code_twice_in_the_same_instant(client: httpx.AsyncClient) -> None:
+    await signup(client)
+    ask = {"email": "person1@example.com"}
+    got = await asyncio.gather(
+        *(client.post("/v1/auth/password/forgot", json=ask) for _ in range(4))
+    )
+    assert [r.status_code for r in got] == [202] * 4

@@ -18,6 +18,7 @@ _LINES = (
     ("redis unavailable", "Redis stopped answering", ""),
     ("could not send email", "Emails can’t be sent", ""),
     ("the team could not be emailed", "Emails can’t be sent", ""),
+    ("unusually many sign-ups", "Many more people than usual are signing up", "Signing up"),
     ("oauth", "Signing in with Google or Apple failed", ""),
     ("turnstile", "The “are you human” check failed", "Signing up"),
 )

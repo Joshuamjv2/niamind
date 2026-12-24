@@ -12,7 +12,7 @@ import { SpacePhotos } from '@/features/spaces/SpacePhotos';
 import { TopicChips } from '@/features/spaces/TopicChips';
 import { Button, Chip, Sheet, Switch, useToast } from '@/ui';
 
-/** New spaces, waiting for a yes or a no, the longest wait first. And whether they wait at all. */
+/** New spaces and new names, waiting for a yes or a no, the longest wait first. And whether they wait at all. */
 export function TeamApprove() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
@@ -23,18 +23,21 @@ export function TeamApprove() {
     onSuccess: (now) => {
       qc.setQueryData(['admin', 'approving'], now);
       void qc.invalidateQueries({ queryKey: ['admin', 'log'] });
-      say(now.on ? 'New spaces wait for a yes from the team.' : 'New spaces open straight away.');
+      say(now.on ? 'New spaces and names wait for a yes from the team.' : 'New spaces and names go up straight away.');
     },
     onError: (e) => say(describeError(e)),
   });
   const waiting = (spaces.data ?? [])
     .filter((s) => s.status === 'waiting')
     .sort((a, b) => (a.askedAt ?? '').localeCompare(b.askedAt ?? ''));
+  const names = (spaces.data ?? [])
+    .filter((s) => s.newTitle)
+    .sort((a, b) => (a.renamedAt ?? '').localeCompare(b.renamedAt ?? ''));
   return (
     <div>
       <div className="rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-1.5">
         <Switch
-          label="Approve new spaces first"
+          label="Approve new spaces and names first"
           on={approving.data?.on ?? true}
           disabled={!approving.data || set.isPending}
           onChange={(on) => set.mutate(on)}
@@ -46,13 +49,63 @@ export function TeamApprove() {
           {describeError(spaces.error)}
         </p>
       ) : null}
-      {spaces.isSuccess && !waiting.length ? <p className="mt-5 text-muted">Nothing waiting.</p> : null}
+      {spaces.isSuccess && !waiting.length && !names.length ? (
+        <p className="mt-5 text-muted">Nothing waiting.</p>
+      ) : null}
+      {names.length ? (
+        <section aria-label="New names" className="mt-6">
+          <h2 className="nm-heading mb-2.5 mt-0">New names</h2>
+          <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
+            {names.map((s) => (
+              <NewName key={s.id + s.newTitle} s={s} name={s.newTitle!} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {names.length && waiting.length ? <h2 className="nm-heading mb-0 mt-6">New spaces</h2> : null}
       <ul className="m-0 mt-4 flex list-none flex-col gap-3.5 p-0">
         {waiting.map((s) => (
           <Asked key={s.id} s={s} />
         ))}
       </ul>
     </div>
+  );
+}
+
+function NewName({ s, name }: { s: AdminSpace; name: string }) {
+  const qc = useQueryClient();
+  const say = useToast((x) => x.say);
+  const answer = useMutation({
+    mutationFn: (yes: boolean) => adminApi.answerName(s.id, name, yes),
+    onSuccess: (_, yes) => {
+      say(yes ? `It’s now ${name}.` : `It stays ${s.title}.`);
+      void qc.invalidateQueries({ queryKey: ['spaces'] });
+    },
+    onError: (e) => say(spaceError(e)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+  return (
+    <li className="rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
+      <p className="m-0 text-sm text-muted">
+        <b className="text-ink">{s.renamedBy?.name ?? 'Someone'}</b> {s.renamedBy?.handle}
+        {s.renamedAt ? ` · ${ago(s.renamedAt)}` : ''}
+      </p>
+      <div className="mt-2.5 flex items-center gap-3">
+        <SpaceBadge space={s} size={44} />
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <p className="m-0 text-[15px] text-muted line-through">{s.title}</p>
+          <h3 className="m-0 text-[17px] font-bold leading-tight">{name}</h3>
+        </div>
+      </div>
+      <div className="mt-3.5 flex flex-wrap gap-2.5">
+        <Button disabled={answer.isPending} onClick={() => answer.mutate(true)}>
+          Approve
+        </Button>
+        <Button variant="secondary" disabled={answer.isPending} onClick={() => answer.mutate(false)}>
+          Say no
+        </Button>
+      </div>
+    </li>
   );
 }
 

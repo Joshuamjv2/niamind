@@ -45,7 +45,7 @@ from app.modules.accounts.models import (
     User,
 )
 from app.modules.accounts.schemas import OAuthCompleteIn
-from app.security import oidc, ratelimit
+from app.security import oidc, ratelimit, turnstile
 
 log = logging.getLogger(__name__)
 
@@ -334,6 +334,7 @@ async def complete_signup(
 ) -> service.Session_:
     s = get_settings()
     await ratelimit.enforce(redis, f"rl:oauth-complete:{client.ip}", 100, 3600)
+    await turnstile.require(data.turnstile_token, client.ip)
     pending = await read_pending(redis, ticket)  # the ticket stays valid if the handle is taken
 
     if msg := await service.handle_problem(db, data.handle):

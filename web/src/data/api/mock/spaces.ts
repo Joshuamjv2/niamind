@@ -1,7 +1,7 @@
 /** Spaces, search, topics and interests, on the pretend server. */
 import { PEOPLE } from '@/mocks/data';
 import { SPACE_ABOUT_MIN, SPACE_CAP, type CreateSpaceInput, type UpdateSpaceInput } from '../types';
-import type { JoinOptions, Person, Post, Space } from '../types';
+import type { AskOptions, JoinOptions, Person, Post, Space } from '../types';
 import { MOCK_TOPICS, db, wait, person, withState } from './state';
 
 export const spacesMock = {
@@ -74,12 +74,29 @@ export const spacesMock = {
     const s = db.spaces.find((x) => x.id === id);
     if (!s) throw new Error('not_found');
     if (s.joined) return wait(s.status, 20);
+    if (s.private && !s.invited && !s.mine) throw new Error('ask_first');
     if (s.rules?.length && !agreeRules) throw new Error('rules_unagreed');
     if (s.status === 'open' && db.spaces.filter((x) => x.joined && x.status === 'open').length >= SPACE_CAP)
       throw new Error('space_cap');
     s.joined = true;
     if (shown) s.shown = true;
     return wait(s.status, 60);
+  },
+  askToJoin: async (id: string, { agreeRules }: AskOptions) => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (!s?.private) throw new Error('not_found');
+    if (s.rules?.length && !agreeRules) throw new Error('rules_unagreed');
+    s.asked = 'waiting';
+    return wait(true, 40);
+  },
+  takeBackAsk: async (id: string) => {
+    delete db.spaces.find((x) => x.id === id)?.asked;
+    return wait(true, 40);
+  },
+  answerAsks: async (id: string, people: string[], _yes: boolean) => {
+    const s = db.spaces.find((x) => x.id === id);
+    if (s?.wantsIn) s.wantsIn = s.wantsIn.filter((w) => !people.includes(w.person.id));
+    return wait(true, 40);
   },
   showMeIn: async (id: string, on: boolean) => {
     const s = db.spaces.find((x) => x.id === id);
@@ -109,6 +126,7 @@ export const spacesMock = {
       colour: input.colour,
       about: input.about.trim(),
       status: 'waiting',
+      ...(input.private ? { private: true } : {}),
       joined: true,
       mine: true,
       live: false,
@@ -135,10 +153,18 @@ export const spacesMock = {
     if (!s) throw new Error('not_found');
     if (!(s.canEdit ?? s.mine)) throw new Error('not_yours');
     if (input.about !== undefined && input.about.trim().length < SPACE_ABOUT_MIN) throw new Error('about_short');
-    if (input.title !== undefined) s.title = input.title.trim();
+    if (input.title !== undefined) {
+      const title = input.title.trim();
+      if (s.status === 'open' && title !== s.title) s.newTitle = title;
+      else {
+        s.title = title;
+        delete s.newTitle;
+      }
+    }
     if (input.about !== undefined) s.about = input.about.trim();
     if (input.colour !== undefined) s.colour = input.colour;
     if (input.mark !== undefined) s.initial = input.mark;
+    if (input.private !== undefined) s.private = input.private;
     if (input.rules !== undefined) s.rules = input.rules;
     if (input.topics !== undefined) s.topics = input.topics;
     if (input.own_topics !== undefined) s.ownTopics = input.own_topics;

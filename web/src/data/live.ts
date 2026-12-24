@@ -16,7 +16,8 @@ export const useLive = create<{ on: boolean }>(() => ({ on: false }));
 export const every = (live: boolean, offlineMs: number, liveMs: number | false = 60_000) => (live ? liveMs : offlineMs);
 
 type Nudge =
-  | { t: 'ready' | 'ping' | 'rooms' }
+  | { t: 'ready' | 'ping' }
+  | { t: 'rooms'; ids?: string[]; spaces?: string[] | null }
   | { t: 'room'; id: string }
   | { t: 'me'; what: 'room' | 'circle' | 'posts' | 'letters' | 'album' }
   | { t: 'feed'; space?: string | null }
@@ -43,17 +44,60 @@ function refresh(...keys: (readonly unknown[])[]) {
   }, 150);
 }
 
+/**
+ * What everyone hears at once (a room opened somewhere, a new post) is fetched a moment later, at a different
+ * moment for each person, so the server isn't asked by everybody in the same instant.
+ */
+const soon = new Map<string, ReturnType<typeof setTimeout>>();
+function refreshSoon(key: readonly unknown[], within = 3_000) {
+  const k = JSON.stringify(key);
+  if (soon.has(k)) return;
+  soon.set(
+    k,
+    setTimeout(
+      () => {
+        soon.delete(k);
+        void qc?.invalidateQueries({ queryKey: key });
+      },
+      500 + Math.random() * (within - 500),
+    ),
+  );
+}
+/** A post in a space you're not in changes nothing for you. */
+const inSpace = (slug?: string | null) => {
+  const mine = qc?.getQueryData<{ id: string }[]>(qk.spaces);
+  return !slug || !mine || mine.some((s) => s.id === slug);
+};
+
+/** Is it about a room in your list, or in one of your spaces? */
+function listed({ ids, spaces }: { ids?: string[]; spaces?: string[] | null }) {
+  if (!spaces) return true;
+  const rooms = qc?.getQueryData<{ id: string }[]>(qk.rooms) ?? [];
+  return rooms.some((r) => ids?.includes(r.id)) || spaces.some((s) => s === 'open' || inSpace(s));
+}
+
+/** Fetched in the last few seconds, or being fetched right now. */
+const fresh = (queryKey: readonly unknown[]) =>
+  (qc?.getQueryCache().findAll({ queryKey }) ?? []).every(
+    (q) => q.state.fetchStatus === 'fetching' || Date.now() - q.state.dataUpdatedAt < 3_000,
+  );
+
 function handle(n: Nudge) {
   switch (n.t) {
     case 'ready':
       tries = 0;
       useLive.setState({ on: true });
       if (watching) socket?.send(JSON.stringify({ t: 'watch', post: watching }));
-      // things may have changed while we were away
-      refresh(qk.rooms, qk.currentRoom, ['room'], qk.circle, qk.myPosts, ['feed'], qk.letters, ['album', 'me']);
+      // things may have changed while we were away; what was fetched a moment ago (opening the app) is still good
+      refresh(['room']);
+      refresh(
+        ...[qk.rooms, qk.currentRoom, qk.circle, qk.myPosts, ['feed'], qk.letters, ['album', 'me']].filter(
+          (k) => !fresh(k),
+        ),
+      );
       break;
     case 'rooms':
-      refresh(qk.rooms);
+      if (listed(n)) refreshSoon(qk.rooms, 6_000);
       break;
     case 'room':
       refresh(qk.room(n.id));
@@ -66,7 +110,7 @@ function handle(n: Nudge) {
       if (n.what === 'album') refresh(['album', 'me']);
       break;
     case 'feed':
-      refresh(['feed']);
+      if (inSpace(n.space)) refreshSoon(['feed']);
       break;
     case 'post':
       refresh(qk.comments(n.id), qk.post(n.id));

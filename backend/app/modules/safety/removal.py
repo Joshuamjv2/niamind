@@ -6,28 +6,37 @@ Team members can't be deleted from here: take them off the team first.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
 from app.modules.accounts.deps import Session, StaffUser
-from app.modules.accounts.models import User, UserStatus
+from app.modules.accounts.models import RefreshToken, User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
+from app.modules.circle.models import Friendship, Letter
 from app.modules.journal import service as journal
+from app.modules.journal.models import Journal, JournalCopy, JournalEntry, JournalItem
+from app.modules.media.models import Media
 from app.modules.media.service import purge_user_media
 from app.modules.media.storage import get_storage
-from app.modules.posts.models import Post
+from app.modules.posts.models import Comment, Post
 from app.modules.safety.models import Report
-from app.modules.spaces.models import SpaceMember
+from app.modules.spaces.models import Space, SpaceMember
 from app.modules.teamlog import service as teamlog
 from app.modules.voice import service as voice
 from app.modules.voice.models import VoiceNote
+from app.security.passwords import is_ours
 
 people_admin = APIRouter(prefix="/v1/admin/people", tags=["admin"])
+
+
+PAGE = 40
+UNCONFIRMED_FOR = timedelta(days=30)
 
 
 class AccountOut(BaseModel):
@@ -50,27 +59,33 @@ async def _by_handle(db: AsyncSession, handle: str) -> User:
 
 @people_admin.get("", response_model=list[AccountOut])
 async def find(
-    db: Session, _: StaffUser, q: str = Query(min_length=2, max_length=40)
+    db: Session,
+    _: StaffUser,
+    q: str = Query(default="", max_length=40),
+    show: Literal["everyone", "reported", "suspended"] = "everyone",
+    after: uuid.UUID | None = None,
 ) -> list[AccountOut]:
-    """People whose name or handle starts with this (or has a word that does)."""
+    """Everyone, newest first, PAGE at a time (`after`: the last one you have). Or those whose name or handle
+    starts with `q` (or has a word that does)."""
     t = q.strip().lstrip("@").lower()
-    if len(t) < 2:
-        return []
-    name = func.lower(User.display_name)
-    users = list(
-        await db.scalars(
-            select(User)
-            .where(
-                or_(
-                    User.handle.startswith(t, autoescape=True),
-                    name.startswith(t, autoescape=True),
-                    name.contains(f" {t}", autoescape=True),
-                )
+    query = select(User).limit(PAGE)
+    if t:
+        name = func.lower(User.display_name)
+        query = query.where(
+            or_(
+                User.handle.startswith(t, autoescape=True),
+                name.startswith(t, autoescape=True),
+                name.contains(f" {t}", autoescape=True),
             )
-            .order_by(User.handle != t, User.handle)
-            .limit(10)
-        )
-    )
+        ).order_by(User.handle != t)
+    if show == "suspended":
+        query = query.where(User.status == UserStatus.SUSPENDED)
+    elif show == "reported":
+        query = query.where(exists().where(Report.subject_id == User.id))
+    last = await db.get(User, after) if after else None
+    if last is not None:
+        query = query.where(tuple_(User.created_at, User.id) < tuple_(last.created_at, last.id))
+    users = list(await db.scalars(query.order_by(User.created_at.desc(), User.id.desc())))
     ids = [u.id for u in users]
     people = await people_by_id(db, set(ids))
 
@@ -90,9 +105,7 @@ async def find(
                 .where(Post.author_id.in_(ids), Post.removed_at.is_(None))
                 .group_by(Post.author_id)
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     spaces = dict(
         (
@@ -101,9 +114,7 @@ async def find(
                 .where(SpaceMember.user_id.in_(ids))
                 .group_by(SpaceMember.user_id)
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     return [
         AccountOut(
@@ -168,6 +179,45 @@ async def delete_account(db: AsyncSession, who: uuid.UUID) -> None:
     await db.commit()
     await voice.forget(files)
     await journal.forget(locked)
+
+
+async def sweep_unconfirmed(db: AsyncSession) -> int:
+    """Accounts whose email was never confirmed (bots, mostly) give their handle back after UNCONFIRMED_FOR.
+    Only empty ones nobody uses any more: nothing written, nobody they know, no space started, no journal."""
+    before = datetime.now(UTC) - UNCONFIRMED_FOR
+    theirs = [
+        column == User.id
+        for column in (
+            Journal.user_id,
+            JournalEntry.user_id,
+            JournalCopy.user_id,
+            JournalItem.user_id,
+            Post.author_id,
+            Comment.author_id,
+            Letter.from_id,
+            Letter.to_id,
+            Friendship.user_a,
+            Friendship.user_b,
+            Media.owner_id,
+            Space.created_by,
+        )
+    ]
+    found = await db.execute(
+        select(User.id, User.handle)
+        .where(
+            User.email_verified_at.is_(None),
+            User.is_staff.is_(False),
+            User.status == UserStatus.ACTIVE,  # a suspended one stays, so it can't start again
+            User.created_at < before,
+            ~exists().where(RefreshToken.user_id == User.id, RefreshToken.created_at > before),
+            *(~exists().where(t) for t in theirs),
+        )
+        .limit(200)  # the rest next round
+    )
+    ids = [i for i, handle in found if not is_ours(handle)]
+    for who in ids:
+        await delete_account(db, who)
+    return len(ids)
 
 
 @people_admin.delete("/{handle}", status_code=204)

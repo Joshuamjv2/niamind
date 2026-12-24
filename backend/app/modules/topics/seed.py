@@ -73,12 +73,14 @@ async def seed_topics(db: AsyncSession) -> None:
             )
             .on_conflict_do_nothing(index_elements=["slug"])
         )
-    ids = dict((await db.execute(select(Topic.slug, Topic.id))).tuples().all())
+    ids = dict((await db.execute(select(Topic.slug, Topic.id))).all())
     has_topics = exists().where(SpaceTopic.space_id == Space.id)
     bare = dict(
-        (await db.execute(select(Space.slug, Space.id).where(Space.slug.in_(STARTER), ~has_topics)))
-        .tuples()
-        .all()
+        (
+            await db.execute(
+                select(Space.slug, Space.id).where(Space.slug.in_(STARTER), ~has_topics)
+            )
+        ).all()
     )
     for slug, space_id in bare.items():
         for t in STARTER[slug]:

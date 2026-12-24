@@ -68,7 +68,7 @@ class SignupIn(Strict):
 class LoginIn(Strict):
     email: Email
     password: Password
-    turnstile_token: BotToken | None = None
+    turnstile_token: BotToken | None = None  # not asked for any more; older apps may still send it
 
     _email = field_validator("email", mode="after")(_norm_email)
 
@@ -80,7 +80,7 @@ class ChangePasswordIn(Strict):
 
 class ForgotIn(Strict):
     email: Email
-    turnstile_token: BotToken | None = None
+    turnstile_token: BotToken | None = None  # not asked for any more; older apps may still send it
 
     _email = field_validator("email", mode="after")(_norm_email)
 

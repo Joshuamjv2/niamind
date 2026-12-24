@@ -86,10 +86,11 @@ body {
   display: none;
 }
 /* Wide screens: the shell owns the space above each screen, so every screen's first row
-   starts on the same line as the logo and the right rail (20px down, like the side rails). */
+   starts on the same line as the logo and the right rail (20px down, like the side rails).
+   Full-screen moments (a room that closed) keep their own spacing. */
 @media (min-width: 48rem) {
-  .nm-main > :first-child,
-  .nm-main > :first-child > :first-child {
+  .nm-main > :first-child:not(.fixed),
+  .nm-main > :first-child:not(.fixed) > :first-child {
     margin-top: 0;
     padding-top: 0;
   }

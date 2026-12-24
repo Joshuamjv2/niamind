@@ -2,11 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Button, Field, PasswordField } from '@/ui';
 import { authApi } from '@/data/api/auth';
-import { isApiError } from '@/data/http/errors';
 import { safeNext } from '@/lib/safeNext';
 import { AuthLayout, FormError } from '../AuthLayout';
 import { OAuthButtons } from '../OAuthButtons';
-import { Turnstile } from '../Turnstile';
 import { describeError, fieldErrors } from '../messages';
 import { useAuth } from '../store';
 
@@ -18,9 +16,6 @@ export function LoginScreen({ next }: { next?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [needsCheck, setNeedsCheck] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -29,16 +24,11 @@ export function LoginScreen({ next }: { next?: string }) {
     setError(null);
     setFields({});
     try {
-      const auth = await authApi.login({ email: email.trim(), password, turnstile_token: token ?? undefined });
+      const auth = await authApi.login({ email: email.trim(), password });
       if ('two_step' in auth) return void router.navigate({ to: '/auth/two-step', search: next ? { next } : {} });
       accept(auth);
       router.history.push(safeNext(next));
     } catch (err) {
-      if (isApiError(err) && (err.code === 'bot_check_required' || err.code === 'bot_check_failed')) {
-        setNeedsCheck(true);
-        setToken(null);
-        setResetSignal((n) => n + 1);
-      }
       setFields(fieldErrors(err));
       setError(describeError(err));
     } finally {
@@ -73,7 +63,6 @@ export function LoginScreen({ next }: { next?: string }) {
             Forgot your password?
           </Link>
         </p>
-        {needsCheck ? <Turnstile onToken={setToken} resetSignal={resetSignal} /> : null}
         <FormError message={error} />
         <Button type="submit" className="mt-4 w-full" disabled={busy || !email || !password}>
           {busy ? 'Signing in…' : 'Sign in'}

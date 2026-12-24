@@ -54,7 +54,7 @@ async def get(db: AsyncSession, key: Key) -> int:
 
 
 async def all_values(db: AsyncSession) -> dict[Key, int]:
-    rows = dict((await db.execute(select(AppLimit.key, AppLimit.value))).tuples().all())
+    rows = dict((await db.execute(select(AppLimit.key, AppLimit.value))).all())
     s = get_settings()
     out: dict[Key, int] = {}
     for key, lim in LIMITS.items():

@@ -16,6 +16,7 @@ from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.safety.models import SpaceRemoval
+from app.modules.spaces import asking
 from app.modules.spaces.known import known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
@@ -157,6 +158,9 @@ async def _out(
             )
         )
     )
+    private = [s for s in spaces if s.private and s.id not in mine]
+    asked = await asking.mine(db, user_id, [s.id for s in private])
+    invited = await asking.invited(db, user_id, private)
     out = []
     for s in spaces:
         kept_by = keepers.get(s.id, [])
@@ -174,8 +178,11 @@ async def _out(
                 else None,
                 joined=s.id in mine,
                 mine=s.created_by == user_id,
-                live=s.id in live,
-                fresh=s.id in fresh,
+                private=s.private,
+                asked=asked.get(s.id),
+                invited=s.id in invited,
+                live=s.id in live and (not s.private or s.id in mine),
+                fresh=s.id in fresh and (not s.private or s.id in mine),
                 rules=[Rule(**r) for r in s.rules or []],
                 cover=covers.get(s.id),
                 photos=photos.get(s.id, []),
@@ -186,6 +193,9 @@ async def _out(
                 own_topics=own.get(s.id, [])
                 if staff or starter or any(u.id == user_id for u in kept_by)
                 else [],
+                new_title=s.new_title
+                if staff or starter or any(u.id == user_id for u in kept_by)
+                else None,
                 shown=s.id in shown,
                 known=knows.get(s.id, ([], False))[0],
                 known_more=knows.get(s.id, ([], False))[1],
@@ -260,9 +270,7 @@ async def for_you(
                 )
                 .group_by(Post.space_id)
             )
-        )
-        .tuples()
-        .all()
+        ).all()
     )
     rows.sort(key=lambda s: (-shared.get(s.id, 0), -lively.get(s.id, 0), s.sort_order))
     return await _out(db, rows[:limit], user_id, staff)
@@ -305,6 +313,7 @@ async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = Fal
         out.removed = "asked" if gone.appealed_at else "removed"
     if space.created_by == user_id or await is_keeper(db, space.id, user_id):
         out.asking = await _asking(db, space.id)
+        out.wants_in = await asking.waiting(db, space.id)
     return out
 
 
@@ -348,6 +357,8 @@ async def join(
         raise not_found("We could not find that space.")
     if gone is not None:
         raise AppError("removed", "You were removed from this space.", 403)
+    if space.private and not await asking.may_walk_in(db, space, user_id):
+        raise AppError("ask_first", "Ask to join this space first.", 403)
     if space.rules and not agree_rules:
         raise conflict("rules_unagreed", "This space has house rules. Read them, then join.")
     if len(await member_ids_open(db, user_id)) >= settings.space_cap:
@@ -356,6 +367,7 @@ async def join(
             f"You are in {settings.space_cap} spaces. Leave one first so each stays meaningful.",
         )
     db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via, shown=shown))
+    await asking.forget(db, space, user_id)
     await db.commit()
 
 
@@ -417,6 +429,7 @@ async def create(
         colour=body.colour,
         about=body.about,
         rules=[r.model_dump() for r in body.rules],
+        private=body.private,
         status="open" if opens else "waiting",
         opened_at=datetime.now(UTC) if opens else None,
         created_by=user_id,
@@ -457,9 +470,13 @@ async def _editable(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool
 async def update(
     db: AsyncSession, user_id: uuid.UUID, slug: str, body: UpdateSpaceIn, staff: bool = False
 ) -> None:
-    """Its starter, a keeper or the team edits a space. The slug (its address) stays the same."""
+    """Its starter, a keeper or the team edits a space. The slug (its address) stays the same.
+    A new name for an open space waits for the team, unless approving is off."""
+    from app.modules.spaces import approving
+
     space = await _editable(db, user_id, slug, staff)
     sent = body.model_fields_set
+    renames = False
     if body.title is not None and body.title != space.title:
         taken = await db.scalar(
             select(
@@ -468,15 +485,28 @@ async def update(
         )
         if taken:
             raise conflict("title_taken", "There is already a space with that name.")
-        space.title = body.title
+        renames = True
     if body.about is not None:
         space.about = body.about
     if body.colour is not None:
         space.colour = body.colour
+    if renames and space.status == "open" and not staff and await approving.is_on(db):
+        assert body.title is not None
+        if body.mark == body.title[:1].upper():  # its first letter: that changes with the name
+            body.mark = None
+        if body.title != space.new_title:
+            await approving.ask_name(db, space, user_id, body.title)
+    elif body.title is not None:  # said at once, or back to the name it has
+        space.title = body.title
+        await approving.name_settled(db, space)
     if body.mark is not None:
         space.initial = body.mark
     if body.rules is not None:
         space.rules = [r.model_dump() for r in body.rules]
+    if body.private is not None and body.private != space.private:
+        space.private = body.private
+        if not body.private:  # anyone can join now, so whoever was asking is in
+            await asking.let_everyone_in(db, space)
     if body.topics is not None:
         await topics.set_for_space(db, space.id, body.topics)
     if body.own_topics is not None:
@@ -512,7 +542,8 @@ async def remove(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = 
     await media.purge_space_media(db, space.id)
     await db.execute(
         delete(Update).where(
-            Update.kind == "space_asked", Update.data["space"].astext == space.slug
+            Update.kind.in_(("space_asked", "space_name_asked", "space_ask")),
+            Update.data["space"].astext == space.slug,
         )
     )
     await db.delete(space)
@@ -554,7 +585,8 @@ async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut
             )
         ).all()
     )
-    starters = await people_by_id(db, {s.created_by for s in spaces if s.created_by})
+    who = {i for s in spaces for i in (s.created_by, s.new_title_by) if i}
+    starters = await people_by_id(db, who)
     return [
         AdminSpaceOut(
             **o.model_dump(),
@@ -563,6 +595,8 @@ async def admin_list(db: AsyncSession, user_id: uuid.UUID) -> list[AdminSpaceOut
             from_page=from_page.get(s.id, 0),
             started_by=starters.get(s.created_by) if s.created_by else None,
             asked_at=s.asked_at,
+            renamed_by=starters.get(s.new_title_by) if s.new_title_by else None,
+            renamed_at=s.new_title_at,
         )
         for s, o in zip(spaces, base, strict=True)
     ]

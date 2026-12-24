@@ -127,6 +127,55 @@ function said(u: Update): Said {
         label: 'Have a look',
         go: (p) => <Link to="/team/$part" params={{ part: 'approve' }} {...p} />,
       };
+    case 'space_name_asked':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-butter)',
+        line: `${d.who ?? 'Someone'} wants to rename ${title}`,
+        sub: `To ${d.name ?? ''}`,
+        label: 'Have a look',
+        go: (p) => <Link to="/team/$part" params={{ part: 'approve' }} {...p} />,
+      };
+    case 'space_renamed':
+      return {
+        mark: (d.name ?? title)[0]!.toUpperCase(),
+        bg: 'var(--color-mint)',
+        line: `${title} is now ${d.name ?? ''}`,
+        label: 'Have a look',
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
+    case 'space_name_no':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-lavender)',
+        line: `“${d.name ?? ''}” wasn’t approved`,
+        sub: `It’s still called ${title}`,
+        label: `Go to ${title}`,
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
+    case 'space_ask':
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-butter)',
+        line: `${d.who ?? 'Someone'}${d.more ? ' and others' : ''} asked to join ${title}`,
+        label: 'Have a look',
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
+    case 'space_let_in':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-mint)',
+        line: `You’re in ${title}`,
+        label: `Go to ${title}`,
+        go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
+      };
+    case 'space_not_now':
+      return {
+        mark: title[0]!.toUpperCase(),
+        bg: 'var(--color-lavender)',
+        line: `${title}: not just now`,
+        sub: 'You can ask again in a few days',
+      };
     case 'asked_back':
       return {
         mark: (d.who ?? '?')[0]!.toUpperCase(),

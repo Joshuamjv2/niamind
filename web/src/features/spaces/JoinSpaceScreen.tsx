@@ -1,17 +1,15 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { KnownHere } from './KnownHere';
-import { ShowMe } from './ShowMe';
-import { useEffect, useState } from 'react';
+import { WayIn } from './WayIn';
+import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorCode, qk } from '@/data/api';
-import { Button, useToast } from '@/ui';
+import { useQuery } from '@tanstack/react-query';
+import { api, qk } from '@/data/api';
+import { Lock } from '@/ui';
 
-import { RemovedBox } from './RemovedBox';
 import { SpaceBadge } from './SpaceBadge';
 import { SpacePhotos } from './SpacePhotos';
 import { HouseRules } from './HouseRules';
-import { spaceError } from './messages';
 import { forgetJoin } from './pendingJoin';
 
 /** A space you're not in yet, the way its public page shows it, with the way in. Already in: straight to it. */
@@ -19,10 +17,6 @@ export function JoinSpaceScreen() {
   const { slug } = useParams({ from: '/_app/space/$slug' });
   const { via } = useSearch({ from: '/_app/space/$slug' });
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const say = useToast((s) => s.say);
-  const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState(false);
   const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
   useEffect(() => forgetJoin(), []);
 
@@ -37,22 +31,6 @@ export function JoinSpaceScreen() {
   if (space.status !== 'open') return <Navigate to="/spaces" replace />;
   if (space.joined) return <Navigate to="/out-there" search={{ space: space.id }} replace />;
 
-  const join = async () => {
-    setBusy(true);
-    try {
-      // the house rules are on this screen, above the button, so joining agrees to them
-      await api.joinSpace(space.id, { agreeRules: !!space.rules?.length, via, shown });
-      await qc.invalidateQueries({ queryKey: ['spaces'] });
-      void navigate({ to: '/out-there', search: { space: space.id } });
-    } catch (e) {
-      // removed while this was open: show that, with the way to ask, in place of Join
-      if (errorCode(e) === 'removed') await qc.invalidateQueries({ queryKey: qk.space(slug) });
-      else say(spaceError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <section aria-labelledby="space-title" className="nm-pop mt-2 pb-8">
       {space.cover ? (
@@ -65,6 +43,7 @@ export function JoinSpaceScreen() {
         <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">
           {space.title}
         </h1>
+        {space.private ? <Lock size={22} /> : null}
       </div>
       <p className="m-0 mt-2.5 whitespace-pre-line text-base leading-snug text-muted">{space.about}</p>
       <KnownHere space={space} full />
@@ -75,16 +54,11 @@ export function JoinSpaceScreen() {
         </div>
       ) : null}
       <div className="mt-5">
-        {space.removed ? (
-          <RemovedBox slug={space.id} title={space.title} state={space.removed} />
-        ) : (
-          <>
-            <ShowMe on={shown} onChange={setShown} />
-            <Button className="mt-4" onClick={() => void join()} disabled={busy}>
-              {space.rules?.length ? 'Agree and join' : 'Join'}
-            </Button>
-          </>
-        )}
+        <WayIn
+          space={space}
+          via={via}
+          joined={() => void navigate({ to: '/out-there', search: { space: space.id } })}
+        />
       </div>
     </section>
   );

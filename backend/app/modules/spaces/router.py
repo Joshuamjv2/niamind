@@ -1,20 +1,24 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 
 from app.config import get_settings
+from app.errors import AppError
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
-from app.modules.spaces import approving, invites, service
+from app.modules.spaces import approving, asking, invites, service
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
+    AnswerAsksIn,
     ApprovingIO,
+    AskIn,
     CreatedOut,
     CreateSpaceIn,
     InviteIn,
     JoinIn,
     JoinOut,
     KeeperIn,
+    NameIn,
     SayNoIn,
     ShownIn,
     SpaceOut,
@@ -105,6 +109,31 @@ async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = 
         body.shown if body else False,
     )
     return JoinOut()
+
+
+@router.post("/{slug}/ask", status_code=204)
+async def ask(slug: str, body: AskIn, db: Session, user: ConfirmedUser, redis: Cache) -> Response:
+    """Ask to join a private space. `ask_later`, `rules_unagreed`, `not_private`."""
+    await ratelimit.enforce(redis, f"rl:space-ask:{user.id}", 30, 86_400)
+    await asking.ask(db, user, await service.get_open(db, slug), body)
+    return Response(status_code=204)
+
+
+@router.delete("/{slug}/ask", status_code=204)
+async def take_back(slug: str, db: Session, user: CurrentUser) -> Response:
+    await asking.forget(db, await service.get_open(db, slug), user.id)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/{slug}/asks", status_code=204)
+async def answer_asks(slug: str, body: AnswerAsksIn, db: Session, user: CurrentUser) -> Response:
+    """Its starter or a keeper lets people in, or says not now."""
+    space = await service.get_open(db, slug)
+    if user.id not in await asking.keeper_ids(db, space):
+        raise AppError("not_yours", "Only the people who look after this space can answer.", 403)
+    await asking.answer(db, space, body.people, body.yes)
+    return Response(status_code=204)
 
 
 @router.put("/{slug}/shown", status_code=204)
@@ -222,6 +251,15 @@ async def say_no(
 ) -> Response:
     """Its starter sees why, and can change it and send it again. `already_open`."""
     _post(tasks, mailer, [await approving.say_no(db, user, slug, body.reason, body.words)])
+    return Response(status_code=204)
+
+
+@admin.post("/spaces/{slug}/name/{answer}", status_code=204)
+async def answer_name(
+    slug: str, answer: Literal["approve", "say-no"], body: NameIn, db: Session, user: StaffUser
+) -> Response:
+    """A new name for an open space. Whoever asked hears. `name_changed`, `title_taken`."""
+    await approving.answer_name(db, user, slug, answer == "approve", body.name)
     return Response(status_code=204)
 
 

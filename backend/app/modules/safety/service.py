@@ -127,6 +127,8 @@ async def _what(
         if m is None:
             raise gone
         room = await rooms._room(db, me, m.room_id)
+        if not await rooms._let_in(db, room, me):  # a private room they have no code for
+            raise gone
         return m.author_id, m.text or "(a voice note)", f"Room: {room.title}", None
     if kind == "letter":
         lt = await db.get(Letter, target)

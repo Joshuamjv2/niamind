@@ -8,6 +8,10 @@ export function spaceError(e: unknown): string {
       return `You are in ${SPACE_CAP} spaces, the most we suggest. Leave one first so each stays meaningful.`;
     case 'title_short':
       return 'Give it a name of at least 3 letters.';
+    case 'name_changed':
+      return 'That name isn’t waiting any more.';
+    case 'ask_first':
+      return 'This space is private. Ask to join first.';
     case 'title_taken':
       return 'There is already a space with that name. Try another, or join that one.';
     case 'starter':

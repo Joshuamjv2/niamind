@@ -1,14 +1,13 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
-import { ShowMe } from './ShowMe';
+import { WayIn } from './WayIn';
 import { KnownHere } from './KnownHere';
 import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorCode, qk, type Space } from '@/data/api';
+import { api, qk, type Space } from '@/data/api';
 
 import { SpaceEditor, draftOf, type SpaceDraft } from './SpaceEditor';
-import { RemovedBox } from './RemovedBox';
 import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
@@ -63,6 +62,7 @@ function CreateForm() {
               ...(d.mark ? { mark: d.mark } : {}),
               ...(cover ? { cover } : {}),
               rules: d.rules,
+              ...(d.private ? { private: true } : {}),
               ...(d.photos.length ? { photos: d.photos.map((p) => p.id) } : {}),
               ...(d.topics.length ? { topics: d.topics } : {}),
               ...(d.ownTopics.length ? { own_topics: d.ownTopics } : {}),
@@ -121,7 +121,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const canDelete = space.canDelete ?? (!!space.mine && space.status !== 'open');
   const again = space.status === 'declined' && !!space.mine;
-  const initial = draftOf(space);
+  const initial = { ...draftOf(space), title: space.newTitle ?? space.title };
 
   const remove = async () => {
     setBusy(true);
@@ -142,6 +142,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
   return (
     <SpaceEditor
       initial={initial}
+      waiting={space.newTitle ? { name: space.newTitle, now: space.title } : undefined}
       submitLabel={again ? 'Send it again' : 'Save changes'}
       busy={busy}
       error={error}
@@ -154,11 +155,13 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
           const photos = d.photos.map((p) => p.id);
           const photosChanged = photos.join() !== initial.photos.map((p) => p.id).join();
           await api.updateSpace(space.id, {
-            title: d.title,
+            ...(d.title.trim() !== initial.title ? { title: d.title } : {}),
             about: d.about,
             colour: d.colour,
-            mark: d.mark ?? (d.title.trim()[0] ?? 'S').toUpperCase(),
+            // a letter follows the name that is up, not one still waiting
+            mark: d.mark ?? ((d.title.trim() === initial.title ? space.title : d.title.trim())[0] ?? 'S').toUpperCase(),
             rules: d.rules,
+            private: d.private,
             topics: d.topics,
             own_topics: d.ownTopics,
             ...(after !== before ? { cover: after ?? null } : {}),
@@ -166,7 +169,14 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
           });
           // close as soon as it's saved; the lists catch up behind
           if (again) await api.sendSpaceAgain(space.id);
-          say(again ? 'Sent. We’ll tell you when it’s open.' : 'Saved.');
+          const now = again ? null : await api.space(space.id).catch(() => null);
+          say(
+            again
+              ? 'Sent. We’ll tell you when it’s open.'
+              : now?.newTitle && now.newTitle !== space.newTitle
+                ? 'Saved. The new name is waiting for approval.'
+                : 'Saved.',
+          );
           done();
           void qc.invalidateQueries({ queryKey: ['spaces'] });
           void qc.invalidateQueries({ queryKey: ['admin'] });
@@ -319,36 +329,21 @@ export function JoinSpaceSheet() {
 }
 
 function JoinPreview({ space: s, then, close }: { space: Space; then: (() => void) | undefined; close: () => void }) {
-  const qc = useQueryClient();
   const say = useToast((x) => x.say);
   const navigate = useNavigate();
   const compose = useRoomUi((x) => x.compose);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [shown, setShown] = useState(false);
   const rules = s.rules ?? [];
-  // lists don't say if this person was removed from it; the space itself does
+  // lists don't say if this person was removed from it, or what changed since; the space itself does
   const { data: now } = useQuery({ queryKey: qk.space(s.id), queryFn: () => api.space(s.id) });
-
-  const join = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.joinSpace(s.id, { agreeRules: rules.length > 0, shown });
-      close();
-      void qc.invalidateQueries({ queryKey: ['spaces'] });
-      if (then) {
-        say(`You joined ${s.title}.`);
-        then();
-      } else {
-        // land inside it, in its own tab, with a nudge to say hello
-        say(`You joined ${s.title}. Say hello?`, { label: 'Post', run: () => compose(s.id) });
-        void navigate({ to: '/out-there', search: { space: s.id } });
-      }
-    } catch (e) {
-      if (errorCode(e) === 'removed') await qc.invalidateQueries({ queryKey: qk.space(s.id) });
-      else setError(spaceError(e));
-      setBusy(false);
+  const joined = () => {
+    close();
+    if (then) {
+      say(`You joined ${s.title}.`);
+      then();
+    } else {
+      // land inside it, in its own tab, with a nudge to say hello
+      say(`You joined ${s.title}. Say hello?`, { label: 'Post', run: () => compose(s.id) });
+      void navigate({ to: '/out-there', search: { space: s.id } });
     }
   };
 
@@ -376,26 +371,9 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
           <HouseRules rules={rules} className="mt-1" />
         </details>
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
-          {error}
-        </p>
-      ) : null}
-      {now?.removed ? (
-        <div className="mt-5">
-          <RemovedBox slug={s.id} title={s.title} state={now.removed} />
-        </div>
-      ) : (
-        <div className="mt-5">
-          <ShowMe on={shown} onChange={setShown} />
-          <Button className="mt-4 w-full" disabled={busy} onClick={() => void join()}>
-            {rules.length ? 'Agree and join' : 'Join'}
-          </Button>
-        </div>
-      )}
-      {rules.length && !now?.removed ? (
-        <p className="m-0 mt-2 text-center text-[13px] text-muted">By joining, you agree to keep these house rules.</p>
-      ) : null}
+      <div className="mt-4">
+        <WayIn space={now ?? s} joined={joined} />
+      </div>
     </div>
   );
 }

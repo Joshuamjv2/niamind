@@ -34,6 +34,9 @@ class RoomOut(BaseModel):
     ends_at: datetime | None  # None for the porch, which stays open
     can_add_time: bool  # its last minutes: anyone inside may add more time
     host_approves_time: bool = False  # added time waits for a host to say yes
+    private: bool = False  # you need its code
+    let_in: bool = True  # you host it, or gave the code
+    code: str | None = None  # for its hosts only
 
 
 class RoomVoiceOut(VoiceRef):
@@ -89,6 +92,7 @@ class OpenRoomIn(BaseModel):
     starts_at: datetime | None = None
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
     host_approves_time: bool = False  # added time waits for a host to say yes
+    private: bool = False  # people come in with a code
 
     @field_validator("title", "topic")
     @classmethod
@@ -141,6 +145,19 @@ class MoreTimeIn(BaseModel):
 class EndsOut(BaseModel):
     ends_at: datetime
     asked: bool = False  # the host approves added time: this was an ask, and ends_at has not moved
+
+
+class CodeIn(BaseModel):
+    code: str = Field(max_length=20)
+
+    @field_validator("code")
+    @classmethod
+    def _digits(cls, v: str) -> str:
+        return "".join(c for c in v if c in "0123456789")
+
+
+class CodeOut(BaseModel):
+    code: str
 
 
 class CapOut(BaseModel):

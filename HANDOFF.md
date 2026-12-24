@@ -45,6 +45,17 @@ Updated: 23 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Reaching people needs a confirmed email**; reading, joining and the journal don't. The app asks for the 6 digits and
   then does what you were doing (`web/src/data/http/confirmFirst.ts`).
 - **Taken-down posts**: photos and recordings stop opening by direct link at once; the team can put them back for 30 days.
+- **Renaming an open space** waits for the team, like a new space does. The same switch turns both off.
+- **Room messages** show at once while they send (`web/src/features/rooms/outbox.ts`).
+- **Private spaces**: anyone can find one and read what it is; people ask, and any keeper lets them in. Someone a keeper
+  invited walks in. Posts in it can't be shared or sent outside it.
+- **Private rooms**: a six-digit code, like a meeting's. Only the host's link carries it; anyone else's link asks for it.
+  It works for anyone on Niamind, in the space or not.
+- **The bot check (Turnstile) is for signing up only**, with email or Google. Signing in and "forgot password" rely on limits.
+- **Crowds**: with 200 people online at once (67 chatting) on a 2-core machine that also ran the database, answers took
+  about 0.1 s; at 400 it was too slow. More API workers or cores come next.
+- **Accounts never confirmed** go after 30 days, only if they are empty and unused (nothing written, no friends, no
+  space, no journal), so handles come free again.
 - Not doing: a "download my data" button.
 
 ## Waiting on Josh

@@ -13,6 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import text as text_
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,6 +61,13 @@ class Post(Base):
         CheckConstraint("char_length(text) <= 2000", name="text_length"),
         Index("ix_posts_space_created", "space_id", "created_at"),
         Index("ix_posts_author_created", "author_id", "created_at"),
+        # the feed across all your spaces: walk back from the newest until there are enough
+        Index(
+            "ix_posts_feed",
+            text_("created_at desc"),
+            text_("id desc"),
+            postgresql_where=text_("removed_at is null and not private"),
+        ),
         # search forgives spelling (pg_trgm)
         Index(
             "posts_text_trgm",

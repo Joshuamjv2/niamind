@@ -3,7 +3,6 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { Button, Field, PasswordField, useToast } from '@/ui';
 import { authApi } from '@/data/api/auth';
 import { AuthLayout, FormError } from '../AuthLayout';
-import { Turnstile } from '../Turnstile';
 import { useAuth } from '../store';
 import { describeError, fieldErrors } from '../messages';
 
@@ -18,8 +17,6 @@ export function ForgotScreen() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
 
   async function ask(e: FormEvent) {
     e.preventDefault();
@@ -27,12 +24,10 @@ export function ForgotScreen() {
     setBusy(true);
     setError(null);
     try {
-      await authApi.forgot(email.trim(), token ?? undefined);
+      await authApi.forgot(email.trim());
       setStep('code');
     } catch (err) {
       setError(describeError(err));
-      setToken(null);
-      setResetSignal((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -71,7 +66,6 @@ export function ForgotScreen() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <Turnstile onToken={setToken} resetSignal={resetSignal} />
           <FormError message={error} />
           <Button type="submit" className="mt-5 w-full" disabled={busy || !email}>
             {busy ? 'Sending…' : 'Send the code'}

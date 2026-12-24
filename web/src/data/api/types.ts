@@ -34,6 +34,8 @@ export type Space = {
   topics?: string[];
   /** its starter's own words for what it's about, waiting for the team (only for those who can edit) */
   ownTopics?: string[];
+  /** a new name waiting for the team; `title` stays up until then (only for those who can edit) */
+  newTitle?: string;
   rules?: Rule[];
   /** a cover photo the starter chose */
   cover?: PostPhoto | null;
@@ -45,6 +47,14 @@ export type Space = {
   canEdit?: boolean;
   /** you may delete it: its starter before it opens, or the team */
   canDelete?: boolean;
+  /** people ask to join, and a keeper lets them in */
+  private?: boolean;
+  /** you asked to join this private one; after a "not now" you can ask again in a week */
+  asked?: 'waiting' | 'not_now';
+  /** a keeper of this private one invited you: you can just join */
+  invited?: boolean;
+  /** only for its starter and keepers: people asking to join, the longest wait first */
+  wantsIn?: WantsIn[];
   /** only for someone its keepers took out of it: then asked them to come back */
   removed?: 'removed' | 'asked';
   /** only for its starter and keepers: people they removed who asked to come back */
@@ -58,6 +68,9 @@ export type Space = {
 };
 /** `agreeRules`: to its house rules. `via`: they came from its public page. `shown`: friends may see they're in it. */
 export type JoinOptions = { agreeRules?: boolean; via?: 'page'; shown?: boolean };
+export type AskOptions = JoinOptions & { words: string };
+/** Someone asking to join a private space. */
+type WantsIn = { person: Person; words: string; at: string };
 /** A friend of yours in a space. */
 export type KnownPerson = { person: Person };
 type Keeper = { name: string; handle: string };
@@ -73,6 +86,7 @@ export const SPACE_PHOTOS_MAX = 6;
 export type CreateSpaceInput = {
   title: string;
   about: string;
+  private?: boolean;
   colour: string;
   /** one letter or one emoji; the first letter of the name if left out */
   mark?: string;
@@ -196,6 +210,12 @@ export type Room = {
   endsAt?: number;
   /** chosen on opening: added time waits for a host to say yes */
   hostApprovesTime?: boolean;
+  /** people come in with a code (or a link with it) */
+  private?: boolean;
+  /** private, and you have not given its code */
+  locked?: boolean;
+  /** a private room's code: only its hosts have it */
+  code?: string;
 };
 /** Room lengths to pick from when opening one; people inside can add time in its last 10 minutes. */
 export const ROOM_LENGTHS = [15, 30, 60, 120] as const;
@@ -230,6 +250,8 @@ export type RoomView = {
   timeAsk?: TimeAsk;
 };
 export type OpenRoomInput = {
+  /** people come in with a code */
+  private?: boolean;
   title: string;
   topic: string;
   spaceId: string;
@@ -310,6 +332,12 @@ export type Update = {
     | 'space_opened'
     | 'space_asked'
     | 'space_declined'
+    | 'space_name_asked'
+    | 'space_renamed'
+    | 'space_name_no'
+    | 'space_ask'
+    | 'space_let_in'
+    | 'space_not_now'
     | 'removed'
     | 'let_back'
     | 'report_handled'
@@ -322,6 +350,9 @@ export type Update = {
     via?: string;
     space?: string;
     title?: string;
+    name?: string;
+    /** others too */
+    more?: boolean;
     reason?: NoReason;
     post?: string;
     send?: string;

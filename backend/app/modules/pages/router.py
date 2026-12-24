@@ -5,6 +5,7 @@ name, what it's about, its photos and house rules, and one button to join. Nothi
 and no names or counts: who is in a space and what they say stays inside the app.
 """
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from html import escape
@@ -30,6 +31,9 @@ from app.modules.topics import service as topics
 
 router = APIRouter(prefix="/p", tags=["pages"], include_in_schema=False)
 
+_drawing = asyncio.Semaphore(
+    2
+)  # pictures drawn at once: a flood of asks waits, and the app stays quick
 CACHE = "public, max-age=300, s-maxage=600"
 
 
@@ -120,9 +124,10 @@ def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) ->
     description = _clip(space.about, 160) or f"{space.title}, a space on Niamind."
     img, w, h = _og_image(cover or (photos[0] if photos else None))
     join = f"{s.frontend_url}/join/{space.slug}"
-    cta = f"Join {name}"
+    cta = f"Ask to join {name}" if space.private else f"Join {name}"
+    quiet = '<meta name="robots" content="noindex">' if space.private else ""
 
-    head = f"""<meta name="description" content="{escape(description)}">
+    head = f"""{quiet}<meta name="description" content="{escape(description)}">
   <link rel="canonical" href="{escape(url)}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Niamind">
@@ -197,7 +202,9 @@ async def sitemap(db: Session) -> Response:
     site = get_settings().site_url
     rows = (
         await db.execute(
-            select(Space.slug, Space.opened_at, Space.created_at).where(Space.status == "open")
+            select(Space.slug, Space.opened_at, Space.created_at).where(
+                Space.status == "open", ~Space.private
+            )
         )
     ).all()
 
@@ -398,7 +405,8 @@ async def post_image(post_id: uuid.UUID, db: Session) -> Response:
         list_items=tuple(str(i) for i in (post.list or {}).get("items", [])),
         voice_secs=int((post.voice or {}).get("secs", 0)),
     )
-    png = await run_in_threadpool(share_image.render, card)
+    async with _drawing:
+        png = await run_in_threadpool(share_image.render, card)
     # short cache: when the author stops sharing, the picture goes soon after the page does
     return Response(
         png,

@@ -53,9 +53,15 @@ describe('the live connection', () => {
     FakeSocket.last!.say({ t: 'room', id: 'r1' });
     FakeSocket.last!.say({ t: 'room', id: 'r1' }); // a burst is one refresh
     FakeSocket.last!.say({ t: 'me', what: 'circle' });
+    // rooms and posts in spaces you're not in are none of your app's business
+    qc.setQueryData(qk.spaces, [{ id: 'night' }]);
+    FakeSocket.last!.say({ t: 'rooms', ids: ['r9'], spaces: ['chess'] });
+    FakeSocket.last!.say({ t: 'feed', space: 'chess' });
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect(spy).toHaveBeenCalledWith({ queryKey: [...qk.room('r1')] });
     expect(spy).toHaveBeenCalledWith({ queryKey: [...qk.circle] });
+    FakeSocket.last!.say({ t: 'rooms', ids: ['r9'], spaces: ['night'] });
+    await vi.waitFor(() => expect(spy).toHaveBeenLastCalledWith({ queryKey: [...qk.rooms] }), 7_000);
   });
 
   it('when the connection drops, screens go back to asking on their own, and it tries again', async () => {

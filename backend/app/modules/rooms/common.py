@@ -13,6 +13,7 @@ from app.modules.rooms.models import (
     Room,
     RoomHost,
     RoomMember,
+    RoomPass,
 )
 from app.modules.safety.rules import kept_apart
 from app.modules.spaces import service as spaces
@@ -21,6 +22,9 @@ log = logging.getLogger(__name__)
 
 
 FACES = 6
+
+
+CODE_LEN = 6  # digits in a private room's code
 
 
 CHAT_SHOWN = 200
@@ -70,7 +74,9 @@ def _can_add_time(r: Room, now: datetime) -> bool:
 async def _reachable(db: AsyncSession, user_id: uuid.UUID) -> ColumnElement[bool]:
     """Rooms in your open spaces, and the porch. Never a room hosted by someone kept apart from you."""
     space_ids = await spaces.member_ids_open(db, user_id)
-    where = or_(Room.porch, Room.space_id.in_(space_ids)) if space_ids else Room.porch.is_(True)
+    # and private ones you were given the code of, wherever they are
+    let_in = exists().where(RoomPass.room_id == Room.id, RoomPass.user_id == user_id)
+    where = or_(Room.porch, let_in, Room.space_id.in_(space_ids))
     apart_host = exists().where(RoomHost.room_id == Room.id, kept_apart(user_id, RoomHost.user_id))
     return and_(where, ~apart_host)
 
@@ -87,6 +93,15 @@ async def _room(
 
 async def _membership(db: AsyncSession, user_id: uuid.UUID) -> RoomMember | None:
     return await db.get(RoomMember, user_id)
+
+
+async def _let_in(db: AsyncSession, room: Room, user_id: uuid.UUID) -> bool:
+    """A private room is for its hosts and whoever gave its code."""
+    return (
+        room.code is None
+        or await db.get(RoomPass, (room.id, user_id)) is not None
+        or await _is_host(db, room.id, user_id)
+    )
 
 
 async def _current(db: AsyncSession, user_id: uuid.UUID) -> tuple[Room, RoomMember]:

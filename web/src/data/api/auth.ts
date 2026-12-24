@@ -25,8 +25,8 @@ export const authApi = {
   sessions: () => api<ApiSession[]>('/v1/auth/sessions'),
   endSession: (id: string) => api<void>(`/v1/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   endOtherSessions: () => api<void>('/v1/auth/sessions/end-others', { method: 'POST' }),
-  forgot: (email: string, turnstile_token?: string) =>
-    api<{ message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email, turnstile_token }, ...none }),
+  forgot: (email: string) =>
+    api<{ message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email }, ...none }),
   reset: (body: { email: string; code: string; new_password: string }) =>
     api<void>('/v1/auth/password/reset', { method: 'POST', body, ...none }),
   changePassword: (body: { current_password: string; new_password: string }) =>

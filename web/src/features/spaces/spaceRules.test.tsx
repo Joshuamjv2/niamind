@@ -65,7 +65,6 @@ describe('joining a space that has house rules', () => {
     const rules = within(sheet).getByRole('region', { name: 'House rules' });
     expect(rules).toHaveTextContent('No spoilers');
     expect(rules).toHaveTextContent('Mark them, or wait a week.');
-    expect(within(sheet).getByText('By joining, you agree to keep these house rules.')).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Agree and join' })).toBeInTheDocument();
   });
 });

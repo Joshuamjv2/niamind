@@ -1,12 +1,13 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
 import { SHOW_ME } from '@/features/spaces/ShowMe';
 import { KnownHere } from '@/features/spaces/KnownHere';
+import { WantsIn } from '@/features/spaces/WantsIn';
 import { AskingBack } from '@/features/spaces/AskingBack';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, EmptyPage, emptyLink, QuickMenu, useToast, Sheet } from '@/ui';
+import { Button, EmptyPage, Lock, emptyLink, QuickMenu, useToast, Sheet } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
@@ -91,6 +92,7 @@ export function FeedScreen() {
             <h1 id="space-title" className="m-0 font-display text-[34px] font-bold leading-none tracking-tight">
               {here.title}
             </h1>
+            {here.private ? <Lock size={22} /> : null}
           </div>
           <p className="m-0 mt-2.5 text-base leading-snug text-muted">{here.about}</p>
           <KnownHere space={here} />
@@ -171,6 +173,7 @@ export function FeedScreen() {
               </div>
             </Sheet>
           </div>
+          <WantsIn space={here} />
           <AskingBack space={here} />
           <h2 className="nm-heading mt-7">Rooms</h2>
           <RoomsBlock spaceId={here.id} />

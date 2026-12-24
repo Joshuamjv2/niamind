@@ -44,6 +44,7 @@ export const roomsMock = {
   joinRoom: async (id: string) => {
     const r = db.rooms.find((x) => x.id === id);
     if (!r || r.closing) throw new Error('not_found');
+    if ((r as { locked?: boolean }).locked) throw new Error('code_needed');
     if (r.startsAt) throw new Error('not_started');
     if (db.inRoom === id) return wait(true, 20);
     if (r.here >= r.cap) throw new Error('full');
@@ -55,6 +56,17 @@ export const roomsMock = {
     r.inLine = false;
     startChatter(id);
     return wait(true, 60);
+  },
+  enterRoom: async (code: string) => {
+    const r = (db.rooms as { id: string; code?: string; locked?: boolean }[]).find((x) => x.code === code);
+    if (!r) throw new Error('wrong_code');
+    r.locked = false;
+    return wait(r.id, 40);
+  },
+  newRoomCode: async () => {
+    const r = inRoom() as { code?: string };
+    r.code = String(100_000 + ((Number(r.code ?? 0) * 7 + 12_345) % 900_000));
+    return wait(r.code, 40);
   },
   leaveRoom: async () => {
     leave();
@@ -82,7 +94,7 @@ export const roomsMock = {
       suggested: false,
       ...(voice ? { voice } : {}),
     });
-    return wait(true, 40);
+    return wait({ id: 'm' + db.nextId }, 40);
   },
   /** Anyone can suggest a pin; only hosts pin. */
   suggestPin: async (msgId: string) => {
@@ -138,6 +150,7 @@ export const roomsMock = {
       closing: false,
       endsAt: Date.now() + (input.minutes ?? 60) * 60_000,
       ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
+      ...(input.private ? { private: true, code: '482913' } : {}),
     });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];

@@ -2,14 +2,17 @@
 
 import uuid
 
-from sqlalchemy import delete, false, func, select, update
+from sqlalchemy import delete, exists, false, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
 from app.modules.rooms.common import (
+    CODE_LEN,
     _closing_since,
     _current,
     _is_host,
+    _let_in,
     _membership,
     _now,
     _room,
@@ -18,9 +21,13 @@ from app.modules.rooms.common import (
 from app.modules.rooms.models import (
     Room,
     RoomGoing,
+    RoomHost,
     RoomLine,
     RoomMember,
+    RoomPass,
 )
+from app.modules.safety.models import SpaceRemoval
+from app.modules.safety.rules import kept_apart
 
 
 async def _step_out(db: AsyncSession, user_id: uuid.UUID) -> None:
@@ -50,6 +57,8 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
     m = await _membership(db, user_id)
     if m is not None and m.room_id == room.id:
         return
+    if not await _let_in(db, room, user_id):
+        raise AppError("code_needed", "This room needs a code.", 403)
     host = await _is_host(db, room.id, user_id)
     here = await db.scalar(select(func.count()).where(RoomMember.room_id == room.id)) or 0
     if here >= room.cap and not host:
@@ -61,6 +70,23 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
         delete(RoomLine).where(RoomLine.room_id == room.id, RoomLine.user_id == user_id)
     )
     await db.commit()
+
+
+async def give_code(db: AsyncSession, user_id: uuid.UUID, code: str) -> uuid.UUID | None:
+    """The room this code opens, now theirs to join; None if it opens nothing. Someone kept apart from its host,
+    or taken out of its space, is told the same as for a wrong code."""
+    room = await db.scalar(select(Room).where(Room.code == code)) if len(code) == CODE_LEN else None
+    if room is None or _closing_since(room, _now()) is not None:
+        return None
+    apart = exists().where(RoomHost.room_id == room.id, kept_apart(user_id, RoomHost.user_id))
+    gone = exists().where(SpaceRemoval.space_id == room.space_id, SpaceRemoval.user_id == user_id)
+    if await db.scalar(select(or_(apart, gone))):
+        return None
+    await db.execute(
+        insert(RoomPass).values(room_id=room.id, user_id=user_id).on_conflict_do_nothing()
+    )
+    await db.commit()
+    return room.id
 
 
 async def leave(db: AsyncSession, user_id: uuid.UUID) -> None:

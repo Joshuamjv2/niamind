@@ -39,7 +39,7 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
     queryFn: () => api.findSpaces(q),
     enabled: more,
   });
-  const others = found.filter((s) => s.status === 'open' && !mine.some((m) => m.id === s.id));
+  const others = found.filter((s) => s.status === 'open' && !s.private && !mine.some((m) => m.id === s.id));
   const sorted = [...mine].sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)));
   const pickedOther = value && !mine.some((m) => m.id === value) ? found.find((s) => s.id === value) : undefined;
 

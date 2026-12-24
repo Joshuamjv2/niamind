@@ -17,6 +17,7 @@ from app.modules.rooms.common import (
     _closes_at,
     _closing_since,
     _is_host,
+    _let_in,
     _membership,
     _now,
     _reachable,
@@ -31,6 +32,7 @@ from app.modules.rooms.models import (
     RoomMember,
     RoomMessage,
     RoomNote,
+    RoomPass,
 )
 from app.modules.rooms.schemas import (
     MessageOut,
@@ -97,11 +99,20 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
                     Space.id.in_({r.space_id for r in rooms if r.space_id})
                 )
             )
-        ).tuples()
+        )
     }
     people = await people_by_id(
         db, {u for v in hosts.values() for u in v} | {u for v in faces.values() for u in v[:FACES]}
     )
+
+    passes = set(
+        await db.scalars(
+            select(RoomPass.room_id).where(RoomPass.room_id.in_(ids), RoomPass.user_id == user_id)
+        )
+    )
+
+    def inside(r: Room) -> bool:
+        return r.code is None or r.id in passes or user_id in hosts[r.id]
 
     def ps(uids: list[uuid.UUID]) -> list[PersonOut]:
         return [people[u] for u in uids if u in people]
@@ -115,11 +126,15 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             can_add_time=_can_add_time(r, now),
             host_approves_time=r.host_approves_time,
             title=r.title,
-            topic=r.topic,
+            # from outside a private room: its name, its host and how many are in, no more
+            topic=r.topic if inside(r) else "",
             hosts=ps(hosts[r.id]),
             cap=r.cap,
             here=here.get(r.id, 0),
-            faces=ps(faces[r.id][:FACES]),
+            faces=ps(faces[r.id][:FACES]) if inside(r) else [],
+            private=r.code is not None,
+            let_in=inside(r),
+            code=r.code if user_id in hosts[r.id] else None,
             starts_at=None if _started(r, now) else r.starts_at,
             going=r.id in going,
             in_line=r.id in line,
@@ -147,6 +162,18 @@ async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
 async def room_of(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
     """Which room they are in, just reading (no check-in)."""
     return await db.scalar(select(RoomMember.room_id).where(RoomMember.user_id == user_id))
+
+
+async def spaces_of(db: AsyncSession, room_ids: list[uuid.UUID]) -> list[str] | None:
+    """The spaces these rooms are in ("open": the porch). None if one is gone already."""
+    rows = (
+        await db.execute(
+            select(Room.id, Space.slug)
+            .outerjoin(Space, Space.id == Room.space_id)
+            .where(Room.id.in_(room_ids))
+        )
+    ).all()
+    return sorted({slug or "open" for _, slug in rows}) if len(rows) == len(set(room_ids)) else None
 
 
 async def current(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
@@ -200,6 +227,7 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
             .limit(CHAT_SHOWN)
         )
         chat = list(reversed((await db.scalars(newest)).all()))
+    let_in = await _let_in(db, room, user_id)
     pins = list(
         (
             await db.scalars(
@@ -222,6 +250,8 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
             )
         ).all()
     )
+    if not let_in:
+        pins, notes = [], []
     # nothing from anyone kept apart from you
     apart = await apart_ids(db, user_id)
     chat = [x for x in chat if x.author_id not in apart]

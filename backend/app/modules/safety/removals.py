@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, conflict, not_found
@@ -22,6 +22,7 @@ from app.mail_look import Button, app_url, write
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.accounts.models import User
+from app.modules.rooms.models import Room, RoomPass
 from app.modules.safety.models import SpaceRemoval
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.service import get_by_slug, is_keeper
@@ -91,6 +92,12 @@ async def remove(
     if await teamlog.only_as_team(db, user, space):
         teamlog.note(db, user, "removed {person} from a space", person=person.id, place=space.title)
     await db.delete(member)
+    await db.execute(
+        delete(RoomPass).where(
+            RoomPass.user_id == person.id,
+            RoomPass.room_id.in_(select(Room.id).where(Room.space_id == space.id)),
+        )
+    )
     db.add(
         SpaceRemoval(space_id=space.id, user_id=person.id, by_id=user.id, note=body.note.strip())
     )

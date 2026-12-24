@@ -8,7 +8,8 @@ Across API processes, nudges go through Redis (pub/sub): any process can publish
 passes them on to the sockets it holds. Channels:
   user:<id>   just for that person (their circle, their posts, which room they are in)
   room:<id>   people in that room (a message, someone came or went, a pin, closing)
-  rooms       everyone (a room opened, closed, or its head count changed)
+  rooms       everyone (a room opened, closed, or its head count changed; it says in which spaces, and the app
+              ignores rooms it doesn't list)
   feed        everyone (a new post, with its space; the app ignores spaces it isn't in)
   post:<id>   people looking at that post's comments
 
@@ -20,7 +21,8 @@ import contextlib
 import json
 import logging
 import uuid
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 from redis.asyncio import Redis
@@ -63,11 +65,16 @@ async def nudge(channel: str, **event: Any) -> None:
         log.warning("live: could not publish to %s", channel, exc_info=True)
 
 
-async def room_changed(*room_ids: uuid.UUID | None, list_too: bool = True) -> None:
-    for rid in {r for r in room_ids if r}:
-        await nudge(f"room:{rid}", t="room", id=str(rid))
+async def room_changed(
+    *room_ids: uuid.UUID | None, list_too: bool = True, spaces: list[str] | None = None
+) -> None:
+    """`spaces`: whose lists of rooms this changes (slugs; "open" is the porch), so everybody else's app
+    doesn't ask for nothing. None: we don't know, so everyone looks."""
+    ids = {str(r) for r in room_ids if r}
+    for rid in ids:
+        await nudge(f"room:{rid}", t="room", id=rid)
     if list_too:
-        await nudge("rooms", t="rooms")
+        await nudge("rooms", t="rooms", ids=sorted(ids), spaces=spaces)
 
 
 async def user_changed(user_id: uuid.UUID, what: str) -> None:
@@ -155,6 +162,9 @@ def origin_allowed(origin: str | None) -> bool:
     return origin.rstrip("/") in {o.rstrip("/") for o in s.cors_origins}
 
 
+_open: Counter[uuid.UUID] = Counter()  # live connections per person, in this process
+
+
 async def serve(ws: Socket) -> None:
     """Run one live connection: sign-in first, then nudges out and pings both ways until it closes."""
     from app.db import SessionLocal
@@ -183,8 +193,28 @@ async def serve(ws: Socket) -> None:
         await ws.close(4401, "sign in again")
         return
 
+    if _open[claims.user_id] >= get_settings().live_connections_per_person:
+        await ws.close(
+            4429, "too many"
+        )  # the app asks every few seconds instead, as on a blocked network
+        return
+    _open[claims.user_id] += 1
+    try:
+        await _run(ws, claims.user_id, still_signed_in, current_room)
+    finally:
+        _open[claims.user_id] -= 1
+        if _open[claims.user_id] <= 0:
+            del _open[claims.user_id]
+
+
+async def _run(
+    ws: Socket,
+    user_id: uuid.UUID,
+    still_signed_in: Callable[[], Awaitable[bool]],
+    current_room: Callable[[], Awaitable[uuid.UUID | None]],
+) -> None:
     q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=200)
-    me = f"user:{claims.user_id}"
+    me = f"user:{user_id}"
     channels = {me, "rooms", "feed"}
     room = await current_room()
     if room:

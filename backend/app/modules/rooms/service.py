@@ -2,6 +2,8 @@
 
 Rules, in one place:
 - You can see the porch, and rooms in open spaces you are a member of.
+- A private room has a six-digit code. Whoever has it (or a link with it) comes in, from outside the space too;
+  others only see that it's there. Only its hosts see the code, and can change it.
 - You are in one room at a time. Joining another moves you.
 - You come in listening (unseen). Stepping forward to speak makes you a face and lets you write.
 - Chat starts from when you came in. Pins and shared notes catch you up.
@@ -19,24 +21,27 @@ from app.modules.rooms.chat import (
     share_note,
     suggest_pin,
 )
-from app.modules.rooms.common import ROOM_AHEAD, _room
-from app.modules.rooms.hosting import close, open_room, set_cap
-from app.modules.rooms.joining import join, leave, speak, toggle_going, toggle_line
-from app.modules.rooms.listing import current, list_rooms, room_of, view
+from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
+from app.modules.rooms.hosting import close, new_code, open_room, set_cap
+from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
+from app.modules.rooms.listing import current, list_rooms, room_of, spaces_of, view
 from app.modules.rooms.sweeping import sweep
 from app.modules.rooms.timing import answer_time, more_time
 
 __all__ = [
     "ROOM_AHEAD",
+    "_let_in",
     "_room",
     "answer_time",
     "close",
     "current",
     "dismiss_pin",
+    "give_code",
     "join",
     "leave",
     "list_rooms",
     "more_time",
+    "new_code",
     "open_room",
     "room_of",
     "send",
@@ -44,6 +49,7 @@ __all__ = [
     "set_cap",
     "set_pinned",
     "share_note",
+    "spaces_of",
     "speak",
     "suggest_pin",
     "sweep",

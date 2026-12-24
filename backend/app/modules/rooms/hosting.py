@@ -1,19 +1,21 @@
 """What hosts do: open a room, change its size, close it."""
 
+import secrets
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden
-from app.modules.rooms.common import _hosted, _now
+from app.modules.rooms.common import CODE_LEN, _hosted, _now
 from app.modules.rooms.joining import _step_out
 from app.modules.rooms.models import (
     Room,
     RoomGoing,
     RoomHost,
     RoomMember,
+    RoomPass,
 )
 from app.modules.rooms.schemas import (
     CAP_MAX,
@@ -21,6 +23,28 @@ from app.modules.rooms.schemas import (
     OpenRoomIn,
 )
 from app.modules.spaces import service as spaces
+
+
+async def _new_code(db: AsyncSession) -> str:
+    """Six digits no other room has right now."""
+    while True:
+        code = f"{secrets.randbelow(10**CODE_LEN):0{CODE_LEN}}"
+        if not await db.scalar(select(exists().where(Room.code == code))):
+            return code
+
+
+async def new_code(db: AsyncSession, user_id: uuid.UUID) -> str:
+    """The old code and links stop working. Whoever is inside stays."""
+    room = await _hosted(db, user_id)
+    if room.code is None:
+        raise AppError("not_private", "Anyone in the space can come in.", 409)
+    room.code = await _new_code(db)
+    inside = select(RoomMember.user_id).where(RoomMember.room_id == room.id)
+    await db.execute(
+        delete(RoomPass).where(RoomPass.room_id == room.id, RoomPass.user_id.not_in(inside))
+    )
+    await db.commit()
+    return room.code
 
 
 async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> uuid.UUID:
@@ -43,6 +67,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         ends_at=(later or now) + timedelta(minutes=body.minutes),
         created_by=user_id,
         host_approves_time=body.host_approves_time,
+        code=await _new_code(db) if body.private else None,
     )
     db.add(room)
     await db.flush()

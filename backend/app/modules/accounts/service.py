@@ -3,12 +3,14 @@
 Services commit their own transaction. Routes stay thin and never touch tables directly.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from redis.asyncio import Redis
-from sqlalchemy import delete, select, update
+from redis.exceptions import RedisError
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +37,8 @@ from app.modules.accounts.schemas import ProfilePatch, SignupIn
 from app.modules.journal.models import JournalCopy
 from app.modules.push.models import PushDevice
 from app.security import breach, disposable, passwords, ratelimit, tokens, turnstile
+
+log = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
@@ -194,6 +198,17 @@ def password_changed_mail(user: User) -> Mail:
     )
 
 
+async def watch_signups(redis: Redis) -> None:
+    """Many more people than usual joining within an hour, from anywhere: the team gets an email, once an hour.
+    Nobody is stopped: it may be a church that just heard about us, or it may be bots."""
+    try:
+        so_far, _ = await ratelimit.hit(redis, "rl:signup:all", 3600)
+    except RedisError:
+        return
+    if so_far == get_settings().signups_worth_a_look:
+        log.error("unusually many sign-ups: %d in the last hour", so_far)
+
+
 async def signup(
     db: AsyncSession, redis: Redis, data: SignupIn, client: ClientInfo
 ) -> tuple[Session_, Mail | None]:
@@ -233,6 +248,7 @@ async def signup(
             Consent(user_id=user.id, kind=ConsentKind.TERMS, version=version),
         ]
     )
+    await watch_signups(redis)
     session = await open_session(db, user, client)
     mail = await _new_code_mail(db, user.email, ChallengePurpose.VERIFY_EMAIL)
     try:
@@ -263,7 +279,6 @@ async def login(
     email: str,
     password: str,
     client: ClientInfo,
-    turnstile_token: str | None = None,
 ) -> Session_ | CodeNext:
     s = get_settings()
     fail_key, ip_key = _login_keys(email, client.ip)
@@ -272,10 +287,6 @@ async def login(
     await ratelimit.ensure_below(redis, fail_key, s.login_max_failures)
     # guessing at one account from many addresses: slow everyone down for a while
     await ratelimit.ensure_below(redis, acct_key, s.login_account_max_failures)
-    if turnstile.enabled() and (
-        await ratelimit.count(redis, acct_key) >= s.turnstile_after_failures
-    ):
-        await turnstile.require(turnstile_token, client.ip)
 
     user = await get_user_by_email(db, email)
     if user is None or user.password_hash is None:
@@ -520,6 +531,8 @@ async def journal_code_mail(db: AsyncSession, redis: Redis, user: User) -> Mail:
 async def _new_code_mail(db: AsyncSession, email: str, purpose: ChallengePurpose) -> Mail:
     """Replace any live code for this email and purpose with a fresh one. Caller commits."""
     s = get_settings()
+    # two asks in the same instant (a double tap, a bot): one after the other, and the last code counts
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"code:{purpose}:{email}"))))
     await db.execute(
         delete(AuthChallenge).where(
             AuthChallenge.email == email,
@@ -626,11 +639,9 @@ async def forgot_password(
     redis: Redis,
     email: str,
     client: ClientInfo,
-    turnstile_token: str | None = None,
 ) -> Mail | None:
     """Always looks the same from outside. Only sends a code if the account exists."""
     s = get_settings()
-    await turnstile.require(turnstile_token, client.ip)
     await ratelimit.enforce(redis, f"rl:forgot:ip:{client.ip}", s.forgot_per_ip_per_hour, 3600)
     await ratelimit.enforce(redis, f"rl:forgot:email:{email}", s.code_requests_per_hour, 3600)
     user = await get_user_by_email(db, email)

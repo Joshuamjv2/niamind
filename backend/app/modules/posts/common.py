@@ -103,7 +103,9 @@ async def _outs(
     open_spaces = set(
         await db.scalars(
             select(Space.id).where(
-                Space.id.in_({p.space_id for p, _ in rows}), Space.status == "open"
+                Space.id.in_({p.space_id for p, _ in rows}),
+                Space.status == "open",
+                ~Space.private,  # what's said in a private space stays there
             )
         )
     )

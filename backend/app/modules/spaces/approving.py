@@ -1,13 +1,14 @@
 """New spaces wait for the Niamind team: only their starter sees one until somebody says yes.
 
-The team can switch this off, and then a new space opens straight away. Already waiting ones still get an answer.
+So does a new name for a space that is open: the old one stays up until the team says yes.
+The team can switch this off, and then both happen straight away. Already waiting ones still get an answer.
 """
 
 import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, conflict
@@ -118,6 +119,72 @@ async def _open(db: AsyncSession, space: Space, by: uuid.UUID | None = None) -> 
     ):
         if person != by:
             updates.tell(db, person, "space_opened", space=space.slug, title=space.title)
+
+
+async def ask_name(db: AsyncSession, space: Space, by: uuid.UUID, title: str) -> None:
+    """A new name for an open space: kept aside, and on the team's bell. The caller commits."""
+    await name_settled(db, space)
+    space.new_title, space.new_title_by, space.new_title_at = title, by, datetime.now(UTC)
+    who = await db.get(User, by)
+    for person in list(
+        await db.scalars(
+            select(User.id).where(User.is_staff.is_(True), User.status == UserStatus.ACTIVE)
+        )
+    ):
+        updates.tell(
+            db,
+            person,
+            "space_name_asked",
+            who=who.display_name if who else None,
+            space=space.slug,
+            title=space.title,
+            name=title,
+        )
+
+
+async def name_settled(db: AsyncSession, space: Space) -> None:
+    """Nothing waits any more: answered, taken back, or asked again."""
+    if space.new_title is None:
+        return
+    space.new_title = space.new_title_by = space.new_title_at = None
+    await db.execute(
+        delete(Update).where(
+            Update.kind == "space_name_asked", Update.data["space"].astext == space.slug
+        )
+    )
+
+
+async def answer_name(db: AsyncSession, by: User, slug: str, yes: bool, name: str) -> None:
+    """The team's yes or no to a new name. `name` is the one they saw, in case it changed meanwhile."""
+    space = await get_by_slug(db, slug)
+    if space.new_title is None or space.new_title != name:
+        raise conflict("name_changed", "That name isn’t waiting any more.")
+    old, asker = space.title, space.new_title_by
+    if yes:
+        if await db.scalar(
+            select(exists().where(func.lower(Space.title) == name.lower(), Space.id != space.id))
+        ):
+            raise conflict("title_taken", "There is already a space with that name.")
+        if space.initial == old[:1].upper():
+            space.initial = name[:1].upper()
+        space.title = name
+    await name_settled(db, space)
+    if asker != by.id:
+        updates.tell(
+            db,
+            asker,
+            "space_renamed" if yes else "space_name_no",
+            space=space.slug,
+            title=old,
+            name=name,
+        )
+    teamlog.note(
+        db,
+        by,
+        f"{'approved' if yes else 'said no to'} the name {teamlog.named(name)}",
+        place=old,
+    )
+    await db.commit()
 
 
 async def approve(db: AsyncSession, by: User, slug: str) -> Mail | None:

@@ -1,4 +1,5 @@
 import type {
+  AskOptions,
   JoinOptions,
   Circle,
   CreateSpaceInput,
@@ -56,6 +57,11 @@ export interface NiamindApi {
   space(id: string): Promise<Space>;
   /** A space with house rules needs agreeRules: true (after showing them). */
   joinSpace(id: string, options?: JoinOptions): Promise<Space['status']>;
+  /** Ask to join a private space; its keepers answer. */
+  askToJoin(id: string, options: AskOptions): Promise<unknown>;
+  takeBackAsk(id: string): Promise<unknown>;
+  /** Its keepers: let these people in, or not now. */
+  answerAsks(id: string, people: string[], yes: boolean): Promise<unknown>;
   /** Let your friends see you're in this space, or not. */
   showMeIn(id: string, on: boolean): Promise<unknown>;
   /** The starter edits their space. */
@@ -133,6 +139,10 @@ export interface NiamindApi {
   currentRoom(): Promise<string | null>;
   roomView(id: string): Promise<RoomView | null>;
   joinRoom(id: string): Promise<unknown>;
+  /** Give a private room's code: answers with the room, which you can now join. */
+  enterRoom(code: string): Promise<string>;
+  /** Hosts: a new code; the old one and links with it stop working. */
+  newRoomCode(): Promise<string>;
   leaveRoom(): Promise<unknown>;
   speak(): Promise<unknown>;
   /** a voice note for the room you are in: the recording itself, played by everyone in the room */

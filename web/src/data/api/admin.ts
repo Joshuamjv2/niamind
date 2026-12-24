@@ -10,6 +10,9 @@ export type AdminSpace = Space & {
   startedBy?: Person;
   /** when it was sent for approval */
   askedAt?: string;
+  /** who asked for `newTitle`, and when */
+  renamedBy?: Person;
+  renamedAt?: string;
 };
 /** A number the team can change (photos a day, say), with its safe range. */
 export type AppLimit = {
@@ -89,6 +92,9 @@ export type TeamMember = {
   /** they have two-step sign-in set up */ two_step?: boolean;
 };
 
+export type PeopleShown = 'everyone' | 'reported' | 'suspended';
+export const PEOPLE_PAGE = 40;
+
 const enc = encodeURIComponent;
 
 /** The team's tools. The server answers 404 to anyone else. */
@@ -102,6 +108,8 @@ export const adminApi = {
           from_page?: number;
           started_by?: PersonDto | null;
           asked_at?: string | null;
+          renamed_by?: PersonDto | null;
+          renamed_at?: string | null;
         })[]
       >('/v1/admin/spaces')
     ).map((s) => ({
@@ -111,13 +119,18 @@ export const adminApi = {
       fromPage: s.from_page ?? 0,
       ...(s.started_by ? { startedBy: personFromApi(s.started_by) } : {}),
       ...(s.asked_at ? { askedAt: s.asked_at } : {}),
+      ...(s.renamed_by ? { renamedBy: personFromApi(s.renamed_by) } : {}),
+      ...(s.renamed_at ? { renamedAt: s.renamed_at } : {}),
     })),
-  /** do new spaces wait for the team? */
+  /** do new spaces and new names wait for the team? */
   approving: () => call<{ on: boolean }>('/v1/admin/approving'),
   setApproving: (on: boolean) => call<{ on: boolean }>('/v1/admin/approving', { method: 'PUT', body: { on } }),
   approve: (space: string) => call<void>(`/v1/admin/spaces/${enc(space)}/approve`, { method: 'POST' }),
   sayNo: (space: string, reason: NoReason, words: string) =>
     call<void>(`/v1/admin/spaces/${enc(space)}/say-no`, { method: 'POST', body: { reason, words } }),
+  /** a new name for an open space */
+  answerName: (space: string, name: string, yes: boolean) =>
+    call<void>(`/v1/admin/spaces/${enc(space)}/name/${yes ? 'approve' : 'say-no'}`, { method: 'POST', body: { name } }),
   team: () => call<TeamMember[]>('/v1/admin/team'),
   addToTeam: (handle: string) => call<void>('/v1/admin/team', { method: 'POST', body: { handle } }),
   removeFromTeam: (handle: string) =>
@@ -166,11 +179,21 @@ export const adminApi = {
     call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${how === 'put_back' ? 'put-back' : 'lift'}`, {
       method: 'POST',
     }),
-  findPeople: async (q: string) =>
-    (await call<(Omit<AccountInfo, 'person'> & { person: PersonDto })[]>(`/v1/admin/people?q=${enc(q)}`)).map((a) => ({
-      ...a,
-      person: personFromApi(a.person),
-    })),
+  /** everyone, newest first, PEOPLE_PAGE at a time; or those whose name or handle starts with q */
+  people: async ({
+    q = '',
+    show = 'everyone',
+    after,
+  }: {
+    q?: string;
+    show?: PeopleShown;
+    after?: string | undefined;
+  }) =>
+    (
+      await call<(Omit<AccountInfo, 'person'> & { person: PersonDto })[]>(
+        `/v1/admin/people?${new URLSearchParams({ ...(q ? { q } : {}), show, ...(after ? { after } : {}) }).toString()}`,
+      )
+    ).map((a) => ({ ...a, person: personFromApi(a.person) })),
   suspend: (handle: string) =>
     call<void>(`/v1/admin/people/${enc(handle.replace(/^@/, ''))}/suspend`, { method: 'POST' }),
   lift: (handle: string) => call<void>(`/v1/admin/people/${enc(handle.replace(/^@/, ''))}/lift`, { method: 'POST' }),

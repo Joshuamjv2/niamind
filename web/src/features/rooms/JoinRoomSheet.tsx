@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
-import { Avatar, Sheet, useToast } from '@/ui';
+import { Avatar, Lock, Sheet, useToast } from '@/ui';
 import { useCurrentRoom, useRefreshRooms, useRooms } from './hooks';
+import { RoomCode } from './RoomCode';
 import { useRoomUi } from './roomStore';
 
 const big = 'w-full min-h-[54px] rounded-full border-[1.5px] border-cream bg-teal text-lg font-bold text-white';
@@ -21,7 +22,9 @@ export function JoinRoomSheet() {
   const r = rooms.find((x) => x.id === joinId);
   const other = rooms.find((x) => x.id === current && x.id !== joinId);
   const space =
-    r?.spaceId === 'open' ? 'Open to everyone' : `in ${spaces.find((s) => s.id === r?.spaceId)?.title ?? 'a space'}`;
+    r?.spaceId === 'open'
+      ? 'Open to everyone'
+      : `in ${spaces.find((s) => s.id === r?.spaceId)?.title ?? r?.spaceName ?? 'a space'}`;
   const full = !!r && !r.startsAt && r.here >= r.cap;
 
   const join = async () => {
@@ -49,60 +52,71 @@ export function JoinRoomSheet() {
           <p className="m-0 text-[17px] text-cream/85">
             Hosted by {r.hosts.map((h) => (h.id === 'me' ? 'you' : h.name)).join(' and ')}
           </p>
-          <div className="flex items-center">
-            {r.faces.slice(0, 5).map((f) => (
-              <span key={f.id} className="-mr-2.5">
-                <Avatar a={f.avatar} size={44} />
-              </span>
-            ))}
-            <span className="ml-6 text-[17px] font-bold">{r.startsAt ? 'Not started yet' : `${r.here} here`}</span>
-          </div>
-          <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
-            <p className="m-0 font-bold">On the table right now</p>
-            <p className="m-0 mt-0.5 text-[15px] text-cream/85">{r.topic || 'Whatever comes up'}</p>
-          </div>
-          <p className="m-0 text-[15px] text-cream/80">
-            You’ll come in as a listener. Nobody sees you until you choose to speak.
-          </p>
-          {other && !r.startsAt && !full ? (
-            <p className="m-0 text-sm leading-snug opacity-90">
-              You’ll leave “{other.title}”. You can only be in one room at a time.
-            </p>
-          ) : null}
-
-          {r.startsAt ? (
-            <button
-              type="button"
-              className={big}
-              onClick={async () => {
-                const going = await api.toggleGoing(r.id);
-                await refresh();
-                say(going ? `We’ll remind you at ${r.startsAt}.` : 'Okay, no reminder.');
-              }}
-            >
-              {r.going ? 'You’re going. Tap to undo' : `I’ll be there at ${r.startsAt}`}
-            </button>
-          ) : full ? (
+          {r.locked ? (
             <>
-              <p className="m-0 rounded-[14px] border-2 border-dashed border-cream/50 px-3.5 py-3 text-[15px] leading-snug">
-                This room is full ({r.cap} people). Join the line and you’ll be let in when someone leaves.
+              <p className="m-0 flex items-center gap-2 text-[17px] font-bold">
+                <Lock size={18} /> {r.startsAt ? `Starts ${r.startsAt}` : `${r.here} here`}
               </p>
-              <button
-                type="button"
-                className={big}
-                onClick={async () => {
-                  const inLine = await api.toggleLine(r.id);
-                  await refresh();
-                  say(inLine ? 'You’re in the line.' : 'You left the line.');
-                }}
-              >
-                {r.inLine ? 'Leave the line' : 'Join the line'}
-              </button>
+              <RoomCode done={close} />
             </>
           ) : (
-            <button type="button" className={big} disabled={busy} onClick={() => void join()}>
-              Join the room
-            </button>
+            <>
+              <div className="flex items-center">
+                {r.faces.slice(0, 5).map((f) => (
+                  <span key={f.id} className="-mr-2.5">
+                    <Avatar a={f.avatar} size={44} />
+                  </span>
+                ))}
+                <span className="ml-6 text-[17px] font-bold">{r.startsAt ? 'Not started yet' : `${r.here} here`}</span>
+              </div>
+              <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
+                <p className="m-0 font-bold">On the table right now</p>
+                <p className="m-0 mt-0.5 text-[15px] text-cream/85">{r.topic || 'Whatever comes up'}</p>
+              </div>
+              <p className="m-0 text-[15px] text-cream/80">
+                You’ll come in as a listener. Nobody sees you until you choose to speak.
+              </p>
+              {other && !r.startsAt && !full ? (
+                <p className="m-0 text-sm leading-snug opacity-90">
+                  You’ll leave “{other.title}”. You can only be in one room at a time.
+                </p>
+              ) : null}
+
+              {r.startsAt ? (
+                <button
+                  type="button"
+                  className={big}
+                  onClick={async () => {
+                    const going = await api.toggleGoing(r.id);
+                    await refresh();
+                    say(going ? `We’ll remind you at ${r.startsAt}.` : 'Okay, no reminder.');
+                  }}
+                >
+                  {r.going ? 'You’re going. Tap to undo' : `I’ll be there at ${r.startsAt}`}
+                </button>
+              ) : full ? (
+                <>
+                  <p className="m-0 rounded-[14px] border-2 border-dashed border-cream/50 px-3.5 py-3 text-[15px] leading-snug">
+                    This room is full ({r.cap} people). Join the line and you’ll be let in when someone leaves.
+                  </p>
+                  <button
+                    type="button"
+                    className={big}
+                    onClick={async () => {
+                      const inLine = await api.toggleLine(r.id);
+                      await refresh();
+                      say(inLine ? 'You’re in the line.' : 'You left the line.');
+                    }}
+                  >
+                    {r.inLine ? 'Leave the line' : 'Join the line'}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className={big} disabled={busy} onClick={() => void join()}>
+                  Join the room
+                </button>
+              )}
+            </>
           )}
           <button
             type="button"

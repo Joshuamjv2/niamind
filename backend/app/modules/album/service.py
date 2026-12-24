@@ -115,7 +115,7 @@ async def _outs(
             .where(AlbumHeart.photo_id.in_(ids))
             .group_by(AlbumHeart.photo_id)
         )
-        counts = dict(rows.tuples().all())
+        counts = dict(rows.all())
     out = []
     for p in photos:
         m = pictures.get(p.media_id)

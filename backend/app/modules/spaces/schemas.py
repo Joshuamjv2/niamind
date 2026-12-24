@@ -65,6 +65,7 @@ class SpaceFields(BaseModel):
     own_topics: list[Annotated[str, Field(min_length=2, max_length=40)]] = Field(
         default=[], max_length=3
     )
+    private: bool = False  # people ask to join, and a keeper lets them in
     rules: list[Rule] = Field(default_factory=list, max_length=RULES_MAX)
     photos: list[uuid.UUID] = Field(default_factory=list, max_length=PHOTOS_MAX)
 
@@ -97,6 +98,7 @@ class UpdateSpaceIn(BaseModel):
     mark: str | None = Field(default=None, max_length=8)
     cover: uuid.UUID | None = None
     rules: list[Rule] | None = Field(default=None, max_length=RULES_MAX)
+    private: bool | None = None
     topics: list[str] | None = Field(default=None, max_length=3)  # the whole set
     own_topics: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
         default=None, max_length=3
@@ -182,6 +184,33 @@ class AskingOut(BaseModel):
     removed_at: datetime
 
 
+class AskIn(BaseModel):
+    """Asking to join a private space, with a few words if you like."""
+
+    words: str = Field(default="", max_length=200)
+    agree_rules: bool = False
+    shown: bool = False
+    via: Literal["page"] | None = None
+
+    @field_validator("words")
+    @classmethod
+    def _tidy(cls, v: str) -> str:
+        return v.strip()
+
+
+class AnswerAsksIn(BaseModel):
+    people: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    yes: bool
+
+
+class WantsInOut(BaseModel):
+    """Someone asking to join, as its keepers see it."""
+
+    person: PersonOut
+    words: str
+    at: datetime
+
+
 class SpaceOut(BaseModel):
     """A space as the app shows it. `id` is the slug. No member counts."""
 
@@ -204,6 +233,11 @@ class SpaceOut(BaseModel):
     # only on one space, for someone its keepers took out of it: "removed", then "asked" once they asked the
     # keepers to let them back. After a no the space is gone for them, so there's no third state.
     removed: Literal["removed", "asked"] | None = None
+    private: bool = False
+    # you asked to join this private one: "waiting", or "not_now" (you can ask again in a while)
+    asked: Literal["waiting", "not_now"] | None = None
+    invited: bool = False  # a keeper of this private one invited you: you can just join
+    wants_in: list[WantsInOut] = []  # only on one space, for its starter and keepers
     asking: list[AskingOut] = []  # only on one space, for its starter and keepers
     shown: bool = False  # you're in it, and let your friends see that
     # friends of yours in it who let friends see; never a count, just whether there are others
@@ -211,9 +245,14 @@ class SpaceOut(BaseModel):
     known_more: bool = False
     can_delete: bool = False
     topics: list[str] = []  # what it's about (topic slugs); public
+    new_title: str | None = None  # a new name waiting for the team: only for those who can edit
     own_topics: list[
         str
     ] = []  # its starter's own words, waiting for the team: only for those who can edit
+
+
+class NameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)  # the waiting name being answered
 
 
 class InviteIn(BaseModel):
@@ -232,3 +271,5 @@ class AdminSpaceOut(SpaceOut):
     from_page: int = 0  # people who joined through its public page
     started_by: PersonOut | None = None
     asked_at: datetime | None = None
+    renamed_by: PersonOut | None = None  # who asked for `new_title`, and when
+    renamed_at: datetime | None = None

@@ -73,3 +73,6 @@ Thumbs.db
 coverage.xml
 .tanstack/
 .env.legacy-backend
+
+# kept on this computer only, not in the repository
+marketing/

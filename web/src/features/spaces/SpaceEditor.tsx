@@ -15,7 +15,7 @@ import type { Media } from '@/data/api/dto';
 import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
 import { uploadPhoto } from '@/features/media/upload';
-import { Button } from '@/ui';
+import { Button, Chip, Lock } from '@/ui';
 import { SpaceBadge } from './SpaceBadge';
 
 /** Soft colours first, then deep ones. Words on a space's colour switch to light on the deep ones. */
@@ -54,6 +54,7 @@ export type SpaceDraft = {
   colour: string;
   mark: string | null;
   cover: Media | Space['cover'] | null;
+  private: boolean;
   rules: Rule[];
   photos: PostPhoto[];
   topics: string[];
@@ -68,6 +69,7 @@ export function draftOf(s?: Space): SpaceDraft {
       colour: SPACE_COLOURS[0]!.hex,
       mark: null,
       cover: null,
+      private: false,
       rules: [],
       photos: [],
       topics: [],
@@ -80,6 +82,7 @@ export function draftOf(s?: Space): SpaceDraft {
     colour: s.colour,
     mark: s.initial === letter ? null : s.initial,
     cover: s.cover ?? null,
+    private: !!s.private,
     rules: s.rules ?? [],
     photos: s.photos ?? [],
     topics: s.topics ?? [],
@@ -95,12 +98,14 @@ type Props = {
   busy: boolean;
   error: string | null;
   onSubmit: (d: SpaceDraft) => void;
+  /** a new name waiting for the team's yes, and the one that stays up until then */
+  waiting?: { name: string; now: string } | undefined;
   /** shown under the save button (e.g. deleting, when editing) */
   footer?: React.ReactNode;
 };
 
 /** Name, what it's about, how it looks and its house rules. Used to start a space and to edit one. */
-export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, footer }: Props) {
+export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiting, footer }: Props) {
   // how many photos a space may have: the team sets it in the app
   const photosMax =
     useQuery({ queryKey: ['media', 'limits'], queryFn: mediaApi.limits, staleTime: 10 * 60_000, retry: 1 }).data
@@ -158,6 +163,28 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, foote
         onChange={(e) => set({ title: e.target.value })}
         maxLength={40}
       />
+      {waiting && d.title.trim() === waiting.name ? (
+        <p className="m-0 mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded-full border-[1.5px] border-ink bg-butter px-2.5 py-0.5 text-[12.5px] font-bold">
+            Waiting for approval
+          </span>
+          <span>
+            Still <b>{waiting.now}</b> for now
+          </span>
+        </p>
+      ) : null}
+
+      <p className={label} id={`${uid}-who`}>
+        Who can join
+      </p>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${uid}-who`}>
+        <Chip pressed={!d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: false })}>
+          Anyone
+        </Chip>
+        <Chip pressed={d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: true })}>
+          <Lock /> Ask a keeper first
+        </Chip>
+      </div>
 
       <label className={label} htmlFor={`${uid}-about`}>
         What’s it about?

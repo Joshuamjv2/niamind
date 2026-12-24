@@ -37,6 +37,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [cap, setCap] = useState(8);
   const [minutes, setMinutes] = useState<(typeof ROOM_LENGTHS)[number]>(60);
   const [approve, setApprove] = useState(false);
+  const [secret, setSecret] = useState(false);
   const [busy, setBusy] = useState(false);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
@@ -48,10 +49,18 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         setBusy(true);
         try {
           await ensureJoined(spaceId, spaces);
-          const id = await api.openRoom({ title, topic, spaceId, cap, minutes, hostApprovesTime: approve });
+          const id = await api.openRoom({
+            title,
+            topic,
+            spaceId,
+            cap,
+            minutes,
+            hostApprovesTime: approve,
+            private: secret,
+          });
           await refresh(id);
           close();
-          say('Your room is open. You’re the host.');
+          say(secret ? 'Your room is open. The code is under Host tools.' : 'Your room is open. You’re the host.');
           void navigate({ to: '/rooms/$id', params: { id } });
         } catch {
           say('Could not open the room. Try again.');
@@ -85,6 +94,17 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
       <div className="mt-4">
         <SpaceChoice value={spaceId} onChange={setPicked} />
       </div>
+      <p className={label} id="room-who">
+        Who can come in
+      </p>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby="room-who">
+        <Chip pressed={!secret} className="min-h-11 text-[15px]" onClick={() => setSecret(false)}>
+          The whole space
+        </Chip>
+        <Chip pressed={secret} className="min-h-11 text-[15px]" onClick={() => setSecret(true)}>
+          With a code
+        </Chip>
+      </div>
       <p className={label}>How big</p>
       <div className="flex flex-wrap gap-2">
         {SIZES.map((s) => (
@@ -114,9 +134,6 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           +
         </Button>
       </div>
-      <p className="nm-muted m-0 mt-1.5 text-[13px]">
-        Anyone in the space can come in while there’s a place. When it’s full, people can wait in line.
-      </p>
       <p className={label} id="room-length">
         How long
       </p>
@@ -138,14 +155,6 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           I say yes first
         </Chip>
       </div>
-      <p className="nm-muted m-0 mt-1.5 text-[13px]">
-        {approve
-          ? 'Near the end, people inside can ask you for more time.'
-          : 'Near the end, anyone inside can add more time if you’re all still talking.'}
-      </p>
-      <p className="nm-muted m-0 mt-4 text-sm leading-snug">
-        A room is live and small. Nothing is kept when it closes, except the notes people take with them.
-      </p>
       <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">
         Open the room
       </Button>

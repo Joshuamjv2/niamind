@@ -111,3 +111,61 @@ async def test_the_team_can_turn_it_off(client: httpx.AsyncClient) -> None:
     await client.put(url, headers=team, json={"on": True})
     r = await client.post("/v1/spaces", headers=me, json={**NEW, "title": "More bakers"})
     assert r.json()["status"] == "waiting"
+
+
+async def test_a_new_name_for_an_open_space_waits(client: httpx.AsyncClient) -> None:
+    team = await staff(client, 9)
+    me, other = bearer(await signup(client, 1)), bearer(await signup(client, 2))
+    await client.post("/v1/spaces", headers=me, json=NEW)
+    await client.post("/v1/admin/spaces/bakers/approve", headers=team)
+
+    async def space(h: Headers) -> tuple[str, str, str | None]:
+        s = (await client.get("/v1/spaces/bakers", headers=h)).json()
+        return s["title"], s["initial"], s["new_title"]
+
+    async def rename(to: str, h: Headers = me, about: str = NEW["about"]) -> int:
+        body = {"title": to, "mark": to[0], "about": about}
+        return (await client.patch("/v1/spaces/bakers", headers=h, json=body)).status_code
+
+    async def answer(how: str, name: str, h: Headers = team) -> httpx.Response:
+        return await client.post(
+            f"/v1/admin/spaces/bakers/name/{how}", headers=h, json={"name": name}
+        )
+
+    assert await rename("Cake people", about="Mostly cake, and the odd loaf of good bread.") == 204
+    assert await space(me) == ("Bakers", "B", "Cake people")
+    assert await space(other) == ("Bakers", "B", None)  # nobody else hears of it
+    assert (await client.get("/v1/spaces/bakers", headers=other)).json()["about"][:6] == "Mostly"
+    assert await told(client, team) == [("space_name_asked", "bakers")]
+    (row,) = [
+        s for s in (await client.get("/v1/admin/spaces", headers=team)).json() if s["new_title"]
+    ]
+    assert row["renamed_by"]["handle"].endswith("1") and row["renamed_at"]
+
+    # changed again before anyone looked: only the last one waits, and only what the team saw is answered
+    await rename("Kitchen table")
+    assert await told(client, team) == [("space_name_asked", "bakers")]
+    assert (await answer("approve", "Cake people")).json()["error"]["code"] == "name_changed"
+    assert (await answer("approve", "Kitchen table", other)).status_code == 404
+    assert (await answer("approve", "Kitchen table")).status_code == 204
+    assert await space(other) == ("Kitchen table", "K", None)
+    assert await told(client, team) == []
+    assert ("space_renamed", "bakers") in await told(client, me)
+
+    await rename("Something nasty")
+    assert (await answer("say-no", "Something nasty")).status_code == 204
+    assert await space(me) == ("Kitchen table", "K", None)
+    assert ("space_name_no", "bakers") in await told(client, me)
+    log = str((await client.get("/v1/admin/log", headers=team)).json())
+    assert "approved the name Kitchen table" in log and "said no to the name Something nasty" in log
+
+    # taking it back, the team's own changes, and approving switched off
+    await rename("One")
+    await rename("Kitchen table")
+    assert await space(me) == ("Kitchen table", "K", None) and await told(client, team) == []
+    await rename("Two people")
+    await rename("Three people", team)
+    assert await space(me) == ("Three people", "T", None)
+    await client.put("/v1/admin/approving", headers=team, json={"on": False})
+    await rename("Four people")
+    assert await space(other) == ("Four people", "F", None)

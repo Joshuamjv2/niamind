@@ -6,9 +6,9 @@ import { env } from '@/lib/env';
 
 /** A copy from when journals were locked with a code before they left the phone. */
 export type OldCopy = OldLock & { id: string; items: number };
-export type OldItem = { id: string; seq: number; gone: boolean; data: string | null; big: boolean };
-export type JournalState = { lock: boolean; open: boolean; old_copy: OldCopy | null };
-export type Row = Record<string, unknown>;
+type OldItem = { id: string; seq: number; gone: boolean; data: string | null; big: boolean };
+type JournalState = { lock: boolean; open: boolean; old_copy: OldCopy | null };
+type Row = Record<string, unknown>;
 export type EntryIn = { id: string; kind: Kind; row: Row | null };
 export type Entry = EntryIn & { seq: number };
 export type Saved = { before: number; seq: number };

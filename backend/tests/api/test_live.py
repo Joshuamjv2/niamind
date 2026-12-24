@@ -152,3 +152,22 @@ async def test_signing_out_everywhere_ends_the_connection(
                 break
             await asyncio.sleep(0.1)
         assert ws.closed == 4401
+
+
+async def test_one_person_cant_open_connections_without_end(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "live_connections_per_person", 2)
+    token, _ = await account(client, 1)
+    other, _ = await account(client, 2)
+    async with connected(token), connected(token):
+        ws = FakeSocket()
+        ws.incoming.put_nowait({"t": "auth", "token": token})
+        await asyncio.wait_for(live.serve(ws), 3)
+        assert ws.closed == 4429
+        async with connected(other):  # nobody else is held up
+            pass
+    async with connected(token):  # closing one makes room again
+        pass

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createRouter, createMemoryHistory } from '@tanstack/react-router';
+import { RouterProvider, createRouter, createMemoryHistory, type AnyRoute } from '@tanstack/react-router';
 import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@fontsource-variable/caveat/wght.css';
@@ -38,6 +38,16 @@ const router = createRouter({
   defaultPendingMs: 150,
   defaultPendingMinMs: 400,
 });
+
+// The app's own code loads while we find out who is signed in, instead of after; the main screens follow
+// once things are quiet, so moving between them doesn't wait for code.
+const load = (r: AnyRoute | undefined) => r && void Promise.resolve(router.loadRouteChunk(r)).catch(() => undefined); // offline: it tries again when opened
+if (!/^\/(auth|join)\b/.test(window.location.pathname)) {
+  load(router.routesById['/_app']);
+  load(router.getMatchedRoutes(window.location.pathname)[0].at(-1));
+  const main = ['/_app/', '/_app/out-there', '/_app/search', '/_app/circle', '/_app/updates'] as const;
+  window.addEventListener('load', () => setTimeout(() => main.forEach((id) => load(router.routesById[id])), 3_000));
+}
 
 watchForProblems(() => router.state.matches.at(-1)?.routeId ?? '');
 

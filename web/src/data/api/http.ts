@@ -1,6 +1,7 @@
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
 import type {
+  AskOptions,
   JoinOptions,
   Circle,
   Comment,
@@ -63,7 +64,12 @@ type SpaceDto = {
   removed?: 'removed' | 'asked' | null;
   topics?: string[];
   own_topics?: string[];
+  new_title?: string | null;
   shown?: boolean;
+  private?: boolean;
+  asked?: Space['asked'] | null;
+  invited?: boolean;
+  wants_in?: { person: PersonDto; words: string; at: string }[];
   known?: { person: PersonDto }[];
   known_more?: boolean;
   asking?: { person: PersonDto; words: string; reason: string; removed_at: string }[];
@@ -121,6 +127,9 @@ type RoomDto = {
   space_name?: string;
   ends_at?: string | null;
   host_approves_time?: boolean;
+  private?: boolean;
+  let_in?: boolean;
+  code?: string | null;
 };
 type MessageDto = {
   id: string;
@@ -207,6 +216,7 @@ const space = (s: SpaceDto): Space => ({
   canDelete: s.can_delete ?? (s.mine && s.status !== 'open'),
   ...(s.topics?.length ? { topics: s.topics } : {}),
   ...(s.own_topics?.length ? { ownTopics: s.own_topics } : {}),
+  ...(s.new_title ? { newTitle: s.new_title } : {}),
   ...(s.removed ? { removed: s.removed } : {}),
   ...(s.asking?.length
     ? {
@@ -219,6 +229,12 @@ const space = (s: SpaceDto): Space => ({
       }
     : {}),
   ...(s.shown ? { shown: true } : {}),
+  ...(s.private ? { private: true } : {}),
+  ...(s.asked ? { asked: s.asked } : {}),
+  ...(s.invited ? { invited: true } : {}),
+  ...(s.wants_in?.length
+    ? { wantsIn: s.wants_in.map((w) => ({ person: person(w.person), words: w.words, at: w.at })) }
+    : {}),
   ...(s.known?.length ? { known: s.known.map((k) => ({ person: person(k.person) })), knownMore: !!s.known_more } : {}),
 });
 export const spaceFromApi = space;
@@ -308,6 +324,8 @@ const room = (r: RoomDto): Room => ({
   ...(r.space_name ? { spaceName: r.space_name } : {}),
   ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
   ...(r.host_approves_time ? { hostApprovesTime: true } : {}),
+  ...(r.private ? { private: true, locked: r.let_in === false } : {}),
+  ...(r.code ? { code: r.code } : {}),
 });
 const message = (m: MessageDto): RoomMessage => ({
   id: m.id,
@@ -376,6 +394,14 @@ export const httpApi = {
       })
     ).status;
   },
+  askToJoin: (id: string, { words, agreeRules, via, shown }: AskOptions) =>
+    call<void>(`/v1/spaces/${enc(id)}/ask`, {
+      method: 'POST',
+      body: { words, agree_rules: !!agreeRules, shown: !!shown, ...(via ? { via } : {}) },
+    }),
+  takeBackAsk: (id: string) => call<void>(`/v1/spaces/${enc(id)}/ask`, { method: 'DELETE' }),
+  answerAsks: (id: string, people: string[], yes: boolean) =>
+    call<void>(`/v1/spaces/${enc(id)}/asks`, { method: 'POST', body: { people, yes } }),
   showMeIn: (id: string, on: boolean) => call<void>(`/v1/spaces/${enc(id)}/shown`, { method: 'PUT', body: { on } }),
   updateSpace: (id: string, input: UpdateSpaceInput) =>
     call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
@@ -512,6 +538,9 @@ export const httpApi = {
     }
   },
   joinRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }),
+  enterRoom: async (code: string) =>
+    (await call<{ id: string }>('/v1/rooms/enter', { method: 'POST', body: { code } })).id,
+  newRoomCode: async () => (await call<{ code: string }>('/v1/me/room/code', { method: 'POST' })).code,
   leaveRoom: () => call<void>('/v1/me/room/leave', { method: 'POST' }),
   speak: () => call<void>('/v1/me/room/speak', { method: 'POST' }),
   uploadVoice: async (blob: Blob, secs: number) => {
@@ -547,6 +576,7 @@ export const httpApi = {
           cap: input.cap,
           minutes: input.minutes ?? 60,
           host_approves_time: !!input.hostApprovesTime,
+          ...(input.private ? { private: true } : {}),
         },
       })
     ).id,

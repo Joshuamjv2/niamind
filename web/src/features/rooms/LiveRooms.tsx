@@ -1,5 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
+import { Lock } from '@/ui';
 import { useCurrentRoom, useRooms } from './hooks';
 import { useRoomUi } from './roomStore';
 import { endsLabel, useNow } from './roomTime';
@@ -133,7 +134,7 @@ function Rows({
             >
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-[15px] font-bold leading-tight [overflow-wrap:anywhere]">
-                  {r.title}
+                  {r.title} {r.private ? <Lock size={13} /> : null}
                 </span>
                 <span className="mt-0.5 block truncate text-[13px] text-muted">{liveLine(r, here, now)}</span>
               </span>

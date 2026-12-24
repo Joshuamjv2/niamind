@@ -70,7 +70,13 @@ async def public_post(
         return None
     space = await db.get(Space, post.space_id)
     author = await db.get(User, post.author_id)
-    if space is None or space.status != "open" or author is None or author.status != "active":
+    if (
+        space is None
+        or space.status != "open"
+        or space.private
+        or author is None
+        or author.status != "active"
+    ):
         return None
     if not await is_member(db, space.id, post.author_id):
         return None

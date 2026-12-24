@@ -109,7 +109,7 @@ function List() {
   const { data: team } = useQuery({ queryKey: ['admin', 'team'], queryFn: adminApi.team });
   const { data: log } = useQuery({ queryKey: ['admin', 'log', 'latest'], queryFn: () => adminApi.log() });
 
-  const waiting = spaces?.filter((s) => s.status === 'waiting') ?? [];
+  const waiting = spaces?.filter((s) => s.status === 'waiting' || s.newTitle) ?? [];
   const first = reports?.[0];
   const what = {
     post: 'A post',
@@ -131,7 +131,7 @@ function List() {
           under={
             waiting.length || approving?.on !== false
               ? spaces
-                ? some(waiting.map((s) => s.title))
+                ? some(waiting.map((s) => s.newTitle ?? s.title))
                 : '…'
               : 'Off: new ones open straight away'
           }
@@ -175,7 +175,7 @@ function List() {
           bg="bg-sand"
           art={<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0" />}
           title={TEAM_PARTS.people}
-          under="Find someone"
+          under="Everyone on Niamind"
         />
         <TeamLine
           to="topics"

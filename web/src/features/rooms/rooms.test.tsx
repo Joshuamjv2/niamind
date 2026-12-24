@@ -5,6 +5,7 @@ import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
+import { db } from '@/data/api/mock/state';
 import { mockTiming } from '@/data/api/mockDb';
 import { book, emptyBook } from '@/data/journal/book';
 
@@ -63,6 +64,35 @@ describe('the pretend server', () => {
 });
 
 describe('a room', () => {
+  it('shows what you say at once, keeps the order, and says so if it did not get there', async () => {
+    await joinLateNight();
+    const r = within((await room())!);
+    await userEvent.click(r.getByRole('button', { name: 'Join the conversation' }));
+    const box = await r.findByRole('textbox', { name: 'Write a message' });
+    const real = api.sendRoomMessage;
+    let go = () => {};
+    const slow = vi
+      .spyOn(api, 'sendRoomMessage')
+      .mockImplementationOnce(async (t) => {
+        await new Promise<void>((ok) => (go = ok));
+        return real(t);
+      })
+      .mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    await userEvent.type(box, 'First{Enter}');
+    await userEvent.type(box, 'Second{Enter}');
+    expect(r.getAllByText('Sending…')).toHaveLength(2);
+    expect(slow).toHaveBeenCalledTimes(1); // the second waits its turn
+    go();
+    expect(await r.findByRole('button', { name: 'First' })).toBeInTheDocument();
+    expect(await r.findByText('Not sent')).toBeInTheDocument();
+    await waitFor(() => expect(r.getAllByText('First')).toHaveLength(1));
+    await userEvent.click(r.getByRole('button', { name: 'Try again' }));
+    expect(await r.findByRole('button', { name: 'Second' })).toBeInTheDocument();
+    await waitFor(() => expect(r.queryByText('Sending…')).toBeNull());
+    expect(r.getAllByText('Second')).toHaveLength(1);
+    expect(db.roomMsgs.r1!.slice(-2).map((m) => m.text)).toEqual(['First', 'Second']);
+  });
+
   it('you listen, then join the conversation and speak, and can keep a line', async () => {
     await joinLateNight();
     const r = (await room())!;

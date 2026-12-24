@@ -6,7 +6,7 @@
  * time with their password).
  */
 type Bytes = Uint8Array<ArrayBuffer>;
-export type OldSpare = { salt: string; rounds: number; wrapped: string };
+type OldSpare = { salt: string; rounds: number; wrapped: string };
 export type OldLock = OldSpare & { sealed_code: string; spare: OldSpare | null };
 
 const enc = new TextEncoder();

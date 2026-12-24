@@ -54,22 +54,17 @@ class Settings(BaseSettings):
     # codes sent by email (verify email, password reset)
     code_ttl_minutes: int = 10
     code_max_attempts: int = 5
-    require_email_verification: bool = (
-        False  # if True, unverified accounts can sign in but /me flags it
-    )
 
     # --- rate limits (fixed windows, Redis) ---
     login_max_failures: int = 5
     login_window_seconds: int = 900
     login_account_max_failures: int = 20  # per email from anywhere, so many addresses cannot guess
-    turnstile_after_failures: int = (
-        3  # when Turnstile is on, sign-in asks for it after this many misses
-    )
     worker_interval_seconds: int = 300
     # One address can be a whole room of people: a meetup's Wi-Fi, or a phone network's shared address.
     # These only stop floods; guessing at one account is limited per account, above.
     ip_login_max_attempts: int = 200
     signup_per_ip_per_hour: int = 100
+    signups_worth_a_look: int = 150  # in an hour, from everywhere: the team is emailed
     forgot_per_ip_per_hour: int = 60
     uploads_per_ip_per_hour: int = 600  # each person has their own daily limit too
     code_requests_per_hour: int = 5  # per account
@@ -123,6 +118,8 @@ class Settings(BaseSettings):
     comments_per_day: int = 200
     rooms_opened_per_day: int = 6
     room_messages_per_minute: int = 20
+    live_connections_per_person: int = 12  # open apps and tabs at once, per API process
+    room_wrong_codes_per_hour: int = 10  # tries at a private room's code, per person
     room_close_grace_seconds: int = 60  # the heads-up before a closed room is deleted
     room_empty_minutes: int = 10  # an empty room is deleted after this
     room_away_minutes: int = 5  # someone whose app has not checked in for this long has left
@@ -169,6 +166,8 @@ class Settings(BaseSettings):
     behind_cloudflare: bool = False
     # Requests per minute per address for the whole API (a safety net, not a product feature)
     api_requests_per_minute: int = 3000
+    # the same per signed-in person. Opening the app is about a dozen; a busy room, one or two a second
+    person_requests_per_minute: int = 600
     # Keep concurrent password hashes bounded: each one needs argon2_memory_kib of RAM
     argon2_concurrency: int = 2
 

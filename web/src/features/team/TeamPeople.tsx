@@ -1,26 +1,46 @@
 import { useDeferredValue, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { adminApi, type AccountInfo } from '@/data/api/admin';
+import { adminApi, PEOPLE_PAGE, type AccountInfo, type PeopleShown } from '@/data/api/admin';
 import { describeError } from '@/features/auth/messages';
 import { spaceError } from '@/features/spaces/messages';
-import { Avatar, TypeToConfirm, useToast } from '@/ui';
+import { Avatar, Chip, Sheet, TypeToConfirm, useToast } from '@/ui';
 
 const pill =
   'inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink no-underline disabled:opacity-50';
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
-/** Find someone by name or handle: how they're doing here, and what can be done. */
+const SHOWN: [PeopleShown, string][] = [
+  ['everyone', 'Newest'],
+  ['reported', 'Reported'],
+  ['suspended', 'Suspended'],
+];
+const day = (iso: string) => {
+  const d = new Date(iso);
+  const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (ago <= 1) return ago === 1 ? 'yesterday' : 'today';
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
+};
+
+/** Everyone on Niamind, newest first. Tap someone for how they're doing here, and what can be done. */
 export function TeamPeople() {
   const [q, setQ] = useState('');
-  const asked = useDeferredValue(q.trim());
-  const found = useQuery({
-    queryKey: ['admin', 'people', asked],
-    queryFn: () => adminApi.findPeople(asked),
-    enabled: asked.replace(/^@/, '').length >= 2,
+  const [show, setShow] = useState<PeopleShown>('everyone');
+  const [open, setOpen] = useState<string | null>(null);
+  const asked = useDeferredValue(q.trim().replace(/^@/, ''));
+  const found = useInfiniteQuery({
+    queryKey: ['admin', 'people', asked, show],
+    queryFn: ({ pageParam }) => adminApi.people({ q: asked, show, after: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.length >= PEOPLE_PAGE ? last.at(-1)!.person.id : undefined),
     placeholderData: (was) => was,
   });
-  const list = asked.replace(/^@/, '').length >= 2 ? (found.data ?? []) : [];
+  const list = found.data?.pages.flat() ?? [];
+  const one = list.find((p) => p.person.id === open);
   return (
     <div>
       <input
@@ -35,22 +55,69 @@ export function TeamPeople() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
+      <div className="mt-2.5 flex gap-2" role="group" aria-label="Show">
+        {SHOWN.map(([k, label]) => (
+          <Chip key={k} pressed={show === k} className="min-h-11" onClick={() => setShow(k)}>
+            {label}
+          </Chip>
+        ))}
+      </div>
       {found.isError ? (
         <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
           {describeError(found.error)}
         </p>
       ) : null}
       {found.isSuccess && !found.isPlaceholderData && !list.length ? (
-        <p className="m-0 mt-4 text-muted">Nobody by that name.</p>
+        <p className="m-0 mt-4 text-muted">{asked ? 'Nobody by that name.' : 'Nobody.'}</p>
       ) : null}
-      <ul className="m-0 mt-4 flex list-none flex-col gap-3.5 p-0">
-        {list.map((p) => (
-          <Someone key={p.person.id} p={p} />
-        ))}
-      </ul>
+      {list.length ? (
+        <ul className="m-0 mt-2.5 list-none rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-0.5">
+          {list.map((p) => (
+            <li key={p.person.id} className="border-t border-dashed border-line first:border-t-0">
+              <button
+                type="button"
+                onClick={() => setOpen(p.person.id)}
+                className="flex min-h-14 w-full items-center gap-3 bg-transparent py-1.5 text-left text-ink"
+              >
+                <Avatar a={p.person.avatar} size={38} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold leading-tight">
+                    {p.person.name} {p.suspended ? <Suspended /> : null}
+                  </span>
+                  <span className="block truncate text-sm text-muted">
+                    {p.person.handle} · {day(p.joined)}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="text-xl text-muted">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {found.hasNextPage ? (
+        <button
+          type="button"
+          className={`${pill} mt-3`}
+          disabled={found.isFetchingNextPage}
+          onClick={() => void found.fetchNextPage()}
+        >
+          {found.isFetchingNextPage ? 'Loading…' : 'Show more'}
+        </button>
+      ) : null}
+      <Sheet open={!!one} onClose={() => setOpen(null)} title={one?.person.name ?? 'Someone'}>
+        {one ? <Someone p={one} /> : null}
+      </Sheet>
     </div>
   );
 }
+
+const Suspended = () => (
+  <span className="ml-1 rounded-full border-[1.5px] border-ink bg-peach px-2 py-0.5 text-[12px] font-bold">
+    Suspended
+  </span>
+);
 
 function Someone({ p }: { p: AccountInfo }) {
   const qc = useQueryClient();
@@ -72,21 +139,15 @@ function Someone({ p }: { p: AccountInfo }) {
     }
   };
   return (
-    <li aria-label={person.name} className="rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
+    <div>
       <div className="flex items-center gap-3">
         <Avatar a={person.avatar} size={48} />
         <div className="min-w-0 flex-1">
           <p className="m-0 font-bold leading-tight">
-            {person.name}
-            {p.suspended ? (
-              <span className="ml-1.5 rounded-full border-[1.5px] border-ink bg-peach px-2 py-0.5 text-[12px]">
-                Suspended
-              </span>
-            ) : null}
+            {person.handle} {p.suspended ? <Suspended /> : null}
           </p>
           <p className="m-0 mt-0.5 truncate text-sm text-muted">
-            {person.handle} · joined{' '}
-            {new Date(p.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+            Joined {new Date(p.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
         </div>
       </div>
@@ -124,7 +185,7 @@ function Someone({ p }: { p: AccountInfo }) {
           </>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 

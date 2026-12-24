@@ -122,15 +122,27 @@ Photos are already in R2, so this covers everything people have written.
    It prints the file name and size, and the file shows up in the bucket under `daily/`.
 
 **Restoring** (only if something went wrong): download the day you want from the bucket (Cloudflare →
-R2 → `niamind-backups` → `daily/` → the file → Download), copy it to the server, then:
+R2 → `niamind-backups` → `daily/` → the file → Download), copy it to `~/niamind-api` on the server, then run these
+one at a time, with your file's name in step 4:
 ```bash
 cd ~/niamind-api
-docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml stop api worker
-docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml exec -T postgres \
-  pg_restore -U niamind -d niamind --clean --if-exists --no-owner < niamind-2026-12-15.dump
-docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml start api worker
+alias nm='docker compose -p niamind -f docker-compose.yml -f deploy/docker-compose.vps.yml'
+nm stop api worker                                                              # 1. nobody can write
+nm exec -T postgres pg_dump -U niamind -Fc niamind > before-restore.dump        # 2. keep what's there now, just in case
+nm exec -T postgres sh -c "dropdb --force -U niamind niamind && createdb -U niamind niamind"    # 3. start empty
+nm exec -T postgres pg_restore -U niamind -d niamind --no-owner < niamind-2026-12-15.dump       # 4. bring it back
+nm run --rm migrate                                                             # 5. catch up with newer updates
+nm up -d api worker                                                             # 6. open again
 ```
-Everything written after that backup is lost, so pick the latest good day.
+Then open the app and look at a few posts and your own journal.
+
+- Don't skip step 3: a backup from before an update can't be put on top of a newer database.
+- Step 2's file must not be empty (`ls -lh before-restore.dump`) before you go on to step 3.
+- `SECRET_KEY` in `.env` must be the same one as when the backup was made, or nobody's journal can be opened.
+- Everything written after that backup is lost, so pick the latest good day.
+
+Practised on 24 December 2026 with a copy of the test data, from the same version and from an older one: every row came
+back both times.
 
 ## 7. Phone notifications (once)
 
@@ -162,7 +174,6 @@ Only do this when the newer release added no database changes.
 ## Good to know
 
 - **Email codes** print in the API's logs (`EMAIL_BACKEND=console`) until you add SMTP details.
-- **Backups:** the database lives in the Docker volume `niamind_pg-data`. A nightly dump:
-  `nm exec -T postgres pg_dump -U niamind niamind | gzip > ~/niamind-$(date +%F).sql.gz`
+- **Backups:** the database lives in the Docker volume `niamind_pg-data`. Copies go to R2 every day (section 6).
 - **Memory:** the whole stack uses up to about 2.3 GB at peak (API 1 GB, worker 512 MB, PostgreSQL 512 MB,
   Redis 192 MB). Lower `WEB_CONCURRENCY` to 1 on a small server.
