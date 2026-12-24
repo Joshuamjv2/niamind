@@ -4,6 +4,7 @@ import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
+import { press } from '@/test/press';
 
 beforeEach(() => server.use(...signedInHandlers()));
 
@@ -15,7 +16,7 @@ describe('a saved signature', () => {
     const { router } = renderApp('/letters/new?to=sam');
     expect(await screen.findByText('Signed with your saved signature.')).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your letter' }), 'Hello.');
-    await userEvent.click(screen.getByRole('button', { name: 'See it before sealing' }));
+    await press(() => screen.getByRole('button', { name: 'See it before sealing' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Seal and send' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/circle'));
     expect((await api.letters()).find((l) => l.dir === 'out')!.signature).toBe('M3 40 Q20 10 40 40 L60 20');
@@ -37,7 +38,7 @@ describe('writing a letter', () => {
     const see = screen.getByRole('button', { name: 'See it before sealing' });
     expect(see).toBeDisabled();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your letter' }), 'Dear Sam, the jacaranda is out.');
-    await userEvent.click(see);
+    await press(() => see);
 
     const preview = await screen.findByLabelText('Letter preview');
     expect(within(preview).getByText('To Sam,')).toBeInTheDocument(); // addressed, but no "with care,"
@@ -47,7 +48,7 @@ describe('writing a letter', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Keep writing' }));
     expect(screen.getByRole('textbox', { name: 'Your letter' })).toHaveValue('Dear Sam, the jacaranda is out.');
-    await userEvent.click(screen.getByRole('button', { name: 'See it before sealing' }));
+    await press(() => screen.getByRole('button', { name: 'See it before sealing' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Seal and send' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/circle'));
     const out = (await api.letters()).filter((l) => l.dir === 'out');
@@ -64,7 +65,7 @@ describe('writing a letter', () => {
       await userEvent.type(await screen.findByRole('textbox', { name: 'Your letter' }), 'Hi.');
       const see = screen.getByRole('button', { name: 'See it before sealing' });
       await waitFor(() => expect(see).toBeEnabled());
-      await userEvent.click(see);
+      await press(() => see);
       expect(await screen.findByRole('button', { name: 'Seal and send' })).toBeEnabled();
     } finally {
       api.stamps = real;
@@ -78,7 +79,7 @@ describe('writing a letter', () => {
     expect(await screen.findByRole('img', { name: '0 of 10 stamps left this week' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('out of stamps');
     await userEvent.type(screen.getByRole('textbox', { name: 'Your letter' }), 'Soon.');
-    await userEvent.click(screen.getByRole('button', { name: 'See it before sealing' }));
+    await press(() => screen.getByRole('button', { name: 'See it before sealing' }));
     expect(await screen.findByRole('button', { name: 'Seal and send' })).toBeDisabled();
   });
 });

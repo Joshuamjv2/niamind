@@ -83,6 +83,7 @@ describe('editing your space', () => {
     await userEvent.type(about, ' But now it says enough for people to know what it is.');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
     await waitFor(async () => expect((await api.findSpaces('changed'))[0]!.about).toMatch(/now it says enough/));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit your space' })).toBeNull());
 
     await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
     const again = await screen.findByRole('dialog', { name: 'Edit your space' });

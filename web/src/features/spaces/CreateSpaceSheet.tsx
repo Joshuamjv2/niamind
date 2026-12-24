@@ -12,7 +12,7 @@ import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
 import { useAuth } from '@/features/auth/store';
-import { Avatar, Button, Sheet, useToast, Hint, TypeToConfirm } from '@/ui';
+import { Avatar, Button, Sheet, useToast, Hint, TypeToConfirm, useStillHere } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
 import { TopicChips } from './TopicChips';
@@ -119,6 +119,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const still = useStillHere();
   const canDelete = space.canDelete ?? (!!space.mine && space.status !== 'open');
   const again = space.status === 'declined' && !!space.mine;
   const initial = { ...draftOf(space), title: space.newTitle ?? space.title };
@@ -128,7 +129,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
     try {
       await api.deleteSpace(space.id);
       say(`${space.title} is deleted.`);
-      done();
+      if (still()) done();
       void qc.invalidateQueries({ queryKey: ['spaces'] });
       void qc.invalidateQueries({ queryKey: ['admin'] });
       void qc.invalidateQueries({ queryKey: ['feed'] });
@@ -177,7 +178,7 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
                 ? 'Saved. The new name is waiting for approval.'
                 : 'Saved.',
           );
-          done();
+          if (still()) done();
           void qc.invalidateQueries({ queryKey: ['spaces'] });
           void qc.invalidateQueries({ queryKey: ['admin'] });
         } catch (err) {

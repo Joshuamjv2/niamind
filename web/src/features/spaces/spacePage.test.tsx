@@ -86,6 +86,7 @@ describe('leaving and looking after a space', () => {
       { mine: true, canEdit: true },
     );
     const add = vi.spyOn(api, 'addKeeper');
+    const save = vi.spyOn(api, 'updateSpace');
     const user = userEvent.setup();
     renderApp('/out-there?space=night');
     const head = await screen.findByRole('region', { name: 'Night owls' });
@@ -96,5 +97,6 @@ describe('leaving and looking after a space', () => {
     await user.click(within(keepers).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(String), 'kito'));
     expect(await within(keepers).findByText('@kito')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled(); // adding a keeper isn't "Save changes": the sheet stays
   });
 });

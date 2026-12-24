@@ -23,3 +23,4 @@ export { FaceButton } from './FaceButton';
 export { usePhotoViewer, toViewer } from './usePhotoViewer';
 export { Lock } from './Lock';
 export { useVisible } from './useVisible';
+export { useStillHere } from './useStillHere';

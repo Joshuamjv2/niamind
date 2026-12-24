@@ -8,6 +8,7 @@ import { api } from '@/data/api';
 import { db } from '@/data/api/mock/state';
 import { mockTiming } from '@/data/api/mockDb';
 import { book, emptyBook } from '@/data/journal/book';
+import { press } from '@/test/press';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -174,7 +175,7 @@ describe('hosting', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'More people' }));
     expect(within(sheet).getByRole('button', { name: '1 hour', pressed: true })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: '30 min' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/rooms\/r\d+$/), { timeout: 3000 });
 
     const r = await screen.findByRole('region', { name: 'Sunday check-in' });
@@ -203,7 +204,7 @@ describe('hosting', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Short one');
     await userEvent.type(within(sheet).getByLabelText('On the table'), 'Quick hello');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     const r = await screen.findByRole('region', { name: 'Short one' }, { timeout: 3000 });
     await userEvent.click(within(r).getByRole('button', { name: /^Host tools/ }));
     await userEvent.click(within(r).getByRole('button', { name: 'Close the room' }));
@@ -237,7 +238,7 @@ describe('posting', () => {
       'Made it through Tuesday.',
     );
     await userEvent.click(within(sheet).getByRole('button', { name: 'Proud' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Made it through Tuesday.')).toBeInTheDocument();
     const mine = await api.myPosts();
     expect(mine[0]).toMatchObject({ text: 'Made it through Tuesday.', spaceId: 'night', mood: 'Proud' });
@@ -253,7 +254,7 @@ describe('posting', () => {
       within(sheet).getByRole('textbox', { name: 'List items, one per line' }),
       'Slept{Enter}Ate{Enter}',
     );
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Tiny wins')).toBeInTheDocument();
   });
 
@@ -315,7 +316,7 @@ describe('posting', () => {
     expect(within(sheet).getByRole('button', { name: 'Anyone inside adds it', pressed: true })).toBeInTheDocument();
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Careful one');
     await userEvent.click(within(sheet).getByRole('button', { name: 'I say yes first' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(() => expect(open).toHaveBeenCalled());
     expect(open.mock.calls[0]![0]).toMatchObject({ title: 'Careful one', hostApprovesTime: true });
     open.mockRestore();

@@ -36,6 +36,7 @@ export function SendToFriends({ post, onSent }: { post: Post; onSent: () => void
     setBusy(true);
     try {
       await api.sendPost(post.id, picked, line ?? undefined);
+      await qc.cancelQueries({ queryKey: qk.sentTo(post.id) }); // an answer from before this doesn't count
       void qc.invalidateQueries({ queryKey: qk.sentTo(post.id) });
       onSent();
       say(`Sent to ${and(names)}.`);

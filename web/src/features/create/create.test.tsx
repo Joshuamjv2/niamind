@@ -214,6 +214,7 @@ describe('Out there', () => {
     vi.spyOn(api, 'spaces').mockResolvedValue(all.filter((s) => s.joined).slice(0, 2));
     const money = (await api.findSpaces('money'))[0]!;
     const suggest = { ...money, rules: [{ title: 'Be kind' }, { title: 'No advice unless asked' }] };
+    db.spaces.find((s) => s.id === 'money')!.rules = suggest.rules;
     vi.spyOn(api, 'spacesForYou').mockResolvedValue([suggest]);
     const { router } = renderApp('/out-there');
     const strip = await screen.findByRole('region', { name: 'Spaces for you' });

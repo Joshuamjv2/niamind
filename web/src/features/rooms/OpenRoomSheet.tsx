@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { api, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS } from '@/data/api';
-import { Button, Chip, Sheet, useToast } from '@/ui';
+import { Button, Chip, Sheet, useStillHere, useToast } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRefreshRooms } from './hooks';
 import { useRoomUi } from './roomStore';
@@ -28,6 +28,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const say = useToast((s) => s.say);
   const refresh = useRefreshRooms();
   const close = useRoomUi((s) => s.closeOpenRoom);
+  const still = useStillHere();
   const { spaces, fallback } = useDefaultSpace(initialSpace);
   const ensureJoined = useEnsureJoined();
   const [title, setTitle] = useState('');
@@ -59,7 +60,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
             private: secret,
           });
           await refresh(id);
-          close();
+          if (still()) close();
           say(secret ? 'Your room is open. The code is under Host tools.' : 'Your room is open. You’re the host.');
           void navigate({ to: '/rooms/$id', params: { id } });
         } catch {
@@ -155,7 +156,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           I say yes first
         </Chip>
       </div>
-      <Button type="submit" disabled={!title.trim() || busy} className="mt-4 w-full">
+      <Button type="submit" disabled={!title.trim() || !spaceId || busy} className="mt-4 w-full">
         Open the room
       </Button>
     </form>

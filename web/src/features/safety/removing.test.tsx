@@ -47,10 +47,11 @@ describe('taking someone out of a space', () => {
 
   it('can ask from Find a space too, where the pop-up is', async () => {
     const money = db.spaces.find((s) => s.id === 'money')!;
+    const before = { ...money };
     money.removed = 'removed';
     renderApp('/spaces');
     await screen.findByRole('heading', { name: 'Find a space' });
-    act(() => useCreate.getState().previewJoin(money));
+    act(() => useCreate.getState().previewJoin(before)); // lists don't say you were removed; the space itself does
     const box = await screen.findByRole('dialog', { name: money.title });
     await userEvent.click(await within(box).findByRole('button', { name: 'Ask to come back' }));
     expect(within(box).queryByRole('button', { name: /join/i })).toBeNull();

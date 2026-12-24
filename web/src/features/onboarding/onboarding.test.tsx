@@ -7,6 +7,7 @@ import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { pendingJoin, rememberJoin } from '@/features/spaces/pendingJoin';
+import { press } from '@/test/press';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -146,7 +147,7 @@ describe('choosing a space', () => {
     );
     await userEvent.click(await within(sheet).findByRole('button', { name: /Money worries/ }));
     expect(within(sheet).getByText('You’ll join Money worries when you do this.')).toBeInTheDocument();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(async () => expect((await api.spaces()).map((s) => s.id)).toContain('money'));
     await waitFor(async () => {
       const id = await api.currentRoom();
@@ -162,7 +163,7 @@ describe('choosing a space', () => {
     expect(within(which).getByRole('option', { name: 'Animals' })).toBeInTheDocument(); // every space you are in, not only favourites
     await userEvent.selectOptions(which, 'Animals');
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'The cat approves.');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     await waitFor(async () =>
       expect((await api.feed('pets', [])).some((p) => p.text === 'The cat approves.')).toBe(true),
     );

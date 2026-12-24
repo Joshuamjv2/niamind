@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
-import { Button, Chip, Sheet, useToast } from '@/ui';
+import { Button, Chip, Sheet, useToast, useStillHere } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRoomUi, type ComposeDraft, type ComposeStart } from '@/features/rooms/roomStore';
 import { MOODS, PLAIN_POST, wordsStyle, type Look } from '@/features/journal/look';
@@ -39,6 +39,7 @@ function Form({
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const close = useRoomUi((s) => s.closeCompose);
+  const still = useStillHere();
   const { spaces, fallback } = useDefaultSpace(initialSpace);
   const [picked, setPicked] = useState<string | null>(null);
   const spaceId = picked ?? fallback;
@@ -128,7 +129,7 @@ function Form({
             : { spaceId, kind, list: { title: title.trim(), items: lines }, mood }),
       });
       await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
-      close();
+      if (still()) close();
       say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
     } catch (e) {
       if (errorCode(e) !== 'confirm_email') say('Could not post that. Try again.'); // they closed the 6 digits: it's still here

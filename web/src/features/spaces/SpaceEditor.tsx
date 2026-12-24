@@ -136,225 +136,228 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
   };
 
   return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready)
-          onSubmit({
-            ...d,
-            mark: look === 'emoji' ? d.mark : null,
-            cover: look === 'photo' ? d.cover : null,
-            rules: d.rules.map((r) => ({
-              title: r.title.trim(),
-              ...(r.detail?.trim() ? { detail: r.detail.trim() } : {}),
-            })),
-          });
-      }}
-    >
-      <label className={label} htmlFor={`${uid}-name`}>
-        Name
-      </label>
-      <input
-        id={`${uid}-name`}
-        className="nm-field"
-        placeholder="Slow mornings"
-        value={d.title}
-        onChange={(e) => set({ title: e.target.value })}
-        maxLength={40}
-      />
-      {waiting && d.title.trim() === waiting.name ? (
-        <p className="m-0 mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="rounded-full border-[1.5px] border-ink bg-butter px-2.5 py-0.5 text-[12.5px] font-bold">
-            Waiting for approval
-          </span>
-          <span>
-            Still <b>{waiting.now}</b> for now
-          </span>
-        </p>
-      ) : null}
-
-      <p className={label} id={`${uid}-who`}>
-        Who can join
-      </p>
-      <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${uid}-who`}>
-        <Chip pressed={!d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: false })}>
-          Anyone
-        </Chip>
-        <Chip pressed={d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: true })}>
-          <Lock /> Ask a keeper first
-        </Chip>
-      </div>
-
-      <label className={label} htmlFor={`${uid}-about`}>
-        What’s it about?
-      </label>
-      <textarea
-        id={`${uid}-about`}
-        className="nm-field resize-none"
-        rows={4}
-        placeholder="Who it’s for and what people do here. Coffee, quiet, and starting the day gently, together."
-        value={d.about}
-        onChange={(e) => set({ about: e.target.value })}
-        maxLength={SPACE_ABOUT_MAX}
-        aria-describedby={`${uid}-count`}
-      />
-      <p
-        id={`${uid}-count`}
-        className={['m-0 mt-1 text-right text-xs', short > 0 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}
+    <>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready)
+            onSubmit({
+              ...d,
+              mark: look === 'emoji' ? d.mark : null,
+              cover: look === 'photo' ? d.cover : null,
+              rules: d.rules.map((r) => ({
+                title: r.title.trim(),
+                ...(r.detail?.trim() ? { detail: r.detail.trim() } : {}),
+              })),
+            });
+        }}
       >
-        {short > 0
-          ? `${short} more ${short === 1 ? 'character' : 'characters'}, so people know what they’re joining`
-          : `${about}/${SPACE_ABOUT_MAX}`}
-      </p>
-
-      <fieldset className="m-0 mt-5 border-0 p-0">
-        <legend className="mb-2 p-0 text-[13px] font-bold text-muted">How it looks</legend>
-        <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-ink/40 p-3">
-          <SpaceBadge space={preview} size={52} />
-          <div className="min-w-0">
-            <p className="m-0 truncate text-[17px] font-bold">{preview.title}</p>
-            <p className="m-0 text-[13px] text-muted">This is how it shows in lists.</p>
-          </div>
-        </div>
-        <div role="radiogroup" aria-label="Show it with" className="mt-4 grid grid-cols-3 gap-2">
-          {(['letter', 'emoji', 'photo'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={look === k}
-              onClick={() => setLook(k)}
-              className={[
-                'min-h-11 rounded-full border-[1.5px] border-ink text-[15px] font-bold',
-                look === k ? 'bg-ink text-paper' : 'bg-paper text-ink',
-              ].join(' ')}
-            >
-              {k === 'letter' ? 'Letter' : k === 'emoji' ? 'Emoji' : 'Photo'}
-            </button>
-          ))}
-        </div>
-
-        {look === 'emoji' ? (
-          <div className="mt-3">
-            <div className="flex flex-wrap gap-1.5">
-              {EMOJI.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  aria-label={`Use ${e}`}
-                  aria-pressed={d.mark === e}
-                  onClick={() => set({ mark: e })}
-                  className={[
-                    'grid size-11 place-items-center rounded-xl border-[1.5px] text-[22px]',
-                    d.mark === e ? 'border-ink bg-butter' : 'border-ink/20 bg-paper',
-                  ].join(' ')}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
-            <label className="mt-2 flex items-center gap-2 text-[14px] text-muted">
-              Or type your own
-              <input
-                className="nm-field !w-20 text-center text-[20px]"
-                aria-label="Your own emoji"
-                value={d.mark && !EMOJI.includes(d.mark) ? d.mark : ''}
-                onChange={(e) => set({ mark: firstEmoji(e.target.value) })}
-              />
-            </label>
-          </div>
-        ) : null}
-
-        {look === 'photo' ? (
-          <CoverPicker cover={d.cover} onChange={(cover) => set({ cover })} onBusy={setUploading} />
-        ) : null}
-
-        {look !== 'photo' ? (
-          <div className="mt-3">
-            <div className="grid grid-cols-6 gap-2 sm:grid-cols-9" role="radiogroup" aria-label="Colour">
-              {SPACE_COLOURS.map((c) => {
-                const on = d.colour.toUpperCase() === c.hex;
-                return (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    role="radio"
-                    aria-label={c.name}
-                    aria-checked={on}
-                    onClick={() => set({ colour: c.hex })}
-                    className="aspect-square min-h-11 w-full rounded-xl"
-                    style={{
-                      background: c.hex,
-                      border: on
-                        ? '3px solid var(--color-ink)'
-                        : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
-                      boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined,
-                    }}
-                  />
-                );
-              })}
-            </div>
-            <label className="mt-2.5 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold text-muted">
-              <input
-                type="color"
-                className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1"
-                value={d.colour}
-                onChange={(e) => set({ colour: e.target.value.toUpperCase() })}
-              />
-              {SPACE_COLOURS.some((c) => c.hex === d.colour.toUpperCase()) ? 'Or pick any colour' : 'Your own colour'}
-            </label>
-          </div>
-        ) : null}
-      </fieldset>
-
-      <fieldset className="m-0 mt-6 border-0 p-0">
-        <legend className="p-0 text-[13px] font-bold text-muted">
-          Photos <span className="font-semibold">(optional, up to {photosMax})</span>
-        </legend>
-        <p className="m-0 mt-1 text-[14px] leading-snug text-muted">
-          A few pictures of what happens here. People see them before they join.
-        </p>
-        <ComposePhotos
-          what="space"
-          max={photosMax}
-          kept={kept}
-          value={d.photos}
-          onChange={(photos) => set({ photos })}
-          onBusy={setSendingPhotos}
+        <label className={label} htmlFor={`${uid}-name`}>
+          Name
+        </label>
+        <input
+          id={`${uid}-name`}
+          className="nm-field"
+          placeholder="Slow mornings"
+          value={d.title}
+          onChange={(e) => set({ title: e.target.value })}
+          maxLength={40}
         />
-      </fieldset>
+        {waiting && d.title.trim() === waiting.name ? (
+          <p className="m-0 mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="rounded-full border-[1.5px] border-ink bg-butter px-2.5 py-0.5 text-[12.5px] font-bold">
+              Waiting for approval
+            </span>
+            <span>
+              Still <b>{waiting.now}</b> for now
+            </span>
+          </p>
+        ) : null}
 
-      <fieldset className="m-0 mt-6 border-0 p-0">
-        <legend className="p-0 text-[13px] font-bold text-muted">
-          Topics <span className="font-semibold">(up to 3)</span>
-        </legend>
-        <div className="mt-2">
-          <TopicPicker
-            label="Topics"
-            grouped={false}
-            max={3}
-            ownMax={3}
-            picked={d.topics}
-            onPicked={(topics) => set({ topics })}
-            own={d.ownTopics}
-            onOwn={(ownTopics) => set({ ownTopics })}
-          />
-        </div>
-      </fieldset>
-
-      <RulesEditor rules={d.rules} onChange={(rules) => set({ rules })} />
-
-      {error ? (
-        <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
-          {error}
+        <p className={label} id={`${uid}-who`}>
+          Who can join
         </p>
-      ) : null}
-      <Button type="submit" className="mt-6 w-full" disabled={busy || !ready}>
-        {busy ? 'Saving…' : submitLabel}
-      </Button>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${uid}-who`}>
+          <Chip pressed={!d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: false })}>
+            Anyone
+          </Chip>
+          <Chip pressed={d.private} className="min-h-11 text-[15px]" onClick={() => set({ private: true })}>
+            <Lock /> Ask a keeper first
+          </Chip>
+        </div>
+
+        <label className={label} htmlFor={`${uid}-about`}>
+          What’s it about?
+        </label>
+        <textarea
+          id={`${uid}-about`}
+          className="nm-field resize-none"
+          rows={4}
+          placeholder="Who it’s for and what people do here. Coffee, quiet, and starting the day gently, together."
+          value={d.about}
+          onChange={(e) => set({ about: e.target.value })}
+          maxLength={SPACE_ABOUT_MAX}
+          aria-describedby={`${uid}-count`}
+        />
+        <p
+          id={`${uid}-count`}
+          className={['m-0 mt-1 text-right text-xs', short > 0 ? 'font-bold text-rust-deep' : 'text-muted'].join(' ')}
+        >
+          {short > 0
+            ? `${short} more ${short === 1 ? 'character' : 'characters'}, so people know what they’re joining`
+            : `${about}/${SPACE_ABOUT_MAX}`}
+        </p>
+
+        <fieldset className="m-0 mt-5 border-0 p-0">
+          <legend className="mb-2 p-0 text-[13px] font-bold text-muted">How it looks</legend>
+          <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-ink/40 p-3">
+            <SpaceBadge space={preview} size={52} />
+            <div className="min-w-0">
+              <p className="m-0 truncate text-[17px] font-bold">{preview.title}</p>
+              <p className="m-0 text-[13px] text-muted">This is how it shows in lists.</p>
+            </div>
+          </div>
+          <div role="radiogroup" aria-label="Show it with" className="mt-4 grid grid-cols-3 gap-2">
+            {(['letter', 'emoji', 'photo'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={look === k}
+                onClick={() => setLook(k)}
+                className={[
+                  'min-h-11 rounded-full border-[1.5px] border-ink text-[15px] font-bold',
+                  look === k ? 'bg-ink text-paper' : 'bg-paper text-ink',
+                ].join(' ')}
+              >
+                {k === 'letter' ? 'Letter' : k === 'emoji' ? 'Emoji' : 'Photo'}
+              </button>
+            ))}
+          </div>
+
+          {look === 'emoji' ? (
+            <div className="mt-3">
+              <div className="flex flex-wrap gap-1.5">
+                {EMOJI.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    aria-label={`Use ${e}`}
+                    aria-pressed={d.mark === e}
+                    onClick={() => set({ mark: e })}
+                    className={[
+                      'grid size-11 place-items-center rounded-xl border-[1.5px] text-[22px]',
+                      d.mark === e ? 'border-ink bg-butter' : 'border-ink/20 bg-paper',
+                    ].join(' ')}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-[14px] text-muted">
+                Or type your own
+                <input
+                  className="nm-field !w-20 text-center text-[20px]"
+                  aria-label="Your own emoji"
+                  value={d.mark && !EMOJI.includes(d.mark) ? d.mark : ''}
+                  onChange={(e) => set({ mark: firstEmoji(e.target.value) })}
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {look === 'photo' ? (
+            <CoverPicker cover={d.cover} onChange={(cover) => set({ cover })} onBusy={setUploading} />
+          ) : null}
+
+          {look !== 'photo' ? (
+            <div className="mt-3">
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-9" role="radiogroup" aria-label="Colour">
+                {SPACE_COLOURS.map((c) => {
+                  const on = d.colour.toUpperCase() === c.hex;
+                  return (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      role="radio"
+                      aria-label={c.name}
+                      aria-checked={on}
+                      onClick={() => set({ colour: c.hex })}
+                      className="aspect-square min-h-11 w-full rounded-xl"
+                      style={{
+                        background: c.hex,
+                        border: on
+                          ? '3px solid var(--color-ink)'
+                          : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
+                        boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+              <label className="mt-2.5 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold text-muted">
+                <input
+                  type="color"
+                  className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1"
+                  value={d.colour}
+                  onChange={(e) => set({ colour: e.target.value.toUpperCase() })}
+                />
+                {SPACE_COLOURS.some((c) => c.hex === d.colour.toUpperCase()) ? 'Or pick any colour' : 'Your own colour'}
+              </label>
+            </div>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="m-0 mt-6 border-0 p-0">
+          <legend className="p-0 text-[13px] font-bold text-muted">
+            Photos <span className="font-semibold">(optional, up to {photosMax})</span>
+          </legend>
+          <p className="m-0 mt-1 text-[14px] leading-snug text-muted">
+            A few pictures of what happens here. People see them before they join.
+          </p>
+          <ComposePhotos
+            what="space"
+            max={photosMax}
+            kept={kept}
+            value={d.photos}
+            onChange={(photos) => set({ photos })}
+            onBusy={setSendingPhotos}
+          />
+        </fieldset>
+
+        <fieldset className="m-0 mt-6 border-0 p-0">
+          <legend className="p-0 text-[13px] font-bold text-muted">
+            Topics <span className="font-semibold">(up to 3)</span>
+          </legend>
+          <div className="mt-2">
+            <TopicPicker
+              label="Topics"
+              grouped={false}
+              max={3}
+              ownMax={3}
+              picked={d.topics}
+              onPicked={(topics) => set({ topics })}
+              own={d.ownTopics}
+              onOwn={(ownTopics) => set({ ownTopics })}
+            />
+          </div>
+        </fieldset>
+
+        <RulesEditor rules={d.rules} onChange={(rules) => set({ rules })} />
+
+        {error ? (
+          <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" className="mt-6 w-full" disabled={busy || !ready}>
+          {busy ? 'Saving…' : submitLabel}
+        </Button>
+      </form>
+      {/* outside the form: it has buttons and a form of its own, which mustn't save this one */}
       {footer}
-    </form>
+    </>
   );
 }
 

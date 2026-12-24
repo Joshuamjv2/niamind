@@ -8,6 +8,7 @@ import { mockTiming } from '@/data/api/mockDb';
 import { book, emptyBook } from '@/data/journal/book';
 import { FRESH, useWriting } from '@/features/journal/draftStore';
 import { journalTransport, localVoiceId, voiceTransport } from './transport';
+import { press } from '@/test/press';
 
 // No microphone in tests: a pretend recorder that hands back a 12-second clip.
 vi.mock('./recorder', () => ({
@@ -84,7 +85,7 @@ describe('a recording post', () => {
     await record(sheet, 'Record a voice note');
     expect(within(sheet).getByRole('button', { name: 'Post' })).toBeDisabled();
     await userEvent.click(within(sheet).getByRole('checkbox', { name: 'This recording is mine' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     await waitFor(async () => expect((await api.myPosts())[0]).toMatchObject({ kind: 'voice', voice: { secs: 12 } }));
     expect(await screen.findAllByRole('button', { name: /^Play voice note/ })).not.toHaveLength(0);
   });

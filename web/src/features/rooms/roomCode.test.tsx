@@ -7,6 +7,7 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { useRoomUi } from './roomStore';
+import { press } from '@/test/press';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -55,7 +56,7 @@ it('opening one: only its host has the code, shares it and can change it', async
   const sheet = within(await screen.findByRole('dialog', { name: 'Open a room' }));
   await userEvent.type(sheet.getByLabelText('Room name'), 'Altos only');
   await userEvent.click(sheet.getByRole('button', { name: 'With a code' }));
-  await userEvent.click(sheet.getByRole('button', { name: 'Open the room' }));
+  await press(() => sheet.getByRole('button', { name: 'Open the room' }));
   const r = within(await screen.findByRole('region', { name: 'Altos only' }));
   const writeText = vi.fn(() => Promise.resolve());
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));

@@ -8,6 +8,7 @@ import { api } from '@/data/api';
 import { mockTiming } from '@/data/api/mockDb';
 import { emptyBook } from '@/data/journal/book';
 import { activityText } from '@/features/home/YourPosts';
+import { press } from '@/test/press';
 
 beforeEach(() => server.use(...signedInHandlers()));
 afterEach(async () => {
@@ -177,7 +178,7 @@ describe('comments', () => {
     await userEvent.click(within(c).getByRole('button', { name: 'Comments, 1' }));
     const sheet = await screen.findByRole('region', { name: '1 comment' });
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Your comment' }), 'Bed on time is a big one.');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Post' }));
+    await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     expect(await within(sheet).findByText('Bed on time is a big one.')).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: '2 comments' })).toBeInTheDocument();
     await waitFor(async () =>
