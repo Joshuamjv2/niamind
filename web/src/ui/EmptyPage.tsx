@@ -51,6 +51,32 @@ const ART = {
       <circle cx="82" cy="78" r="8" fill={c('rust')} />
     </>
   ),
+  table: (
+    <>
+      <path d="M32 36v30h20M32 66v26M52 66v26" fill="none" />
+      <rect x="27" y="30" width="10" height="34" rx="5" fill={c('mint')} />
+      <rect x="29" y="60" width="26" height="9" rx="4.5" fill={c('mint')} />
+      <path d="M132 36v30h-20M132 66v26M112 66v26" fill="none" strokeDasharray="6 6" />
+      <rect x="127" y="30" width="10" height="34" rx="5" fill={c('paper')} strokeDasharray="6 6" />
+      <rect x="109" y="60" width="26" height="9" rx="4.5" fill={c('paper')} strokeDasharray="6 6" />
+      <path d="M82 58v34M70 92h24" fill="none" />
+      <rect x="60" y="50" width="44" height="9" rx="4.5" fill={c('mustard')} />
+      <path d="M75 38h12v7a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM87 40h3a3 3 0 0 1 0 6h-3" fill={c('paper')} />
+      <path d="M79 32c-3-4 3-6 0-10M85 32c-3-4 3-6 0-10" fill="none" style={{ stroke: c('rust') }} />
+    </>
+  ),
+  todo: (
+    <>
+      <rect x="48" y="18" width="66" height="76" rx="9" fill={c('paper')} />
+      <path d="M66 12v12M81 12v12M96 12v12" fill="none" />
+      <rect x="58" y="36" width="13" height="13" rx="4" fill={c('mint')} />
+      <path d="M61 42l3 3 6-7" fill="none" />
+      <path d="M79 43h24M79 61h18M79 79h22" fill="none" strokeDasharray="1 7" />
+      <rect x="58" y="54" width="13" height="13" rx="4" fill={c('paper')} />
+      <rect x="58" y="72" width="13" height="13" rx="4" fill={c('paper')} />
+      <path d="M126 30v12M120 36h12" fill="none" style={{ stroke: c('rust') }} />
+    </>
+  ),
   search: (
     <>
       <circle cx="74" cy="48" r="28" fill={c('mint')} />
@@ -80,6 +106,29 @@ export function EmptyPage({
         {words}
       </p>
       {children ? <div className="mt-4 flex justify-center">{children}</div> : null}
+    </div>
+  );
+}
+
+/** The same, but in a row, for a spot in the middle of a page. */
+export function EmptyRow({
+  art,
+  line: words,
+  children,
+}: {
+  art: keyof typeof ART;
+  line: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mt-2 flex items-center gap-3">
+      <svg aria-hidden="true" viewBox="14 8 136 94" width="104" className="block flex-none" {...line}>
+        {ART[art]}
+      </svg>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-balance font-hand text-[25px] font-semibold leading-[1.05]">{words}</p>
+        {children ? <div className="mt-2.5">{children}</div> : null}
+      </div>
     </div>
   );
 }

@@ -268,8 +268,8 @@ describe('Home', () => {
     expect(within(journal).getByRole('textbox', { name: 'Your page' })).toBeInTheDocument();
     expect(within(journal).queryByRole('button', { name: 'Save to notebook' })).not.toBeInTheDocument(); // only once you write
     await userEvent.click(within(journal).getByRole('button', { name: 'Your to-dos (0)' }));
-    expect(within(journal).getByText('Nothing on your list. A fresh page.')).toBeInTheDocument();
-    expect(within(journal).getByRole('link', { name: '+ Add a to-do' })).toHaveAttribute('href', '/journal?tab=todo');
+    expect(within(journal).getByText('A clear list')).toBeInTheDocument();
+    expect(within(journal).getByRole('link', { name: 'Add a to-do' })).toHaveAttribute('href', '/journal?tab=todo');
   });
 
   it('folds a section away to calm the screen, and keeps it folded next time', async () => {

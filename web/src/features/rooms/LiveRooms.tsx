@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
-import { Lock } from '@/ui';
+import { Button, EmptyPage, EmptyRow, Lock } from '@/ui';
 import { useCurrentRoom, useRooms } from './hooks';
 import { useRoomUi } from './roomStore';
 import { endsLabel, useNow } from './roomTime';
@@ -47,7 +47,9 @@ export function LiveRooms({
   const go = (r: Room) =>
     r.id === current ? void navigate({ to: '/rooms/$id', params: { id: r.id } }) : askJoin(r.id);
 
-  const openOne = (
+  const none = !isPending && list.length === 0;
+  const start = <Button onClick={() => startRoom(null)}>Open a room</Button>;
+  const openOne = none ? null : (
     <button
       type="button"
       onClick={() => startRoom(null)}
@@ -59,9 +61,15 @@ export function LiveRooms({
   const body = (
     <>
       {isPending ? <p className="nm-muted m-0 text-sm">One moment…</p> : null}
-      {!isPending && list.length === 0 ? (
-        <p className="nm-muted m-0 text-[15px]">No rooms on right now. That’s fine too.</p>
-      ) : null}
+      {!none ? null : bare ? (
+        <EmptyRow art="table" line="Pull up a chair">
+          {start}
+        </EmptyRow>
+      ) : (
+        <EmptyPage art="table" line="Pull up a chair">
+          {start}
+        </EmptyPage>
+      )}
       <Rows shown={shown} current={current} now={now} go={go} />
       {list.length > MOST ? (
         <Link to="/out-there" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-link">
@@ -96,9 +104,11 @@ export function LiveRooms({
       className={`rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5 shadow-[3px_3px_0_var(--color-shadow)] ${className}`}
     >
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="relative block size-2.5 flex-none rounded-full bg-teal">
-          <span className="nm-livedot !right-0 !top-0" />
-        </span>
+        {live.length ? (
+          <span aria-hidden="true" className="relative block size-2.5 flex-none rounded-full bg-teal">
+            <span className="nm-livedot !right-0 !top-0" />
+          </span>
+        ) : null}
         <h2 id="live-rooms" className="m-0 flex-1 font-display text-[17px] font-bold tracking-tight">
           {heading}
         </h2>

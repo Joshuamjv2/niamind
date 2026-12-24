@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
-import { Lock } from '@/ui';
+import { Button, EmptyRow, Lock } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { useCurrentRoom, useRooms, roomSub } from './hooks';
 import { useRoomUi } from './roomStore';
@@ -8,11 +8,20 @@ import { useRoomUi } from './roomStore';
 /**
  * Rooms are the live thing, so they get their own look: dark rows with a pulsing dot.
  * On Home, two or more rooms show as circles (a glance at what is on); one room is a single row;
- * none is a calm line with "Open a room". A space page always lists its rooms as rows.
+ * none is a small drawing with "Open a room". A space page always lists its rooms as rows.
  */
-export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?: boolean }) {
+export function RoomsBlock({
+  spaceId,
+  home = false,
+  hasOpen = false,
+}: {
+  spaceId?: string;
+  home?: boolean;
+  /** "Open a room" is already right above, so an empty list doesn't say it again */
+  hasOpen?: boolean;
+}) {
   const navigate = useNavigate();
-  const { data: rooms = [] } = useRooms();
+  const { data: rooms = [], isPending } = useRooms();
   const { data: current } = useCurrentRoom();
   const favourites = useSpaces((s) => s.favourites);
   const { askJoin, startRoom } = useRoomUi();
@@ -26,18 +35,12 @@ export function RoomsBlock({ spaceId, home = false }: { spaceId?: string; home?:
   const go = (r: Room) =>
     r.id === current ? void navigate({ to: '/rooms/$id', params: { id: r.id } }) : askJoin(r.id);
 
+  if (isPending) return null; // still looking: don't say there are none
   if (list.length === 0)
     return (
-      <div className="mt-2 flex items-center gap-3 rounded-[18px] border-2 border-dashed border-ink/35 px-3.5 py-3">
-        <p className="m-0 flex-1 text-[15px] leading-snug text-muted">No rooms on right now. That’s fine too.</p>
-        <button
-          type="button"
-          onClick={() => startRoom(spaceId ?? null)}
-          className="nm-press min-h-11 flex-none rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink"
-        >
-          Open a room
-        </button>
-      </div>
+      <EmptyRow art="table" line="Pull up a chair">
+        {hasOpen ? null : <Button onClick={() => startRoom(spaceId ?? null)}>Open a room</Button>}
+      </EmptyRow>
     );
 
   if (home && list.length >= 2)

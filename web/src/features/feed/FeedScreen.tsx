@@ -176,7 +176,7 @@ export function FeedScreen() {
           <WantsIn space={here} />
           <AskingBack space={here} />
           <h2 className="nm-heading mt-7">Rooms</h2>
-          <RoomsBlock spaceId={here.id} />
+          <RoomsBlock spaceId={here.id} hasOpen />
           <h2 className="nm-heading mt-7">Posts</h2>
         </section>
       ) : (

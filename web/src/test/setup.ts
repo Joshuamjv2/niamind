@@ -37,7 +37,11 @@ afterEach(async () => {
   useUi.setState({ notebookOpen: false, notebookRoom: null });
   usePostSheets.getState().close();
 });
-afterAll(() => server.close());
+afterAll(async () => {
+  // the last test may end while something is still on its way (a post being sent): let it land before the page goes
+  await new Promise((r) => setTimeout(r, 400));
+  server.close();
+});
 
 // jsdom has no layout; native <dialog> methods are missing too
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

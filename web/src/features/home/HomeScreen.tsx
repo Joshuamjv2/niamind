@@ -3,7 +3,7 @@ import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Avatar, Button, Dot, Tabs, useToast } from '@/ui';
+import { Avatar, Button, Dot, EmptyPage, EmptyRow, emptyLink, Tabs, useToast } from '@/ui';
 import {
   affirmRepo,
   draftRepo,
@@ -317,26 +317,32 @@ function Today({ todos }: { todos: Todo[] }) {
         </div>
       ))}
       {todos.length === 0 ? (
-        <p className="nm-muted mb-1.5 mt-1 text-base">Nothing on your list. A fresh page.</p>
+        <EmptyRow art="todo" line="A clear list">
+          <Link to="/journal" search={{ tab: 'todo' }} className={emptyLink}>
+            Add a to-do
+          </Link>
+        </EmptyRow>
       ) : null}
-      <div className="flex min-h-11 items-center justify-between">
-        <Link
-          to="/journal"
-          search={{ tab: 'todo' }}
-          className="inline-flex min-h-11 items-center text-[15px] font-bold text-link"
-        >
-          + Add a to-do
-        </Link>
-        {todos.length > 4 ? (
+      {todos.length === 0 ? null : (
+        <div className="flex min-h-11 items-center justify-between">
           <Link
             to="/journal"
             search={{ tab: 'todo' }}
-            className="nm-muted inline-flex min-h-11 items-center text-[13px]"
+            className="inline-flex min-h-11 items-center text-[15px] font-bold text-link"
           >
-            + {todos.length - 4} more in your journal
+            + Add a to-do
           </Link>
-        ) : null}
-      </div>
+          {todos.length > 4 ? (
+            <Link
+              to="/journal"
+              search={{ tab: 'todo' }}
+              className="nm-muted inline-flex min-h-11 items-center text-[13px]"
+            >
+              + {todos.length - 4} more in your journal
+            </Link>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
@@ -400,7 +406,19 @@ export function HomeScreen() {
           dot={sent.length + waiting.length > 0}
         >
           {sent.length + waiting.length + asking.length === 0 ? (
-            <p className="nm-muted m-0">Nothing waiting. That is fine too.</p>
+            circle?.friends.length ? (
+              <EmptyPage art="letter" line="Write to someone you miss">
+                <Link to="/letters/new" search={{}} className={emptyLink}>
+                  Write a letter
+                </Link>
+              </EmptyPage>
+            ) : circle ? (
+              <EmptyPage art="friends" line="Your people go here">
+                <Link to="/out-there" search={{}} className={emptyLink}>
+                  Go to your spaces
+                </Link>
+              </EmptyPage>
+            ) : null
           ) : null}
           <div className="flex flex-col gap-2">
             {sent.map((s) => (

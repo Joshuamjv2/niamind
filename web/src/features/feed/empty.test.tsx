@@ -56,7 +56,7 @@ describe('pages with nothing on them yet', () => {
     db.letters = [];
     renderApp('/circle');
     expect(await screen.findByRole('link', { name: 'Go to your spaces' })).toBeInTheDocument();
-    expect(screen.getByText('No letters yet.')).toBeInTheDocument();
+    expect(screen.getByText('Your letters land here')).toBeInTheDocument();
   });
 
   it('many friends: the share sheet gets a search box', async () => {

@@ -142,7 +142,7 @@ export function CircleScreen() {
               </Link>
             </EmptyPage>
           ) : (
-            <p className="m-0 text-muted">No letters yet.</p>
+            <EmptyPage art="letter" line="Your letters land here" />
           )
         ) : null}
         {received.map((l) => {

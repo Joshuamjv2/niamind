@@ -194,7 +194,7 @@ describe('Home shows spaces and rooms by how many there are', () => {
     const { router } = renderApp('/out-there?space=scared');
     expect(await screen.findByRole('button', { name: /Pitch practice.*Full/ })).toHaveTextContent('Full');
     await router.navigate({ to: '/out-there', search: { space: 'garden' } });
-    expect(await screen.findByText('No rooms on right now. That’s fine too.')).toBeInTheDocument();
+    expect(await screen.findByText('Pull up a chair')).toBeInTheDocument();
   });
 });
 

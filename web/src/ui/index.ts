@@ -2,7 +2,7 @@ export { Button } from './Button';
 export { CodeBoxes } from './CodeBoxes';
 export { Chip } from './Chip';
 export { Dot } from './Dot';
-export { EmptyPage, emptyLink, emptyLinkQuiet } from './EmptyPage';
+export { EmptyPage, EmptyRow, emptyLink, emptyLinkQuiet } from './EmptyPage';
 export { FoldSection } from './FoldSection';
 export { Sheet } from './Sheet';
 export { Avatar } from './Avatar';

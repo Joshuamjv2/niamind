@@ -21,28 +21,27 @@ export function RightRail() {
     >
       <LiveRooms />
 
-      <section className={card}>
-        <h2 className={head}>From friends</h2>
-        {waiting.length + sent.length === 0 ? (
-          <p className="m-0 text-muted">Nothing waiting. That is fine too.</p>
-        ) : null}
-        {sent.map((s) => (
-          <Link key={s.id} to="/sent/$id" params={{ id: s.id }} className="flex min-h-12 items-center gap-3">
-            <span className="font-bold leading-tight">{s.sender.name} sent you a post</span>
-            <span className="ml-auto">
-              <Dot label="Unread" />
-            </span>
-          </Link>
-        ))}
-        {waiting.map((l) => (
-          <Link key={l.id} to="/letters/$id" params={{ id: l.id }} className="flex min-h-12 items-center gap-3">
-            <span className="font-bold leading-tight">A letter from {l.person.name}</span>
-            <span className="ml-auto">
-              <Dot label="Unread" />
-            </span>
-          </Link>
-        ))}
-      </section>
+      {waiting.length + sent.length ? (
+        <section className={card}>
+          <h2 className={head}>From friends</h2>
+          {sent.map((s) => (
+            <Link key={s.id} to="/sent/$id" params={{ id: s.id }} className="flex min-h-12 items-center gap-3">
+              <span className="font-bold leading-tight">{s.sender.name} sent you a post</span>
+              <span className="ml-auto">
+                <Dot label="Unread" />
+              </span>
+            </Link>
+          ))}
+          {waiting.map((l) => (
+            <Link key={l.id} to="/letters/$id" params={{ id: l.id }} className="flex min-h-12 items-center gap-3">
+              <span className="font-bold leading-tight">A letter from {l.person.name}</span>
+              <span className="ml-auto">
+                <Dot label="Unread" />
+              </span>
+            </Link>
+          ))}
+        </section>
+      ) : null}
     </aside>
   );
 }
