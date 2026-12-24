@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { create } from 'zustand';
 import { useJournal } from '@/data/journal/keeper';
-import { deleteOldCopy, lookForOldPages, moveOld, moveOldCopy, useOldPages } from '@/data/journal/moving';
+import {
+  deleteOldCopy,
+  forgetOldPages,
+  lookForOldPages,
+  moveOld,
+  moveOldCopy,
+  useOldPages,
+} from '@/data/journal/moving';
 import { notMine } from '@/data/device/whose';
 import { firstTime } from '@/data/push/push';
 import { useAuth } from '@/features/auth/store';
@@ -41,7 +48,7 @@ export function useMoveJournal(user: string | undefined) {
     return () => {
       here = false;
       useMoveSheet.getState().go(null);
-      useOldPages.setState({ found: null });
+      forgetOldPages();
     };
   }, [user, ready]);
 }

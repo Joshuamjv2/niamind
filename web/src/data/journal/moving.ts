@@ -15,10 +15,18 @@ import { fromB64, openOld, unpack, unseal } from './oldCode';
 
 /** What's still on this phone for them, if anything. */
 export const useOldPages = create<{ found: OldPages | null }>(() => ({ found: null }));
+let latest = 0;
 export async function lookForOldPages(user: string, resumed = false): Promise<OldPages | null> {
+  const mine = ++latest;
   const found = await oldPages(user, resumed);
+  if (mine !== latest) return null; // they left, or a newer look has begun: this answer is an old one
   useOldPages.setState({ found });
   return found;
+}
+/** They signed out: whatever a look still finds isn't for the next person. */
+export function forgetOldPages() {
+  latest += 1;
+  useOldPages.setState({ found: null });
 }
 
 type Row = Record<string, unknown>;
