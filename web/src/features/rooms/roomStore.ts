@@ -16,10 +16,6 @@ type RoomUi = {
   composeDraft: ComposeDraft | null;
   composeStart: ComposeStart | null;
   seen: Record<string, number>;
-  /** joining with a code, from "Start something" */
-  codeOpen: boolean;
-  askCode: () => void;
-  closeCode: () => void;
   askJoin: (id: string) => void;
   startRoom: (spaceId?: string | null) => void;
   compose: (spaceId?: string | null, draft?: ComposeDraft, start?: ComposeStart) => void;
@@ -37,9 +33,6 @@ export const useRoomUi = create<RoomUi>((set) => ({
   composeDraft: null,
   composeStart: null,
   seen: {},
-  codeOpen: false,
-  askCode: () => set({ codeOpen: true }),
-  closeCode: () => set({ codeOpen: false }),
   askJoin: (joinId) => set({ joinId }),
   startRoom: (spaceId = null) => set({ openRoomSpace: spaceId }),
   compose: (spaceId = null, draft, start) =>

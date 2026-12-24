@@ -2,9 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { api, errorCode } from '@/data/api';
 import { describeError } from '@/features/auth/messages';
-import { Button, CodeBoxes, Sheet, useToast } from '@/ui';
+import { Button, CodeBoxes, useToast } from '@/ui';
 import { useRefreshRooms } from './hooks';
-import { useRoomUi } from './roomStore';
 
 const SAYS: Record<string, string> = {
   wrong_code: 'That code doesn’t open a room.',
@@ -65,16 +64,6 @@ export function RoomCode({ done }: { done?: () => void }) {
         Come in
       </Button>
     </form>
-  );
-}
-
-/** From "Start something": join a room with a code, whichever space it's in. */
-export function CodeSheet() {
-  const { codeOpen, closeCode } = useRoomUi();
-  return (
-    <Sheet open={codeOpen} onClose={closeCode} title="Join with a code">
-      {codeOpen ? <RoomCode done={closeCode} /> : null}
-    </Sheet>
   );
 }
 

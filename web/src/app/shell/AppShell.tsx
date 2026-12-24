@@ -10,7 +10,6 @@ import { NotebookSheet } from '@/features/notebook/NotebookSheet';
 import { SpacePicker } from '@/features/spaces/SpacePicker';
 import { LikersSheet } from '@/features/feed/LikersSheet';
 import { JoinRoomSheet } from '@/features/rooms/JoinRoomSheet';
-import { CodeSheet } from '@/features/rooms/RoomCode';
 import { OpenRoomSheet } from '@/features/rooms/OpenRoomSheet';
 import { RoomBar } from '@/features/rooms/RoomBar';
 import { ComposeSheet } from '@/features/compose/ComposeSheet';
@@ -77,7 +76,6 @@ export function AppShell() {
       <SafetySheets />
       <JoinRoomSheet />
       <OpenRoomSheet />
-      <CodeSheet />
       <ComposeSheet />
       <RoomBar />
       <StartSheet />

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api } from '@/data/api';
 import { db } from '@/data/api/mock/state';
@@ -6,6 +6,7 @@ import { mockTiming } from '@/data/api/mockDb';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { useRoomUi } from './roomStore';
 
 beforeEach(() => {
   server.use(...signedInHandlers());
@@ -38,11 +39,11 @@ it('anyone else’s link, or an old code, asks for it', async () => {
   await inside();
 });
 
-it('from "Start something", with nothing but the code', async () => {
+it('tapping one in the app asks for it too', async () => {
   renderApp('/');
-  await userEvent.click((await screen.findAllByRole('button', { name: /^Start something/ }))[0]!);
-  await userEvent.click(await screen.findByRole('button', { name: /Join with a code/ }));
-  const sheet = within(await screen.findByRole('dialog', { name: 'Join with a code' }));
+  await screen.findAllByRole('button', { name: /^Start something/ });
+  act(() => useRoomUi.getState().askJoin('r1'));
+  const sheet = within(await screen.findByRole('dialog', { name: /^Join Late night/ }));
   await userEvent.type(sheet.getByLabelText('The room’s code'), '482913');
   await userEvent.click(sheet.getByRole('button', { name: 'Come in' }));
   await inside();
