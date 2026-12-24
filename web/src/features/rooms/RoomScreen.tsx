@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 import { useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -130,7 +131,10 @@ export function RoomScreen() {
   if (code && code !== 'ask' && !view?.joined) return <p className="mt-6 text-muted">Opening the room…</p>;
   if (isPending) return <p className="mt-6 text-muted">Opening the room…</p>;
   // there until the end: a proper goodbye. Arriving after it closed: which room it was, and what's on now
-  if (stayed && here.current) return <RoomClosedForYou room={here.current.room} />;
+  if (stayed && here.current) {
+    const bye = <RoomClosedForYou room={here.current.room} />;
+    return phone ? createPortal(bye, document.body) : bye;
+  }
   if (!ended && !view?.joined && (room?.locked || (!room && code === 'ask')))
     return (
       <section aria-label="A private room" className="mx-auto mt-4 max-w-md">
@@ -194,7 +198,7 @@ export function RoomScreen() {
       : []),
   ];
 
-  return (
+  const screen = (
     <section
       aria-label={room.title}
       className="fixed inset-0 z-40 flex flex-col bg-cream md:sticky md:top-0 md:z-auto md:-mb-12 md:-mt-5 md:h-dvh md:border-x-2 md:border-ink"
@@ -698,6 +702,9 @@ export function RoomScreen() {
       ) : null}
     </section>
   );
+  // phones: on top of everything. Inside the page, an iPhone can put it under the tab bar, which then covers the
+  // message box and "Join the conversation"
+  return phone ? createPortal(screen, document.body) : screen;
 }
 
 /** Your own line while it is on its way, or if it didn't get there. */
