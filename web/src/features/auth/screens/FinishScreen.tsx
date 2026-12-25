@@ -1,3 +1,4 @@
+import { Splash } from '@/ui/Logo';
 import { useState, type FormEvent } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -58,7 +59,7 @@ export function FinishScreen() {
     }
   }
 
-  if (pending.isPending) return <AuthLayout title="One moment…" />;
+  if (pending.isPending) return <Splash label="Signing you in" />;
   if (pending.isError) {
     return (
       <AuthLayout title="That took too long">

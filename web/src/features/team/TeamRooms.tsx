@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { adminApi } from '@/data/api/admin';
 import type { Room } from '@/data/api';
-import { describeError } from '@/features/auth/messages';
-import { Avatar, Chip, Lock, Sheet } from '@/ui';
+import { Avatar, Chip, DidNotLoad, EmptyPage, Lock, Sheet, Waiting } from '@/ui';
 
 const SHOW = { now: 'On now', later: 'Coming up' } as const;
 /** the porch is a place of its own */
@@ -45,13 +44,13 @@ export function TeamRooms() {
           </Chip>
         ))}
       </div>
-      {rooms.isError ? (
-        <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
-          {describeError(rooms.error)}
-        </p>
-      ) : null}
+      {rooms.isPending ? <Waiting as="rows" className="mt-2.5" /> : null}
+      {rooms.isError ? <DidNotLoad error={rooms.error} again={rooms.refetch} /> : null}
       {rooms.isSuccess && !list.length ? (
-        <p className="m-0 mt-4 text-muted">{t ? 'No room like that.' : 'None.'}</p>
+        <EmptyPage
+          art={t ? 'search' : 'table'}
+          line={t ? `No room for “${q.trim()}”` : show === 'now' ? 'No rooms on right now' : 'Nothing coming up'}
+        />
       ) : null}
       {list.length ? (
         <ul className="m-0 mt-2.5 list-none rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-0.5">

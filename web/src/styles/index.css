@@ -204,6 +204,34 @@ body {
     width: 100%;
   }
 }
+/* what's on its way, in its own shape (ui/Waiting): late, so quick things don't flash, then it breathes */
+.nm-wait {
+  animation: nm-fade 0.35s ease 0.25s both;
+}
+.nm-wait-in {
+  animation: nm-soft 2.4s ease-in-out infinite;
+}
+.nm-wait-in span {
+  box-sizing: border-box;
+}
+@keyframes nm-soft {
+  50% {
+    opacity: 0.55;
+  }
+}
+.nm-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: nm-soft 1.2s ease-in-out infinite;
+}
+.nm-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.nm-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
 @keyframes nm-splash {
   0%,
   100% {

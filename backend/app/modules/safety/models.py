@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 from app.ids import uuid7
 
-KINDS = ("post", "comment", "message", "letter", "person")
+KINDS = ("post", "comment", "message", "letter", "person", "emoji")
 REASONS = ("unkind", "sexual", "spam", "danger", "other")
 STATUSES = ("open", "removed", "kept", "suspended", "reached")
 

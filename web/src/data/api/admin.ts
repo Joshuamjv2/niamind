@@ -26,7 +26,7 @@ export type AppLimit = {
 };
 /** One reported thing, for the team: what, why, how many people. Never who reported it. */
 export type ReportGroup = {
-  kind: 'post' | 'comment' | 'message' | 'letter' | 'person';
+  kind: 'post' | 'comment' | 'message' | 'letter' | 'person' | 'emoji';
   id: string;
   reasons: string[];
   danger: boolean;

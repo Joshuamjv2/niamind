@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Circle, type SpaceRef } from '@/data/api';
-import { Avatar, Button, Sheet, PersonName } from '@/ui';
+import { Avatar, Button, DidNotLoad, PersonName, Sheet, Waiting } from '@/ui';
 import { ChevronDown } from '@/app/shell/icons';
 import { PostCard } from '@/features/feed/PostCard';
 
@@ -89,6 +89,8 @@ function TheirPosts({ r, space, onClose }: { r: Request; space: SpaceRef | null;
     data: posts,
     isPending,
     isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ['person-posts', r.personId, space?.id],
     queryFn: () => api.personPosts(r.personId, undefined, space!.id),
@@ -99,9 +101,9 @@ function TheirPosts({ r, space, onClose }: { r: Request; space: SpaceRef | null;
   return (
     <Sheet open={!!space} onClose={onClose} size="tall" title={space ? `${name} in ${space.title}` : ''}>
       {!space ? null : isPending ? (
-        <p className="nm-muted m-0">One moment…</p>
+        <Waiting as="posts" />
       ) : isError ? (
-        <p className="m-0">We could not load these right now.</p>
+        <DidNotLoad error={error} again={refetch} className="" />
       ) : posts.length === 0 ? (
         <div>
           <p className="m-0 text-[16px] leading-snug">

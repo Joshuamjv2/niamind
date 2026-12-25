@@ -2,7 +2,7 @@ import { useSafety } from '@/features/safety/safetyStore';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Relation } from '@/data/api';
-import { Button, FaceButton, Sheet, useToast, PersonName } from '@/ui';
+import { Button, FaceButton, PersonName, Sheet, useToast, Waiting } from '@/ui';
 import { usePersonSheet } from './personSheetStore';
 
 const said: Record<Exclude<Relation, 'me'>, string> = {
@@ -47,7 +47,7 @@ export function PersonSheet() {
   const p = card?.person;
   return (
     <Sheet open={!!id} onClose={close} title={p ? p.name : 'Someone'}>
-      {isPending ? <p className="nm-muted m-0">One moment…</p> : null}
+      {isPending ? <Waiting as="list" n={1} /> : null}
       {!isPending && !card ? <p className="m-0">You can see people you share a space with.</p> : null}
       {card && p ? (
         <div>

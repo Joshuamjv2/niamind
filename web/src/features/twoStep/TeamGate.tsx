@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { twoStepApi, twoStepKey } from '@/data/api/twoStep';
-import { describeError } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { CodeForm } from './CodeForm';
 import { SetUpFirst } from './SetUp';
+import { DidNotLoad, Waiting } from '@/ui';
 
 const card = 'mt-3.5 max-w-[480px] rounded-3xl border-[1.5px] border-ink bg-paper p-5';
 
@@ -16,13 +16,8 @@ export function TeamGate({ children }: { children: ReactNode }) {
   const [settingUp, setSettingUp] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
 
-  if (status.isPending) return <p className="nm-muted mt-4">One moment…</p>;
-  if (!status.data)
-    return (
-      <p role="alert" className="mt-4 font-bold text-rust-deep">
-        {describeError(status.error)}
-      </p>
-    );
+  if (status.isPending) return <Waiting as="rows" className="mt-4" />;
+  if (!status.data) return <DidNotLoad error={status.error} again={status.refetch} />;
   if (settingUp || (!status.data.on && !status.data.open))
     return (
       <div className={card}>

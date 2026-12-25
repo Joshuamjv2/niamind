@@ -3,7 +3,7 @@ import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Avatar, Button, Dot, EmptyPage, EmptyRow, emptyLink, Tabs, useToast } from '@/ui';
+import { Avatar, Button, Dot, emptyLink, EmptyPage, EmptyRow, Tabs, useToast, Waiting } from '@/ui';
 import {
   affirmRepo,
   draftRepo,
@@ -348,11 +348,11 @@ function Today({ todos }: { todos: Todo[] }) {
 }
 
 export function HomeScreen() {
-  const { data: letters = [] } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
+  const { data: letters = [], isPending: lettersComing } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
   const waiting = letters.filter((l) => l.dir === 'in' && !l.opened);
   const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
   const asking = circle?.requests ?? [];
-  const { data: sent = [] } = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
+  const { data: sent = [], isPending: sentComing } = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
   const note = useNoteToSelf();
   const journal = useJournal((s) => s.status);
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
@@ -406,19 +406,21 @@ export function HomeScreen() {
           dot={sent.length + waiting.length > 0}
         >
           {sent.length + waiting.length + asking.length === 0 ? (
-            circle?.friends.length ? (
+            lettersComing || sentComing || !circle ? (
+              <Waiting as="list" n={2} className="mt-1" />
+            ) : circle.friends.length ? (
               <EmptyPage art="letter" line="Write to someone you miss">
                 <Link to="/letters/new" search={{}} className={emptyLink}>
                   Write a letter
                 </Link>
               </EmptyPage>
-            ) : circle ? (
+            ) : (
               <EmptyPage art="friends" line="Your people go here">
                 <Link to="/out-there" search={{}} className={emptyLink}>
                   Go to your spaces
                 </Link>
               </EmptyPage>
-            ) : null
+            )
           ) : null}
           <div className="flex flex-col gap-2">
             {sent.map((s) => (

@@ -77,6 +77,16 @@ const ART = {
       <path d="M126 30v12M120 36h12" fill="none" style={{ stroke: c('rust') }} />
     </>
   ),
+  quiet: (
+    <>
+      <path d="M40 90h84" fill="none" />
+      <path d="M52 46h54v22a20 20 0 0 1-20 20H72a20 20 0 0 1-20-20z" fill={c('mint')} />
+      <path d="M106 52h7a9 9 0 0 1 0 18h-8" fill="none" />
+      <path d="M52 56h54" fill="none" />
+      <path d="M70 36c-5-6 5-9 0-16M88 36c-5-6 5-9 0-16" fill="none" style={{ stroke: c('rust') }} />
+      <path d="M130 24a10 10 0 1 0 8 15 9 9 0 0 1-8-15z" fill={c('mustard')} />
+    </>
+  ),
   search: (
     <>
       <circle cx="74" cy="48" r="28" fill={c('mint')} />

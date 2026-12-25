@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type ReportAction, type ReportGroup } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
-import { useToast } from '@/ui';
+import { DidNotLoad, EmptyPage, useToast, Waiting } from '@/ui';
 import { DeleteAccount } from './TeamPeople';
 import { TeamHandled } from './TeamHandled';
+import { Emojied } from '@/features/emoji/Emojied';
 
 const pill =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -14,25 +15,31 @@ const KIND: Record<ReportGroup['kind'], string> = {
   message: 'Room message',
   letter: 'Letter',
   person: 'Person',
+  emoji: 'Emoji',
 };
 
 /** What people reported, danger first, and who reported it (so the team can reach out). Only the team sees this. */
 export function TeamReports() {
-  const { data: groups = [] } = useQuery({
+  const reports = useQuery({
     queryKey: ['admin', 'reports'],
     queryFn: adminApi.reports,
     refetchInterval: 60_000,
   });
+  const groups = reports.data ?? [];
   return (
     <section aria-label="Reports">
-      {groups.length ? (
+      {reports.isPending ? (
+        <Waiting as="cards" n={2} />
+      ) : reports.isError && !reports.data ? (
+        <DidNotLoad error={reports.error} again={reports.refetch} className="" />
+      ) : groups.length ? (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {groups.map((g) => (
             <ReportRow key={`${g.kind}:${g.id}`} g={g} />
           ))}
         </ul>
       ) : (
-        <p className="m-0 text-[15px] text-muted">Nothing reported.</p>
+        <EmptyPage art="quiet" line="Nothing reported" />
       )}
       <TeamHandled />
     </section>
@@ -87,7 +94,7 @@ function ReportRow({ g }: { g: ReportGroup }) {
       </p>
       {g.kind !== 'person' ? (
         <p className="m-0 mt-2 whitespace-pre-wrap rounded-2xl bg-sand px-3.5 py-2.5 text-[15px] [overflow-wrap:anywhere]">
-          {g.excerpt}
+          <Emojied text={g.excerpt} still />
         </p>
       ) : null}
       {g.notes.map((n, i) => (
@@ -185,7 +192,7 @@ export function SpaceReports({ slug }: { slug: string }) {
               {KIND[g.kind]} by <b>{g.person?.name ?? 'Someone who left'}</b>
             </p>
             <p className="m-0 mt-1.5 whitespace-pre-wrap rounded-xl bg-sand px-3 py-2 text-[15px] [overflow-wrap:anywhere]">
-              {g.excerpt}
+              <Emojied text={g.excerpt} still />
             </p>
             {g.notes.map((n, i) => (
               <p key={i} className="m-0 mt-1 text-[14px] italic text-muted">

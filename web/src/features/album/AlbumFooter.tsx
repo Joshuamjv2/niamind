@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorCode } from '@/data/api';
 import { albumApi, albumKey, type Album, type AlbumEdit, type AlbumPhoto } from '@/data/api/album';
 import { describeError } from '@/features/auth/messages';
-import { Avatar, Button, Sheet, useToast } from '@/ui';
+import { Avatar, Button, Sheet, useToast, Waiting } from '@/ui';
 import { HeartIcon } from '@/app/shell/icons';
 
 const action = 'relative flex min-h-12 flex-1 items-center justify-center rounded-2xl bg-white/10 px-1 text-white';
@@ -355,7 +355,7 @@ function HeartsSheet({
   });
   return (
     <Sheet open={open} onClose={onClose} title="Hearts on this photo">
-      {isPending ? <p className="nm-muted mt-3">One moment…</p> : null}
+      {isPending ? <Waiting as="list" n={2} className="mt-3" /> : null}
       <ul className="m-0 mt-3 grid list-none gap-2 p-0">
         {(data ?? []).map((p) => (
           <li key={p.id} className="flex items-center gap-3">

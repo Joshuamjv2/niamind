@@ -161,6 +161,7 @@ function ToDo() {
     message: 'A room message',
     letter: 'A letter',
     person: 'Someone',
+    emoji: 'An emoji',
   };
   return (
     <Lines>

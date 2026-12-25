@@ -121,6 +121,24 @@ class RoomMessage(Base):
     )
 
 
+class RoomReaction(Base):
+    """An emoji someone put on a message. Gone with the message, or its room."""
+
+    __tablename__ = "room_reactions"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("room_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # a usual emoji, or one somebody made, written as in a message (:name~code:)
+    emoji: Mapped[str] = mapped_column(Text, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (CheckConstraint("char_length(emoji) between 1 and 40", name="emoji_length"),)
+
+
 class RoomNote(Base):
     """A note someone shared with the room. Gone with the room, unless people saved it to their own notebook."""
 

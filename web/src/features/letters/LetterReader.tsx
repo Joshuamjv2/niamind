@@ -3,7 +3,7 @@ import { useAuth } from '@/features/auth/store';
 import { Link, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Button } from '@/ui';
+import { Button, Waiting } from '@/ui';
 import { SafetySheets } from '@/features/safety/SafetySheets';
 import { useSafety } from '@/features/safety/safetyStore';
 import { Handwriting, Paper, Postmark, RuledText, Signature, Stamp, WaxSeal } from '@/paper';
@@ -34,7 +34,7 @@ export function LetterReader() {
     return (
       <main className="mx-auto max-w-[480px] px-4">
         {back}
-        <p className="text-muted">Opening…</p>
+        <Waiting as="page" className="mt-3" />
       </main>
     );
   if (!letter)

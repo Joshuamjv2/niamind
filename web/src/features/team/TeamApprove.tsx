@@ -10,7 +10,7 @@ import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { HouseRules } from '@/features/spaces/HouseRules';
 import { SpacePhotos } from '@/features/spaces/SpacePhotos';
 import { TopicChips } from '@/features/spaces/TopicChips';
-import { Button, Chip, Sheet, Switch, useToast } from '@/ui';
+import { Button, Chip, DidNotLoad, EmptyPage, Sheet, Switch, useToast, Waiting } from '@/ui';
 
 /** New spaces and new names, waiting for a yes or a no, the longest wait first. And whether they wait at all. */
 export function TeamApprove() {
@@ -43,15 +43,9 @@ export function TeamApprove() {
           onChange={(on) => set.mutate(on)}
         />
       </div>
-      {spaces.isPending ? <p className="mt-5 text-muted">One moment…</p> : null}
-      {spaces.isError ? (
-        <p role="alert" className="mt-5 font-bold text-rust-deep">
-          {describeError(spaces.error)}
-        </p>
-      ) : null}
-      {spaces.isSuccess && !waiting.length && !names.length ? (
-        <p className="mt-5 text-muted">Nothing waiting.</p>
-      ) : null}
+      {spaces.isPending ? <Waiting as="cards" n={2} className="mt-5" /> : null}
+      {spaces.isError ? <DidNotLoad error={spaces.error} again={spaces.refetch} className="mt-5" /> : null}
+      {spaces.isSuccess && !waiting.length && !names.length ? <EmptyPage art="quiet" line="Nothing waiting" /> : null}
       {names.length ? (
         <section aria-label="New names" className="mt-6">
           <h2 className="nm-heading mb-2.5 mt-0">New names</h2>

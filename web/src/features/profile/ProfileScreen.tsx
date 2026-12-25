@@ -7,7 +7,7 @@ import { useAuth } from '@/features/auth/store';
 import { myFace } from '@/features/face/myFace';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
-import { Button, EmptyPage, emptyLinkQuiet, FaceButton, Tabs, PersonName } from '@/ui';
+import { Button, DidNotLoad, emptyLinkQuiet, EmptyPage, FaceButton, PersonName, Tabs, Waiting } from '@/ui';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { BackIcon } from '@/app/shell/icons';
 import { AboutLine, MyAbout } from './AboutMe';
@@ -158,13 +158,15 @@ function Posts({ id, me, name, friend }: { id: string; me: boolean; name?: strin
     data: posts,
     isPending,
     isError,
+    error,
+    refetch,
   } = useQuery({ queryKey: ['person-posts', id], queryFn: () => api.personPosts(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   useEffect(() => {
     if (posts) rememberPostOrder(posts.map((p) => p.id));
   }, [posts]);
-  if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
-  if (isError) return <p className="mt-4">We could not load these right now.</p>;
+  if (isPending) return <Waiting as="posts" className="mt-4" />;
+  if (isError) return <DidNotLoad error={error} again={refetch} />;
   if (!posts.length)
     return me ? (
       <EmptyPage art="post" line="Your posts will live here">

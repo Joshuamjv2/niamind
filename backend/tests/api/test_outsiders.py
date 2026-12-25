@@ -143,9 +143,7 @@ async def test_no_request_lets_an_outsider_in(
             url = path.replace(":path}", "}").format(**dict(zip(names, values, strict=True)))
             if method == "GET":
                 url += "?q=hush&space=choir-practice"
-            r = await client.request(
-                method, url, headers=h, **({} if method == "GET" else {"json": send})
-            )
+            r = await client.request(method, url, headers=h, json=None if method == "GET" else send)
             tried += 1
             marks = [m for m in MARKS if m in r.text and not (m == "hush-mine" and n == 4)]
             if marks:

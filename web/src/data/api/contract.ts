@@ -150,6 +150,8 @@ export interface NiamindApi {
   /** A voice note for a post: uploaded (and converted so every phone plays it); put the ref in the post. */
   uploadVoice(blob: Blob, secs: number): Promise<VoiceRef>;
   sendRoomMessage(text: string, voice?: VoiceRef): Promise<unknown>;
+  /** Put an emoji on a message, or take yours off. */
+  react(msgId: string, emoji: string, on: boolean): Promise<unknown>;
   suggestPin(msgId: string): Promise<unknown>;
   setPinned(msgId: string, pinned: boolean): Promise<unknown>;
   dismissPin(msgId: string): Promise<unknown>;

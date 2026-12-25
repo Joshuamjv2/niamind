@@ -14,6 +14,7 @@ import type {
   Post,
   Relation,
   Room,
+  Reaction,
   RoomMessage,
   RoomView,
   SendLetterInput,
@@ -139,6 +140,8 @@ type MessageDto = {
   pinned: boolean;
   suggested: boolean;
   at: string;
+  /** a server from before emojis on messages doesn't send it */
+  reactions?: Reaction[];
 };
 type RoomViewDto = {
   room: RoomDto;
@@ -335,6 +338,7 @@ const message = (m: MessageDto): RoomMessage => ({
   at: Date.parse(m.at),
   pinned: m.pinned,
   suggested: m.suggested,
+  ...(m.reactions?.length ? { reactions: m.reactions } : {}),
   ...(m.voice ? { voice: { ref: m.voice.ref, secs: m.voice.secs, ...(m.voice.url ? { url: m.voice.url } : {}) } } : {}),
 });
 
@@ -559,6 +563,8 @@ export const httpApi = {
       body: blob,
       timeoutMs: 60_000,
     }),
+  react: (msgId: string, emoji: string, on: boolean) =>
+    call<void>(`/v1/me/room/messages/${enc(msgId)}/reaction`, { method: 'PUT', body: { emoji, on } }),
   suggestPin: (msgId: string) => call<void>(`/v1/me/room/messages/${enc(msgId)}/suggest-pin`, { method: 'POST' }),
   setPinned: (msgId: string, pinned: boolean) =>
     call<void>(`/v1/me/room/messages/${enc(msgId)}/pin`, { method: pinned ? 'PUT' : 'DELETE' }),

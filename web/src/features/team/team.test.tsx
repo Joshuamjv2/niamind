@@ -111,7 +111,7 @@ describe('the team page', () => {
     expect(await screen.findByRole('button', { name: /Kito/ })).toBeInTheDocument(); // everyone, before you search
     const field = await screen.findByRole('searchbox', { name: 'Find someone' });
     await userEvent.type(field, 'nobody');
-    expect(await screen.findByText('Nobody by that name.')).toBeInTheDocument();
+    expect(await screen.findByText('Nobody called “nobody”')).toBeInTheDocument();
     await userEvent.clear(field);
     await userEvent.type(field, '@kito');
     await userEvent.click(await screen.findByRole('button', { name: /Kito/ }));
@@ -182,7 +182,7 @@ describe('the team page', () => {
     await userEvent.click(sheet.getByRole('button', { name: 'Needs a clearer name' }));
     await userEvent.type(sheet.getByRole('textbox', { name: 'Add a few words' }), 'Any league?');
     await userEvent.click(sheet.getByRole('button', { name: 'Say no' }));
-    expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting')).toBeInTheDocument();
 
     const ask = screen.getByRole('switch', { name: 'Approve new spaces and names first' });
     expect(ask).toBeChecked();
@@ -208,7 +208,7 @@ describe('the team page', () => {
     const names = within(await screen.findByRole('region', { name: 'New names' }));
     expect(names.getByText(SPACE.title)).toBeInTheDocument();
     await userEvent.click(names.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting')).toBeInTheDocument();
     expect(calls).toEqual([['approve', { name: 'Kitchen table' }]]);
   });
 
@@ -303,7 +303,7 @@ describe('the team page', () => {
     renderApp('/team/spaces');
     await screen.findByRole('button', { name: /Quiet readers.*12 people · 40 posts.*Amara/ });
     await userEvent.type(screen.getByRole('searchbox', { name: 'Find a space' }), 'nothing like it');
-    expect(await screen.findByText('None.')).toBeInTheDocument();
+    expect(await screen.findByText('No space for “nothing like it”')).toBeInTheDocument();
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Find a space' }));
     await userEvent.click(screen.getByRole('button', { name: 'Nobody in charge' }));
     expect(screen.queryByRole('button', { name: /Quiet readers/ })).toBeNull();
@@ -329,7 +329,7 @@ describe('the team page', () => {
       'Quiet readers',
     );
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText('No spaces yet. Start the first one.')).toBeInTheDocument();
+    expect(await screen.findByText('The first space goes here')).toBeInTheDocument();
     expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
   });
 

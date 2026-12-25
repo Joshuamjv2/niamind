@@ -32,6 +32,11 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   root.dataset.theme = t.id;
   root.dataset.font = f.id;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.tokens.cream);
+  try {
+    localStorage.setItem('niamind.paper', t.tokens.cream); // boot.js paints it before the app's code arrives
+  } catch {
+    /* blocked storage: it opens in cream */
+  }
 }
 
 type Store = Appearance & { set: (p: Partial<Pick<Appearance, 'theme' | 'font'>>) => void; reset: () => void };

@@ -1,6 +1,6 @@
 # Niamind: handoff for a new conversation
 
-Updated: 23 Dec 2026. Read this first, then ask Josh what to work on. How the code is laid out and checked is in
+Updated: 25 Dec 2026. Read this first, then ask Josh what to work on. How the code is laid out and checked is in
 [CONTRIBUTING.md](CONTRIBUTING.md). What changed and when is in git.
 
 ## Who and what
@@ -57,6 +57,13 @@ Updated: 23 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Accounts never confirmed** go after 30 days, only if they are empty and unused (nothing written, no friends, no
   space, no journal), so handles come free again.
 - Not doing: a "download my data" button.
+- **Emojis people make**: from a photo, kept as `:name~code:` in the text; the code finds the picture. A reported one
+  can be taken down by the team, and then it's gone everywhere. Emojis on room messages show who, never a number.
+- **Loading**: `ui/Waiting` draws the shape of what's coming, never words; `ui/DidNotLoad` offers to try again. An empty
+  page only shows once we know it's empty.
+- **Live voice** is on hold: it needs money and written rules for reports first.
+- Before saying the server is checked, run what GitHub runs, with `mypy app tests` (not only `app`): the server only
+  deploys when that's green, while the app deploys on every push.
 
 ## Waiting on Josh
 

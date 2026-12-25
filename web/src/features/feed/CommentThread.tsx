@@ -1,10 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Comment } from '@/data/api';
 import { Avatar, Button, QuickMenu, useToast, PersonName } from '@/ui';
 import { CloseIcon, HeartIcon } from '@/app/shell/icons';
 import { every, useLive, watchPost } from '@/data/live';
 import { useSafety } from '@/features/safety/safetyStore';
+import { Emojied } from '@/features/emoji/Emojied';
+import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
+import { useWithCodes } from '@/features/emoji/data';
 
 /** The space this thread is in, when you look after it: its keepers can take a commenter out of it. */
 const KeptSpace = createContext<{ id: string; title: string } | null>(null);
@@ -26,7 +29,7 @@ function CommentRow({ c, reply, postAuthorId }: { c: Comment; reply?: boolean; p
           <span className="nm-muted text-[13px]">{c.ago}</span>
         </div>
         <p className="m-0 mt-1 rounded-[4px_16px_16px_16px] border-[1.5px] border-ink bg-paper px-3 py-2 text-base leading-snug [overflow-wrap:anywhere]">
-          {c.text}
+          <Emojied text={c.text} />
         </p>
       </div>
       <CommentHeart c={c} />
@@ -169,6 +172,10 @@ function Thread({
   const [openRoot, setOpenRoot] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [newText, setNewText] = useState('');
+  const codes = useWithCodes();
+  const [emojis, setEmojis] = useState<'new' | 'reply' | null>(null);
+  const newBox = useRef<HTMLInputElement>(null);
+  const replyBox = useRef<HTMLInputElement>(null);
   const on = useLive((s) => s.on);
   useEffect(() => {
     // while the comments are showing, the server tells us when one is added
@@ -192,7 +199,7 @@ function Thread({
   const sendNew = async () => {
     if (!newText.trim()) return;
     try {
-      await api.addComment(postId, newText);
+      await api.addComment(postId, codes(newText));
       setNewText('');
       await refresh();
     } catch {
@@ -202,7 +209,7 @@ function Thread({
   const sendReply = async (root: string) => {
     if (!replyText.trim()) return;
     try {
-      await api.addComment(postId, replyText, root);
+      await api.addComment(postId, codes(replyText), root);
       setReplyText('');
       await refresh();
     } catch {
@@ -254,7 +261,13 @@ function Thread({
                     void sendReply(r.id);
                   }}
                 >
+                  <EmojiButton
+                    open={emojis === 'reply'}
+                    onClick={() => setEmojis(emojis === 'reply' ? null : 'reply')}
+                    className="-mr-1.5"
+                  />
                   <input
+                    ref={replyBox}
                     autoFocus
                     className="nm-field min-w-0 flex-1 !rounded-full !px-3.5 !py-2 text-base md:text-[15px]"
                     aria-label={`Reply to ${name}`}
@@ -274,6 +287,7 @@ function Thread({
                     <CloseIcon />
                   </button>
                 </form>
+                {emojis === 'reply' ? <EmojiPanel into={() => replyBox.current} className="mb-3 h-80" /> : null}
               </>
             )}
           </div>
@@ -291,7 +305,13 @@ function Thread({
             void sendNew();
           }}
         >
+          <EmojiButton
+            open={emojis === 'new'}
+            onClick={() => setEmojis(emojis === 'new' ? null : 'new')}
+            className="-mr-1"
+          />
           <input
+            ref={newBox}
             className="nm-field min-w-0 flex-1 !rounded-full !px-4"
             aria-label="Your comment"
             placeholder="Add a comment"
@@ -303,6 +323,7 @@ function Thread({
           </Button>
         </form>
       )}
+      {emojis === 'new' && !commentsOff ? <EmojiPanel into={() => newBox.current} className="mt-2.5 h-80" /> : null}
     </section>
   );
 }

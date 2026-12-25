@@ -1,0 +1,91 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { server } from '@/test/server';
+import { signedInHandlers } from '@/test/api';
+import { renderApp } from '@/test/renderApp';
+import { api } from '@/data/api';
+import { emojiApi } from '@/data/api/emojis';
+import { mockTiming } from '@/data/api/mockDb';
+import { madeIn, pieces, plainEmojis, tidyName, withCodes } from './text';
+
+beforeEach(() => {
+  server.use(...signedInHandlers());
+  mockTiming.chatterMs = 999_999;
+});
+afterEach(() => api.leaveRoom());
+
+describe('emojis in words', () => {
+  const lib = {
+    emojis: [{ id: '1', code: 'rolex2', name: 'rolex', url: '', mine: true, saved: true }],
+    names: { '🍵': 'mamas-tea' },
+    most: 50,
+  };
+  it('turns names into yours when you send, and leaves the rest alone', () => {
+    expect(withCodes('a :rolex: and :Mamas-tea: at 10:30:15 :who:', lib)).toBe(
+      'a :rolex~rolex2: and 🍵 at 10:30:15 :who:',
+    );
+    expect(withCodes(':rolex:', undefined)).toBe(':rolex:');
+  });
+  it('finds them again', () => {
+    const t = 'hi :rolex~rolex2: and :rolex~rolex2:';
+    expect(pieces(t)).toEqual(['hi ', { name: 'rolex', code: 'rolex2' }, ' and ', { name: 'rolex', code: 'rolex2' }]);
+    expect(madeIn(t)).toHaveLength(1);
+    expect(plainEmojis(t)).toBe('hi :rolex: and :rolex:');
+  });
+  it('tidies names like the server does', () => {
+    expect(tidyName("  Mama's  Tea!! ")).toBe('mamas-tea');
+    expect(tidyName('!!!')).toBe('');
+  });
+});
+
+async function talk() {
+  await api.joinRoom('r1');
+  await api.speak();
+  renderApp('/rooms/r1');
+  return within(await screen.findByRole('region', { name: 'Late night, no talking required' }));
+}
+
+describe('emojis in a room', () => {
+  it('finds one by name, puts it in your message, and shows the picture once sent', async () => {
+    const r = await talk();
+    const box = await r.findByRole<HTMLInputElement>('textbox', { name: 'Write a message' });
+    await userEvent.type(box, 'lunch ');
+    await userEvent.click(r.getByRole('button', { name: 'Emojis' }));
+    await userEvent.type(r.getByRole('searchbox', { name: 'Find an emoji' }), 'rol');
+    await userEvent.click(await r.findByRole('button', { name: /^rolex/ }));
+    expect(box.value).toBe('lunch :rolex:');
+    await userEvent.click(r.getByRole('button', { name: 'Send' }));
+    expect(await r.findByRole('img', { name: 'rolex' })).toBeInTheDocument();
+    expect((await api.roomView('r1'))!.messages[0]!.text).toBe('lunch :rolex~rolex2:');
+  });
+
+  it('puts an emoji on a message and takes it off, with names and no numbers', async () => {
+    const r = await talk();
+    await api.sendRoomMessage('Who has tea?');
+    await userEvent.click(await r.findByRole('button', { name: 'Who has tea?' }, { timeout: 8000 }));
+    await userEvent.click(
+      within(r.getByRole('group', { name: 'Put an emoji on it' })).getByRole('button', { name: '❤️' }),
+    );
+    const heart = await r.findByRole('button', { name: '❤️, from You' });
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(heart.textContent).toBe('❤️');
+    await userEvent.click(heart);
+    await waitFor(() => expect(r.queryByRole('button', { name: '❤️, from You' })).toBeNull());
+
+    // one from your own, through the full list
+    await userEvent.click(r.getByRole('button', { name: 'Who has tea?' }));
+    await userEvent.click(r.getByRole('button', { name: 'Another emoji' }));
+    await userEvent.click(await r.findByRole('button', { name: 'rolex' }));
+    expect(await r.findByRole('button', { name: 'rolex, from You' })).toBeInTheDocument();
+    expect(r.queryByRole('searchbox', { name: 'Find an emoji' })).toBeNull();
+  }, 20_000);
+
+  it('lets you add someone else’s to your own', async () => {
+    const r = await talk();
+    await api.sendRoomMessage(':boda~boda22:');
+    await userEvent.click(await r.findByRole('button', { name: 'boda' }, { timeout: 8000 }));
+    await userEvent.click(r.getByRole('button', { name: 'Emoji: boda' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to my emojis' }));
+    await waitFor(async () => expect((await emojiApi.library()).emojis.map((e) => e.name)).toContain('boda'));
+  }, 20_000);
+});

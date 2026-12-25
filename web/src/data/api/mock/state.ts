@@ -17,7 +17,19 @@ import {
   SPACES,
 } from '@/mocks/data';
 import { postmarkOf } from '../postmark';
-import type { KnownPerson, Letter, Person, SendLine, Update, Post, Room, RoomMessage, VoiceRef, Topic } from '../types';
+import type {
+  KnownPerson,
+  Letter,
+  Person,
+  SendLine,
+  Update,
+  Post,
+  Room,
+  Reaction,
+  RoomMessage,
+  VoiceRef,
+  Topic,
+} from '../types';
 
 /** Sample posts are an hour apart, counting back from when the app loaded. */
 export const SAMPLE_START = Date.now();
@@ -241,6 +253,7 @@ export const msgOut = (m: {
   pinned: boolean;
   suggested: boolean;
   voice?: VoiceRef;
+  reactions?: Reaction[];
 }): RoomMessage => ({ ...m, author: person(m.author) });
 export const inRoom = () => {
   const r = db.rooms.find((x) => x.id === db.inRoom);

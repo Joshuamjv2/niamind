@@ -1,11 +1,11 @@
 import { useDeferredValue, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { book, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from '@/features/journal/dates';
-import { Avatar, Button, EmptyPage, PersonName } from '@/ui';
+import { Avatar, Button, EmptyPage, PersonName, Waiting } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { snippetOf } from '@/features/feed/snippet';
@@ -41,15 +41,37 @@ export function SearchScreen() {
   const startSpace = useCreate((s) => s.startSpace);
   const q = useDeferredValue(text.trim().toLowerCase());
   const on = q.length > 0;
-  const spaces =
-    useQuery({ queryKey: ['search', 'spaces', q], queryFn: () => api.searchSpaces(q), enabled: on }).data ?? [];
-  const people =
-    useQuery({ queryKey: ['search', 'people', q], queryFn: () => api.findPeople(q), enabled: on }).data ?? [];
-  const posts =
-    useQuery({ queryKey: ['search', 'posts', q], queryFn: () => api.searchPosts(q), enabled: q.length > 1 }).data ?? [];
-  const { data: rooms = [] } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms });
+  // while the next letter's answers are coming, the last ones stay
+  const was = on ? keepPreviousData : undefined;
+  const inSpaces = useQuery({
+    queryKey: ['search', 'spaces', q],
+    queryFn: () => api.searchSpaces(q),
+    enabled: on,
+    placeholderData: was,
+  });
+  const inPeople = useQuery({
+    queryKey: ['search', 'people', q],
+    queryFn: () => api.findPeople(q),
+    enabled: on,
+    placeholderData: was,
+  });
+  const inPosts = useQuery({
+    queryKey: ['search', 'posts', q],
+    queryFn: () => api.searchPosts(q),
+    enabled: q.length > 1,
+    placeholderData: was,
+  });
+  const spaces = (on && inSpaces.data) || [];
+  const people = (on && inPeople.data) || [];
+  const posts = (q.length > 1 && inPosts.data) || [];
+  const looking = [inSpaces, inPeople, inPosts].some((x) => x.isFetching && (x.isPending || x.isPlaceholderData));
+  const { data: rooms = [], isPending: roomsComing } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms });
   // before you type: rooms on now, your spaces, and the friends you're most in touch with
-  const { data: mySpaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces, enabled: !on });
+  const { data: mySpaces = [], isPending: mineComing } = useQuery({
+    queryKey: qk.spaces,
+    queryFn: api.spaces,
+    enabled: !on,
+  });
   const { data: close = [] } = useQuery({ queryKey: ['search', 'close'], queryFn: api.closePeople, enabled: !on });
   const onNow = rooms.filter((r) => !r.startsAt && !r.closing).slice(0, 4);
   const { data: album } = useQuery({
@@ -96,12 +118,13 @@ export function SearchScreen() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      {nothing ? (
+      {(nothing && looking) || (!on && (roomsComing || mineComing)) ? <Waiting as="list" className="mt-4" /> : null}
+      {nothing && !looking ? (
         <EmptyPage art="search" line={`Nothing for “${text.trim()}”`}>
           <Button onClick={startSpace}>Start a space</Button>
         </EmptyPage>
       ) : null}
-      {!on && onNow.length ? (
+      {!on && !mineComing && onNow.length ? (
         <Group title="Live now">
           {onNow.map((r) => (
             <li key={r.id}>
@@ -119,7 +142,7 @@ export function SearchScreen() {
           ))}
         </Group>
       ) : null}
-      {!on && mySpaces.length ? (
+      {!on && !roomsComing && mySpaces.length ? (
         <Group title="Your spaces">
           {mySpaces.slice(0, 6).map((s) => (
             <li key={s.id}>

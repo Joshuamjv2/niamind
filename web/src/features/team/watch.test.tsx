@@ -60,7 +60,7 @@ it('shows what broke, takes it off when fixed, and what the team did by day', as
   expect(within(box).getByText('Server · Adding a photo')).toBeInTheDocument();
   expect(within(box).getByText(/14 times/)).toBeInTheDocument();
   await user.click(within(box).getByRole('button', { name: /^Fixed/ }));
-  expect(await within(box).findByText('Nothing to look at.')).toBeInTheDocument();
+  expect(await within(box).findByText('All working')).toBeInTheDocument();
   expect(within(box).getByText(/Fixed by Josh/)).toBeInTheDocument();
   await user.click(screen.getByRole('link', { name: 'Back to the team page' }));
 

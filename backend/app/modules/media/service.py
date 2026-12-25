@@ -334,6 +334,7 @@ async def attach(
     *,
     gallery: bool = False,
     album: bool = False,
+    emoji: bool = False,
     limit: int | None = None,
 ) -> list[Media]:
     """For the posts module: check the photos are the author's, ready and unused, then mark them used.
@@ -365,6 +366,7 @@ async def attach(
         m.space_id = space_id
         m.space_gallery = gallery
         m.in_album = album
+        m.in_emoji = emoji
         m.position = order[m.id]
     return sorted(rows, key=lambda m: order[m.id])
 
@@ -516,6 +518,7 @@ async def sweep(db: AsyncSession, storage: Storage | None = None) -> dict[str, A
         & Media.post_id.is_(None)
         & Media.space_id.is_(None)
         & Media.in_album.is_(False)
+        & Media.in_emoji.is_(False)
     )
     await purge(db, storage, orphaned)
     out["orphaned"] = len(orphaned)

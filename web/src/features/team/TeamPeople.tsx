@@ -2,9 +2,8 @@ import { useDeferredValue, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { adminApi, PEOPLE_PAGE, type AccountInfo, type PeopleShown } from '@/data/api/admin';
-import { describeError } from '@/features/auth/messages';
 import { spaceError } from '@/features/spaces/messages';
-import { Avatar, Chip, Sheet, TypeToConfirm, useToast } from '@/ui';
+import { Avatar, Chip, DidNotLoad, Dots, EmptyPage, Sheet, TypeToConfirm, useToast, Waiting } from '@/ui';
 
 const pill =
   'inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink no-underline disabled:opacity-50';
@@ -62,13 +61,17 @@ export function TeamPeople() {
           </Chip>
         ))}
       </div>
-      {found.isError ? (
-        <p role="alert" className="m-0 mt-4 font-bold text-rust-deep">
-          {describeError(found.error)}
-        </p>
-      ) : null}
+      {found.isPending ? <Waiting as="rows" n={6} className="mt-2.5" /> : null}
+      {found.isError ? <DidNotLoad error={found.error} again={found.refetch} /> : null}
       {found.isSuccess && !found.isPlaceholderData && !list.length ? (
-        <p className="m-0 mt-4 text-muted">{asked ? 'Nobody by that name.' : 'Nobody.'}</p>
+        <EmptyPage
+          art={asked ? 'search' : show === 'everyone' ? 'friends' : 'quiet'}
+          line={
+            asked
+              ? `Nobody called “${asked}”`
+              : { everyone: 'People go here', reported: 'Nobody reported', suspended: 'Nobody suspended' }[show]
+          }
+        />
       ) : null}
       {list.length ? (
         <ul className="m-0 mt-2.5 list-none rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-0.5">
@@ -103,7 +106,7 @@ export function TeamPeople() {
           disabled={found.isFetchingNextPage}
           onClick={() => void found.fetchNextPage()}
         >
-          {found.isFetchingNextPage ? 'Loading…' : 'Show more'}
+          {found.isFetchingNextPage ? <Dots /> : 'Show more'}
         </button>
       ) : null}
       <Sheet open={!!one} onClose={() => setOpen(null)} title={one?.person.name ?? 'Someone'}>

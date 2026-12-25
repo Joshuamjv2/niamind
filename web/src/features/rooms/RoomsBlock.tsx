@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
-import { Button, EmptyRow, Lock } from '@/ui';
+import { Button, EmptyRow, Lock, Waiting } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { useCurrentRoom, useRooms, roomSub } from './hooks';
 import { useRoomUi } from './roomStore';
@@ -35,7 +35,7 @@ export function RoomsBlock({
   const go = (r: Room) =>
     r.id === current ? void navigate({ to: '/rooms/$id', params: { id: r.id } }) : askJoin(r.id);
 
-  if (isPending) return null; // still looking: don't say there are none
+  if (isPending) return <Waiting as="cards" n={1} className="mt-1.5" />; // still looking: don't say there are none
   if (list.length === 0)
     return (
       <EmptyRow art="table" line="Pull up a chair">

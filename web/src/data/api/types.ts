@@ -153,7 +153,7 @@ export type Post = {
 };
 
 /** What can be reported to the Niamind team, and why. */
-export type ReportKind = 'post' | 'comment' | 'message' | 'letter' | 'person';
+export type ReportKind = 'post' | 'comment' | 'message' | 'letter' | 'person' | 'emoji';
 export type ReportReason = 'unkind' | 'sexual' | 'spam' | 'danger' | 'other';
 
 /** The ready lines that can go with a post you send to a friend. */
@@ -225,6 +225,8 @@ export const ROOM_ADD_TIME_MS = 10 * 60_000;
 /** A voice note as the server sees it: a reference and a length. See features/voice/transport.ts. */
 /** A voice note. `url` is set when it lives on the server (room voice notes) and can be played anywhere. */
 export type VoiceRef = { ref: string; secs: number; url?: string };
+/** An emoji on a message. `by` is first names, for when you tap the message. Never shown as a number. */
+export type Reaction = { emoji: string; mine: boolean; by: string[] };
 export type RoomMessage = {
   id: string;
   author: Person;
@@ -233,6 +235,7 @@ export type RoomMessage = {
   pinned: boolean;
   suggested?: boolean;
   voice?: VoiceRef;
+  reactions?: Reaction[];
 };
 type RoomNote = { id: string; author: Person; text: string };
 /** What you see of a room. Chat starts from when you came in; pins and shared notes catch you up. */

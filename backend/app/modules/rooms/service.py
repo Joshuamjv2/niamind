@@ -15,6 +15,7 @@ sweeping, with common for what they share). The rest of the app imports from her
 
 from app.modules.rooms.chat import (
     dismiss_pin,
+    react,
     send,
     send_voice,
     set_pinned,
@@ -42,6 +43,7 @@ __all__ = [
     "leave",
     "list_rooms",
     "more_time",
+    "react",
     "new_code",
     "open_room",
     "room_of",

@@ -1,3 +1,4 @@
+import { Splash } from '@/ui/Logo';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Button, useToast } from '@/ui';
@@ -58,11 +59,5 @@ export function CallbackScreen({ status, code, return_to }: Search) {
       </AuthLayout>
     );
   }
-  return (
-    <AuthLayout title="One moment…">
-      <p className="m-0 mt-2 text-muted" role="status">
-        Finishing signing you in.
-      </p>
-    </AuthLayout>
-  );
+  return <Splash label="Signing you in" />;
 }

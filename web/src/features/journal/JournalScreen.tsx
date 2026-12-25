@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { lastPlace, rememberPlace } from './lastPlace';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Button, useToast, Hint, Tabs } from '@/ui';
+import { Button, Hint, Tabs, useToast, Waiting } from '@/ui';
 import { refresh, useJournal } from '@/data/journal/keeper';
 import { BackIcon } from '@/app/shell/icons';
 import { putAway } from './draftStore';
@@ -93,7 +93,7 @@ function Open({ tab }: { tab: JournalTab }) {
           Your journal is full. Remove a few recordings to make room.
         </p>
       ) : null}
-      {here ? null : <p className="nm-muted m-0">One moment…</p>}
+      {here ? null : <Waiting as="page" />}
       {tab === 'album' ? null : (
         <Hint id="journal" className="nm-muted mb-3 text-[15px]">
           Private to you, unless you post it.

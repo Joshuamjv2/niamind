@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Room } from '@/data/api';
-import { Button, EmptyPage, EmptyRow, Lock } from '@/ui';
+import { Button, EmptyPage, EmptyRow, Lock, Waiting } from '@/ui';
 import { useCurrentRoom, useRooms } from './hooks';
 import { useRoomUi } from './roomStore';
 import { endsLabel, useNow } from './roomTime';
@@ -60,7 +60,7 @@ export function LiveRooms({
   );
   const body = (
     <>
-      {isPending ? <p className="nm-muted m-0 text-sm">One moment…</p> : null}
+      {isPending ? <Waiting as="list" n={2} /> : null}
       {!none ? null : bare ? (
         <EmptyRow art="table" line="Pull up a chair">
           {start}

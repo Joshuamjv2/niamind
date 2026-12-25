@@ -45,6 +45,19 @@ class RoomVoiceOut(VoiceRef):
     url: str | None = None
 
 
+class ReactionOut(BaseModel):
+    emoji: str
+    mine: bool
+    by: list[
+        str
+    ]  # first names, in the order they reacted: shown when you tap it, never as a number
+
+
+class ReactIn(BaseModel):
+    emoji: str = Field(min_length=1, max_length=40)
+    on: bool
+
+
 class MessageOut(BaseModel):
     id: uuid.UUID
     author: PersonOut
@@ -53,6 +66,7 @@ class MessageOut(BaseModel):
     pinned: bool
     suggested: bool
     at: datetime
+    reactions: list[ReactionOut] = []
 
 
 class NoteOut(BaseModel):

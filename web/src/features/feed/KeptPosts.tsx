@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { EmptyPage, emptyLink } from '@/ui';
+import { DidNotLoad, emptyLink, EmptyPage, Waiting } from '@/ui';
 import { api, qk } from '@/data/api';
 import { takeKept } from '@/data/journal/moving';
 import { useAuth } from '@/features/auth/store';
@@ -14,6 +14,8 @@ export function KeptPosts() {
     data: posts,
     isPending,
     isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: qk.kept,
     queryFn: async () => {
@@ -30,8 +32,8 @@ export function KeptPosts() {
   useEffect(() => {
     if (posts) rememberPostOrder(posts.map((p) => p.id));
   }, [posts]);
-  if (isPending) return <p className="nm-muted mt-4">One moment…</p>;
-  if (isError) return <p className="mt-4">We could not load these right now.</p>;
+  if (isPending) return <Waiting as="posts" className="mt-4" />;
+  if (isError) return <DidNotLoad error={error} again={refetch} />;
   if (!posts.length)
     return (
       <EmptyPage art="kept" line="Posts you love go here">

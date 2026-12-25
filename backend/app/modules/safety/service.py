@@ -22,6 +22,8 @@ from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.emojis import service as emojis
+from app.modules.emojis.models import Emoji
 from app.modules.posts import files
 from app.modules.posts.models import Comment, Post
 from app.modules.rooms.models import RoomMessage
@@ -135,6 +137,11 @@ async def _what(
         if lt is None or lt.to_id != me or lt.deliver_at > _now():
             raise gone
         return lt.from_id, lt.body, "A letter", None
+    if kind == "emoji":
+        e = await db.get(Emoji, target)
+        if e is None:
+            raise gone
+        return e.maker_id, f":{e.name}~{e.code}:", "", None
     card = await circle.person(db, me, target)  # someone you can see
     return target, card.person.name, "A person", None
 
@@ -376,6 +383,8 @@ async def remove(
             sounds.append(voice["key"])
     elif kind == "letter":
         await db.execute(delete(Letter).where(Letter.id == target))
+    elif kind == "emoji":
+        await emojis.delete_for_all(db, target)  # from every library and message, picture too
     else:
         raise AppError("not_removable", "A person can't be removed. Suspend them instead.", 422)
     await db.commit()

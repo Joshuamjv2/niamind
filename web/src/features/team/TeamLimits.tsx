@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type AppLimit } from '@/data/api/admin';
 import { describeError } from '@/features/auth/messages';
-import { Button, useToast } from '@/ui';
+import { Button, DidNotLoad, useToast, Waiting } from '@/ui';
 
 /** Photo limits: how many a day, per post, per space and per album. They apply as soon as they are saved. */
 export function TeamLimits() {
@@ -40,12 +40,8 @@ export function TeamLimits() {
 
   return (
     <section aria-label="Photo limits" className="mt-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
-      {limits.isPending ? <p className="m-0 mt-3 text-muted">Loading…</p> : null}
-      {limits.isError ? (
-        <p role="alert" className="m-0 mt-3 font-bold text-rust-deep">
-          {describeError(limits.error)}
-        </p>
-      ) : null}
+      {limits.isPending ? <Waiting as="list" /> : null}
+      {limits.isError ? <DidNotLoad error={limits.error} again={limits.refetch} className="mt-1" /> : null}
       <form noValidate onSubmit={(e) => void save(e)}>
         <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0">
           {list.map((l) => (

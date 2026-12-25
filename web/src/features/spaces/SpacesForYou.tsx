@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, type Space } from '@/data/api';
-import { Lock } from '@/ui';
+import { Lock, Waiting } from '@/ui';
 import { textOn } from '@/ui/contrast';
 import { useCreate } from '@/features/create/createStore';
 import { TopicChips } from './TopicChips';
@@ -14,7 +14,12 @@ export const SUGGEST_UNDER = 5;
  */
 export function SpacesForYou({ className = '' }: { className?: string }) {
   const previewJoin = useCreate((x) => x.previewJoin);
-  const { data: spaces = [] } = useQuery({ queryKey: ['spaces', 'for-you'], queryFn: api.spacesForYou });
+  const { data: spaces = [], isPending } = useQuery({ queryKey: ['spaces', 'for-you'], queryFn: api.spacesForYou });
+  if (isPending)
+    return (
+      // the height they'll take, so the posts below don't jump
+      <Waiting as="tiles" className={className} />
+    );
   if (!spaces.length) return null;
   return (
     <section aria-labelledby="for-you" className={className}>

@@ -1,5 +1,5 @@
 /** Rooms: joining, chat, pins, hosting and time, on the pretend server. */
-import type { OpenRoomInput, Room, RoomView, VoiceRef } from '../types';
+import type { OpenRoomInput, Reaction, Room, RoomView, VoiceRef } from '../types';
 import { db, mockTiming, startChatter, wait, person, roomOut, msgOut, inRoom, roomMsg, leave } from './state';
 
 export const roomsMock = {
@@ -95,6 +95,15 @@ export const roomsMock = {
       ...(voice ? { voice } : {}),
     });
     return wait({ id: 'm' + db.nextId }, 40);
+  },
+  react: async (msgId: string, emoji: string, on: boolean) => {
+    const m = roomMsg(msgId) as { reactions?: Reaction[] };
+    const rest = (m.reactions ?? []).map((r) =>
+      r.emoji === emoji ? { ...r, mine: on, by: [...r.by.filter((b) => b !== 'You'), ...(on ? ['You'] : [])] } : r,
+    );
+    if (on && !rest.some((r) => r.emoji === emoji)) rest.push({ emoji, mine: true, by: ['You'] });
+    m.reactions = rest.filter((r) => r.by.length);
+    return wait(true, 40);
   },
   /** Anyone can suggest a pin; only hosts pin. */
   suggestPin: async (msgId: string) => {

@@ -3,6 +3,7 @@ import { wordsStyle } from '@/features/journal/look';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { Photo } from '@/features/media/Photo';
 import type { PostPhoto } from '@/data/api';
+import { Emojied } from '@/features/emoji/Emojied';
 
 /** What a post says or shows, without its header and buttons. */
 export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhoto?: (i: number) => void }) {
@@ -11,26 +12,40 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
       {post.kind === 'words' && post.words ? <Words post={post} /> : null}
       {/* words posted without a style (the server allows it): plain text */}
       {post.kind === 'words' && !post.words && post.text ? (
-        <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">{post.text}</p>
+        <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">
+          <Emojied text={post.text} />
+        </p>
       ) : null}
       {post.kind === 'voice' && post.voice ? (
         <div className="mt-3">
           <VoicePlayer voice={post.voice} />
-          {post.text ? <p className="mb-0 mt-2">{post.text}</p> : null}
+          {post.text ? (
+            <p className="mb-0 mt-2">
+              <Emojied text={post.text} />
+            </p>
+          ) : null}
         </div>
       ) : null}
-      {post.kind === 'photo' && post.text ? <p className="mb-0 mt-3 whitespace-pre-wrap">{post.text}</p> : null}
+      {post.kind === 'photo' && post.text ? (
+        <p className="mb-0 mt-3 whitespace-pre-wrap">
+          <Emojied text={post.text} />
+        </p>
+      ) : null}
       {post.photos?.length ? <Photos photos={post.photos} onOpen={onPhoto} /> : null}
       {post.kind === 'list' && post.list ? (
         <div className="mt-3">
-          <h3 className="m-0 font-display text-lg font-bold">{post.list.title}</h3>
+          <h3 className="m-0 font-display text-lg font-bold">
+            <Emojied text={post.list.title} />
+          </h3>
           <ul className="mb-0 mt-2 grid list-none gap-1.5 p-0">
             {post.list.items.map((it) => (
               <li key={it} className="flex gap-2">
                 <span aria-hidden="true" className="text-rust">
                   •
                 </span>
-                {it}
+                <span className="min-w-0">
+                  <Emojied text={it} />
+                </span>
               </li>
             ))}
           </ul>
@@ -52,7 +67,7 @@ function Words({ post }: { post: Post }) {
         className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]"
         style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: fz, textAlign: s.align, lineHeight: 1.5 }}
       >
-        {post.text}
+        <Emojied text={post.text} />
       </p>
     );
   }
@@ -73,7 +88,7 @@ function Words({ post }: { post: Post }) {
         padding: s.pad,
       }}
     >
-      {post.text}
+      <Emojied text={post.text} />
     </p>
   );
 }

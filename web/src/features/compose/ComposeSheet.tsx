@@ -16,6 +16,8 @@ import type { VoiceRef } from '@/data/api';
 import type { Media } from '@/data/api/dto';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
 import { useAuth } from '@/features/auth/store';
+import { EmojiButton, EmojiPanel, type Box } from '@/features/emoji/EmojiPanel';
+import { useWithCodes } from '@/features/emoji/data';
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
@@ -89,6 +91,15 @@ function Form({
     return () => clearTimeout(t);
   }, [start]);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
+  // emojis go in the box they were last typing in
+  const codes = useWithCodes();
+  const [emojis, setEmojis] = useState(false);
+  const lastBox = useRef<Box | null>(null);
+  const boxes = useRef<HTMLDivElement>(null);
+  const box = () =>
+    lastBox.current?.isConnected
+      ? lastBox.current
+      : (boxes.current?.querySelector<Box>('[data-words] textarea, [data-words] input.nm-field') ?? null);
 
   /** a voice note from your journal is uploaded first, so others can hear it */
   const sendable = async (v: VoiceRef): Promise<VoiceRef> => {
@@ -112,7 +123,7 @@ function Form({
           ? {
               spaceId,
               kind,
-              text: text.trim(),
+              text: codes(text.trim()),
               words: { bg: look.bg, fg: s.fg, font: look.font, size: look.size, align: look.align },
               mood,
               ...(photos.length ? { photos: photos.map((p) => p.id) } : {}),
@@ -122,11 +133,11 @@ function Form({
                 spaceId,
                 kind,
                 voice: await sendable(voice!),
-                ...(text.trim() ? { text: text.trim() } : {}),
+                ...(text.trim() ? { text: codes(text.trim()) } : {}),
                 mood,
                 ...(photos.length ? { photos: photos.map((p) => p.id) } : {}),
               }
-            : { spaceId, kind, list: { title: title.trim(), items: lines }, mood }),
+            : { spaceId, kind, list: { title: codes(title.trim()), items: lines.map(codes) }, mood }),
       });
       await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
       if (still()) close();
@@ -139,7 +150,14 @@ function Form({
   };
 
   return (
-    <div>
+    <div
+      ref={boxes}
+      onFocus={(e) => {
+        const t = e.target as Element;
+        if (t.closest('[data-words]') && t.matches('textarea, input.nm-field') && !t.closest('[data-emojis]'))
+          lastBox.current = t as Box;
+      }}
+    >
       <SpaceChoice value={spaceId} onChange={setPicked} />
       <p className={label}>What kind</p>
       <div className="flex gap-2">
@@ -154,7 +172,7 @@ function Form({
         </Chip>
       </div>
       {kind === 'words' ? (
-        <div ref={wordsBox} className="mt-3">
+        <div ref={wordsBox} data-words className="mt-3">
           <StyledTextarea
             look={look}
             aria-label="What you want to say"
@@ -163,6 +181,7 @@ function Form({
             onChange={(e) => setText(e.target.value)}
             rows={photos.length ? 3 : 5}
           />
+          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
           {/* the style choices sit right under the words, always there, so every change shows as you tap */}
           <LookPicker
             look={{ ...look, mood }}
@@ -174,7 +193,7 @@ function Form({
           <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} openNow={start === 'photo'} />
         </div>
       ) : kind === 'voice' ? (
-        <div className="mt-3">
+        <div data-words className="mt-3">
           {voice ? (
             <VoicePlayer
               voice={voice}
@@ -202,13 +221,14 @@ function Form({
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
           {lineTooLong ? (
             <p className="m-0 mt-1 text-right text-[13px] font-bold text-rust-deep">{text.trim().length}/280</p>
           ) : null}
           <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
         </div>
       ) : (
-        <div className="mt-3">
+        <div data-words className="mt-3">
           <input
             className="nm-field"
             aria-label="List title"
@@ -224,6 +244,7 @@ function Form({
             value={items}
             onChange={(e) => setItems(e.target.value)}
           />
+          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
         </div>
       )}
       {kind !== 'words' ? (
@@ -255,6 +276,17 @@ function Form({
       <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>
         {uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}
       </Button>
+    </div>
+  );
+}
+
+function EmojiBar({ into, open, onOpen }: { into: () => Box | null; open: boolean; onOpen: (v: boolean) => void }) {
+  return (
+    <div data-emojis className="mt-1">
+      <EmojiButton open={open} onClick={() => onOpen(!open)} />
+      {open ? (
+        <EmojiPanel into={into} className="mt-1 h-80 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5" />
+      ) : null}
     </div>
   );
 }

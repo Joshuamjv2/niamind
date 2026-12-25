@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { useState } from 'react';
-import { Avatar, EmptyPage, emptyLink, Dot, FoldSection, Sheet, useToast, Hint, PersonName } from '@/ui';
+import { Avatar, Dot, emptyLink, EmptyPage, FoldSection, Hint, PersonName, Sheet, useToast, Waiting } from '@/ui';
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 import { RequestCard } from './RequestCard';
@@ -12,7 +12,7 @@ export function CircleScreen() {
   const say = useToast((s) => s.say);
   const openPerson = usePersonSheet((s) => s.open);
   const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
-  const { data: letters = [] } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
+  const { data: letters = [], isPending: lettersComing } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
   // letters to you live here; ones you sent only while they're on their way (or if one came back)
   const received = letters.filter((l) => l.dir === 'in');
   // the server already drops arrived ones; this also keeps an older server's answer honest
@@ -135,7 +135,9 @@ export function CircleScreen() {
 
       <FoldSection title="Letters">
         {received.length === 0 ? (
-          circle?.friends.length ? (
+          lettersComing || !circle ? (
+            <Waiting as="list" n={2} className="mt-2" />
+          ) : circle.friends.length ? (
             <EmptyPage art="letter" line="Write to someone you miss">
               <Link to="/letters/new" search={{}} className={emptyLink}>
                 Write a letter
@@ -166,6 +168,7 @@ export function CircleScreen() {
       </FoldSection>
 
       <FoldSection title="Friends">
+        {circle ? null : <Waiting as="list" className="mt-1" />}
         {circle && circle.friends.length === 0 ? (
           <EmptyPage art="friends" line="Your people go here">
             <Link to="/out-there" search={{}} className={emptyLink}>

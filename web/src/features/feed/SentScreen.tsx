@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type SentPost } from '@/data/api';
-import { Avatar, PersonName, QuickMenu } from '@/ui';
+import { Avatar, DidNotLoad, PersonName, QuickMenu, Waiting } from '@/ui';
 import { PhotoViewer, viewerSource } from '@/ui/PhotoViewer';
 import { BackIcon } from '@/app/shell/icons';
 import { useSafety } from '@/features/safety/safetyStore';
@@ -19,7 +19,13 @@ export function SentScreen() {
   const { id } = useParams({ from: '/_app/sent/$id' });
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: sent, isPending, isError } = useQuery({ queryKey: qk.sentPost(id), queryFn: () => api.sentPost(id) });
+  const {
+    data: sent,
+    isPending,
+    isError,
+    error,
+    refetch,
+  } = useQuery({ queryKey: qk.sentPost(id), queryFn: () => api.sentPost(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const here = sent?.inside ? spaces.find((s) => s.id === sent.post.spaceId) : undefined;
   const there = !!sent;
@@ -38,12 +44,8 @@ export function SentScreen() {
       >
         <BackIcon />
       </button>
-      {isPending ? (
-        <p className="nm-muted mt-2" role="status">
-          Opening the post…
-        </p>
-      ) : null}
-      {isError ? <p className="mt-2 font-bold">We could not open that just now. Try again.</p> : null}
+      {isPending ? <Waiting as="posts" n={1} className="mt-3" /> : null}
+      {isError ? <DidNotLoad error={error} again={refetch} className="mt-2" /> : null}
       {sent === null ? <p className="mt-2 font-bold">This post isn’t here any more.</p> : null}
       {sent ? (
         <>

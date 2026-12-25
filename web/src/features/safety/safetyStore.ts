@@ -33,4 +33,5 @@ export const WHAT: Record<ReportKind, string> = {
   message: 'this message',
   letter: 'this letter',
   person: '',
+  emoji: 'this emoji',
 };

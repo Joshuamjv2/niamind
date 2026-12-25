@@ -2,17 +2,22 @@
 
 import uuid
 
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import audio
 from app.errors import AppError, not_found
 from app.ids import uuid7
+from app.modules.emojis.models import Emoji
+from app.modules.emojis.words import TOKEN, is_usual
 from app.modules.media.storage import get_storage
 from app.modules.rooms.common import _closing_since, _current, _hosted, _now
 from app.modules.rooms.models import (
     Room,
     RoomMessage,
     RoomNote,
+    RoomReaction,
 )
 from app.modules.rooms.schemas import (
     MessageIn,
@@ -46,6 +51,42 @@ async def _message(db: AsyncSession, room_id: uuid.UUID, msg_id: uuid.UUID) -> R
     if msg is None or msg.room_id != room_id:
         raise not_found("That message is not there any more.")
     return msg
+
+
+MOST_EACH = 3  # different emojis one person can put on one message
+MOST_KINDS = 12  # different emojis on one message
+
+
+async def react(
+    db: AsyncSession, user_id: uuid.UUID, msg_id: uuid.UUID, emoji: str, on: bool
+) -> None:
+    """Put an emoji on a message, or take yours off. For people in the conversation, like writing."""
+    room = await _writable(db, user_id)
+    msg = await _message(db, room.id, msg_id)
+    mine = (RoomReaction.message_id == msg.id, RoomReaction.user_id == user_id)
+    if not on:
+        await db.execute(delete(RoomReaction).where(*mine, RoomReaction.emoji == emoji))
+        await db.commit()
+        return
+    made = TOKEN.fullmatch(emoji)
+    if made:
+        e = await db.scalar(select(Emoji).where(Emoji.code == made[2]))
+        if e is None:
+            raise not_found("That emoji isn’t there any more.")
+        emoji = f":{e.name}~{e.code}:"  # one spelling, whatever people call it themselves
+    elif not is_usual(emoji):
+        raise AppError("not_an_emoji", "That isn’t an emoji.", 422)
+    # one at a time on a message, so the limits hold
+    await db.scalar(select(RoomMessage.id).where(RoomMessage.id == msg.id).with_for_update())
+    each = await db.scalar(select(func.count()).select_from(RoomReaction).where(*mine))
+    kinds = set(
+        await db.scalars(select(RoomReaction.emoji).where(RoomReaction.message_id == msg.id))
+    )
+    if (each or 0) >= MOST_EACH or (emoji not in kinds and len(kinds) >= MOST_KINDS):
+        raise AppError("enough", "That’s plenty of emojis on this one.", 409)
+    row = insert(RoomReaction).values(message_id=msg.id, user_id=user_id, emoji=emoji)
+    await db.execute(row.on_conflict_do_nothing())
+    await db.commit()
 
 
 async def suggest_pin(db: AsyncSession, user_id: uuid.UUID, msg_id: uuid.UUID) -> None:

@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { adminApi, type Problem, type TeamAction } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
 import { describeError } from '@/features/auth/messages';
-import { useToast } from '@/ui';
+import { DidNotLoad, EmptyPage, useToast, Waiting } from '@/ui';
 
 const problemsKey = ['admin', 'problems'] as const;
 const logKey = ['admin', 'log', 'pages'] as const;
@@ -14,13 +14,8 @@ const pill =
 /** What broke, until somebody has fixed it. */
 export function TeamProblems() {
   const problems = useQuery({ queryKey: problemsKey, queryFn: adminApi.problems });
-  if (problems.isPending) return <p className="text-muted">One moment…</p>;
-  if (problems.isError)
-    return (
-      <p role="alert" className="font-bold text-rust-deep">
-        {describeError(problems.error)}
-      </p>
-    );
+  if (problems.isPending) return <Waiting as="list" className="mt-2" />;
+  if (problems.isError) return <DidNotLoad error={problems.error} again={problems.refetch} className="mt-1" />;
   return (
     <div>
       <ul className="m-0 list-none p-0">
@@ -28,7 +23,7 @@ export function TeamProblems() {
           <ProblemRow key={p.id} p={p} />
         ))}
       </ul>
-      {!problems.data.to_look_at.length ? <p className="m-0 mt-2 text-muted">Nothing to look at.</p> : null}
+      {!problems.data.to_look_at.length ? <EmptyPage art="quiet" line="All working" /> : null}
       {problems.data.fixed.length ? (
         <>
           <h3 className="nm-heading m-0 mt-5">Fixed</h3>
@@ -58,13 +53,8 @@ export function TeamLog() {
     getNextPageParam: (last) => (last.more ? last.actions.at(-1)?.id : undefined),
   });
   const actions = log.data?.pages.flatMap((p) => p.actions) ?? [];
-  if (log.isPending) return <p className="text-muted">One moment…</p>;
-  if (log.isError)
-    return (
-      <p role="alert" className="font-bold text-rust-deep">
-        {describeError(log.error)}
-      </p>
-    );
+  if (log.isPending) return <Waiting as="list" className="mt-2" />;
+  if (log.isError) return <DidNotLoad error={log.error} again={log.refetch} className="mt-1" />;
   return (
     <div>
       {byDay(actions).map(([day, list]) => (
@@ -82,7 +72,7 @@ export function TeamLog() {
           </ul>
         </section>
       ))}
-      {log.data && !actions.length ? <p className="m-0 mt-2 text-muted">Nothing yet.</p> : null}
+      {log.data && !actions.length ? <EmptyPage art="todo" line="A fresh page" /> : null}
       {log.hasNextPage ? (
         <button
           type="button"

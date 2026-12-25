@@ -24,3 +24,5 @@ export { usePhotoViewer, toViewer } from './usePhotoViewer';
 export { Lock } from './Lock';
 export { useVisible } from './useVisible';
 export { useStillHere } from './useStillHere';
+export { Waiting, Dots } from './Waiting';
+export { DidNotLoad } from './DidNotLoad';

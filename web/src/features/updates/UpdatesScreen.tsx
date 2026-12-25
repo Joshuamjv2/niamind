@@ -5,11 +5,12 @@ import { api, qk, type Update } from '@/data/api';
 import { NO_LINES } from '@/features/spaces/messages';
 import { SEND_LINES } from '@/features/feed/sendLines';
 import { BackIcon } from '@/app/shell/icons';
+import { DidNotLoad, EmptyPage, Waiting } from '@/ui';
 
 /** Everything under the bell, newest first: Today, then Earlier. Opening it clears the dot. */
 export function UpdatesScreen() {
   const qc = useQueryClient();
-  const { data: items, isPending, isError } = useQuery({ queryKey: qk.updates, queryFn: api.updates });
+  const { data: items, isPending, isError, error, refetch } = useQuery({ queryKey: qk.updates, queryFn: api.updates });
   useEffect(() => {
     if (!items) return;
     void api.seenUpdates().then(() => qc.setQueryData(qk.updatesNew, false));
@@ -29,9 +30,9 @@ export function UpdatesScreen() {
         </Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Updates</h1>
       </header>
-      {isPending ? <p className="nm-muted">One moment…</p> : null}
-      {isError ? <p>We could not load your updates right now.</p> : null}
-      {items && !items.length ? <p className="nm-muted mt-4 text-[17px]">Nothing new.</p> : null}
+      {isPending ? <Waiting as="list" n={4} className="mt-3" /> : null}
+      {isError ? <DidNotLoad error={error} again={refetch} /> : null}
+      {items && !items.length ? <EmptyPage art="quiet" line="All quiet" /> : null}
       {groups.map((g) => (
         <section key={g.title} aria-labelledby={`up-${g.title}`} className="mt-3">
           <h2 id={`up-${g.title}`} className="nm-heading">

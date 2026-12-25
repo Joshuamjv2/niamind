@@ -20,6 +20,7 @@ from app.modules.accounts.two_step_router import router as two_step
 from app.modules.album.router import router as album
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
+from app.modules.emojis.router import router as emojis
 from app.modules.health.router import router as health
 from app.modules.journal.router import router as journal
 from app.modules.limits.router import router as limits
@@ -138,6 +139,7 @@ def create_app() -> FastAPI:
     app.include_router(circle, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
     app.include_router(voice, dependencies=Limited)
+    app.include_router(emojis, dependencies=Limited)
     # each space's public page: read-only and cached by the website, and every visit arrives through the
     # website's servers, so a per-address limit would count all visitors as one
     app.include_router(pages)

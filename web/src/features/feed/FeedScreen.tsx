@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, EmptyPage, Lock, emptyLink, QuickMenu, useToast, Sheet } from '@/ui';
+import { Button, Dots, emptyLink, EmptyPage, Lock, QuickMenu, Sheet, useToast, Waiting } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
@@ -39,7 +39,7 @@ export function FeedScreen() {
   useEffect(() => {
     if (space) markSeen(space);
   }, [space, markSeen]);
-  const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const { data: spaces = [], isPending: spacesComing } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const feed = useInfiniteQuery({
     queryKey: qk.feed(space ?? 'all', muted.join(',')),
     queryFn: ({ pageParam }) => api.feed(space, muted, pageParam),
@@ -191,13 +191,13 @@ export function FeedScreen() {
               Your spaces ▾
             </button>
           </div>
-          {joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
+          {!spacesComing && joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
           <h2 className="sr-only">Posts</h2>
         </div>
       )}
 
-      {isPending ? <p className="mt-6 text-muted">Gathering posts…</p> : null}
-      {posts?.length === 0 ? (
+      {isPending || (spacesComing && !posts?.length) ? <Waiting as="posts" n={3} className="mt-4" /> : null}
+      {posts?.length === 0 && !spacesComing ? (
         here || joinedOpen ? (
           <FirstPost spaceId={here?.id} />
         ) : (
@@ -214,7 +214,7 @@ export function FeedScreen() {
       {posts && posts.length > 0 && feed.hasNextPage ? (
         <div className="mt-6 flex justify-center">
           <Button variant="secondary" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
-            {feed.isFetchingNextPage ? 'Loading…' : 'Show older posts'}
+            {feed.isFetchingNextPage ? <Dots /> : 'Show older posts'}
           </Button>
         </div>
       ) : null}

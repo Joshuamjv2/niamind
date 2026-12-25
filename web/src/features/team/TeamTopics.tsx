@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type AdminTopic, type TopicSuggestion } from '@/data/api/admin';
-import { useToast } from '@/ui';
+import { DidNotLoad, useToast, Waiting } from '@/ui';
 
 const pill =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -9,8 +9,11 @@ const KINDS = { enjoy: 'Things people enjoy', life: 'What’s going on' } as con
 
 /** The topics everyone picks from, and the words people wrote themselves, waiting to be sorted. */
 export function TeamTopics() {
-  const { data: topics = [] } = useQuery({ queryKey: ['admin', 'topics'], queryFn: adminApi.topics });
+  const list = useQuery({ queryKey: ['admin', 'topics'], queryFn: adminApi.topics });
+  const topics = list.data ?? [];
   const { data: waiting = [] } = useQuery({ queryKey: ['admin', 'topic-suggestions'], queryFn: adminApi.suggestions });
+  if (list.isPending) return <Waiting as="rows" />;
+  if (list.isError) return <DidNotLoad error={list.error} again={list.refetch} className="" />;
   return (
     <section aria-label="Topics">
       {waiting.length ? (

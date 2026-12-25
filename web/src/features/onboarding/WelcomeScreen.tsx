@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Room } from '@/data/api';
 import { useAuth } from '@/features/auth/store';
-import { Button, useToast } from '@/ui';
+import { Button, useToast, Waiting } from '@/ui';
 import { markWelcomed } from './welcomed';
 import { HouseRules } from '@/features/spaces/HouseRules';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
@@ -214,7 +214,7 @@ export function WelcomeScreen() {
           <h1 id="welcome-spaces" className="mb-4 mt-1 font-display text-[26px] font-bold leading-tight tracking-tight">
             Spaces for you
           </h1>
-          {isPending ? <p className="text-muted">Finding spaces…</p> : null}
+          {isPending ? <Waiting as="cards" /> : null}
           {matching.length ? (
             <>
               <h2 className="m-0 mb-2 text-[12px] font-extrabold uppercase tracking-[0.07em] text-muted">

@@ -114,7 +114,7 @@ describe('a room', () => {
   it('a late joiner sees pins and shared notes', async () => {
     await joinLateNight();
     const r = (await room())!;
-    expect(within(r).getByText(/Chat starts from when you came in/)).toBeInTheDocument();
+    expect(within(r).getByText('It starts from here')).toBeInTheDocument();
     // pins and shared notes live together in Kept
     await userEvent.click(within(r).getByRole('button', { name: /^Kept · \d+$/ }));
     expect(within(r).getByText('House rule: no advice unless someone asks for it.')).toBeInTheDocument();

@@ -16,6 +16,7 @@ import { applyAppearance, loadAppearance } from './features/appearance/appearanc
 import { Splash } from './ui/Logo';
 import { Crashed } from './app/Crashed';
 import { watchForProblems } from './app/crash';
+import { liftSplash } from './app/boot';
 
 // The person's theme and fonts go on before the first paint, so there is no flash of the default look.
 applyAppearance(loadAppearance());
@@ -48,6 +49,10 @@ if (!/^\/(auth|join)\b/.test(window.location.pathname)) {
   const main = ['/_app/', '/_app/out-there', '/_app/search', '/_app/circle', '/_app/updates'] as const;
   window.addEventListener('load', () => setTimeout(() => main.forEach((id) => load(router.routesById[id])), 3_000));
 }
+
+// drawn, or something went wrong: either way there's something to see. And never longer than this
+router.subscribe('onRendered', liftSplash);
+setTimeout(liftSplash, 12_000);
 
 watchForProblems(() => router.state.matches.at(-1)?.routeId ?? '');
 

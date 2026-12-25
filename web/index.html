@@ -14,9 +14,12 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- the loading splash, shown before the app's code arrives (a file, so the content security policy can forbid inline styles) -->
     <link rel="stylesheet" href="/boot.css" />
+    <script src="/boot.js"></script>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status" aria-label="Getting Niamind ready"><img src="/favicon.svg" alt="" /></div></div>
+    <div id="root"></div>
+    <!-- stays on top until the first screen is drawn, so there is one splash and no gap (app/boot.ts takes it away) -->
+    <div class="boot" role="status" aria-label="Getting Niamind ready"><img src="/favicon.svg" alt="" /></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -33,10 +33,12 @@ from app.modules.rooms.models import (
     RoomMessage,
     RoomNote,
     RoomPass,
+    RoomReaction,
 )
 from app.modules.rooms.schemas import (
     MessageOut,
     NoteOut,
+    ReactionOut,
     RoomOut,
     RoomViewOut,
     RoomVoiceOut,
@@ -210,7 +212,11 @@ def _voice(v: dict[str, Any] | None) -> RoomVoiceOut | None:
     return RoomVoiceOut(ref=v["ref"], secs=v["secs"], url=url)
 
 
-def _msg(m: RoomMessage, people: dict[uuid.UUID, PersonOut]) -> MessageOut:
+def _msg(
+    m: RoomMessage,
+    people: dict[uuid.UUID, PersonOut],
+    reactions: dict[uuid.UUID, list[ReactionOut]],
+) -> MessageOut:
     return MessageOut(
         id=m.id,
         author=people[m.author_id],
@@ -219,7 +225,30 @@ def _msg(m: RoomMessage, people: dict[uuid.UUID, PersonOut]) -> MessageOut:
         pinned=m.pinned,
         suggested=m.suggested,
         at=m.created_at,
+        reactions=reactions.get(m.id, []),
     )
+
+
+async def _reactions(
+    db: AsyncSession, ids: set[uuid.UUID], me: uuid.UUID, apart: set[uuid.UUID]
+) -> dict[uuid.UUID, list[ReactionOut]]:
+    """What's on each message, first put first. Never from anyone kept apart from you."""
+    rows = list(
+        await db.scalars(
+            select(RoomReaction)
+            .where(RoomReaction.message_id.in_(ids), RoomReaction.user_id.not_in(apart))
+            .order_by(RoomReaction.created_at, RoomReaction.user_id)
+        )
+    )
+    people = await people_by_id(db, {r.user_id for r in rows})
+    out: dict[uuid.UUID, dict[str, ReactionOut]] = defaultdict(dict)
+    for r in rows:
+        if r.user_id not in people:
+            continue
+        one = out[r.message_id].setdefault(r.emoji, ReactionOut(emoji=r.emoji, mine=False, by=[]))
+        one.mine = one.mine or r.user_id == me
+        one.by.append("You" if r.user_id == me else people[r.user_id].name.split(" ")[0])
+    return {m: list(v.values()) for m, v in out.items()}
 
 
 async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> RoomViewOut:
@@ -277,15 +306,16 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
         | {n.author_id for n in notes}
         | ({asker} if asker else set()),
     )
+    on = await _reactions(db, {x.id for x in [*chat, *pins, *asks]}, user_id, set(apart))
     return RoomViewOut(
         room=out,
         joined=joined,
         speaking=joined and bool(m and m.speaking),
         is_host=host,
-        messages=[_msg(x, people) for x in chat],
-        pins=[_msg(x, people) for x in pins],
+        messages=[_msg(x, people, on) for x in chat],
+        pins=[_msg(x, people, on) for x in pins],
         notes=[NoteOut(id=n.id, author=people[n.author_id], text=n.text) for n in notes],
-        pin_requests=[_msg(x, people) for x in asks],
+        pin_requests=[_msg(x, people, on) for x in asks],
         time_ask=(
             TimeAskOut(minutes=room.time_asked_minutes, by=people.get(asker) if asker else None)
             if room.time_asked_minutes and joined and _closing_since(room, _now()) is None

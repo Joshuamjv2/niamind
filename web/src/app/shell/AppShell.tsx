@@ -29,6 +29,7 @@ import { keepJournal } from '@/data/journal/keeper';
 import { useAuth } from '@/features/auth/store';
 import { useNavigate } from '@tanstack/react-router';
 import { pendingJoin } from '@/features/spaces/pendingJoin';
+import { EmojiSheets } from '@/features/emoji/EmojiSheets';
 
 /**
  * Phone: one column with the top bar and the bottom bar.
@@ -73,6 +74,7 @@ export function AppShell() {
       <SpacePicker />
       <LikersSheet />
       <PersonSheet />
+      <EmojiSheets />
       <SafetySheets />
       <JoinRoomSheet />
       <OpenRoomSheet />

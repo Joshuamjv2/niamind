@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type ReportGroup } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
 import { useToast } from '@/ui';
+import { Emojied } from '@/features/emoji/Emojied';
 
 const pill =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -12,6 +13,7 @@ const KIND: Record<ReportGroup['kind'], string> = {
   message: 'Room message',
   letter: 'Letter',
   person: 'Person',
+  emoji: 'Emoji',
 };
 const DECIDED: Record<NonNullable<ReportGroup['status']>, string> = {
   removed: 'Removed',
@@ -60,7 +62,9 @@ export function TeamHandled() {
               {KIND[g.kind]} · {who} · {g.handled_at ? ago(g.handled_at) : ''}
             </p>
             {g.excerpt && g.kind !== 'person' ? (
-              <p className="m-0 mt-2 line-clamp-2 text-[15px] [overflow-wrap:anywhere]">{g.excerpt}</p>
+              <p className="m-0 mt-2 line-clamp-2 text-[15px] [overflow-wrap:anywhere]">
+                <Emojied text={g.excerpt} still />
+              </p>
             ) : null}
             {g.undo ? (
               <button

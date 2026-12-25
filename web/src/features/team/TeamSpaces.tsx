@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type AdminSpace } from '@/data/api/admin';
-import { describeError } from '@/features/auth/messages';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from '@/features/spaces/messages';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
-import { Button, Chip, Lock, Sheet, TypeToConfirm, useToast } from '@/ui';
+import { Button, Chip, DidNotLoad, EmptyPage, Lock, Sheet, TypeToConfirm, useToast, Waiting } from '@/ui';
 
 const SHOW = { all: 'All', waiting: 'Waiting', nobody: 'Nobody in charge' } as const;
 const numbers = (s: AdminSpace) =>
@@ -49,14 +48,13 @@ export function TeamSpaces() {
           </Chip>
         ))}
       </div>
-      {spaces.isPending ? <p className="mt-6 text-muted">One moment…</p> : null}
-      {spaces.isError ? (
-        <p role="alert" className="mt-6 font-bold text-rust-deep">
-          {describeError(spaces.error)}
-        </p>
-      ) : null}
+      {spaces.isPending ? <Waiting as="rows" className="mt-2.5" /> : null}
+      {spaces.isError ? <DidNotLoad error={spaces.error} again={spaces.refetch} /> : null}
       {spaces.isSuccess && !list.length ? (
-        <p className="mt-6 text-muted">{all.length ? 'None.' : 'No spaces yet. Start the first one.'}</p>
+        <EmptyPage
+          art={t ? 'search' : all.length ? 'quiet' : 'table'}
+          line={t ? `No space for “${q.trim()}”` : all.length ? 'None right now' : 'The first space goes here'}
+        />
       ) : null}
       {list.length ? (
         <ul className="m-0 mt-2.5 list-none rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-0.5">

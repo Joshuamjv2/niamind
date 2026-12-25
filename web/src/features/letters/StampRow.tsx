@@ -29,10 +29,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en', { weekday: '
 export function StampRow({ caption = true }: { caption?: boolean }) {
   const { data } = useQuery({ queryKey: qk.stamps, queryFn: api.stamps });
   const per = data?.perWeek ?? STAMPS_PER_WEEK;
-  const left = data?.left ?? per;
+  const left = data?.left ?? 0; // until we know: empty boxes, never a wrong number
   return (
     <div>
-      <div role="img" aria-label={`${left} of ${per} stamps left this week`} className="flex flex-wrap gap-1.5">
+      <div
+        role="img"
+        aria-label={data ? `${left} of ${per} stamps left this week` : 'Your stamps'}
+        className="flex flex-wrap gap-1.5"
+      >
         {Array.from({ length: per }, (_, i) =>
           i < left ? (
             <MiniStamp key={i} />
@@ -47,8 +51,9 @@ export function StampRow({ caption = true }: { caption?: boolean }) {
       </div>
       {caption ? (
         <p className="mb-0 mt-1.5 text-sm text-muted">
-          {left === 0 ? 'No stamps left this week.' : `${left} of ${per} stamps left this week.`}
-          {data ? ` New ones ${day(data.resetsAt)}.` : ''}
+          {data
+            ? `${left === 0 ? 'No stamps left this week.' : `${left} of ${per} stamps left this week.`} New ones ${day(data.resetsAt)}.`
+            : '\u00a0'}
         </p>
       ) : null}
     </div>

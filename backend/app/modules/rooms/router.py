@@ -19,6 +19,7 @@ from app.modules.rooms.schemas import (
     MoreTimeIn,
     NoteIn,
     OpenRoomIn,
+    ReactIn,
     RoomOut,
     RoomViewOut,
     ToggleOut,
@@ -187,6 +188,17 @@ async def send_voice(
     msg = await service.send_voice(db, user.id, data, request.headers.get("content-type", ""), secs)
     await _inside(db, user.id)
     return CreatedOut(id=msg)
+
+
+@mine.put("/messages/{msg_id}/reaction", status_code=204)
+async def react(
+    msg_id: uuid.UUID, body: ReactIn, db: Session, user: CurrentUser, redis: Cache
+) -> Response:
+    """Put an emoji on a message, or take yours off."""
+    await ratelimit.enforce(redis, f"rl:react:{user.id}", 60, 60)
+    await service.react(db, user.id, msg_id, body.emoji, body.on)
+    await _inside(db, user.id)
+    return NO_CONTENT
 
 
 @mine.post("/messages/{msg_id}/suggest-pin", status_code=204)

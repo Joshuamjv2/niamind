@@ -22,6 +22,7 @@ THINGS = {
     "comment": "a comment",
     "message": "a room message",
     "letter": "a letter",
+    "emoji": "an emoji",
 }
 
 

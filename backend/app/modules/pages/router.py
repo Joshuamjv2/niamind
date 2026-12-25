@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.accounts.deps import Session
+from app.modules.emojis.words import plain
 from app.modules.media import service as media
 from app.modules.media.schemas import MediaOut
 from app.modules.media.storage import get_storage
@@ -242,8 +243,8 @@ def _summary(post: Post) -> str:
     if post.kind == "list" and post.list:
         return str(post.list.get("title", "A list"))
     if post.kind == "voice":
-        return post.text or "A voice note"
-    return post.text or "A photo"
+        return plain(post.text) or "A voice note"
+    return plain(post.text) or "A photo"
 
 
 def _ago(t: datetime) -> str:
@@ -265,7 +266,9 @@ WRITING = {"hand": "hand", "display": "display", "plain": "plain"}
 def _post_card(post: Post, photos: list[MediaOut], where: str, title: str) -> str:
     style = post.words or {}
     bg = str(style.get("bg", "none"))
-    words = "".join(f"<p>{escape(line)}</p>" for line in post.text.split("\n") if line.strip())
+    words = "".join(
+        f"<p>{escape(line)}</p>" for line in plain(post.text).split("\n") if line.strip()
+    )
     look = ["postcard"]
     css = ""
     if post.kind == "list" and post.list:
@@ -398,7 +401,7 @@ async def post_image(post_id: uuid.UUID, db: Session) -> Response:
             return RedirectResponse(img, status_code=302, headers={"Cache-Control": CACHE})
     card = share_image.Card(
         kind=post.kind,
-        text=post.text,
+        text=plain(post.text),
         where=_where(space, name),
         style=post.words,
         list_title=str((post.list or {}).get("title", "")),

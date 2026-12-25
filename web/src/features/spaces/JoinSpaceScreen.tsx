@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Lock } from '@/ui';
+import { Lock, Waiting } from '@/ui';
 
 import { SpaceBadge } from './SpaceBadge';
 import { SpacePhotos } from './SpacePhotos';
@@ -20,12 +20,7 @@ export function JoinSpaceScreen() {
   const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
   useEffect(() => forgetJoin(), []);
 
-  if (isPending)
-    return (
-      <p className="nm-muted mt-6" role="status">
-        Opening the space…
-      </p>
-    );
+  if (isPending) return <Waiting as="page" className="mt-4" />;
   if (isError || !space) return <p className="nm-muted mt-6">That space isn’t here any more.</p>;
   // yours, and not open yet: what's happening with it is on the list of your spaces
   if (space.status !== 'open') return <Navigate to="/spaces" replace />;

@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.modules.accounts.people import PersonOut
 
-Kind = Literal["post", "comment", "message", "letter", "person"]
+Kind = Literal["post", "comment", "message", "letter", "person", "emoji"]
 
 
 class ReportIn(BaseModel):

@@ -7,7 +7,7 @@ import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { Button, EmptyPage, emptyLink, emptyLinkQuiet, QuickMenu, useToast } from '@/ui';
+import { Button, emptyLink, emptyLinkQuiet, EmptyPage, QuickMenu, useToast, Waiting } from '@/ui';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
 import { PhonePictures } from './PhonePictures';
@@ -150,7 +150,7 @@ export function AlbumScreen({
     void qc.invalidateQueries({ queryKey: albumKey(who) });
   };
 
-  if (isPending) return <p className="nm-muted mt-6">One moment…</p>;
+  if (isPending) return <Waiting as="photos" className="mt-6" />;
   if (error || !data) {
     const notFriends = errorCode(error) === 'not_friends';
     return (

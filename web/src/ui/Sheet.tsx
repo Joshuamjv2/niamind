@@ -97,7 +97,7 @@ export function Sheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-11 place-items-center rounded-full"
+            className="ml-auto grid size-11 place-items-center rounded-full"
           >
             <svg
               width="22"

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button, CodeBoxes } from '@/ui';
+import { Button, CodeBoxes, Dots } from '@/ui';
 import { describeError } from '@/features/auth/messages';
 
 /**
@@ -89,7 +89,7 @@ export function CodeForm({
         </label>
       ) : null}
       <Button type="submit" className="mt-4 w-full" disabled={busy || !ready}>
-        {busy ? 'One moment…' : button}
+        {busy ? <Dots /> : button}
       </Button>
       {backup ? (
         <button

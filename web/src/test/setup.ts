@@ -13,6 +13,7 @@ import { useUi } from '@/lib/ui-store';
 import { resetWhose } from '@/data/device/whose';
 import { emptyBook } from '@/data/journal/book';
 import { resetMockJournal } from '@/data/api/journal';
+import { resetMockEmojis } from '@/data/api/emojis';
 
 // Under a full parallel run the default 1s wait is too tight; real failures still fail, just a little later.
 configure({ asyncUtilTimeout: 3000 });
@@ -32,6 +33,7 @@ afterEach(async () => {
   resetMockDb();
   emptyBook();
   resetMockJournal();
+  resetMockEmojis();
   Object.assign(mockTiming, { replyMs: 4000, chatterMs: 9000, closeMs: 60_000 });
   useRoomUi.setState({ joinId: null, openRoomSpace: undefined, composeSpace: undefined, composeDraft: null, seen: {} });
   useUi.setState({ notebookOpen: false, notebookRoom: null });
