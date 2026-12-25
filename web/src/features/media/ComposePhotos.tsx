@@ -234,7 +234,7 @@ function Describe({
       </label>
       <textarea
         id={`alt-${photo.id}`}
-        className="nm-field mt-1.5 resize-none text-[15px]"
+        className="nm-field mt-1.5 resize-none text-base md:text-[15px]"
         rows={2}
         maxLength={500}
         placeholder="Two mugs of tea on a sunny windowsill"

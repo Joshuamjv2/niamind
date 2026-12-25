@@ -24,7 +24,7 @@ from app.modules.rooms.chat import (
 from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
 from app.modules.rooms.hosting import close, new_code, open_room, set_cap
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
-from app.modules.rooms.listing import current, list_rooms, room_of, spaces_of, view
+from app.modules.rooms.listing import all_rooms, current, list_rooms, room_of, spaces_of, view
 from app.modules.rooms.sweeping import sweep
 from app.modules.rooms.timing import answer_time, more_time
 
@@ -32,6 +32,7 @@ __all__ = [
     "ROOM_AHEAD",
     "_let_in",
     "_room",
+    "all_rooms",
     "answer_time",
     "close",
     "current",

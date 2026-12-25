@@ -1,6 +1,6 @@
 import { api as call } from '../http/client';
-import { personFromApi, spaceFromApi, type PersonDto, type SpaceDto } from './http';
-import type { NoReason, Person, Space } from './types';
+import { personFromApi, roomFromApi, spaceFromApi, type PersonDto, type RoomDto, type SpaceDto } from './http';
+import type { NoReason, Person, Room, Space } from './types';
 
 /** A space as the Niamind team sees it: with how many people and posts are in it. */
 export type AdminSpace = Space & {
@@ -122,6 +122,8 @@ export const adminApi = {
       ...(s.renamed_by ? { renamedBy: personFromApi(s.renamed_by) } : {}),
       ...(s.renamed_at ? { renamedAt: s.renamed_at } : {}),
     })),
+  /** every room on now or coming up; private ones too (never who's in them, or their code) */
+  rooms: async (): Promise<Room[]> => (await call<RoomDto[]>('/v1/admin/rooms')).map(roomFromApi),
   /** do new spaces and new names wait for the team? */
   approving: () => call<{ on: boolean }>('/v1/admin/approving'),
   setApproving: (on: boolean) => call<{ on: boolean }>('/v1/admin/approving', { method: 'PUT', body: { on } }),

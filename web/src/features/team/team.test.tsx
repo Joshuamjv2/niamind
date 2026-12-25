@@ -333,6 +333,57 @@ describe('the team page', () => {
     expect(calls).toEqual(['add nobody', 'add kito', 'remove amara', 'delete quiet-readers']);
   });
 
+  it('has everyone, every space and every room in tabs; a room says where it is and who hosts it', async () => {
+    const room = (id: string, title: string, more: object) => ({
+      id,
+      title,
+      topic: '',
+      space_id: 'choir',
+      space_name: 'Choir practice',
+      hosts: [KITO],
+      cap: 8,
+      here: 4,
+      faces: [],
+      starts_at: null,
+      going: false,
+      in_line: false,
+      closing: false,
+      ...more,
+    });
+    server.use(
+      http.get(`${API}/v1/admin/rooms`, () =>
+        HttpResponse.json([
+          room('a', 'Altos only', { private: true, let_in: false }),
+          room('b', 'The porch', { space_id: 'open', space_name: 'The porch', hosts: [] }),
+          room('c', 'Warm-up', { starts_at: '2030-01-01T18:00:00Z', here: 0 }),
+        ]),
+      ),
+      ...teamHandlers([]),
+    );
+    const { router } = renderApp('/team');
+    const tabs = within(await screen.findByRole('navigation', { name: 'Team' }));
+    expect(tabs.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'To do',
+      'People',
+      'Spaces',
+      'Rooms',
+      'More',
+    ]);
+    await userEvent.click(tabs.getByRole('button', { name: 'Rooms' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/team/rooms'));
+    expect(await screen.findByRole('button', { name: /The porch/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Warm-up/ })).toBeNull();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a room' }), 'kito');
+    expect(screen.queryByRole('button', { name: /The porch/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Altos only.*Private.*Choir practice · Kito/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Altos only' }));
+    expect(sheet.getByText(/4 here, room for 8/)).toBeInTheDocument();
+    expect(sheet.getByRole('link', { name: /@kito/ })).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Coming up' }));
+    expect(await screen.findByRole('button', { name: /Warm-up/ })).toBeInTheDocument();
+  });
+
   it('changes the photo limits, within their ranges', async () => {
     const sent: Record<string, number>[] = [];
     let limits = [

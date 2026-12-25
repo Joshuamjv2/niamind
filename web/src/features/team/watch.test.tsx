@@ -64,6 +64,7 @@ it('shows what broke, takes it off when fixed, and what the team did by day', as
   expect(within(box).getByText(/Fixed by Josh/)).toBeInTheDocument();
   await user.click(screen.getByRole('link', { name: 'Back to the team page' }));
 
+  await user.click(await screen.findByRole('button', { name: 'More' }));
   await user.click(await screen.findByRole('link', { name: /What the team did.*Sam removed a post by Kito/ }));
   await screen.findByRole('heading', { name: 'What the team did' });
   const log = await screen.findByRole('main');

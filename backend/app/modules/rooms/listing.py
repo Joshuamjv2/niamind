@@ -159,6 +159,18 @@ async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
     return await _out(db, rooms, user_id)
 
 
+async def all_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
+    """For the team: every room, private ones and ones in private spaces too, live first. Where it is, who hosts it
+    and how many are in; never what it's about, who's there, or its code."""
+    rooms = list((await db.scalars(select(Room).order_by(Room.created_at.desc()))).all())
+    now = _now()
+    rooms.sort(key=lambda r: (not _started(r, now), r.starts_at or r.created_at))
+    return [
+        r.model_copy(update={"topic": "", "faces": [], "code": None})
+        for r in await _out(db, rooms, user_id)
+    ]
+
+
 async def room_of(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
     """Which room they are in, just reading (no check-in)."""
     return await db.scalar(select(RoomMember.room_id).where(RoomMember.user_id == user_id))

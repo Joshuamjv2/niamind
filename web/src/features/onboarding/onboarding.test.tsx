@@ -141,11 +141,10 @@ describe('choosing a space', () => {
     useRoomUi.getState().startRoom(null);
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
     await userEvent.type(within(sheet).getByLabelText('Room name'), 'Money talk');
-    await userEvent.selectOptions(
-      await within(sheet).findByRole('combobox', { name: 'In which space' }),
-      'Another space…',
-    );
-    await userEvent.click(await within(sheet).findByRole('button', { name: /Money worries/ }));
+    await userEvent.click(await within(sheet).findByRole('button', { name: /^In which space/ }));
+    expect(await within(sheet).findByRole('button', { name: /^Animals.*You’re in/ })).toBeInTheDocument(); // yours are there too
+    await userEvent.type(await within(sheet).findByRole('searchbox', { name: 'Find a space' }), 'money');
+    await userEvent.click(await within(sheet).findByRole('button', { name: /^Money worries.*You’ll join/ }));
     expect(within(sheet).getByText('You’ll join Money worries when you do this.')).toBeInTheDocument();
     await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(async () => expect((await api.spaces()).map((s) => s.id)).toContain('money'));
@@ -159,9 +158,10 @@ describe('choosing a space', () => {
     renderApp('/');
     useRoomUi.getState().compose(null);
     const sheet = await screen.findByRole('dialog', { name: 'Post to a space' });
-    const which = await within(sheet).findByRole('combobox', { name: 'In which space' });
-    expect(within(which).getByRole('option', { name: 'Animals' })).toBeInTheDocument(); // every space you are in, not only favourites
-    await userEvent.selectOptions(which, 'Animals');
+    await userEvent.click(await within(sheet).findByRole('button', { name: /^In which space/ }));
+    // every space you are in, not only favourites
+    await userEvent.click(await within(sheet).findByRole('button', { name: /^Animals/ }));
+    expect(within(sheet).getByRole('button', { name: 'In which space: Animals' })).toBeInTheDocument();
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'What you want to say' }), 'The cat approves.');
     await press(() => within(sheet).getByRole('button', { name: 'Post' }));
     await waitFor(async () =>

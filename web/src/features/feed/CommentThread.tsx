@@ -256,7 +256,7 @@ function Thread({
                 >
                   <input
                     autoFocus
-                    className="nm-field min-w-0 flex-1 !rounded-full !px-3.5 !py-2 text-[15px]"
+                    className="nm-field min-w-0 flex-1 !rounded-full !px-3.5 !py-2 text-base md:text-[15px]"
                     aria-label={`Reply to ${name}`}
                     placeholder={`Reply to ${name}`}
                     value={replyText}

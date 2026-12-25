@@ -194,3 +194,17 @@ async def test_the_team_sees_everyone(client: httpx.AsyncClient) -> None:
     await client.post(f"/v1/admin/people/{everyone[0].strip('@')}/suspend", headers=team)
     assert await names("?show=suspended") == everyone[:1]
     assert await names(f"?q={everyone[1].strip('@')}") == everyone[1:2]
+
+
+async def test_the_team_sees_every_room_but_not_inside_private_ones(
+    client: httpx.AsyncClient,
+) -> None:
+    k, team = await choir(client)
+    rid = await open_room(client, k, space_id="choir-practice", title="Altos only", private=True)
+    assert (await client.get("/v1/admin/rooms", headers=k)).status_code == 404  # the team only
+    rooms = {r["id"]: r for r in (await client.get("/v1/admin/rooms", headers=team)).json()}
+    seen = rooms[rid]
+    assert (seen["title"], seen["space_name"], seen["here"]) == ("Altos only", "Choir practice", 1)
+    assert (seen["private"], seen["let_in"], len(seen["hosts"])) == (True, False, 1)
+    assert (seen["topic"], seen["faces"], seen["code"]) == ("", [], None)
+    assert (await client.get(f"/v1/rooms/{rid}", headers=team)).status_code == 404  # still not in

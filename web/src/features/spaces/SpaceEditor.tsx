@@ -488,7 +488,7 @@ function RulesEditor({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[])
                 />
               </div>
               <input
-                className="nm-field mt-3 !min-h-10 text-[14px]"
+                className="nm-field mt-3 !min-h-10 text-base md:text-[14px]"
                 aria-label={`What rule ${i + 1} means (optional)`}
                 placeholder="What it means here (optional)"
                 maxLength={160}

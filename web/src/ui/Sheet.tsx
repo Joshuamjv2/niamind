@@ -115,7 +115,8 @@ export function Sheet({
         </div>
         <div
           className={[
-            'nm-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5',
+            // relative: hidden boxes inside (the photo picker's) stay in here, or an iPhone slides the whole sheet up
+            'nm-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5',
             footer ? 'pb-3' : 'pb-[max(24px,env(safe-area-inset-bottom))]',
           ].join(' ')}
         >

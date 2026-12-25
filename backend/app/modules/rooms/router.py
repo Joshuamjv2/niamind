@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Request, Response
 from app import live
 from app.config import get_settings
 from app.errors import AppError
-from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
+from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
 from app.modules.rooms import service
 from app.modules.rooms.schemas import (
     CapIn,
@@ -28,6 +28,7 @@ from app.security import ratelimit
 
 router = APIRouter(prefix="/v1/rooms", tags=["rooms"])
 mine = APIRouter(prefix="/v1/me/room", tags=["rooms"])
+admin = APIRouter(prefix="/v1/admin/rooms", tags=["admin"])
 NO_CONTENT = Response(status_code=204)
 
 
@@ -46,6 +47,12 @@ async def _moved(db: Session, user_id: uuid.UUID, was: uuid.UUID | None) -> None
     """They joined, left or opened a room: both rooms, the list of rooms, and their own app (to follow it)."""
     await _tell(db, was, await service.room_of(db, user_id))
     await live.user_changed(user_id, "room")
+
+
+@admin.get("", response_model=list[RoomOut])
+async def every_room(db: Session, user: StaffUser) -> list[RoomOut]:
+    """The team: every room on now or coming up."""
+    return await service.all_rooms(db, user.id)
 
 
 @router.get("", response_model=list[RoomOut])

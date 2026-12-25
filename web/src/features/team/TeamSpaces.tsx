@@ -6,7 +6,7 @@ import { describeError } from '@/features/auth/messages';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from '@/features/spaces/messages';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
-import { Button, Chip, Sheet, TypeToConfirm, useToast } from '@/ui';
+import { Button, Chip, Lock, Sheet, TypeToConfirm, useToast } from '@/ui';
 
 const SHOW = { all: 'All', waiting: 'Waiting', nobody: 'Nobody in charge' } as const;
 const numbers = (s: AdminSpace) =>
@@ -58,37 +58,39 @@ export function TeamSpaces() {
       {spaces.isSuccess && !list.length ? (
         <p className="mt-6 text-muted">{all.length ? 'None.' : 'No spaces yet. Start the first one.'}</p>
       ) : null}
-      <ul className="m-0 mt-2 list-none p-0">
-        {list.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setOpen(s.id)}
-              className="flex min-h-16 w-full items-center gap-3 border-b-[1.5px] border-dashed border-line bg-transparent py-3 text-left text-ink"
-            >
-              <SpaceBadge space={s} size={44} />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-1.5 font-bold leading-tight">
-                  {s.title}
-                  {CHIP[s.status] ? (
-                    <span className="rounded-full border-[1.5px] border-ink bg-butter px-2 text-[12px]">
-                      {CHIP[s.status]}
-                    </span>
-                  ) : null}
+      {list.length ? (
+        <ul className="m-0 mt-2.5 list-none rounded-[20px] border-[1.5px] border-ink bg-paper px-3 py-0.5">
+          {list.map((s) => (
+            <li key={s.id} className="border-t border-dashed border-line first:border-t-0">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setOpen(s.id)}
+                className="flex min-h-14 w-full items-center gap-3 bg-transparent py-1.5 text-left text-ink"
+              >
+                <SpaceBadge space={s} size={38} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-1.5 font-bold leading-tight">
+                    {s.title}
+                    {s.private ? <Lock size={14} /> : null}
+                    {CHIP[s.status] ? (
+                      <span className="rounded-full border-[1.5px] border-ink bg-butter px-2 text-[12px]">
+                        {CHIP[s.status]}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm text-muted">
+                    {[numbers(s), s.keepers?.map((k) => k.name.split(' ')[0]).join(', ')].filter(Boolean).join(' · ')}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-sm text-muted">{numbers(s)}</span>
-              </span>
-              <span className="max-w-[34%] flex-none truncate text-sm text-muted">
-                {s.keepers?.map((k) => k.name.split(' ')[0]).join(', ')}
-              </span>
-              <span aria-hidden="true" className="text-2xl">
-                ›
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+                <span aria-hidden="true" className="text-xl text-muted">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Sheet open={!!one} onClose={() => setOpen(null)} title={one?.title ?? ''}>
         {one ? <OneSpace key={one.id} s={one} done={() => setOpen(null)} /> : null}
       </Sheet>

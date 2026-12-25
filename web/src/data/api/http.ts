@@ -239,7 +239,7 @@ const space = (s: SpaceDto): Space => ({
 });
 export const spaceFromApi = space;
 export const personFromApi = person;
-export type { PersonDto, SpaceDto };
+export type { PersonDto, RoomDto, SpaceDto };
 
 const post = (p: PostDto): Post => ({
   id: p.id,
@@ -327,6 +327,7 @@ const room = (r: RoomDto): Room => ({
   ...(r.private ? { private: true, locked: r.let_in === false } : {}),
   ...(r.code ? { code: r.code } : {}),
 });
+export const roomFromApi = room;
 const message = (m: MessageDto): RoomMessage => ({
   id: m.id,
   author: person(m.author),

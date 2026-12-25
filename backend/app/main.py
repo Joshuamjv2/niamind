@@ -33,6 +33,7 @@ from app.modules.problems import service as problems
 from app.modules.problems.router import admin as problems_admin
 from app.modules.problems.router import router as crashes
 from app.modules.push.router import router as push
+from app.modules.rooms.router import admin as team_rooms
 from app.modules.rooms.router import mine as my_room
 from app.modules.rooms.router import router as rooms
 from app.modules.safety.removal import people_admin
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(team_log, dependencies=Limited)
     app.include_router(posts, dependencies=Limited)
     app.include_router(rooms, dependencies=Limited)
+    app.include_router(team_rooms, dependencies=Limited)
     app.include_router(my_room, dependencies=Limited)
     app.include_router(safety, dependencies=Limited)
     app.include_router(safety_admin, dependencies=Limited)
