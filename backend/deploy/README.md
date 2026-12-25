@@ -13,6 +13,7 @@ started by `.github/workflows/deploy.yaml`, and you can also run it by hand from
 
 Log in to the VPS as the user in the `VPS_USER` secret:
 
+
 ```bash
 # the deploy key: put the PUBLIC half of VPS_SSH_KEY here
 echo "ssh-ed25519 AAAA... github-deploy" >> ~/.ssh/authorized_keys
