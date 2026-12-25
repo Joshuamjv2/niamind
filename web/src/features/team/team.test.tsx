@@ -371,17 +371,18 @@ describe('the team page', () => {
     ]);
     await userEvent.click(tabs.getByRole('button', { name: 'Rooms' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/team/rooms'));
-    expect(await screen.findByRole('button', { name: /The porch/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Warm-up/ })).toBeNull();
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a room' }), 'kito');
-    expect(screen.queryByRole('button', { name: /The porch/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Altos only.*Private.*Choir practice · Kito/ }));
+    const page = within(screen.getByRole('main')); // "Live now" beside it lists rooms too
+    expect(await page.findByRole('button', { name: /The porch/ })).toBeInTheDocument();
+    expect(page.queryByRole('button', { name: /Warm-up/ })).toBeNull();
+    await userEvent.type(page.getByRole('searchbox', { name: 'Find a room' }), 'kito');
+    expect(page.queryByRole('button', { name: /The porch/ })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: /Altos only.*Private.*Choir practice · Kito/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Altos only' }));
     expect(sheet.getByText(/4 here, room for 8/)).toBeInTheDocument();
     expect(sheet.getByRole('link', { name: /@kito/ })).toBeInTheDocument();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Coming up' }));
-    expect(await screen.findByRole('button', { name: /Warm-up/ })).toBeInTheDocument();
+    await userEvent.click(page.getByRole('button', { name: 'Coming up' }));
+    expect(await page.findByRole('button', { name: /Warm-up/ })).toBeInTheDocument();
   });
 
   it('changes the photo limits, within their ranges', async () => {
