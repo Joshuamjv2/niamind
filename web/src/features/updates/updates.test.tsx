@@ -2,9 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
-import { db } from '@/data/api/mock/state';
+import { db, resetMockDb } from '@/data/api/mock/state';
 
-beforeEach(() => server.use(...signedInHandlers()));
+// always midday here: just after midnight, "a few minutes ago" would be yesterday
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date().setHours(12, 0, 0, 0) });
+  resetMockDb();
+  server.use(...signedInHandlers());
+});
+afterEach(() => vi.useRealTimers());
 
 describe('the bell', () => {
   it('shows a dot while there is something new, and opening Updates clears it', async () => {

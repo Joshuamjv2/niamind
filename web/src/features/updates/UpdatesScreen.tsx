@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qk, type Update } from '@/data/api';
+import { api, clock, qk, type Update } from '@/data/api';
 import { NO_LINES } from '@/features/spaces/messages';
 import { SEND_LINES } from '@/features/feed/sendLines';
 import { BackIcon } from '@/app/shell/icons';
@@ -201,6 +201,21 @@ function said(u: Update): Said {
         label: `Go to ${title}`,
         go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} />,
       };
+    case 'room_soon':
+    case 'room_open':
+    case 'room_moved':
+      return {
+        mark: '◷',
+        bg: u.kind === 'room_open' ? 'var(--color-mint)' : 'var(--color-butter)',
+        line:
+          u.kind === 'room_open'
+            ? `${title} is open`
+            : `${title} ${u.kind === 'room_soon' ? 'starts' : 'is now'} ${d.starts_at ? (u.kind === 'room_soon' ? `at ${clock(d.starts_at)}` : clock(d.starts_at)) : 'soon'}`,
+        label: u.kind === 'room_open' ? 'Go in' : 'See the room',
+        go: d.room ? (p) => <Link to="/rooms/$id" params={{ id: d.room! }} {...p} /> : undefined,
+      };
+    case 'room_off':
+      return { mark: '◷', bg: 'var(--color-lavender)', line: `${title} was cancelled` };
     case 'report_handled':
       return {
         mark: '✓',

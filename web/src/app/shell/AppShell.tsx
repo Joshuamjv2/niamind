@@ -29,6 +29,7 @@ import { keepJournal } from '@/data/journal/keeper';
 import { useAuth } from '@/features/auth/store';
 import { useNavigate } from '@tanstack/react-router';
 import { pendingJoin } from '@/features/spaces/pendingJoin';
+import { FriendsHereSheet } from '@/features/spaces/FriendsHereSheet';
 import { EmojiSheets } from '@/features/emoji/EmojiSheets';
 
 /**
@@ -74,6 +75,7 @@ export function AppShell() {
       <SpacePicker />
       <LikersSheet />
       <PersonSheet />
+      <FriendsHereSheet />
       <EmojiSheets />
       <SafetySheets />
       <JoinRoomSheet />

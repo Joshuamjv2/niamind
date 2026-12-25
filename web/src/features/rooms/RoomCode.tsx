@@ -8,7 +8,7 @@ import { useRefreshRooms } from './hooks';
 const SAYS: Record<string, string> = {
   wrong_code: 'That code doesn’t open a room.',
   full: 'This room is full right now.',
-  not_started: 'You’re on the list. It hasn’t started yet.',
+  not_started: 'It hasn’t started yet.',
   not_found: 'That room has closed.',
 };
 export const codeError = (e: unknown) => SAYS[errorCode(e) ?? ''] ?? describeError(e);
@@ -45,8 +45,7 @@ export function RoomCode({ done }: { done?: () => void }) {
     } catch (err) {
       setCode('');
       if (errorCode(err) === 'not_started') {
-        say(codeError(err));
-        done?.();
+        say(codeError(err)); // what's on screen turns into the room that's coming up
       } else setError(codeError(err));
     } finally {
       setBusy(false);

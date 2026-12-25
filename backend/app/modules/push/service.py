@@ -1,4 +1,5 @@
-"""Phone notifications: a letter that has arrived, someone asking to be friends. Nothing else, ever, unless asked.
+"""Phone notifications: a letter that has arrived, someone asking to be friends, a planned room they said they'd
+come to. Nothing else, ever, unless asked.
 
 What to send is written down in the same transaction as the thing it's about; the worker sends it. By then the
 letter may have been read or taken away, so each one is checked again just before it goes.
@@ -20,6 +21,7 @@ from app.modules.accounts.models import User
 from app.modules.circle.models import FriendRequest, Letter
 from app.modules.push import webpush
 from app.modules.push.models import PushDevice, PushWaiting
+from app.modules.rooms.models import Room, RoomGoing
 from app.timezones import zone
 
 log = logging.getLogger(__name__)
@@ -28,7 +30,10 @@ NIGHT, MORNING = time(22), time(7)
 DEVICES_MAX = 10
 TRIES = 5
 STALE = timedelta(hours=24)  # nobody wants yesterday's knock on the door
-Kind = Literal["letter", "friend_request"]
+Kind = Literal["letter", "friend_request", "room_soon", "room_open", "room_moved", "room_off"]
+# These are only any use on time. They asked for them by saying they'd come, so they come at night too:
+# a room at eleven needs its reminder at eleven.
+ON_TIME = {"room_soon": timedelta(minutes=9), "room_open": timedelta(minutes=10)}
 
 
 def later(
@@ -92,7 +97,14 @@ def wait_until(now: datetime, tz_name: str) -> datetime | None:
     return datetime.combine(day, MORNING, tzinfo=here.tzinfo).astimezone(UTC)
 
 
-def words(kind: str, who: str, hide: bool) -> dict[str, str]:
+def words(kind: str, who: str, hide: bool, about: uuid.UUID | None = None) -> dict[str, str]:
+    if kind.startswith("room_"):
+        end = {"soon": "starts in 10 minutes", "open": "is open", "moved": "has a new time"}
+        said = end.get(kind[5:], "is not happening any more")
+        return {
+            "body": f"{'A room' if hide else who} {said}",
+            "url": "/updates" if kind == "room_off" else f"/rooms/{about}",
+        }
     if kind == "letter":
         body = f"A letter from {who} is here" if who and not hide else "A letter is here"
     else:
@@ -104,6 +116,15 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
     if w.kind == "letter":
         lt = await db.get(Letter, w.about, populate_existing=True)
         return lt is not None and lt.opened_at is None and lt.returned_at is None
+    if w.kind == "room_off":
+        return True
+    if w.kind.startswith("room_"):
+        room = await db.get(Room, w.about, populate_existing=True)
+        going = await db.get(RoomGoing, (w.about, w.user_id), populate_existing=True)
+        if room is None or going is None or room.starts_at is None or room.closing_at is not None:
+            return False
+        started = room.starts_at <= datetime.now(UTC)
+        return started if w.kind == "room_open" else not started
     return await db.get(FriendRequest, w.about, populate_existing=True) is not None
 
 
@@ -146,7 +167,8 @@ async def _send_one(
     db: AsyncSession, http: httpx.AsyncClient, w: PushWaiting, was: datetime, now: datetime
 ) -> int:
     done = delete(PushWaiting).where(PushWaiting.id == w.id)
-    if now - was > STALE or not await _still_true(db, w):
+    keep = ON_TIME.get(w.kind, STALE)
+    if now - was > keep or not await _still_true(db, w):
         await db.execute(done)
         await db.commit()
         return 0
@@ -171,14 +193,16 @@ async def _send_one(
             )
         )
 
+    # one notification per room: "it's open" takes the place of "it's soon"
+    tag = f"{'room' if w.kind.startswith('room_') else w.kind}-{w.about}"
     for d in devices:
-        if d.quiet and morning is not None:
+        if d.quiet and morning is not None and w.kind not in ON_TIME:
             hold(d, morning, w.tries)
             continue
-        message = json.dumps({**words(w.kind, w.who, d.hide_names), "tag": f"{w.kind}-{w.about}"})
+        message = json.dumps({**words(w.kind, w.who, d.hide_names, w.about), "tag": tag})
         try:
             status = await webpush.send(
-                http, d.endpoint, d.p256dh, d.auth, message.encode(), int(STALE.total_seconds())
+                http, d.endpoint, d.p256dh, d.auth, message.encode(), int(keep.total_seconds())
             )
         except httpx.HTTPError:
             status = 503

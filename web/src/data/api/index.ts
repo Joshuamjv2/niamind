@@ -4,6 +4,7 @@ import { env } from '@/lib/env';
 import { isApiError } from '../http/errors';
 import type { NiamindApi } from './contract';
 
+export { clock } from './clock';
 export * from './types';
 export { FEED_PAGE } from './feedPage';
 export type { NiamindApi } from './contract';
@@ -37,6 +38,7 @@ export const qk = {
   post: (id: string) => ['post', id] as const,
   kept: ['feed', 'kept'] as const,
   rooms: ['rooms'] as const,
+  friendsIn: (space: string) => ['spaces', 'friends', space] as const,
   room: (id: string) => ['room', id] as const,
   currentRoom: ['me', 'room'] as const,
   updates: ['updates'] as const,

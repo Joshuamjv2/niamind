@@ -113,10 +113,15 @@ async def toggle_line(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) 
 
 async def toggle_going(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
     room = await _room(db, user_id, room_id)
+    if _started(room, _now()):
+        raise AppError("already_open", "This room has already started.", 409)
+    if not await _let_in(db, room, user_id):
+        raise AppError("code_needed", "This room needs a code.", 403)
     row = await db.get(RoomGoing, (room.id, user_id))
     if row:
         await db.delete(row)
     else:
-        db.add(RoomGoing(room_id=room.id, user_id=user_id))
+        new = insert(RoomGoing).values(room_id=room.id, user_id=user_id)
+        await db.execute(new.on_conflict_do_nothing())  # two quick taps
     await db.commit()
     return row is None

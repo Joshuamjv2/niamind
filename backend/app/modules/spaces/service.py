@@ -10,14 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.errors import AppError, conflict, not_found
 from app.modules.accounts.models import User
-from app.modules.accounts.people import people_by_id
+from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.safety.models import SpaceRemoval
 from app.modules.spaces import asking
-from app.modules.spaces.known import known_in
+from app.modules.spaces.known import all_known, known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -301,13 +301,28 @@ async def search(
     return out
 
 
-async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> SpaceOut:
-    """One space, joined or not: what you see before deciding to join."""
+async def _seen(
+    db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool
+) -> tuple[Space, SpaceRemoval | None]:
+    """The space, if it's there for you."""
     space = await get_by_slug(db, slug)
     gone = await db.get(SpaceRemoval, (space.id, user_id))
     hidden = space.status != "open" and not staff and space.created_by != user_id
     if hidden or (gone is not None and gone.upheld_at is not None):
         raise not_found("We could not find that space.")
+    return space, gone
+
+
+async def friends(
+    db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False
+) -> list[PersonOut]:
+    space, _ = await _seen(db, user_id, slug, staff)
+    return await all_known(db, user_id, space.id)
+
+
+async def one(db: AsyncSession, user_id: uuid.UUID, slug: str, staff: bool = False) -> SpaceOut:
+    """One space, joined or not: what you see before deciding to join."""
+    space, gone = await _seen(db, user_id, slug, staff)
     out = (await _out(db, [space], user_id, staff))[0]
     if gone is not None:
         out.removed = "asked" if gone.appealed_at else "removed"

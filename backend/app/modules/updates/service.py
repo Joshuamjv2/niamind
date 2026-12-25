@@ -38,6 +38,11 @@ async def forget_letters(db: AsyncSession, letter_ids: list[str]) -> None:
         await db.execute(delete(Update).where(Update.data["letter"].astext.in_(letter_ids)))
 
 
+async def forget_room(db: AsyncSession, room_id: uuid.UUID) -> None:
+    """What was said about a room (it's soon, it moved) gives way to what's true now."""
+    await db.execute(delete(Update).where(Update.data["room"].astext == str(room_id)))
+
+
 async def forget_sends(db: AsyncSession, send_ids: list[str]) -> None:
     """A deleted post takes "Sam sent you a post" with it."""
     if send_ids:

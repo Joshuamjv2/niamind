@@ -199,6 +199,8 @@ export type Room = {
   faces: Person[];
   /** set when the room has not started yet: "Starts 9 pm" */
   startsAt?: string;
+  /** the same moment (ms) */
+  starts?: number;
   going?: boolean;
   inLine?: boolean;
   closing?: boolean;
@@ -261,6 +263,8 @@ export type OpenRoomInput = {
   cap: number;
   minutes?: (typeof ROOM_LENGTHS)[number];
   hostApprovesTime?: boolean;
+  /** later: when it starts (ms). Without it, now */
+  starts?: number;
 };
 export type NewPostInput = {
   spaceId: string;
@@ -347,8 +351,14 @@ export type Update = {
     | 'post_back'
     | 'comment_back'
     | 'post_sent'
-    | 'space_invite';
+    | 'space_invite'
+    | 'room_soon'
+    | 'room_open'
+    | 'room_moved'
+    | 'room_off';
   data: {
+    room?: string;
+    starts_at?: string;
     who?: string;
     via?: string;
     space?: string;

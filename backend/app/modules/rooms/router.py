@@ -17,6 +17,7 @@ from app.modules.rooms.schemas import (
     EndsOut,
     MessageIn,
     MoreTimeIn,
+    MoveIn,
     NoteIn,
     OpenRoomIn,
     ReactIn,
@@ -92,6 +93,26 @@ async def enter(
 async def view(room_id: uuid.UUID, db: Session, user: CurrentUser) -> RoomViewOut:
     """A room as you see it: chat from when you came in, pins and shared notes; pin requests if you host."""
     return await service.view(db, user.id, room_id)
+
+
+@router.patch("/{room_id}", status_code=204)
+async def move(
+    room_id: uuid.UUID, body: MoveIn, db: Session, user: CurrentUser, redis: Cache
+) -> Response:
+    """Hosts only, before it starts: another time. Everyone who said they'd come is told. `already_open`."""
+    await ratelimit.enforce(redis, f"rl:room-move:{user.id}", 10, 3600)
+    await service.move(db, user.id, room_id, body.starts_at)
+    await _tell(db, room_id)
+    return NO_CONTENT
+
+
+@router.delete("/{room_id}", status_code=204)
+async def call_off(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Hosts only, before it starts: it won't happen. Everyone who said they'd come is told. `already_open`."""
+    where = await service.spaces_of(db, [room_id])
+    await service.call_off(db, user.id, room_id)
+    await live.room_changed(room_id, list_too=True, spaces=where)
+    return NO_CONTENT
 
 
 @router.post("/{room_id}/join", status_code=204)

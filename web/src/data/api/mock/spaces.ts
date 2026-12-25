@@ -98,6 +98,7 @@ export const spacesMock = {
     if (s?.wantsIn) s.wantsIn = s.wantsIn.filter((w) => !people.includes(w.person.id));
     return wait(true, 40);
   },
+  friendsIn: async (id: string) => wait((db.spaces.find((s) => s.id === id)?.known ?? []).map((k) => k.person)),
   showMeIn: async (id: string, on: boolean) => {
     const s = db.spaces.find((x) => x.id === id);
     if (!s?.joined) throw new Error('not_found');

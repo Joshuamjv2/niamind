@@ -40,8 +40,12 @@ class PushWaiting(Base):
     device_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("push_devices.id", ondelete="CASCADE")
     )
-    kind: Mapped[str] = mapped_column(Text)  # letter, friend_request
-    about: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))  # the letter, or the request
+    kind: Mapped[str] = mapped_column(
+        Text
+    )  # letter, friend_request, room_soon, room_open, room_moved, room_off
+    about: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True)
+    )  # the letter, the request or the room
     who: Mapped[str] = mapped_column(Text, server_default="")
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     tries: Mapped[int] = mapped_column(Integer, server_default="0", default=0)

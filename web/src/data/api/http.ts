@@ -1,3 +1,4 @@
+import { clock } from './clock';
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
 import type {
@@ -302,14 +303,6 @@ const comment = (c: CommentDto): Comment => ({
   ...(c.like_count != null ? { likeCount: c.like_count } : {}),
 });
 
-/** "9 pm", "9:30 pm", or "Sat 9 pm" when it is not today. */
-export function clock(iso: string, now = new Date()): string {
-  const d = new Date(iso);
-  const h = d.getHours() % 12 || 12;
-  const t = `${h}${d.getMinutes() ? ':' + String(d.getMinutes()).padStart(2, '0') : ''} ${d.getHours() < 12 ? 'am' : 'pm'}`;
-  return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString('en', { weekday: 'short' })} ${t}`;
-}
-
 const room = (r: RoomDto): Room => ({
   id: r.id,
   spaceId: r.space_id,
@@ -319,7 +312,7 @@ const room = (r: RoomDto): Room => ({
   cap: r.cap,
   here: r.here,
   faces: r.faces.map(person),
-  ...(r.starts_at ? { startsAt: clock(r.starts_at) } : {}),
+  ...(r.starts_at ? { startsAt: clock(r.starts_at), starts: Date.parse(r.starts_at) } : {}),
   going: r.going,
   inLine: r.in_line,
   closing: r.closing,
@@ -407,6 +400,7 @@ export const httpApi = {
   takeBackAsk: (id: string) => call<void>(`/v1/spaces/${enc(id)}/ask`, { method: 'DELETE' }),
   answerAsks: (id: string, people: string[], yes: boolean) =>
     call<void>(`/v1/spaces/${enc(id)}/asks`, { method: 'POST', body: { people, yes } }),
+  friendsIn: async (id: string) => (await call<PersonDto[]>(`/v1/spaces/${enc(id)}/friends`)).map(person),
   showMeIn: (id: string, on: boolean) => call<void>(`/v1/spaces/${enc(id)}/shown`, { method: 'PUT', body: { on } }),
   updateSpace: (id: string, input: UpdateSpaceInput) =>
     call<void>(`/v1/spaces/${enc(id)}`, { method: 'PATCH', body: input }),
@@ -571,6 +565,9 @@ export const httpApi = {
   dismissPin: (msgId: string) => call<void>(`/v1/me/room/messages/${enc(msgId)}/suggest-pin`, { method: 'DELETE' }),
   shareRoomNote: (text: string) => call<void>('/v1/me/room/notes', { method: 'POST', body: { text } }),
   toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
+  moveRoom: (id: string, starts: number) =>
+    call<void>(`/v1/rooms/${enc(id)}`, { method: 'PATCH', body: { starts_at: new Date(starts).toISOString() } }),
+  cancelRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}`, { method: 'DELETE' }),
   toggleGoing: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/going`, { method: 'POST' })).on,
   openRoom: async (input: OpenRoomInput) =>
     (
@@ -584,6 +581,7 @@ export const httpApi = {
           minutes: input.minutes ?? 60,
           host_approves_time: !!input.hostApprovesTime,
           ...(input.private ? { private: true } : {}),
+          ...(input.starts ? { starts_at: new Date(input.starts).toISOString() } : {}),
         },
       })
     ).id,

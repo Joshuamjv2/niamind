@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.accounts.models import User, UserStatus
-from app.modules.accounts.people import people_by_id
+from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.models import Friendship
 from app.modules.safety.rules import apart_ids
 from app.modules.spaces.models import SpaceMember
@@ -23,9 +23,10 @@ from app.modules.spaces.schemas import KnownOut
 KNOWN_SHOWN = 3
 
 
-async def known_in(
+async def _friends_in(
     db: AsyncSession, user_id: uuid.UUID, space_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, tuple[list[KnownOut], bool]]:
+) -> dict[uuid.UUID, list[PersonOut]]:
+    """By name, for each space."""
     if not space_ids:
         return {}
     friends = (
@@ -51,10 +52,18 @@ async def known_in(
     for sid, uid in rows:
         if uid in people:
             here[sid].append(people[uid])
+    return {sid: sorted(ps, key=lambda p: p.name.lower()) for sid, ps in here.items()}
+
+
+async def known_in(
+    db: AsyncSession, user_id: uuid.UUID, space_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[list[KnownOut], bool]]:
     return {
-        sid: (
-            [KnownOut(person=p) for p in sorted(ps, key=lambda p: p.name.lower())[:KNOWN_SHOWN]],
-            len(ps) > KNOWN_SHOWN,
-        )
-        for sid, ps in here.items()
+        sid: ([KnownOut(person=p) for p in ps[:KNOWN_SHOWN]], len(ps) > KNOWN_SHOWN)
+        for sid, ps in (await _friends_in(db, user_id, space_ids)).items()
     }
+
+
+async def all_known(db: AsyncSession, user_id: uuid.UUID, space_id: uuid.UUID) -> list[PersonOut]:
+    """Everyone behind "Sam and others are here", when it's tapped."""
+    return (await _friends_in(db, user_id, [space_id])).get(space_id, [])

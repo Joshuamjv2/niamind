@@ -17,6 +17,7 @@ from app.modules.rooms.models import (
     RoomMember,
     RoomPass,
 )
+from app.modules.rooms.planning import check_time, told_already
 from app.modules.rooms.schemas import (
     CAP_MAX,
     CAP_MIN,
@@ -56,14 +57,17 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
     later = (
         body.starts_at if body.starts_at and body.starts_at > now + timedelta(minutes=1) else None
     )
-    if later and later > now + timedelta(days=7):
-        raise AppError("too_far", "A room can be planned up to a week ahead.", 422)
+    if body.starts_at and not later and body.starts_at < now - timedelta(minutes=5):
+        raise AppError("too_soon", "That time has already passed.", 422)
+    if later:
+        check_time(later, now)
     room = Room(
         space_id=space.id,
         title=body.title,
         topic=body.topic,
         cap=body.cap,
         starts_at=later,
+        reminded=told_already(later, now) if later else 0,
         ends_at=(later or now) + timedelta(minutes=body.minutes),
         created_by=user_id,
         host_approves_time=body.host_approves_time,

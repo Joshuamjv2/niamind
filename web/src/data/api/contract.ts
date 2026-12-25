@@ -62,6 +62,8 @@ export interface NiamindApi {
   takeBackAsk(id: string): Promise<unknown>;
   /** Its keepers: let these people in, or not now. */
   answerAsks(id: string, people: string[], yes: boolean): Promise<unknown>;
+  /** Your friends in it who let their friends see it. */
+  friendsIn(id: string): Promise<Person[]>;
   /** Let your friends see you're in this space, or not. */
   showMeIn(id: string, on: boolean): Promise<unknown>;
   /** The starter edits their space. */
@@ -158,6 +160,9 @@ export interface NiamindApi {
   shareRoomNote(text: string): Promise<unknown>;
   toggleLine(id: string): Promise<boolean>;
   toggleGoing(id: string): Promise<boolean>;
+  /** Its host, before it starts: another time (ms), or not at all. Whoever is coming is told. */
+  moveRoom(id: string, starts: number): Promise<unknown>;
+  cancelRoom(id: string): Promise<unknown>;
   openRoom(input: OpenRoomInput): Promise<string>;
   setRoomCap(cap: number): Promise<number>;
   closeRoom(): Promise<unknown>;

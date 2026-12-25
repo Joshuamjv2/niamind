@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS } from '@/data/api';
+import { api, clock, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS } from '@/data/api';
 import { Button, Chip, Sheet, useStillHere, useToast } from '@/ui';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRefreshRooms } from './hooks';
 import { useRoomUi } from './roomStore';
 import { lengthLabel } from './roomTime';
+import { soonest, whenMs, WhenPicker, type When } from './WhenPicker';
 
 /** Open a room: a name, one thing on the table, which space, and how many people (4 to 30). You host it. */
 
@@ -27,7 +28,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const navigate = useNavigate();
   const say = useToast((s) => s.say);
   const refresh = useRefreshRooms();
-  const close = useRoomUi((s) => s.closeOpenRoom);
+  const { closeOpenRoom: close, askJoin } = useRoomUi();
   const still = useStillHere();
   const { spaces, fallback } = useDefaultSpace(initialSpace);
   const ensureJoined = useEnsureJoined();
@@ -39,6 +40,8 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [minutes, setMinutes] = useState<(typeof ROOM_LENGTHS)[number]>(60);
   const [approve, setApprove] = useState(false);
   const [secret, setSecret] = useState(false);
+  const [when, setWhen] = useState<When | null>(null); // null: now
+  const at = when ? whenMs(when) : null;
   const [busy, setBusy] = useState(false);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
 
@@ -46,7 +49,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!title.trim() || !spaceId) return;
+        if (!title.trim() || !spaceId || (when && at === null)) return;
         setBusy(true);
         try {
           await ensureJoined(spaceId, spaces);
@@ -58,13 +61,19 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
             minutes,
             hostApprovesTime: approve,
             private: secret,
+            ...(at ? { starts: at } : {}),
           });
           await refresh(id);
           if (still()) close();
+          if (at) {
+            say(`Planned for ${clock(at)}. We’ll remind you.`);
+            if (secret) askJoin(id); // its code, to pass on
+            return;
+          }
           say(secret ? 'Your room is open. The code is under Host tools.' : 'Your room is open. You’re the host.');
           void navigate({ to: '/rooms/$id', params: { id } });
         } catch {
-          say('Could not open the room. Try again.');
+          say(when ? 'Could not plan the room. Try again.' : 'Could not open the room. Try again.');
         } finally {
           setBusy(false);
         }
@@ -95,6 +104,18 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
       <div className="mt-4">
         <SpaceChoice value={spaceId} onChange={setPicked} />
       </div>
+      <p className={label} id="room-when">
+        When
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-labelledby="room-when">
+        <Chip pressed={!when} className="min-h-11 text-[15px]" onClick={() => setWhen(null)}>
+          Now
+        </Chip>
+        <Chip pressed={!!when} className="min-h-11 text-[15px]" onClick={() => setWhen(when ?? soonest())}>
+          Later
+        </Chip>
+      </div>
+      {when ? <WhenPicker value={when} onChange={setWhen} /> : null}
       <p className={label} id="room-who">
         Who can come in
       </p>
@@ -156,8 +177,12 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           I say yes first
         </Chip>
       </div>
-      <Button type="submit" disabled={!title.trim() || !spaceId || busy} className="mt-4 w-full">
-        Open the room
+      <Button
+        type="submit"
+        disabled={!title.trim() || !spaceId || busy || (!!when && at === null)}
+        className="mt-4 w-full"
+      >
+        {!when ? 'Open the room' : at === null ? 'Plan it' : `Plan it for ${clock(at)}`}
       </Button>
     </form>
   );

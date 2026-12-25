@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
 from app.modules.accounts.people import PersonOut
 from app.modules.posts.schemas import VoiceRef
@@ -98,12 +98,16 @@ class CurrentOut(BaseModel):
     id: uuid.UUID | None
 
 
+class MoveIn(BaseModel):
+    starts_at: AwareDatetime
+
+
 class OpenRoomIn(BaseModel):
     space_id: str = Field(min_length=2, max_length=40)
     title: str = Field(min_length=1, max_length=60)
     topic: str = Field(default="", max_length=140)
     cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
-    starts_at: datetime | None = None
+    starts_at: AwareDatetime | None = None
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # people come in with a code

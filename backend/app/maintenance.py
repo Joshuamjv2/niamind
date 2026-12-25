@@ -78,14 +78,14 @@ async def run_once() -> dict[str, Any]:
 
 
 async def send_notifications(stop: asyncio.Event) -> None:
-    """Phone notifications can't wait for the housekeeping round, so they get their own."""
+    """Reminders and phone notifications can't wait for the housekeeping round, so they get their own."""
     s = get_settings()
     if not s.vapid_private_key:
         log.info("phone notifications are off: VAPID_PRIVATE_KEY is not set")
-        return
     while not stop.is_set():
         try:
             async with SessionLocal() as db:
+                await rooms.remind(db)  # under the bell too, so with or without phones
                 await push.send_due(db, await get_http())
         except Exception:
             log.exception("sending notifications failed; trying again next round")

@@ -157,7 +157,7 @@ describe('a room', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Write-it-out hour.*Starts 9 pm/ }));
     sheet = await screen.findByRole('dialog', { name: 'Join Write-it-out hour' });
     await userEvent.click(within(sheet).getByRole('button', { name: 'You’re going. Tap to undo' }));
-    expect(await within(sheet).findByRole('button', { name: 'I’ll be there at 9 pm' })).toBeInTheDocument();
+    expect(await within(sheet).findByRole('button', { name: 'I’ll be there' })).toBeInTheDocument();
   });
 });
 

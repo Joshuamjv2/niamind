@@ -7,6 +7,8 @@ Rules, in one place:
 - You are in one room at a time. Joining another moves you.
 - You come in listening (unseen). Stepping forward to speak makes you a face and lets you write.
 - Chat starts from when you came in. Pins and shared notes catch you up.
+- A room can be planned up to a week ahead. Its host can move it or call it off until it starts; whoever said
+  they'd come is told ten minutes before, and when it opens.
 - Only hosts pin, change the size, or close. Closing warns everyone, then the room and all its chat are deleted.
 
 The work is split by topic into the modules next to this one (listing, joining, chat, hosting, timing,
@@ -26,6 +28,7 @@ from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
 from app.modules.rooms.hosting import close, new_code, open_room, set_cap
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
 from app.modules.rooms.listing import all_rooms, current, list_rooms, room_of, spaces_of, view
+from app.modules.rooms.planning import call_off, move, remind
 from app.modules.rooms.sweeping import sweep
 from app.modules.rooms.timing import answer_time, more_time
 
@@ -35,6 +38,7 @@ __all__ = [
     "_room",
     "all_rooms",
     "answer_time",
+    "call_off",
     "close",
     "current",
     "dismiss_pin",
@@ -43,8 +47,10 @@ __all__ = [
     "leave",
     "list_rooms",
     "more_time",
+    "move",
     "react",
     "new_code",
+    "remind",
     "open_room",
     "room_of",
     "send",

@@ -35,12 +35,12 @@ export function useRefreshRooms() {
 }
 
 export function roomSub(
-  r: { here: number; cap: number; startsAt?: string; closing?: boolean },
+  r: { here: number; cap: number; startsAt?: string; going?: boolean; closing?: boolean },
   youAreIn: boolean,
 ): string {
   if (youAreIn) return 'You’re here';
   if (r.closing) return 'Closing';
-  if (r.startsAt) return `Starts ${r.startsAt}`;
+  if (r.startsAt) return r.going ? 'You’re going' : 'Coming up';
   if (r.here >= r.cap) return 'Full';
   return `${r.here} here`;
 }

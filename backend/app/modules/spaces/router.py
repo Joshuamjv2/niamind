@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.errors import AppError
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
+from app.modules.accounts.people import PersonOut
 from app.modules.spaces import approving, asking, invites, service
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -95,6 +96,12 @@ async def search(
 async def one(slug: str, db: Session, user: CurrentUser) -> SpaceOut:
     """One space, whether you are in it or not (the page you land on from its link)."""
     return await service.one(db, user.id, slug, staff=user.acts_as_staff)
+
+
+@router.get("/{slug}/friends", response_model=list[PersonOut])
+async def friends(slug: str, db: Session, user: CurrentUser) -> list[PersonOut]:
+    """Your friends in it who let their friends see it: all of them, by name."""
+    return await service.friends(db, user.id, slug, staff=user.acts_as_staff)
 
 
 @router.post("/{slug}/join", response_model=JoinOut)

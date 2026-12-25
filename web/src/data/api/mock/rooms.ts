@@ -1,3 +1,4 @@
+import { clock } from '../clock';
 /** Rooms: joining, chat, pins, hosting and time, on the pretend server. */
 import type { OpenRoomInput, Reaction, Room, RoomView, VoiceRef } from '../types';
 import { db, mockTiming, startChatter, wait, person, roomOut, msgOut, inRoom, roomMsg, leave } from './state';
@@ -134,6 +135,17 @@ export const roomsMock = {
     r.inLine = !r.inLine;
     return wait(r.inLine, 40);
   },
+  moveRoom: async (id: string, starts: number) => {
+    Object.assign(
+      db.rooms.find((x) => x.id === id)!,
+      { starts, startsAt: clock(starts) },
+    );
+    return wait(true, 40);
+  },
+  cancelRoom: async (id: string) => {
+    db.rooms = db.rooms.filter((x) => x.id !== id);
+    return wait(true, 40);
+  },
   toggleGoing: async (id: string) => {
     const r = db.rooms.find((x) => x.id === id)!;
     r.going = !r.going;
@@ -154,15 +166,17 @@ export const roomsMock = {
       cap: input.cap,
       faces: ['me'],
       here: 0,
-      going: false,
+      going: !!input.starts,
       inLine: false,
       closing: false,
-      endsAt: Date.now() + (input.minutes ?? 60) * 60_000,
+      ...(input.starts ? { starts: input.starts, startsAt: clock(input.starts) } : {}),
+      endsAt: (input.starts ?? Date.now()) + (input.minutes ?? 60) * 60_000,
       ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
       ...(input.private ? { private: true, code: '482913' } : {}),
     });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];
+    if (input.starts) return wait(id, 40);
     await roomsMock.joinRoom(id);
     db.speaking = true;
     return id;

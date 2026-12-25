@@ -62,3 +62,17 @@ async def test_never_more_than_three_and_never_someone_kept_apart(
     assert (await client.put(f"/v1/people/{others[0][1]}/block", headers=me[0])).status_code == 204
     who, more = await known(client, me[0], "animals")
     assert len(who) == 3 and more is True and others[0][1] not in who
+
+
+async def test_the_full_list(client: httpx.AsyncClient) -> None:
+    me = await someone(client, 1, "night-owls")
+    others = [await someone(client, n, "night-owls", "animals") for n in range(2, 7)]
+    for o in others:
+        await friends(client, me, o)
+    for o in others[:-1]:  # the last one keeps it to themselves
+        await show(client, o, "animals")
+    r = await client.get("/v1/spaces/animals/friends", headers=me[0])
+    assert {p["id"] for p in r.json()} == {o[1] for o in others[:-1]}
+    assert (await client.get("/v1/spaces/animals/friends", headers=others[0][0])).json() == []
+    assert (await client.get("/v1/spaces/nowhere/friends", headers=me[0])).status_code == 404
+    assert (await client.get("/v1/spaces/animals/friends")).status_code == 401

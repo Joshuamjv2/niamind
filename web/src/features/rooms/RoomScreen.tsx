@@ -146,10 +146,19 @@ export function RoomScreen() {
     // oxlint-disable-next-line react/exhaustive-deps
   }, [code, isPending, id]);
 
+  // from a reminder or a link, before it starts: Home, with the room's own card over it
+  const planned = !!room?.startsAt && !room.locked && !view?.joined;
+  useEffect(() => {
+    if (!planned) return;
+    askJoin(id);
+    void navigate({ to: '/', replace: true });
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [planned, id]);
+
   const opening = <RoomOnItsWay />;
   const onItsWay = phone ? createPortal(opening, document.body) : opening;
   if (code && code !== 'ask' && !view?.joined) return onItsWay;
-  if (isPending) return onItsWay;
+  if (isPending || planned) return onItsWay;
   // there until the end: a proper goodbye. Arriving after it closed: which room it was, and what's on now
   if (stayed && here.current) {
     const bye = <RoomClosedForYou room={here.current.room} />;

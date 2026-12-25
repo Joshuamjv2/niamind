@@ -1,6 +1,6 @@
 # Niamind: handoff for a new conversation
 
-Updated: 25 Dec 2026. Read this first, then ask Josh what to work on. How the code is laid out and checked is in
+Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the code is laid out and checked is in
 [CONTRIBUTING.md](CONTRIBUTING.md). What changed and when is in git.
 
 ## Who and what
@@ -61,6 +61,9 @@ Updated: 25 Dec 2026. Read this first, then ask Josh what to work on. How the co
   can be taken down by the team, and then it's gone everywhere. Emojis on room messages show who, never a number.
 - **Loading**: `ui/Waiting` draws the shape of what's coming, never words; `ui/DidNotLoad` offers to try again. An empty
   page only shows once we know it's empty.
+- **Planned rooms**: up to a week ahead; the host can move or cancel until it starts. Reminders (ten minutes before, and
+  when it opens) are worked out by the worker when they're due (`rooms/planning.remind`), and come at night too.
+- **Friends in a space**: "Sam and others are here", never a number; a tap shows everyone who lets friends see it.
 - **Live voice** is on hold: it needs money and written rules for reports first.
 - Before saying the server is checked, run what GitHub runs, with `mypy app tests` (not only `app`): the server only
   deploys when that's green, while the app deploys on every push.

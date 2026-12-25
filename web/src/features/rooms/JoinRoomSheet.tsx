@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
 import { Avatar, Lock, Sheet, useToast } from '@/ui';
 import { useCurrentRoom, useRefreshRooms, useRooms } from './hooks';
+import { PlannedRoom } from './PlannedRoom';
 import { RoomCode } from './RoomCode';
 import { useRoomUi } from './roomStore';
 
@@ -62,20 +63,24 @@ export function JoinRoomSheet() {
           ) : (
             <>
               <div className="flex items-center">
-                {r.faces.slice(0, 5).map((f) => (
+                {(r.startsAt ? r.hosts : r.faces).slice(0, 5).map((f) => (
                   <span key={f.id} className="-mr-2.5">
                     <Avatar a={f.avatar} size={44} />
                   </span>
                 ))}
-                <span className="ml-6 text-[17px] font-bold">{r.startsAt ? 'Not started yet' : `${r.here} here`}</span>
+                <span className="ml-6 text-[17px] font-bold">
+                  {r.startsAt ? `Starts ${r.startsAt}` : `${r.here} here`}
+                </span>
               </div>
               <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
-                <p className="m-0 font-bold">On the table right now</p>
+                <p className="m-0 font-bold">{r.startsAt ? 'On the table' : 'On the table right now'}</p>
                 <p className="m-0 mt-0.5 text-[15px] text-cream/85">{r.topic || 'Whatever comes up'}</p>
               </div>
-              <p className="m-0 text-[15px] text-cream/80">
-                You’ll come in as a listener. Nobody sees you until you choose to speak.
-              </p>
+              {r.startsAt ? null : (
+                <p className="m-0 text-[15px] text-cream/80">
+                  You’ll come in as a listener. Nobody sees you until you choose to speak.
+                </p>
+              )}
               {other && !r.startsAt && !full ? (
                 <p className="m-0 text-sm leading-snug opacity-90">
                   You’ll leave “{other.title}”. You can only be in one room at a time.
@@ -83,17 +88,7 @@ export function JoinRoomSheet() {
               ) : null}
 
               {r.startsAt ? (
-                <button
-                  type="button"
-                  className={big}
-                  onClick={async () => {
-                    const going = await api.toggleGoing(r.id);
-                    await refresh();
-                    say(going ? `We’ll remind you at ${r.startsAt}.` : 'Okay, no reminder.');
-                  }}
-                >
-                  {r.going ? 'You’re going. Tap to undo' : `I’ll be there at ${r.startsAt}`}
-                </button>
+                <PlannedRoom key={r.id} r={r} close={close} />
               ) : full ? (
                 <>
                   <p className="m-0 rounded-[14px] border-2 border-dashed border-cream/50 px-3.5 py-3 text-[15px] leading-snug">
@@ -123,7 +118,7 @@ export function JoinRoomSheet() {
             onClick={close}
             className="min-h-12 w-full rounded-full border-[1.5px] border-cream bg-transparent font-bold text-cream"
           >
-            Not now
+            {r.startsAt && (r.going || r.hosts.some((h) => h.id === 'me')) ? 'Close' : 'Not now'}
           </button>
         </div>
       ) : null}

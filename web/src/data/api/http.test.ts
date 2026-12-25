@@ -3,7 +3,8 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/test/server';
 import { API, USER, apiError, signedInHandlers } from '@/test/api';
 import { useAuth } from '@/features/auth/store';
-import { ago, clock, httpApi } from './http';
+import { clock } from './clock';
+import { ago, httpApi } from './http';
 import { errorCode } from './index';
 
 const person = (id: string, name = 'Amara') => ({ id, name, handle: `@${name.toLowerCase()}`, avatar: START_FACE });
@@ -284,6 +285,7 @@ describe('clock', () => {
     expect(clock(new Date(2026, 11, 10, 21).toISOString(), now)).toBe('9 pm');
     expect(clock(new Date(2026, 11, 10, 9, 30).toISOString(), now)).toBe('9:30 am');
     expect(clock(new Date(2026, 11, 12, 0).toISOString(), now)).toBe('Sat 12 am');
+    expect(clock(new Date(2026, 11, 11, 19, 30).toISOString(), now)).toBe('tomorrow 7:30 pm');
   });
 });
 

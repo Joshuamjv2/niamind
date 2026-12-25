@@ -65,7 +65,7 @@ export function RoomsBlock({
                 }}
               >
                 <span className="grid size-full place-items-center rounded-full border-[1.5px] border-ink bg-paper font-display text-lg font-bold text-ink">
-                  {r.startsAt ? r.startsAt.replace(' ', '') : r.here}
+                  {r.startsAt ? <Tile r={r} /> : r.here}
                 </span>
                 {live ? <span aria-hidden="true" className="nm-livedot" style={{ top: 2, right: 2 }} /> : null}
               </span>
@@ -109,7 +109,7 @@ export function RoomsBlock({
               aria-hidden="true"
               className="relative grid size-[46px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-mint font-display text-[15px] font-bold text-ink"
             >
-              {r.startsAt ? r.startsAt.replace(' ', '') : r.here}
+              {r.startsAt ? <Tile r={r} /> : r.here}
               {live ? <span className="nm-livedot" /> : null}
             </span>
             <span className="min-w-0 flex-1">
@@ -129,5 +129,22 @@ export function RoomsBlock({
         );
       })}
     </div>
+  );
+}
+
+/** Its day over its time, small enough for the circle. */
+function Tile({ r }: { r: Room }) {
+  const d = new Date(r.starts ?? Date.now());
+  const today = d.toDateString() === new Date().toDateString();
+  return (
+    <span className="block text-center leading-none">
+      <span className="block text-[10px] font-extrabold uppercase text-rust-deep">
+        {today ? 'Today' : d.toLocaleDateString('en', { weekday: 'short' })}
+      </span>
+      <span className="mt-0.5 block text-[14px]">
+        {d.getHours() % 12 || 12}
+        {d.getMinutes() ? `:${String(d.getMinutes()).padStart(2, '0')}` : d.getHours() < 12 ? ' am' : ' pm'}
+      </span>
+    </span>
   );
 }

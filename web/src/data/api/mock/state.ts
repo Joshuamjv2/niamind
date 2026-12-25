@@ -103,6 +103,7 @@ const fresh = () => ({
     closing: boolean;
     closesAt?: number;
     startsAt?: string;
+    starts?: number;
     endsAt?: number;
     hostApprovesTime?: boolean;
     timeAsk?: { minutes: number; by: string };
@@ -243,7 +244,13 @@ export function nextMonday(now = new Date()) {
 export const roomOut = (r: (typeof db.rooms)[number]): Room => {
   const { hosts, faces, startsAt, timeAsk: _ask, ...rest } = r as typeof r & { startsAt?: string };
   const spaceName = rest.spaceId === 'open' ? 'The porch' : (SPACES.find((s) => s.id === rest.spaceId)?.title ?? '');
-  return { ...rest, spaceName, ...(startsAt ? { startsAt } : {}), hosts: hosts.map(person), faces: faces.map(person) };
+  return {
+    ...rest,
+    spaceName,
+    ...(startsAt ? { startsAt, starts: rest.starts ?? new Date().setHours(21, 0, 0, 0) } : {}),
+    hosts: hosts.map(person),
+    faces: faces.map(person),
+  };
 };
 export const msgOut = (m: {
   id: string;
