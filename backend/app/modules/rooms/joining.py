@@ -32,17 +32,15 @@ from app.modules.safety.rules import kept_apart
 
 async def _step_out(db: AsyncSession, user_id: uuid.UUID) -> None:
     """Leave whatever room you are in; mark it empty if you were the last one."""
-    m = await _membership(db, user_id)
-    if m is None:
+    was = await db.scalar(
+        delete(RoomMember).where(RoomMember.user_id == user_id).returning(RoomMember.room_id)
+    )
+    if was is None:
         return
-    await db.delete(m)
-    await db.flush()
-    left = await db.scalar(select(func.count()).where(RoomMember.room_id == m.room_id))
+    left = await db.scalar(select(func.count()).where(RoomMember.room_id == was))
     if not left:
         await db.execute(
-            update(Room)
-            .where(Room.id == m.room_id, Room.porch == false())
-            .values(emptied_at=_now())
+            update(Room).where(Room.id == was, Room.porch == false()).values(emptied_at=_now())
         )
 
 
@@ -102,13 +100,20 @@ async def speak(db: AsyncSession, user_id: uuid.UUID) -> None:
 
 async def toggle_line(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
     room = await _room(db, user_id, room_id)
-    row = await db.get(RoomLine, (room.id, user_id))
-    if row:
-        await db.delete(row)
-    else:
-        db.add(RoomLine(room_id=room.id, user_id=user_id))
+    mine = (RoomLine.room_id == room.id, RoomLine.user_id == user_id)
+    if await db.scalar(delete(RoomLine).where(*mine).returning(RoomLine.room_id)):
+        await db.commit()
+        return False
+    if _closing_since(room, _now()) is not None:
+        raise not_found("That room is closing.")
+    if not _started(room, _now()):
+        raise AppError("not_started", "This room has not started yet.", 409)
+    if not await _let_in(db, room, user_id):
+        raise AppError("code_needed", "This room needs a code.", 403)
+    new = insert(RoomLine).values(room_id=room.id, user_id=user_id)
+    await db.execute(new.on_conflict_do_nothing())  # two quick taps
     await db.commit()
-    return row is None
+    return True
 
 
 async def toggle_going(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
@@ -117,11 +122,11 @@ async def toggle_going(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID)
         raise AppError("already_open", "This room has already started.", 409)
     if not await _let_in(db, room, user_id):
         raise AppError("code_needed", "This room needs a code.", 403)
-    row = await db.get(RoomGoing, (room.id, user_id))
-    if row:
-        await db.delete(row)
-    else:
-        new = insert(RoomGoing).values(room_id=room.id, user_id=user_id)
-        await db.execute(new.on_conflict_do_nothing())  # two quick taps
+    mine = (RoomGoing.room_id == room.id, RoomGoing.user_id == user_id)
+    if await db.scalar(delete(RoomGoing).where(*mine).returning(RoomGoing.room_id)):
+        await db.commit()
+        return False
+    new = insert(RoomGoing).values(room_id=room.id, user_id=user_id)
+    await db.execute(new.on_conflict_do_nothing())  # two quick taps
     await db.commit()
-    return row is None
+    return True

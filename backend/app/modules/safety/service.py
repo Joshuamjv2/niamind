@@ -27,19 +27,21 @@ from app.modules.emojis.models import Emoji
 from app.modules.posts import files
 from app.modules.posts.models import Comment, Post
 from app.modules.rooms.models import RoomMessage
-from app.modules.safety.models import Block, Report
+from app.modules.safety import copies
+from app.modules.safety.models import TEAM_ONLY, Block, Report
 from app.modules.safety.schemas import ReportGroupOut, ReportIn
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.updates import service as updates
 from app.modules.voice import service as voice_notes
 
 # danger first, then the rest in the order they're offered
-ORDER = {"danger": 0, "unkind": 1, "sexual": 2, "spam": 3, "other": 4}
+ORDER = {"danger": 0, "underage": 1, "unkind": 2, "sexual": 3, "spam": 4, "other": 5}
 LABEL = {
     "unkind": "Unkind or bullying",
     "sexual": "Sexual or unwanted",
     "spam": "Spam or selling",
     "danger": "Someone may be in danger",
+    "underage": "Seems under 18",
     "other": "Something else",
 }
 
@@ -151,6 +153,12 @@ async def report(db: AsyncSession, me: uuid.UUID, body: ReportIn) -> bool:
     subject, excerpt, place, space_id = await _what(db, me, body.kind, body.id)
     if subject == me:
         raise AppError("own", "That's yours.", 422)
+    once = select(Report.id).where(
+        Report.reporter_id == me, Report.kind == body.kind, Report.target_id == body.id
+    )
+    if await db.scalar(once) is not None:  # you already reported it
+        return False
+    kept, made = await copies.keep(db, body.kind, body.id)
     added = await db.execute(
         insert(Report)
         .values(
@@ -163,12 +171,15 @@ async def report(db: AsyncSession, me: uuid.UUID, body: ReportIn) -> bool:
             note=body.note,
             excerpt=excerpt[:2000],
             place=place[:200],
+            copies=kept,
         )
         .on_conflict_do_nothing()
         .returning(Report.id)
     )
-    if added.scalar_one_or_none() is None:  # you already reported it
+    if added.scalar_one_or_none() is None:  # two quick taps
         await db.commit()
+        if made:
+            await voice_notes.forget(copies.keys(kept))
         return False
     await db.commit()
     return body.reason == "danger"
@@ -196,15 +207,27 @@ def danger_mail(to: str) -> Mail:
 async def open_reports(db: AsyncSession, space_id: uuid.UUID | None = None) -> list[ReportGroupOut]:
     """Open reports, one entry per reported thing: danger first, then the most reported, then the oldest.
 
-    The team (no space): everything, with who reported. A space's keepers: posts and comments in it, no danger
-    reports, and never who reported.
+    The team (no space): everything, with who reported. A space's keepers: posts and comments in it, nothing
+    TEAM_ONLY, and never who reported.
     """
     q = select(Report).where(Report.status == "open")
     if space_id is not None:
-        q = q.where(Report.space_id == space_id, Report.reason != "danger")
+        q = q.where(Report.space_id == space_id, Report.reason.not_in(TEAM_ONLY))
     rows = list(await db.scalars(q.order_by(Report.created_at).limit(1000)))
     out = await _grouped(db, rows, team=space_id is None)
     out.sort(key=lambda g: (not g.danger, not g.from_keeper, -g.count, g.first_at))
+    return out
+
+
+async def _still_there(
+    db: AsyncSession, groups: dict[tuple[str, uuid.UUID], list[Report]]
+) -> dict[str, set[uuid.UUID]]:
+    """Which of these their own writer hasn't deleted. (Room messages go with the room; letters can't be taken back.)"""
+    out: dict[str, set[uuid.UUID]] = {}
+    for kind, col in (("post", Post.id), ("comment", Comment.id), ("emoji", Emoji.id)):
+        ids = [t for k, t in groups if k == kind]
+        if ids:
+            out[kind] = set(await db.scalars(select(col).where(col.in_(ids))))
     return out
 
 
@@ -215,7 +238,7 @@ async def _grouped(db: AsyncSession, rows: list[Report], team: bool) -> list[Rep
         groups[(r.kind, r.target_id)].append(r)
     wanted = {r.subject_id for r in rows if r.subject_id}
     if team:
-        wanted |= {r.reporter_id for r in rows}
+        wanted |= {r.reporter_id for r in rows if r.reporter_id}
     people = await people_by_id(db, wanted)
     held_posts = set(
         await db.scalars(
@@ -229,11 +252,14 @@ async def _grouped(db: AsyncSession, rows: list[Report], team: bool) -> list[Rep
             )
         )
     )
+    there = await _still_there(db, groups)
     keeps = await _keeps(db, rows) if team else {}
     out = []
     for (kind, target), rs in groups.items():
         reasons = sorted({r.reason for r in rs}, key=ORDER.__getitem__)
         latest = rs[-1]
+        gone = kind in there and target not in there[kind]
+        sound, pictures = copies.shown(rs) if team or not gone else (None, [])
         out.append(
             ReportGroupOut(
                 kind=kind,
@@ -242,10 +268,15 @@ async def _grouped(db: AsyncSession, rows: list[Report], team: bool) -> list[Rep
                 danger="danger" in reasons,
                 count=len(rs),
                 excerpt=latest.excerpt,
+                voice=sound,
+                pictures=pictures,
+                gone=gone and latest.status == "open",
                 place=latest.place,
                 person=people.get(latest.subject_id) if latest.subject_id else None,
                 notes=[r.note for r in rs if r.note][:5],
-                reporters=[people[r.reporter_id] for r in rs if r.reporter_id in people]
+                reporters=[
+                    people[r.reporter_id] for r in rs if r.reporter_id and r.reporter_id in people
+                ]
                 if team
                 else None,
                 held=target in held_posts or target in held_comments,
@@ -313,7 +344,7 @@ async def handled_reports(db: AsyncSession) -> list[ReportGroupOut]:
 
 async def _keeps(db: AsyncSession, rows: list[Report]) -> dict[str, set[uuid.UUID]]:
     """For keeper priority: the spaces each reporter looks after, and the spaces each reported person is in."""
-    reporters = {r.reporter_id for r in rows}
+    reporters = {r.reporter_id for r in rows if r.reporter_id}
     subjects = {r.subject_id for r in rows if r.subject_id}
     out: dict[str, set[uuid.UUID]] = defaultdict(set)
     for space_id, uid in await db.execute(
@@ -345,14 +376,16 @@ async def _close(
         Report.kind == kind, Report.target_id == target, Report.status == "open"
     )
     if space_id is not None:  # a keeper acts only on their own space's reports
-        q = q.where(Report.space_id == space_id, Report.reason != "danger")
+        q = q.where(Report.space_id == space_id, Report.reason.not_in(TEAM_ONLY))
     rs = list(await db.scalars(q))
     if not rs:
         raise not_found("That report has already been dealt with.")
     for r in rs:
         r.status = status
         r.handled_at = _now()
-    for reporter in {r.reporter_id for r in rs}:  # never what was decided, only that someone looked
+    for reporter in {
+        r.reporter_id for r in rs if r.reporter_id
+    }:  # never what was decided, only that someone looked
         updates.tell(db, reporter, "report_handled")
     return rs
 
@@ -365,7 +398,6 @@ async def remove(
     (a post's photos and recording stop opening at once); the nightly tidy-up deletes them after KEEP_REMOVED."""
     await _close(db, kind, target, "removed", space_id)
     now = _now()
-    sounds: list[str] = []
     if kind == "post":
         await db.execute(update(Post).where(Post.id == target).values(removed_at=now))
     elif kind == "comment":
@@ -376,11 +408,7 @@ async def remove(
             .values(removed_at=now)
         )
     elif kind == "message":
-        voice = await db.scalar(
-            delete(RoomMessage).where(RoomMessage.id == target).returning(RoomMessage.voice)
-        )
-        if voice and voice.get("key"):
-            sounds.append(voice["key"])
+        await _delete_message(db, target)
     elif kind == "letter":
         await db.execute(delete(Letter).where(Letter.id == target))
     elif kind == "emoji":
@@ -390,7 +418,41 @@ async def remove(
     await db.commit()
     if kind == "post":
         await files.match(db, target)
-    await voice_notes.forget(sounds)
+
+
+async def _delete_message(db: AsyncSession, target: uuid.UUID) -> None:
+    voice = await db.scalar(
+        delete(RoomMessage).where(RoomMessage.id == target).returning(RoomMessage.voice)
+    )
+    await db.commit()
+    if voice and voice.get("key"):
+        await voice_notes.forget([voice["key"]])
+
+
+async def wipe(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
+    """Taken down with nothing left to put back, our copies too: for what nobody should be holding."""
+    mine = (Report.kind == kind, Report.target_id == target)
+    statuses = set(await db.scalars(select(Report.status).where(*mine)))
+    if not statuses:
+        raise not_found("That report isn't there any more.")
+    if "open" in statuses:
+        await remove(db, kind, target)
+    if kind == "post":
+        from app.modules.posts import service as posts
+
+        await posts.remove_for_team(db, target)
+        await db.commit()
+    elif kind == "comment":
+        await db.execute(delete(Comment).where(Comment.id == target))
+        await db.commit()
+    elif kind == "message":
+        await _delete_message(db, target)
+    elif kind == "letter":
+        await db.execute(delete(Letter).where(Letter.id == target))
+        await db.commit()
+    elif kind == "emoji":
+        await emojis.delete_for_all(db, target)
+    await copies.wipe(db, kind, target)
 
 
 async def keep(

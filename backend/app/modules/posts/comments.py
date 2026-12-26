@@ -136,6 +136,6 @@ async def remove_comment(db: AsyncSession, user_id: uuid.UUID, comment_id: uuid.
     post = await db.get(Post, c.post_id)
     if post is None or user_id not in (c.author_id, post.author_id):
         raise not_found("We could not find that comment.")
-    await db.delete(c)
+    await db.execute(delete(Comment).where(Comment.id == c.id))
     await db.commit()
     return post.id

@@ -41,7 +41,7 @@ export function RoomLine({
           </p>
         ) : null}
         {m.voice ? (
-          <div className="mb-1 flex items-center gap-1">
+          <div className={`mb-1 flex w-[250px] max-w-full items-center gap-1 ${mine ? 'ml-auto' : ''}`}>
             <div className="min-w-0 flex-1">
               <VoicePlayer voice={m.voice} />
             </div>

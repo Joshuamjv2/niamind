@@ -11,8 +11,11 @@ const REASONS: { k: ReportReason; label: string }[] = [
   { k: 'sexual', label: 'Sexual or unwanted' },
   { k: 'spam', label: 'Spam or selling' },
   { k: 'danger', label: 'Someone may be in danger' },
+  { k: 'underage', label: 'Seems under 18' },
   { k: 'other', label: 'Something else' },
 ];
+
+const NOTE_MAX = 500;
 
 /** Everything that shows other people's things, refreshed once something is hidden. */
 function useRefreshAll() {
@@ -57,6 +60,8 @@ function ReportForm({ target }: { target: ReportTarget }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const name = target.about.name;
+  const why = reason === 'other'; // none of the others fits: only their words can say it
+  const left = NOTE_MAX - note.length;
 
   const send = async () => {
     if (!reason) return;
@@ -81,7 +86,7 @@ function ReportForm({ target }: { target: ReportTarget }) {
         {target.kind !== 'person' ? ' It’s hidden for you straight away.' : ''}
       </p>
       <div role="radiogroup" aria-label="Why">
-        {REASONS.map((r) => (
+        {REASONS.filter((r) => target.kind !== 'emoji' || r.k !== 'underage').map((r) => (
           <button
             key={r.k}
             type="button"
@@ -117,13 +122,23 @@ function ReportForm({ target }: { target: ReportTarget }) {
       <textarea
         className="nm-field mt-4"
         rows={2}
-        maxLength={500}
-        aria-label="Add a short description (optional)"
-        placeholder="Add a short description (optional)"
+        maxLength={NOTE_MAX}
+        aria-label={why ? 'What’s wrong?' : 'Add a short description (optional)'}
+        placeholder={why ? 'What’s wrong?' : 'Add a short description (optional)'}
+        aria-required={why}
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
-      <Button className="mt-4 w-full" disabled={!reason || busy} onClick={() => void send()}>
+      {left <= 80 ? (
+        <p role="status" className="m-0 mt-1 text-right text-[13px] font-semibold text-muted">
+          {left} left
+        </p>
+      ) : null}
+      <Button
+        className="mt-4 w-full"
+        disabled={!reason || busy || (why && note.trim().length < 3)}
+        onClick={() => void send()}
+      >
         {busy ? 'Sending…' : 'Send report'}
       </Button>
       {target.about.id !== 'me' && target.about.id !== 'someone' ? (

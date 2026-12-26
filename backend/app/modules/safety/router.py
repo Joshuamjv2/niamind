@@ -106,6 +106,16 @@ async def put_back(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUse
     return Response(status_code=204)
 
 
+@admin.post("/{kind}/{target_id}/wipe", status_code=204)
+async def wipe(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
+    """Delete it for good, now, with the copies we kept of it. Nothing can be put back."""
+    if kind == "person":
+        raise not_found("A person can't be deleted from here.")
+    await teamlog.note_report(db, user, kind, target_id, "deleted for good")
+    await service.wipe(db, kind, target_id)
+    return Response(status_code=204)
+
+
 @admin.post("/{kind}/{target_id}/lift", status_code=204)
 async def lift(kind: Kind, target_id: uuid.UUID, db: Session, user: StaffUser) -> Response:
     """Undo a suspension."""

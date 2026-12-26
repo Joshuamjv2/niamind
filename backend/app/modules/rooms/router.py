@@ -125,16 +125,18 @@ async def join(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
 
 
 @router.post("/{room_id}/line", response_model=ToggleOut)
-async def line(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
-    """Wait for a place in a full room, or stop waiting."""
+async def line(room_id: uuid.UUID, db: Session, user: CurrentUser, redis: Cache) -> ToggleOut:
+    """Wait for a place in a full room, or stop waiting. `not_started`, `code_needed`."""
+    await ratelimit.enforce(redis, f"rl:room-tap:{user.id}", 60, 60)
     on = await service.toggle_line(db, user.id, room_id)
     await _tell(db, room_id)
     return ToggleOut(on=on)
 
 
 @router.post("/{room_id}/going", response_model=ToggleOut)
-async def going(room_id: uuid.UUID, db: Session, user: CurrentUser) -> ToggleOut:
+async def going(room_id: uuid.UUID, db: Session, user: CurrentUser, redis: Cache) -> ToggleOut:
     """Say you will come to a room that has not started, or take it back."""
+    await ratelimit.enforce(redis, f"rl:room-tap:{user.id}", 60, 60)
     on = await service.toggle_going(db, user.id, room_id)
     await _tell(db, room_id)
     return ToggleOut(on=on)
@@ -223,7 +225,8 @@ async def react(
 
 
 @mine.post("/messages/{msg_id}/suggest-pin", status_code=204)
-async def suggest_pin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+async def suggest_pin(msg_id: uuid.UUID, db: Session, user: CurrentUser, redis: Cache) -> Response:
+    await ratelimit.enforce(redis, f"rl:room-tap:{user.id}", 60, 60)
     await service.suggest_pin(db, user.id, msg_id)
     await _inside(db, user.id)
     return NO_CONTENT
@@ -252,7 +255,11 @@ async def unpin(msg_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
 
 
 @mine.post("/notes", status_code=204)
-async def share_note(body: NoteIn, db: Session, user: ConfirmedUser) -> Response:
+async def share_note(body: NoteIn, db: Session, user: ConfirmedUser, redis: Cache) -> Response:
+    """For people in the conversation, like writing: `listening`, `closing`."""
+    await ratelimit.enforce(
+        redis, f"rl:room-msg:{user.id}", get_settings().room_messages_per_minute, 60
+    )
     await service.share_note(db, user.id, body.text)
     await _inside(db, user.id)
     return NO_CONTENT

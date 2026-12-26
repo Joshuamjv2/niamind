@@ -64,7 +64,15 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Planned rooms**: up to a week ahead; the host can move or cancel until it starts. Reminders (ten minutes before, and
   when it opens) are worked out by the worker when they're due (`rooms/planning.remind`), and come at night too.
 - **Friends in a space**: "Sam and others are here", never a number; a tap shows everyone who lets friends see it.
+- **Reported things**: the team gets our own copy of a reported recording or picture (`safety/copies.py`), there even
+  if its writer deletes it, and deleted 30 days after the decision, or at once with "Delete for good". Words stay. A
+  report outlives the account that sent it, without the name. "Seems under 18" and danger go to the team only, never to
+  a space's keepers. "Something else" needs a few words.
+- **Voice notes in a room** stay on the phone until they're sent: record, stop and listen, send or bin.
 - **Live voice** is on hold: it needs money and written rules for reports first.
+- **Out of a space is out of its rooms** (left or taken out, `rooms/leaving.py`): a room nobody else hosts closes with
+  the usual warning, or is called off if it hadn't started. Listeners can't share notes, the same as messages.
+- Two people who blocked each other still see each other's face in a room, never what the other says.
 - Before saying the server is checked, run what GitHub runs, with `mypy app tests` (not only `app`): the server only
   deploys when that's green, while the app deploys on every push.
 

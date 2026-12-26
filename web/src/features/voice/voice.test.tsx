@@ -64,15 +64,38 @@ describe('voice in the notebook', () => {
 });
 
 describe('voice in a room', () => {
-  it('sends a voice note once you are speaking', async () => {
+  const talk = async () => {
     await api.joinRoom('r1');
     await api.speak();
     renderApp('/rooms/r1');
-    const r = await screen.findByRole('region', { name: 'Late night, no talking required' });
-    await record(r, 'Send a voice note');
-    expect(await within(r).findByRole('button', { name: 'Play voice note, 0:12' })).toBeInTheDocument();
-    const msgs = (await api.roomView('r1'))!.messages;
-    expect(msgs.at(-1)!.voice).toMatchObject({ secs: 12 });
+    const r = within(await screen.findByRole('region', { name: 'Late night, no talking required' }));
+    await userEvent.click(r.getByRole('button', { name: 'Record a voice note' }));
+    return r;
+  };
+  const sounds = async () => (await api.roomView('r1'))!.messages.filter((m) => m.voice).length;
+
+  it('stops to listen first, and only goes when you send it', async () => {
+    const r = await talk();
+    await waitFor(() => expect(r.queryByRole('textbox', { name: 'Write a message' })).toBeNull()); // it has the bar to itself
+    await userEvent.click(await r.findByRole('button', { name: 'Stop and listen' }));
+    const mine = within(await r.findByRole('group', { name: 'Your voice note' }));
+    expect(await mine.findByRole('button', { name: 'Play voice note, 0:12' })).toBeInTheDocument();
+    expect(await sounds()).toBe(0);
+    await userEvent.click(mine.getByRole('button', { name: 'Send the voice note' }));
+    await waitFor(async () => expect(await sounds()).toBe(1));
+    expect(r.getByRole('textbox', { name: 'Write a message' })).toBeInTheDocument();
+    expect(await r.findByRole('button', { name: 'Play voice note, 0:12' })).toBeInTheDocument();
+  });
+
+  it('sends straight from recording, or is thrown away', async () => {
+    const r = await talk();
+    await userEvent.click(await r.findByRole('button', { name: 'Send the voice note' }));
+    await waitFor(async () => expect(await sounds()).toBe(1));
+    await userEvent.click(r.getByRole('button', { name: 'Record a voice note' }));
+    await userEvent.click(await r.findByRole('button', { name: 'Stop and listen' }));
+    await userEvent.click(await r.findByRole('button', { name: 'Delete the voice note' }));
+    expect(r.getByRole('textbox', { name: 'Write a message' })).toBeInTheDocument();
+    expect(await sounds()).toBe(1);
   });
 });
 

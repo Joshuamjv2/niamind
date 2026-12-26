@@ -5,7 +5,8 @@ import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Lock, Waiting } from '@/ui';
+import { isApiError } from '@/data/http/errors';
+import { Button, DidNotLoad, Lock, Waiting } from '@/ui';
 
 import { SpaceBadge } from './SpaceBadge';
 import { SpacePhotos } from './SpacePhotos';
@@ -17,11 +18,24 @@ export function JoinSpaceScreen() {
   const { slug } = useParams({ from: '/_app/space/$slug' });
   const { via } = useSearch({ from: '/_app/space/$slug' });
   const navigate = useNavigate();
-  const { data: space, isPending, isError } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
+  const {
+    data: space,
+    isPending,
+    error,
+    refetch,
+  } = useQuery({ queryKey: qk.space(slug), queryFn: () => api.space(slug) });
   useEffect(() => forgetJoin(), []);
 
   if (isPending) return <Waiting as="page" className="mt-4" />;
-  if (isError || !space) return <p className="nm-muted mt-6">That space isn’t here any more.</p>;
+  if (!space)
+    return error && !(isApiError(error) && error.status === 404) ? (
+      <DidNotLoad error={error} again={refetch} className="mt-6" />
+    ) : (
+      <div className="mt-6">
+        <p className="mb-4 mt-0 font-bold">That space isn’t here any more.</p>
+        <Button onClick={() => void navigate({ to: '/spaces' })}>Find a space</Button>
+      </div>
+    );
   // yours, and not open yet: what's happening with it is on the list of your spaces
   if (space.status !== 'open') return <Navigate to="/spaces" replace />;
   if (space.joined) return <Navigate to="/out-there" search={{ space: space.id }} replace />;

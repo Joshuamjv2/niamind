@@ -113,7 +113,7 @@ async def dismiss_pin(db: AsyncSession, user_id: uuid.UUID, msg_id: uuid.UUID) -
 
 
 async def share_note(db: AsyncSession, user_id: uuid.UUID, text: str) -> None:
-    room, _ = await _current(db, user_id)
+    room = await _writable(db, user_id)
     db.add(RoomNote(room_id=room.id, author_id=user_id, text=text))
     await db.commit()
 

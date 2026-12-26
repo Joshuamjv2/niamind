@@ -338,6 +338,7 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "space_asks",
         "unconfirmed",
         "taken_down",
+        "report_copies",
         "files_moved",
         "updates",
         "sends",

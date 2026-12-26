@@ -24,6 +24,7 @@ from app.modules.problems import catch
 from app.modules.problems import service as problems
 from app.modules.push import service as push
 from app.modules.rooms import service as rooms
+from app.modules.safety import copies
 from app.modules.safety import service as safety
 from app.modules.safety.removal import sweep_unconfirmed
 from app.modules.spaces import asking
@@ -58,6 +59,7 @@ async def run_once() -> dict[str, Any]:
         result["voice"] = await voice.sweep(db)
     async with SessionLocal() as db:
         result["taken_down"] = await safety.sweep_removed(db)
+        result["report_copies"] = await copies.sweep(db)
         result["unconfirmed"] = await sweep_unconfirmed(db)
         result["files_moved"] = await post_files.sweep(db)
     async with SessionLocal() as db:

@@ -100,3 +100,25 @@ describe('leaving and looking after a space', () => {
     expect(save).not.toHaveBeenCalled(); // adding a keeper isn't "Save changes": the sheet stays
   });
 });
+
+describe('a space that won’t open', () => {
+  it('is gone: says so, with somewhere to go', async () => {
+    server.use(...signedInHandlers());
+    const { router } = renderApp('/space/nowhere');
+    expect(await screen.findByText('That space isn’t here any more.')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Find a space' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/spaces'));
+  });
+
+  it('no connection: never says it’s gone, and can try again', async () => {
+    server.use(...signedInHandlers());
+    vi.spyOn(api, 'space').mockRejectedValue(new Error('offline'));
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('offline'));
+    const { router } = renderApp('/space/money');
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText(/isn’t here any more/)).toBeNull();
+    await router.navigate({ to: '/posts/$id', params: { id: 'p1' } });
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText(/isn’t here any more/)).toBeNull();
+  }, 20_000);
+});

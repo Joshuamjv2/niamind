@@ -120,16 +120,21 @@ export function NotebookSheet() {
           >
             Save to my notebook
           </Button>
-          {room ? (
+          {room?.share ? (
             <Button
               variant="secondary"
               className="mt-2.5 w-full"
               disabled={!text.trim()}
               onClick={async () => {
                 await journalRepo.add(text, { roomId: room.id, title: room.title }, keepLook(look));
-                await api.shareRoomNote(text);
-                await qc.invalidateQueries({ queryKey: qk.room(room.id) });
                 setText('');
+                try {
+                  await api.shareRoomNote(text);
+                } catch {
+                  say('Saved to your notebook, but it couldn’t be shared.');
+                  return;
+                }
+                await qc.invalidateQueries({ queryKey: qk.room(room.id) });
                 say('Saved, and shared in the room. Everyone keeps only their own copy when it closes.');
               }}
             >

@@ -32,6 +32,12 @@ export type ReportGroup = {
   danger: boolean;
   count: number;
   excerpt: string;
+  /** a reported recording: a copy that's there after the room closes */
+  voice?: { secs: number; url: string | null } | null;
+  /** and of reported pictures */
+  pictures?: { url: string; width: number; height: number }[];
+  /** whoever wrote it has deleted it since */
+  gone?: boolean;
   place: string;
   person: { id: string; name: string; handle: string } | null;
   notes: string[];
@@ -174,6 +180,9 @@ export const adminApi = {
     call<void>(`/v1/spaces/${enc(slug)}/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
   actOnReport: (g: Pick<ReportGroup, 'kind' | 'id'>, action: ReportAction) =>
     call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/${action}`, { method: 'POST' }),
+  /** deleted for good, our copies too: nothing to put back */
+  wipeReported: (g: Pick<ReportGroup, 'kind' | 'id'>) =>
+    call<void>(`/v1/admin/reports/${g.kind}/${enc(g.id)}/wipe`, { method: 'POST' }),
   /** what the team decided in the last 60 days, newest first */
   handled: () => call<ReportGroup[]>('/v1/admin/reports/handled'),
   /** put_back: a removed post or comment returns as it was (30 days); lift: a suspension ends */

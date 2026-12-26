@@ -6,7 +6,7 @@ import { BackIcon } from '@/app/shell/icons';
 import { PostCard } from './PostCard';
 import { CommentThread } from './CommentThread';
 import { usePostNav } from './postNav';
-import { Waiting } from '@/ui';
+import { DidNotLoad, Waiting } from '@/ui';
 
 const arrow =
   'grid size-11 place-items-center rounded-full border-[1.5px] border-ink bg-paper text-ink disabled:border-line disabled:text-line';
@@ -15,7 +15,7 @@ const arrow =
 export function PostScreen() {
   const { id } = useParams({ from: '/_app/posts/$id' });
   const router = useRouter();
-  const { data: post, isPending } = useQuery({ queryKey: qk.post(id), queryFn: () => api.post(id) });
+  const { data: post, isPending, error, refetch } = useQuery({ queryKey: qk.post(id), queryFn: () => api.post(id) });
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const here = post ? spaces.find((s) => s.id === post.spaceId) : undefined;
   const navigate = useNavigate();
@@ -91,7 +91,8 @@ export function PostScreen() {
         ) : null}
       </div>
       {isPending ? <Waiting as="posts" n={1} className="mt-3" /> : null}
-      {!isPending && !post ? <p className="mt-2 font-bold">This post isn’t here any more.</p> : null}
+      {error && !post ? <DidNotLoad error={error} again={refetch} className="mt-2" /> : null}
+      {post === null ? <p className="mt-2 font-bold">This post isn’t here any more.</p> : null}
       {post ? (
         <>
           <h1 className="sr-only">{post.mine ? 'Your post' : `A post by ${post.author.name}`}</h1>

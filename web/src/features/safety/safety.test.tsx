@@ -27,6 +27,19 @@ describe('reporting', () => {
     expect(within(sheet).getByRole('link', { name: '999' })).toHaveAttribute('href', 'tel:999');
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Unkind or bullying' }));
     expect(within(sheet).queryByRole('link', { name: '999' })).toBeNull();
+    // none of these: say what
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Something else' }));
+    const send = within(sheet).getByRole('button', { name: 'Send report' });
+    expect(send).toBeDisabled();
+    const words = within(sheet).getByRole('textbox', { name: 'What’s wrong?' });
+    await userEvent.type(words, 'He asks for money');
+    expect(send).toBeEnabled();
+    expect(within(sheet).queryByText(/ left$/)).toBeNull();
+    await userEvent.clear(words);
+    await userEvent.click(words);
+    await userEvent.paste('a'.repeat(450));
+    expect(within(sheet).getByText('50 left')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Seems under 18' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Send report' }));
     expect(await screen.findByText('Thank you. The Niamind team will look at it.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/It has not stopped raining/)).toBeNull());

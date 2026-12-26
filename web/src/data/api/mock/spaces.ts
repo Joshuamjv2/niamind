@@ -1,4 +1,5 @@
 /** Spaces, search, topics and interests, on the pretend server. */
+import { ApiError } from '@/data/http/errors';
 import { PEOPLE } from '@/mocks/data';
 import { SPACE_ABOUT_MIN, SPACE_CAP, type CreateSpaceInput, type UpdateSpaceInput } from '../types';
 import type { AskOptions, JoinOptions, Person, Post, Space } from '../types';
@@ -9,7 +10,7 @@ export const spacesMock = {
   spaces: (): Promise<Space[]> => wait(db.spaces.filter((s) => s.joined && s.status === 'open')),
   space: async (id: string): Promise<Space> => {
     const s = db.spaces.find((x) => x.id === id);
-    if (!s) throw new Error('not_found');
+    if (!s) throw new ApiError(404, 'not_found', 'We could not find that space.');
     return wait({ ...s }, 40);
   },
   searchSpaces: (q: string): Promise<Space[]> => {

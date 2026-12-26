@@ -27,6 +27,8 @@ from app.modules.rooms.chat import (
 from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
 from app.modules.rooms.hosting import close, new_code, open_room, set_cap
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
+from app.modules.rooms.leaving import out_of_space
+from app.modules.rooms.leaving import tell as tell_left
 from app.modules.rooms.listing import all_rooms, current, list_rooms, room_of, spaces_of, view
 from app.modules.rooms.planning import call_off, move, remind
 from app.modules.rooms.sweeping import sweep
@@ -52,12 +54,14 @@ __all__ = [
     "new_code",
     "remind",
     "open_room",
+    "out_of_space",
     "room_of",
     "send",
     "send_voice",
     "set_cap",
     "set_pinned",
     "share_note",
+    "tell_left",
     "spaces_of",
     "speak",
     "suggest_pin",

@@ -12,13 +12,24 @@ Kind = Literal["post", "comment", "message", "letter", "person", "emoji"]
 class ReportIn(BaseModel):
     kind: Kind
     id: uuid.UUID
-    reason: Literal["unkind", "sexual", "spam", "danger", "other"]
+    reason: Literal["unkind", "sexual", "spam", "danger", "underage", "other"]
     note: str = Field(default="", max_length=500)
 
     @field_validator("note")
     @classmethod
     def _note(cls, v: str) -> str:
         return v.strip()
+
+
+class SoundOut(BaseModel):
+    secs: int
+    url: str | None
+
+
+class PictureOut(BaseModel):
+    url: str
+    width: int
+    height: int
 
 
 class ReportGroupOut(BaseModel):
@@ -30,6 +41,10 @@ class ReportGroupOut(BaseModel):
     danger: bool
     count: int  # how many people reported it
     excerpt: str
+    # our copies of what was reported, there even after the room closed or they deleted it
+    voice: SoundOut | None = None
+    pictures: list[PictureOut] = []
+    gone: bool = False  # whoever wrote it has deleted it since
     place: str
     person: PersonOut | None  # who wrote it, or who was reported
     notes: list[str]

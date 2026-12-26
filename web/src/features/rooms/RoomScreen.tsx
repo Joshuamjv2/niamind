@@ -17,7 +17,7 @@ import { RoomLine } from './RoomLine';
 import { useRoomUi } from './roomStore';
 import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
-import { VoiceRecorder } from '@/features/voice/VoiceRecorder';
+import { VoiceMessage } from '@/features/voice/VoiceMessage';
 import { clock } from '@/features/journal/dates';
 import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type EndedRoom } from './RoomEnded';
 import { Emojied } from '@/features/emoji/Emojied';
@@ -52,7 +52,7 @@ export function RoomScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const openReport = useSafety((st) => st.openReport);
   const [draft, setDraft] = useState('');
-  const [recSecs, setRecSecs] = useState<number | null>(null);
+  const [speaking, setSpeaking] = useState(false); // a voice note is being made: it has the bar to itself
   const scroller = useRef<HTMLDivElement>(null);
   const toEnd = () => {
     // only the chat moves: scrolling anything into view would move the whole page on a phone
@@ -110,11 +110,11 @@ export function RoomScreen() {
   const there = arrived(outbox, view?.messages ?? []);
   const onTheWay = outbox.filter((o) => !there.has(o.key));
   useEffect(() => {
-    if (room && view?.joined) setNotebookRoom({ id: room.id, title: room.title });
+    if (room && view?.joined) setNotebookRoom({ id: room.id, title: room.title, share: view.speaking });
     return () => setNotebookRoom(null);
     // the room is a new object on every check: only what's shown of it counts
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [room?.id, room?.title, view?.joined, setNotebookRoom]);
+  }, [room?.id, room?.title, view?.joined, view?.speaking, setNotebookRoom]);
   useEffect(() => {
     if (view?.joined) markSeen(id, count);
     toEnd();
@@ -575,7 +575,7 @@ export function RoomScreen() {
                 <p className="m-0 mt-1.5 whitespace-pre-wrap text-[17px] leading-normal">{n.text}</p>
               </div>
             ))}
-            {view.joined ? (
+            {view.speaking ? (
               <Button className="mt-1.5 w-full" onClick={() => setNotebook(true)}>
                 Write a note
               </Button>
@@ -699,38 +699,40 @@ export function RoomScreen() {
               send();
             }}
           >
-            <VoiceRecorder
-              compact
-              label="Send a voice note"
-              onState={(on, secs) => setRecSecs(on ? secs : null)}
-              onRecorded={(blob, secs) => {
-                // shown in the chat at once; the recorder is free for the next one
-                sayInRoom(id, { voice: { blob, secs } }, view.messages, () => refresh(id));
+            <VoiceMessage
+              onActive={(on) => {
+                setSpeaking(on);
+                if (on) {
+                  setEmojis(false);
+                  setReactTo(null);
+                }
               }}
+              // shown in the chat at once; the recorder is free for the next one
+              onSend={(blob, secs) => sayInRoom(id, { voice: { blob, secs } }, view.messages, () => refresh(id))}
             />
-            <EmojiButton
-              open={emojis || !!reactTo}
-              onClick={() => {
-                setEmojis(!emojis && !reactTo);
-                setReactTo(null);
-              }}
-              className="-mx-1.5"
-            />
-            <input
-              ref={box}
-              className={[
-                'nm-field min-w-0 flex-1 !rounded-full !px-4',
-                recSecs !== null ? 'placeholder:font-bold placeholder:!text-rust-deep' : '',
-              ].join(' ')}
-              aria-label="Write a message"
-              placeholder={recSecs !== null ? `Recording · ${clock(recSecs)}` : 'Say something'}
-              disabled={recSecs !== null}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <Button type="submit" aria-label="Send" disabled={!draft.trim()} className="!min-w-12 !px-0">
-              →
-            </Button>
+            {speaking ? null : (
+              <>
+                <EmojiButton
+                  open={emojis || !!reactTo}
+                  onClick={() => {
+                    setEmojis(!emojis && !reactTo);
+                    setReactTo(null);
+                  }}
+                  className="-mx-1.5"
+                />
+                <input
+                  ref={box}
+                  className="nm-field min-w-0 flex-1 !rounded-full !px-4"
+                  aria-label="Write a message"
+                  placeholder="Say something"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <Button type="submit" aria-label="Send" disabled={!draft.trim()} className="!min-w-12 !px-0">
+                  →
+                </Button>
+              </>
+            )}
           </form>
         ) : (
           <div className="flex-none border-t-2 border-ink bg-paper px-4 pb-6 pt-3.5">

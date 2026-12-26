@@ -6,16 +6,19 @@ person reported, not to a space's keepers, and the team never sees who reported.
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
 from app.ids import uuid7
 
 KINDS = ("post", "comment", "message", "letter", "person", "emoji")
-REASONS = ("unkind", "sexual", "spam", "danger", "other")
+REASONS = ("unkind", "sexual", "spam", "danger", "underage", "other")
+# about a person rather than a post: these go to the team, not to a space's keepers
+TEAM_ONLY = ("danger", "underage")
 STATUSES = ("open", "removed", "kept", "suspended", "reached")
 
 
@@ -43,7 +46,10 @@ class Report(Base):
     __tablename__ = "reports"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
-    reporter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # empty once whoever sent it has deleted their account: what they reported still needs looking at
+    reporter_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
     kind: Mapped[str] = mapped_column(Text)
     target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     # who wrote it (or the person reported): what "Suspend" and "Reach out" act on
@@ -57,6 +63,8 @@ class Report(Base):
     # a copy of what was reported and where, so the team can read it even after a room closes
     excerpt: Mapped[str] = mapped_column(Text, server_default="")
     place: Mapped[str] = mapped_column(Text, server_default="")
+    # our own copy of a reported recording or picture (safety/copies.py), until 30 days after the team decided
+    copies: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(Text, server_default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

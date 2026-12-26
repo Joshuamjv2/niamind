@@ -169,6 +169,10 @@ async def test_pins_notes_and_what_only_hosts_can_do(client: httpx.AsyncClient) 
     assert (await client.put(f"/v1/me/room/messages/{missing}/pin", headers=a)).status_code == 404
 
     assert (
+        await client.post("/v1/me/room/notes", headers=c, json={"text": "Not yet"})
+    ).status_code == 409  # listening: stepping forward comes first
+    await client.post("/v1/me/room/speak", headers=c)
+    assert (
         await client.post(
             "/v1/me/room/notes", headers=c, json={"text": "  Breathe out longer than in.  "}
         )

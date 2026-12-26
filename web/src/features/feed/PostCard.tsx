@@ -143,7 +143,7 @@ export function PostCard({
             <button
               type="button"
               onClick={() => openPerson(post.authorId)}
-              className="bg-transparent p-0 font-bold text-ink"
+              className="bg-transparent p-0 text-left font-bold text-ink"
             >
               {name}
               {author.avatar.ours ? <TeamMark /> : null}

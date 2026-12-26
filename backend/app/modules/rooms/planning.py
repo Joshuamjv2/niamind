@@ -84,10 +84,14 @@ async def move(
 
 
 async def call_off(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None:
-    room = await _planned(db, user_id, room_id)
-    await _tell(db, room, "room_off", _now(), but=user_id)
-    await db.delete(room)
+    await drop(db, await _planned(db, user_id, room_id), user_id)
     await db.commit()
+
+
+async def drop(db: AsyncSession, room: Room, by: uuid.UUID) -> None:
+    """A planned room that won't happen. The caller commits."""
+    await _tell(db, room, "room_off", _now(), but=by)
+    await db.delete(room)
 
 
 async def remind(db: AsyncSession) -> int:

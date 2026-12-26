@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, exists, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -396,14 +397,19 @@ async def show(db: AsyncSession, user_id: uuid.UUID, slug: str, on: bool) -> Non
     await db.commit()
 
 
-async def leave(db: AsyncSession, user_id: uuid.UUID, slug: str) -> None:
+async def leave(db: AsyncSession, user_id: uuid.UUID, slug: str) -> list[uuid.UUID]:
+    """Out of the space and its rooms. Answers with the rooms this changed."""
+    from app.modules.rooms import service as rooms
+
     space = await get_by_slug(db, slug)
     if space.status != "open" and space.created_by == user_id:
         raise conflict("starter", "You started this space, so you stay until it opens.")
     await db.execute(
         delete(SpaceMember).where(SpaceMember.space_id == space.id, SpaceMember.user_id == user_id)
     )
+    changed = await rooms.out_of_space(db, user_id, space.id)
     await db.commit()
+    return changed
 
 
 async def create(
@@ -449,8 +455,11 @@ async def create(
         opened_at=datetime.now(UTC) if opens else None,
         created_by=user_id,
     )
-    db.add(space)
-    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(space)
+    except IntegrityError as err:  # two at once with the same name
+        raise conflict("title_taken", "There is already a space with that name.") from err
     # whoever starts a space is in it and looks after it, a team member included
     db.add(SpaceMember(space_id=space.id, user_id=user_id))
     db.add(SpaceKeeper(space_id=space.id, user_id=user_id, added_by=user_id))

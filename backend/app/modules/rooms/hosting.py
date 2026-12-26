@@ -8,6 +8,7 @@ from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden
+from app.modules.accounts.models import User
 from app.modules.rooms.common import CODE_LEN, _hosted, _now
 from app.modules.rooms.joining import _step_out
 from app.modules.rooms.models import (
@@ -24,6 +25,8 @@ from app.modules.rooms.schemas import (
     OpenRoomIn,
 )
 from app.modules.spaces import service as spaces
+
+AGAIN = timedelta(seconds=10)
 
 
 async def _new_code(db: AsyncSession) -> str:
@@ -54,6 +57,8 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
     if space is None or space.status != "open" or not await spaces.is_member(db, space.id, user_id):
         raise forbidden("Rooms open inside a space you are in.")
     now = _now()
+    # one at a time, so a second tap or a retry on bad internet finds the room the first one opened
+    await db.scalar(select(User.id).where(User.id == user_id).with_for_update())
     later = (
         body.starts_at if body.starts_at and body.starts_at > now + timedelta(minutes=1) else None
     )
@@ -61,6 +66,22 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         raise AppError("too_soon", "That time has already passed.", 422)
     if later:
         check_time(later, now)
+    same = await db.scalar(
+        select(Room.id).where(
+            Room.created_by == user_id,
+            Room.created_at > now - AGAIN,
+            Room.closing_at.is_(None),
+            Room.space_id == space.id,
+            Room.title == body.title,
+            Room.topic == body.topic,
+            Room.cap == body.cap,
+            Room.starts_at.is_not_distinct_from(later),
+            Room.host_approves_time == body.host_approves_time,
+            Room.code.is_not(None) if body.private else Room.code.is_(None),
+        )
+    )
+    if same:
+        return same
     room = Room(
         space_id=space.id,
         title=body.title,

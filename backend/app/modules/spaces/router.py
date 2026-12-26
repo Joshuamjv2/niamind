@@ -7,6 +7,7 @@ from app.errors import AppError
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
 from app.modules.accounts.people import PersonOut
+from app.modules.rooms import service as rooms
 from app.modules.spaces import approving, asking, invites, service
 from app.modules.spaces.schemas import (
     AdminSpaceOut,
@@ -193,7 +194,7 @@ async def delete_space(slug: str, db: Session, user: CurrentUser) -> Response:
 
 @router.post("/{slug}/leave", status_code=204)
 async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
-    await service.leave(db, user.id, slug)
+    await rooms.tell_left(user.id, slug, await service.leave(db, user.id, slug))
     return Response(status_code=204)
 
 

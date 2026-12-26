@@ -12,6 +12,8 @@ from app.db import SessionLocal
 from app.modules.media.storage import LocalStorage
 from app.modules.posts import files
 from app.modules.posts.models import Post
+from app.modules.safety import copies
+from app.modules.safety.models import Report
 from app.modules.safety.service import sweep_removed
 from tests.api.test_media import upload as add_photo
 from tests.api.test_rooms import WEBM, open_room, person
@@ -92,8 +94,10 @@ async def test_storage_trouble_is_retried_and_after_30_days_nothing_is_left(
             .where(Post.id == uuid.UUID(pid))
             .values(removed_at=datetime.now(UTC) - timedelta(days=31))
         )
+        await db.execute(update(Report).values(handled_at=datetime.now(UTC) - timedelta(days=31)))
         await db.commit()
         await sweep_removed(db)
+        assert await copies.sweep(db) == 2  # the team's own copies: the recording and the photo
     assert not [p for p in storage.root.rglob("*") if p.is_file()]
 
 
@@ -112,4 +116,5 @@ async def test_a_removed_room_recording_is_deleted(
     await report(client, b, "message", said.json()["id"])
     r = await client.post(f"/v1/admin/reports/message/{said.json()['id']}/remove", headers=team)
     assert r.status_code == 204
-    assert not [p for p in (storage.root / "public").rglob("*") if p.is_file()]
+    left = [p for p in (storage.root / "public").rglob("*") if p.is_file()]
+    assert [p.parent.name for p in left] == ["reported"]  # only the team's copy, for 30 days

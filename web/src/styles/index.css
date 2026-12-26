@@ -49,6 +49,7 @@ html {
 body {
   margin: 0;
   background: var(--color-cream);
+  overflow-wrap: anywhere; /* one long word (a name, a link) never pushes a page sideways */
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: 16px;
@@ -218,6 +219,9 @@ body {
   50% {
     opacity: 0.55;
   }
+}
+.nm-rec {
+  animation: nm-soft 1.6s ease-in-out infinite;
 }
 .nm-dots i {
   width: 7px;

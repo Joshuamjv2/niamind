@@ -12,6 +12,7 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Literal
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -150,8 +151,7 @@ async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCar
 
 async def _befriend(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> None:
     x, y = _pair(a, b)
-    if await db.get(Friendship, (x, y)) is None:
-        db.add(Friendship(user_a=x, user_b=y))
+    await db.execute(insert(Friendship).values(user_a=x, user_b=y).on_conflict_do_nothing())
     await db.execute(
         delete(FriendRequest).where(
             or_(
@@ -177,11 +177,12 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
     shared = await shared_spaces(db, me, other)
     if not shared:
         raise forbidden("You can ask people you share a space with.")
-    req = FriendRequest(from_id=me, to_id=other, via=shared[0])
-    db.add(req)
-    await db.flush()
+    new = insert(FriendRequest).values(from_id=me, to_id=other, via=shared[0])
+    req = await db.scalar(new.on_conflict_do_nothing().returning(FriendRequest.id))
+    if req is None:  # two quick taps: the first one asked
+        return "asked"
     asker = await db.get(User, me)
-    push.later(db, other, "friend_request", req.id, asker.display_name if asker else "", _now())
+    push.later(db, other, "friend_request", req, asker.display_name if asker else "", _now())
     updates.tell(
         db, other, "friend_request", who=asker.display_name if asker else None, via=shared[0]
     )

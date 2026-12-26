@@ -136,7 +136,11 @@ describe('a room', () => {
     await joinLateNight();
     const r = (await room())!;
     await userEvent.click(within(r).getByRole('button', { name: /^Kept/ }));
-    await userEvent.click(within(r).getByRole('button', { name: 'Write a note' }));
+    expect(within(r).queryByRole('button', { name: 'Write a note' })).toBeNull(); // not while listening
+    await userEvent.click(within(r).getByRole('button', { name: /^Chat/ }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Join the conversation' }));
+    await userEvent.click(within(r).getByRole('button', { name: /^Kept/ }));
+    await userEvent.click(await within(r).findByRole('button', { name: 'Write a note' }));
     const sheet = await screen.findByRole('dialog', { name: 'Notebook' });
     expect(within(sheet).getByText(/In “Late night, no talking required”/)).toBeInTheDocument();
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Write a note' }), 'One good thing: soup.');

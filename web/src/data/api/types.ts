@@ -154,7 +154,7 @@ export type Post = {
 
 /** What can be reported to the Niamind team, and why. */
 export type ReportKind = 'post' | 'comment' | 'message' | 'letter' | 'person' | 'emoji';
-export type ReportReason = 'unkind' | 'sexual' | 'spam' | 'danger' | 'other';
+export type ReportReason = 'unkind' | 'sexual' | 'spam' | 'danger' | 'underage' | 'other';
 
 /** The ready lines that can go with a post you send to a friend. */
 export type SendLine = 'thought' | 'helped' | 'smile';

@@ -5,6 +5,12 @@ import re
 NAME_MAX = 24
 CODE = "[a-z0-9]{6}"
 TOKEN = re.compile(rf":([^\s:~]{{1,{NAME_MAX}}})~({CODE}):")
+# where pictures live, and what may join them: a joiner, "show it in colour", and a flag's letters
+PICTURE = re.compile(
+    "[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u27bf"
+    "\u2934-\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\U0001f000-\U0001faff]"
+)
+JOINS = "\u200d\ufe0f" + "".join(chr(c) for c in range(0xE0020, 0xE0080))
 
 
 def tidy_name(v: str) -> str:
@@ -15,11 +21,12 @@ def tidy_name(v: str) -> str:
 
 
 def is_usual(v: str) -> bool:
-    """One emoji, not words: a few characters with none a letter, digit or space (a keycap's digit aside)."""
-    if not v or len(v) > 16 or v.isascii():
+    """One emoji, not words or signs: its pictures, and the invisible marks that join them."""
+    if not v or len(v) > 16:
         return False
-    rest = v[1:] if v.endswith("\u20e3") else v
-    return not any(c.isalnum() or c.isspace() for c in rest)
+    if v.endswith("\u20e3"):  # a keycap: 1️⃣
+        return v[0] in "0123456789#*" and v[1:-1] in ("", "\ufe0f")
+    return bool(PICTURE.match(v)) and not PICTURE.sub("", v).strip(JOINS)
 
 
 def plain(text: str) -> str:

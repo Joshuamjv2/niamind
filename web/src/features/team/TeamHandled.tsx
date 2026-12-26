@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type ReportGroup } from '@/data/api/admin';
 import { ago } from '@/data/api/http';
 import { useToast } from '@/ui';
-import { Emojied } from '@/features/emoji/Emojied';
+import { Reported, WipeButton } from './Reported';
 
 const pill =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -61,27 +61,31 @@ export function TeamHandled() {
               </span>
               {KIND[g.kind]} · {who} · {g.handled_at ? ago(g.handled_at) : ''}
             </p>
-            {g.excerpt && g.kind !== 'person' ? (
-              <p className="m-0 mt-2 line-clamp-2 text-[15px] [overflow-wrap:anywhere]">
-                <Emojied text={g.excerpt} still />
-              </p>
-            ) : null}
-            {g.undo ? (
-              <button
-                type="button"
-                className={`${pill} mt-3`}
+            <Reported g={g} short />
+            <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+              {g.undo ? (
+                <button
+                  type="button"
+                  className={pill}
+                  disabled={busy === key}
+                  onClick={() =>
+                    void act(
+                      key,
+                      () => adminApi.undo(g, g.undo!),
+                      g.undo === 'put_back' ? `It’s back up.` : `${who} can sign in again.`,
+                    )
+                  }
+                >
+                  {g.undo === 'put_back' ? 'Put it back' : 'Lift suspension'}
+                </button>
+              ) : null}
+              <WipeButton
+                g={g}
+                className={pill}
                 disabled={busy === key}
-                onClick={() =>
-                  void act(
-                    key,
-                    () => adminApi.undo(g, g.undo!),
-                    g.undo === 'put_back' ? `It’s back up.` : `${who} can sign in again.`,
-                  )
-                }
-              >
-                {g.undo === 'put_back' ? 'Put it back' : 'Lift suspension'}
-              </button>
-            ) : null}
+                onWipe={() => void act(key, () => adminApi.wipeReported(g), 'Deleted for good.')}
+              />
+            </div>
           </>
         ),
       };

@@ -5,7 +5,7 @@ import { ago } from '@/data/api/http';
 import { DidNotLoad, EmptyPage, useToast, Waiting } from '@/ui';
 import { DeleteAccount } from './TeamPeople';
 import { TeamHandled } from './TeamHandled';
-import { Emojied } from '@/features/emoji/Emojied';
+import { Reported, WipeButton } from './Reported';
 
 const pill =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -52,10 +52,10 @@ function ReportRow({ g }: { g: ReportGroup }) {
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const who = g.person?.name ?? 'Someone who left';
-  const act = async (action: ReportAction, done: string) => {
+  const act = async (action: ReportAction | 'wipe', done: string) => {
     setBusy(true);
     try {
-      await adminApi.actOnReport(g, action);
+      await (action === 'wipe' ? adminApi.wipeReported(g) : adminApi.actOnReport(g, action));
       await qc.invalidateQueries({ queryKey: ['admin', 'reports'] });
       say(done);
     } catch {
@@ -83,6 +83,11 @@ function ReportRow({ g }: { g: ReportGroup }) {
             {r}
           </span>
         ))}
+        {g.gone ? (
+          <span className="rounded-full border-[1.5px] border-dashed border-ink px-2 py-0.5 text-[12px] font-extrabold text-ink">
+            Deleted by them
+          </span>
+        ) : null}
         <span>
           · {g.count === 1 ? '1 report' : `${g.count} reports`} · {ago(g.first_at)}
           {g.held ? ' · hidden' : ''}
@@ -92,11 +97,7 @@ function ReportRow({ g }: { g: ReportGroup }) {
         {KIND[g.kind]} by <b>{who}</b>
         {g.place ? <span className="text-muted"> · {g.place}</span> : null}
       </p>
-      {g.kind !== 'person' ? (
-        <p className="m-0 mt-2 whitespace-pre-wrap rounded-2xl bg-sand px-3.5 py-2.5 text-[15px] [overflow-wrap:anywhere]">
-          <Emojied text={g.excerpt} still />
-        </p>
-      ) : null}
+      <Reported g={g} />
       {g.notes.map((n, i) => (
         <p key={i} className="m-0 mt-1.5 text-[14px] italic text-muted">
           “{n}”
@@ -123,9 +124,9 @@ function ReportRow({ g }: { g: ReportGroup }) {
             type="button"
             className={pill + ' !text-rust-deep'}
             disabled={busy}
-            onClick={() => void act('remove', 'Removed.')}
+            onClick={() => void act('remove', g.gone ? 'Handled.' : 'Removed.')}
           >
-            Remove
+            {g.gone ? 'It broke the rules' : 'Remove'}
           </button>
         ) : null}
         <button
@@ -136,6 +137,7 @@ function ReportRow({ g }: { g: ReportGroup }) {
         >
           {g.held ? 'Put back' : 'Dismiss'}
         </button>
+        <WipeButton g={g} className={pill} disabled={busy} onWipe={() => void act('wipe', 'Deleted for good.')} />
         {g.person ? (
           // suspending signs them out everywhere: one more tap to be sure
           <button
@@ -191,9 +193,7 @@ export function SpaceReports({ slug }: { slug: string }) {
             <p className="m-0 mt-1 text-[14px]">
               {KIND[g.kind]} by <b>{g.person?.name ?? 'Someone who left'}</b>
             </p>
-            <p className="m-0 mt-1.5 whitespace-pre-wrap rounded-xl bg-sand px-3 py-2 text-[15px] [overflow-wrap:anywhere]">
-              <Emojied text={g.excerpt} still />
-            </p>
+            <Reported g={g} />
             {g.notes.map((n, i) => (
               <p key={i} className="m-0 mt-1 text-[14px] italic text-muted">
                 “{n}”
