@@ -13,7 +13,6 @@ from app.modules.media.storage import get_storage
 from app.modules.rooms.common import (
     CHAT_SHOWN,
     FACES,
-    _can_add_time,
     _closes_at,
     _closing_since,
     _is_host,
@@ -125,7 +124,6 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             space_id=names[r.space_id][0] if r.space_id in names else "open",
             space_name=names[r.space_id][1] if r.space_id in names else "The porch",
             ends_at=r.ends_at,
-            can_add_time=_can_add_time(r, now),
             host_approves_time=r.host_approves_time,
             title=r.title,
             # from outside a private room: its name, its host and how many are in, no more

@@ -62,7 +62,7 @@ async def test_changes_apply_at_once_everywhere(
     assert {x["key"]: x["value"] for x in r.json()}["per_post"] == 1
     published = (await client.get("/v1/media/limits", headers=team)).json()
     assert (published["max_per_post"], published["daily_uploads"]) == (1, 3)
-    assert (published["space_photos"], published["album_photos"]) == (1, 10)
+    assert published["space_photos"] == 1
 
     a = (await upload(client, team, make_image()))["id"]
     b = (await upload(client, team, make_image()))["id"]

@@ -73,6 +73,7 @@ export function ProfileScreen({ who }: { who: string }) {
             {me ? 'Your profile' : person ? <PersonName p={person} /> : 'Profile'}
           </h1>
           {person && !me ? <p className="nm-muted m-0 truncate text-sm">{person.handle}</p> : null}
+          {card.data?.email ? <p className="nm-muted m-0 text-sm">{card.data.email}</p> : null}
         </div>
       </header>
       {me && person ? (

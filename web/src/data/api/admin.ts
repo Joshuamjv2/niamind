@@ -59,7 +59,6 @@ export type AdminTopic = {
   name: string;
   kind: 'enjoy' | 'life';
   hidden: boolean;
-  position: number;
   spaces: number;
 };
 /** Words people wrote themselves, grouped when spelled nearly the same. */

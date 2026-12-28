@@ -105,10 +105,12 @@ async def close_people(db: Session, user: CurrentUser) -> list[PersonOut]:
     return await service.closest_friends(db, user.id)
 
 
-@router.get("/v1/people/{person_id}", response_model=PersonCardOut)
+@router.get(
+    "/v1/people/{person_id}", response_model=PersonCardOut, response_model_exclude_none=True
+)
 async def person(person_id: uuid.UUID, db: Session, user: CurrentUser) -> PersonCardOut:
     """Someone you share a space with (or a friend): who they are to you, and where you both are."""
-    return await service.person(db, user.id, person_id)
+    return await service.person(db, user.id, person_id, owner=user.is_owner)
 
 
 @router.get("/v1/me/stamps", response_model=StampsOut)

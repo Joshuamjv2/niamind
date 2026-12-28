@@ -310,6 +310,8 @@ export type PersonCard = {
   shared: string[];
   bio?: string;
   link?: string;
+  /** only Niamind's owner gets this */
+  email?: string;
 };
 
 /** `spaces`: every open space you are both in now (`via` is the one they asked from). */

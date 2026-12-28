@@ -99,13 +99,11 @@ async def limits(db: AsyncSession) -> LimitsOut:
     s = get_settings()
     values = await limits_service.all_values(db)
     return LimitsOut(
-        kinds=["photo"],  # "video" joins this list when it is supported
         content_types=sorted(CONTENT_TYPES),
         max_bytes=s.media_max_bytes,
         daily_uploads=values["daily_uploads"],
         max_per_post=values["per_post"],
         space_photos=values["space_photos"],
-        album_photos=values["album_photos"],
         sizes=list(processing.SIZES),
     )
 

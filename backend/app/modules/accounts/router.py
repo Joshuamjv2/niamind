@@ -46,8 +46,6 @@ def user_out(user: User) -> UserOut:
         email_verified=user.email_verified_at is not None,
         handle=user.handle,
         display_name=user.display_name,
-        timezone=user.timezone,
-        created_at=user.created_at,
         is_staff=user.is_staff,
         profile=ProfileOut(
             bio=p.bio,
@@ -277,9 +275,7 @@ async def my_identities(db: Session, user: CurrentUser) -> IdentitiesOut:
     rows = await oauth_service.list_identities(db, user)
     return IdentitiesOut(
         has_password=user.password_hash is not None,
-        identities=[
-            IdentityOut(provider=r.provider, email=r.email, linked_at=r.created_at) for r in rows
-        ],
+        identities=[IdentityOut(provider=r.provider, email=r.email) for r in rows],
     )
 
 

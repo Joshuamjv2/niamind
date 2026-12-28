@@ -163,7 +163,6 @@ type LetterDto = {
   paper: Letter['paper'];
   style: Letter['style'];
   signature: string;
-  sent_at: string;
   deliver_at: string;
   status: Letter['status'];
   opened: boolean;
@@ -623,6 +622,7 @@ export const httpApi = {
         shared: string[];
         bio?: string;
         link?: string;
+        email?: string;
       }>(`/v1/people/${enc(id === 'me' ? (meId() ?? id) : id)}`),
     );
     return (
@@ -633,6 +633,7 @@ export const httpApi = {
         shared: c.shared,
         bio: c.bio ?? '',
         link: c.link ?? '',
+        ...(c.email ? { email: c.email } : {}),
       }
     );
   },

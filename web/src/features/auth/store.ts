@@ -38,8 +38,6 @@ const DEMO_USER: ApiUser = {
   email_verified: true,
   handle: 'quiet_fox',
   display_name: 'Quiet Fox',
-  timezone: 'Africa/Kampala',
-  created_at: new Date(0).toISOString(),
   profile: { bio: '', about: '', avatar_drawn: null },
 };
 

@@ -32,7 +32,6 @@ class RoomOut(BaseModel):
     )
     space_name: str  # the space's own name ("The porch" for the porch)
     ends_at: datetime | None  # None for the porch, which stays open
-    can_add_time: bool  # its last minutes: anyone inside may add more time
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # you need its code
     let_in: bool = True  # you host it, or gave the code

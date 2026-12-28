@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Niamind: your journal, your spaces, your people</title>
-  <meta name="description" content="Niamind is your journal and your social life in one app. Write for yourself, find your people in spaces, talk it out in rooms, and send them letters. Free.">
+  <title>Niamind: a calmer place to be online</title>
+  <meta name="description" content="Niamind is your journal and your social life in one app. A journal only you can see, small communities around everyday life, and letters to friends that arrive like real post. Free, for 18 and over.">
   <link rel="canonical" href="https://niamind.com/">
   <script type="application/ld+json">
-  [{"@context": "https://schema.org", "@type": "WebSite", "name": "Niamind", "url": "https://niamind.com/", "description": "Niamind is your journal and your social life in one app. Write for yourself, find your people in spaces, talk it out in rooms, and send them letters. Free."}, {"@context": "https://schema.org", "@type": "Organization", "name": "Niamind", "url": "https://niamind.com/", "logo": "https://niamind.com/icon-512.png", "email": "info@niamind.com", "address": {"@type": "PostalAddress", "addressLocality": "Kampala", "addressCountry": "UG"}, "description": "Niamind is your journal and your social life in one app. Write for yourself, find your people in spaces, talk it out in rooms, and send them letters. Free.", "slogan": "Pull up a chair."}]
+  [{"@context": "https://schema.org", "@type": "WebSite", "name": "Niamind", "url": "https://niamind.com/", "description": "Niamind is your journal and your social life in one app. A journal only you can see, small communities around everyday life, and letters to friends that arrive like real post. Free, for 18 and over."}, {"@context": "https://schema.org", "@type": "Organization", "name": "Niamind", "url": "https://niamind.com/", "logo": "https://niamind.com/icon-512.png", "email": "info@niamind.com", "address": {"@type": "PostalAddress", "addressLocality": "Kampala", "addressCountry": "UG"}, "description": "Niamind is your journal and your social life in one app. A journal only you can see, small communities around everyday life, and letters to friends that arrive like real post. Free, for 18 and over.", "slogan": "A calmer place to be online."}]
   </script>
   <!-- @head -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Niamind: pull up a chair">
-  <meta property="og:description" content="Write for yourself. Find your people. Talk it out. Send them letters. It’s all in Niamind.">
+  <meta property="og:title" content="Niamind: a calmer place to be online">
+  <meta property="og:description" content="A journal only you can see. Small communities around everyday life. Letters to friends that arrive like real post.">
   <meta property="og:url" content="https://niamind.com/">
   <script type="module" src="/src/main.ts"></script>
 </head>
@@ -31,36 +31,37 @@
   <section class="hero">
     <div class="wrap split">
       <div class="text">
-        <p class="kicker">different communities, different vibes</p>
-        <h1>Pull up a chair.</h1>
-        <p class="lead">Write for yourself. Find your people. Talk it out. Send them letters. It’s all in Niamind.</p>
+        <p class="kicker">pull up a chair</p>
+        <h1>A calmer place to be online.</h1>
+        <p class="lead">A journal only you can see. Small communities around everyday life. Letters to friends that arrive like real post.</p>
         <div class="btns">
-          <a class="btn btn-primary" href="%APP_URL%/auth/signup">Get started</a>
+          <a class="btn btn-primary" href="%APP_URL%/auth/signup">Start your journal</a>
+          <a class="btn" href="#journal">See how it works</a>
         </div>
-        <p class="small">Free. Takes a minute.</p>
+        <p class="small">Free, for 18 and over. Opens in your browser, nothing to install.</p>
       </div>
       <div class="art" aria-hidden="true">
-        <div class="card room-card">
+        <div class="card letters post-card">
           <div class="room-head">
-            <span class="mark" style="width:40px;height:40px"><svg><use href="#m-rooms"/></svg></span>
-            <div><p class="on-now">on now</p><p class="room-name">Night owls</p></div>
-            <span class="live"></span>
+            <span class="mark"><svg><use href="#m-letters"/></svg></span>
+            <div><p class="on-now">with the 5 o’clock post</p><p class="room-name">A letter for you</p></div>
           </div>
-          <p style="margin:10px 0 0;font-size:15px">Who else is still up? Come sit for a while.</p>
-          <div class="room-foot">
-            <span class="faces"><span class="face spaces">A</span><span class="face letters">K</span><span class="face journal">J</span></span>
-            <span>3 here</span><span class="pill go">Pull up a chair</span>
-          </div>
-        </div>
-        <div class="letter tilt hero-letter">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+          <div class="letter">
             <p class="to">To Jackson,</p>
-            <span class="stamp"><svg><use href="#m-letters"/></svg></span>
+            <p class="body">I thought of you on the walk home today. Dinner at mine on Friday?</p>
+            <p class="sig">Amara</p>
           </div>
-          <p class="body">I thought of you on the walk home today. Dinner at mine on Friday?</p>
-          <p class="sig" style="margin-top:6px">Amara</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- What we don't do -->
+  <section class="promises" aria-label="What makes Niamind calmer">
+    <div class="wrap">
+      <div><h2>No ads.</h2><p>And we don’t sell your data.</p></div>
+      <div><h2>No public like counts.</h2><p>Only you see how many likes your post gets.</p></div>
+      <div><h2>No strangers in your inbox.</h2><p>There are no direct messages.</p></div>
     </div>
   </section>
 
@@ -70,7 +71,7 @@
       <div class="text">
         <div class="label-row"><span class="mark" style="background:var(--paper)"><svg><use href="#m-journal"/></svg></span><p class="kicker">your journal</p></div>
         <h2>Start with you.</h2>
-        <p class="lead" style="color:var(--ink)">Your journal is ready the moment you join. Write what’s on your mind, record a voice note, tick off a to-do. It’s just for you, on every phone you sign in on.</p>
+        <p class="lead" style="color:var(--ink)">Your journal is ready the moment you join. Write a page, record a voice note, tick off a to-do. Only you can see it, it’s there on every phone you sign in on, and you can put your own lock on it.</p>
         <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Start your journal</a></div>
       </div>
       <div class="art card journal-art" aria-hidden="true" style="padding:28px;transform:rotate(-1deg)">
@@ -89,50 +90,6 @@
     </div>
   </section>
 
-  <!-- Spaces -->
-  <section id="spaces" class="section">
-    <div class="wrap split reverse">
-      <div class="art spaces-art" aria-hidden="true" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <div class="card spaces" style="padding:18px"><p class="room-name" style="font-size:20px">Night owls</p><p class="small" style="margin:4px 0 0">for when you’re still up</p></div>
-        <div class="card" style="padding:18px;background:var(--rooms)"><p class="room-name" style="font-size:20px">Sunday cooks</p><p class="small" style="margin:4px 0 0">what’s cooking this week</p></div>
-        <div class="card" style="padding:18px;background:var(--letters)"><p class="room-name" style="font-size:20px">New in the city</p><p class="small" style="margin:4px 0 0">finding your feet</p></div>
-        <div class="card" style="padding:18px;background:var(--journal)"><p class="room-name" style="font-size:20px">Football at 2am</p><p class="small" style="margin:4px 0 0">every match, any hour</p></div>
-        <div class="card start-own" style="grid-column:span 2;margin-top:18px;padding:18px;border-style:dashed;box-shadow:none;background:transparent;text-align:center"><p class="room-name" style="font-size:20px">+ Start your own</p><p class="small" style="margin:4px 0 0">for your friends, your class, your street</p></div>
-      </div>
-      <div class="text">
-        <div class="label-row"><span class="mark spaces-bg"><svg><use href="#m-spaces"/></svg></span><p class="kicker">spaces</p></div>
-        <h2>There’s a space for that.</h2>
-        <p class="lead">Night owls. Sunday cooks. New in the city. Whatever you’re into, there’s a space full of people who are into it too. Can’t find yours? Start it and bring your people.</p>
-        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Explore spaces</a></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Rooms -->
-  <section id="rooms" class="section band-rooms" style="border-top:1.5px solid var(--ink)">
-    <div class="wrap split">
-      <div class="text">
-        <div class="label-row"><span class="mark"><svg><use href="#m-rooms"/></svg></span><p class="kicker" style="color:var(--rust-dark)">rooms</p></div>
-        <h2>Something’s happening. Get in there.</h2>
-        <p class="lead" style="color:var(--ink)">Rooms are live conversations inside a space. Pull up a chair, talk, laugh, meet someone new. When it’s over, it’s over, so catch it while it’s on.</p>
-        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">See what’s on</a></div>
-      </div>
-      <div class="art card chat chat-art" aria-hidden="true">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-          <p class="room-name" style="font-size:22px">Best chapati in town?</p>
-          <span class="small" style="font-size:14px;font-weight:600">5 here · live</span>
-        </div>
-        <div class="bubble letters"><strong>Amara</strong> · Okay hear me out: the stall behind the taxi park.</div>
-        <div class="bubble voice">
-          <span class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="#FFFDF8"/></svg></span>
-          <span class="wave"><b style="height:10px"></b><b style="height:18px"></b><b style="height:12px"></b><b style="height:20px"></b><b style="height:8px"></b><b style="height:15px"></b><b style="height:11px"></b></span>
-          <span><strong>Kito</strong> · 0:14</span>
-        </div>
-        <div class="bubble me">Going there tomorrow. Who’s coming?</div>
-      </div>
-    </div>
-  </section>
-
   <!-- Letters -->
   <section id="letters" class="section">
     <div class="wrap split reverse">
@@ -147,22 +104,67 @@
       </div>
       <div class="text">
         <div class="label-row"><span class="mark letters-bg"><svg><use href="#m-letters"/></svg></span><p class="kicker">letters</p></div>
-        <h2>Write to your people.</h2>
-        <p class="lead">Some things deserve more than a text. Write a letter, sign it with your own hand, and send it to a friend. It lands like a gift. You get 10 stamps a week, so make them count.</p>
+        <h2>Some things deserve more than a text.</h2>
+        <p class="lead">Write to a friend, sign it in your own hand and seal it. It arrives with their next post, at 8 in the morning or 5 in the evening where they live. You get 10 stamps a week. Letters are between friends on Niamind, so bring one along.</p>
         <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Write a letter</a></div>
       </div>
     </div>
   </section>
 
+  <!-- Spaces -->
+  <section id="spaces" class="section band">
+    <div class="wrap split">
+      <div class="text">
+        <div class="label-row"><span class="mark spaces-bg"><svg><use href="#m-spaces"/></svg></span><p class="kicker">spaces</p></div>
+        <h2>There’s a space for that.</h2>
+        <p class="lead">Small communities around everyday life, from cooking to finding your feet in a new city. Join one, or start your own and bring your people. Our team has a look at each new space before it opens.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn btn-primary" href="%APP_URL%/auth/signup">Find a space</a></div>
+      </div>
+      <div class="art spaces-art" aria-hidden="true" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card spaces" style="padding:18px"><p class="room-name" style="font-size:20px">Night owls</p><p class="small" style="margin:4px 0 0">for when you’re still up</p></div>
+        <div class="card" style="padding:18px;background:var(--rooms)"><p class="room-name" style="font-size:20px">Sunday cooks</p><p class="small" style="margin:4px 0 0">what’s cooking this week</p></div>
+        <div class="card" style="padding:18px;background:var(--letters)"><p class="room-name" style="font-size:20px">New in the city</p><p class="small" style="margin:4px 0 0">finding your feet</p></div>
+        <div class="card" style="padding:18px;background:var(--journal)"><p class="room-name" style="font-size:20px">Football at 2am</p><p class="small" style="margin:4px 0 0">every match, any hour</p></div>
+        <div class="card start-own" style="grid-column:span 2;margin-top:18px;padding:18px;border-style:dashed;box-shadow:none;background:transparent;text-align:center"><p class="room-name" style="font-size:20px">+ Start your own</p><p class="small" style="margin:4px 0 0">for your friends, your class, your street</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Rooms -->
+  <section id="rooms" class="section band-rooms">
+    <div class="wrap split reverse">
+      <div class="art card chat chat-art" aria-hidden="true">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <p class="room-name" style="font-size:22px">Best chapati in town?</p>
+          <span class="small" style="font-size:14px;font-weight:600">Example</span>
+        </div>
+        <div class="bubble letters"><strong>Amara</strong> · Okay hear me out: the stall behind the taxi park.</div>
+        <div class="bubble voice">
+          <span class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="#FFFDF8"/></svg></span>
+          <span class="wave"><b style="height:10px"></b><b style="height:18px"></b><b style="height:12px"></b><b style="height:20px"></b><b style="height:8px"></b><b style="height:15px"></b><b style="height:11px"></b></span>
+          <span><strong>Kito</strong> · 0:14</span>
+        </div>
+        <div class="bubble me">Going there tomorrow. Who’s coming?</div>
+      </div>
+      <div class="text">
+        <div class="label-row"><span class="mark"><svg><use href="#m-rooms"/></svg></span><p class="kicker" style="color:var(--rust-dark)">rooms</p></div>
+        <h2>Talk while it’s on.</h2>
+        <p class="lead" style="color:var(--ink)">Rooms are live conversations inside a space, for 2 to 30 people. Type or send a voice note. When a room closes, its chat is deleted.</p>
+        <div class="btns" style="margin-top:32px"><a class="btn" href="/faq.html#g-spaces">How rooms work</a></div>
+      </div>
+    </div>
+  </section>
+
   <!-- Questions -->
-  <section id="questions" class="section band">
+  <section id="questions" class="section">
     <div class="wrap">
       <p class="kicker">questions</p>
       <h2>Quick answers</h2>
       <div class="faq">
         <details open><summary>What does it cost?</summary><div class="answer"><p>Nothing. Niamind is free.</p></div></details>
-        <details open><summary>Do I have to join a space?</summary><div class="answer"><p>No. Your journal works from day one. Join spaces whenever you like.</p></div></details>
-        <details open><summary>Do I need to know anyone?</summary><div class="answer"><p>Not a soul. Join a space and you’re among people who get it.</p></div></details>
+        <details open><summary>Do I need to know anyone?</summary><div class="answer"><p>No. Keep to your journal for as long as you like, and come to a space when you want company.</p></div></details>
+        <details open><summary>Do I need to install anything?</summary><div class="answer"><p>No. It opens in your browser, on your phone or computer.</p></div></details>
+        <details open><summary>Who is it for?</summary><div class="answer"><p>Anyone aged 18 and over.</p></div></details>
       </div>
     </div>
   </section>

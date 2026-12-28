@@ -9,13 +9,11 @@ export const USER: ApiUser = {
   email_verified: true,
   handle: 'quiet_fox',
   display_name: 'Quiet Fox',
-  timezone: 'Africa/Kampala',
-  created_at: '2026-12-01T00:00:00Z',
   profile: { bio: '', about: '', avatar_drawn: null },
 };
 
 export function authBody(over: Partial<AuthResponse> = {}, user: Partial<ApiUser> = {}): AuthResponse {
-  return { access_token: 'tok-1', token_type: 'bearer', expires_in: 900, user: { ...USER, ...user }, ...over };
+  return { access_token: 'tok-1', expires_in: 900, user: { ...USER, ...user }, ...over };
 }
 
 export function apiError(status: number, code: string, message = 'nope', details: Record<string, unknown> = {}) {

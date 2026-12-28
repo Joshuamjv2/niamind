@@ -470,7 +470,7 @@ async def test_a_room_runs_for_the_time_chosen_and_people_inside_can_add_more(
     b = await person(client, 2, "night-owls")
     rid = await open_room(client, a, minutes=30)
     listed = next(r for r in (await client.get("/v1/rooms", headers=a)).json() if r["id"] == rid)
-    assert listed["space_name"] == "Night owls" and listed["can_add_time"] is False
+    assert listed["space_name"] == "Night owls"
     ends = _at(listed["ends_at"])
     assert timedelta(minutes=29) < ends - datetime.now(UTC) <= timedelta(minutes=30)
     porch = (await client.get("/v1/rooms", headers=a)).json()[0]
@@ -499,8 +499,6 @@ async def test_a_room_runs_for_the_time_chosen_and_people_inside_can_add_more(
             .values(ends_at=datetime.now(UTC) + timedelta(minutes=5))
         )
         await db.commit()
-    seen = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
-    assert seen["can_add_time"] is True
     r = await client.post("/v1/me/room/more-time", headers=b, json={"minutes": 60})
     assert r.status_code == 200
     assert (
@@ -613,7 +611,7 @@ async def test_when_its_time_is_up_a_room_closes_with_a_heads_up(
         await db.commit()
         await service.sweep(db)
     view = (await client.get(f"/v1/rooms/{rid}", headers=a)).json()
-    assert view["room"]["closing"] is True and view["room"]["can_add_time"] is False
+    assert view["room"]["closing"] is True
     r = await client.post("/v1/me/room/more-time", headers=a, json={"minutes": 15})
     assert r.status_code == 409
 
@@ -640,7 +638,7 @@ async def test_when_time_runs_out_everyone_gets_the_same_heads_up(
         await db.commit()
     # straight away, without waiting for the cleanup: it's closing, with a countdown everyone shares
     seen = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
-    assert seen["closing"] is True and seen["can_add_time"] is False
+    assert seen["closing"] is True
     grace = timedelta(seconds=get_settings().room_close_grace_seconds)
     assert abs(_at(seen["closes_at"]) - (ended + grace)) < timedelta(seconds=1)
     # nobody new comes in, and the chat is quiet

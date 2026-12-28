@@ -7,6 +7,7 @@ import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { OAuthProviderId } from '@/data/api/dto';
 import { SignedInCard } from './SignedIn';
+import { CheckIcon } from '@/app/shell/icons';
 import { confirmEmail } from '@/features/auth/ConfirmEmail';
 import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
@@ -45,15 +46,18 @@ export function SettingsScreen() {
               <PersonName p={{ name: user.display_name, avatar: myFace(user) }} />
             </p>
             <p className="m-0 text-muted">@{user.handle}</p>
-            <p className="m-0 truncate text-muted" title={user.email}>
-              {user.email}
+            <p className="m-0 flex items-center gap-1.5 text-muted" title={user.email}>
+              <span className="min-w-0 truncate">{user.email}</span>
+              {user.email_verified ? (
+                <span role="img" aria-label="Email confirmed" title="Confirmed" className="flex-none text-link">
+                  <CheckIcon />
+                </span>
+              ) : null}
             </p>
           </div>
         </div>
         {user.profile.avatar?.ours ? null : <ChangeFace />}
-        {user.email_verified ? (
-          <p className="m-0 mt-2 text-sm font-bold text-link">Email confirmed</p>
-        ) : (
+        {user.email_verified ? null : (
           <Button variant="secondary" className="mt-3" onClick={() => void confirmEmail()}>
             Confirm your email
           </Button>

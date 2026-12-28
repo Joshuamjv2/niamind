@@ -327,7 +327,7 @@ describe('settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm your email' }));
     await user.type(await screen.findByLabelText('The 6 digits from the email'), '123456');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
-    expect(await screen.findByText('Email confirmed')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Email confirmed' })).toBeInTheDocument();
   });
 
   it('lets someone disconnect Google only while another way in remains', async () => {

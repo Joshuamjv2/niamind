@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorCode } from '@/data/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, errorCode, qk } from '@/data/api';
 import { albumApi, albumKey, type Album, type AlbumPhoto } from '@/data/api/album';
 import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
@@ -156,11 +156,7 @@ export function AlbumScreen({
     return (
       <div className="mt-6">
         {embedded ? null : <AlbumHeader who={who} album={data} />}
-        {notFriends ? (
-          <p className="mt-4">Only friends see each other’s albums.</p>
-        ) : (
-          <DidNotLoad error={error} again={refetch} />
-        )}
+        {notFriends ? <ForFriends who={who} /> : <DidNotLoad error={error} again={refetch} />}
       </div>
     );
   }
@@ -401,5 +397,34 @@ export function AlbumScreen({
         </>
       ) : null}
     </div>
+  );
+}
+
+/** Someone's album before you're friends: what it is, and the way in if you share a space. */
+function ForFriends({ who }: { who: string }) {
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const { data: card } = useQuery({ queryKey: ['person', who], queryFn: () => api.personCard(who) });
+  const ask = useMutation({
+    mutationFn: () => api.askFriend(who),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['person', who] });
+      void qc.invalidateQueries({ queryKey: qk.circle });
+      void qc.invalidateQueries({ queryKey: albumKey(who) });
+      say(r === 'friends' ? 'You are friends now.' : 'Asked. They will see it in their circle.');
+    },
+    onError: () => say('Could not ask right now.'),
+  });
+  const canAsk = card?.relation === 'asking' || (card?.relation === 'none' && card.shared.length > 0);
+  return (
+    <EmptyPage art="album" line="Albums are for friends">
+      {canAsk ? (
+        <Button disabled={ask.isPending} onClick={() => ask.mutate()}>
+          {card.relation === 'asking' ? 'Accept' : 'Ask to be friends'}
+        </Button>
+      ) : card?.relation === 'asked' ? (
+        <p className="nm-muted m-0">You asked to be friends.</p>
+      ) : null}
+    </EmptyPage>
   );
 }

@@ -18,14 +18,12 @@ export type ApiUser = {
   email_verified: boolean;
   handle: string;
   display_name: string;
-  timezone: string;
-  created_at: string;
   profile: ApiProfile;
   /** the Niamind team: sets up spaces and puts people in charge of them */
   is_staff?: boolean;
 };
 
-export type AuthResponse = { access_token: string; token_type: string; expires_in: number; user: ApiUser };
+export type AuthResponse = { access_token: string; expires_in: number; user: ApiUser };
 
 /** One phone or browser you're signed in on. `here`: this one. */
 export type ApiSession = {
@@ -59,7 +57,7 @@ export type OAuthCompleteInput = {
 };
 export type ApiIdentities = {
   has_password: boolean;
-  identities: { provider: string; email: string | null; linked_at: string }[];
+  identities: { provider: string; email: string | null }[];
 };
 export type HandleCheck = { handle: string; available: boolean; reason: string | null };
 
@@ -77,15 +75,13 @@ export type Media = {
   variants: MediaVariant[];
   failure_code: string | null;
 };
-/** The numbers in use; the team can change daily_uploads, max_per_post, space_photos and album_photos from the app. */
+/** The numbers in use; the team can change daily_uploads, max_per_post and space_photos from the app. */
 export type MediaLimits = {
-  kinds: string[];
   content_types: string[];
   max_bytes: number;
   daily_uploads: number;
   max_per_post: number;
   space_photos?: number;
-  album_photos?: number;
   sizes: number[];
 };
 export type UploadTicket = {

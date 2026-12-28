@@ -13,7 +13,6 @@ async def test_signup_returns_tokens_user_and_cookie(client: httpx.AsyncClient) 
     r = await client.post("/v1/auth/signup", json=signup_body(display_name="Quiet fox"))
     assert r.status_code == 201
     data = r.json()
-    assert data["token_type"] == "bearer"
     assert data["expires_in"] == 900
     assert data["user"]["email"] == "person1@example.com"
     assert data["user"]["handle"] == "quiet_fox1"

@@ -45,7 +45,6 @@ class SuggestionOut(BaseModel):
 
 class AdminTopicOut(TopicOut):
     hidden: bool
-    position: int
     spaces: int  # how many spaces are about it
 
 
@@ -311,7 +310,6 @@ async def admin_list(db: AsyncSession) -> list[AdminTopicOut]:
             name=t.name,
             kind=t.kind,
             hidden=t.hidden,
-            position=t.position,
             spaces=counts.get(t.id, 0),
         )
         for t in rows

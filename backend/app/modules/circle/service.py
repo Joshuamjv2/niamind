@@ -129,14 +129,17 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
     )
 
 
-async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCardOut:
-    """Someone you can see: you share a space, you are friends, or one of you asked."""
+async def person(
+    db: AsyncSession, me: uuid.UUID, other: uuid.UUID, *, owner: bool = False
+) -> PersonCardOut:
+    """Someone you can see: you share a space, you are friends, or one of you asked. Niamind's owner sees anyone,
+    with their email."""
     people = await people_by_id(db, {other})
     if other not in people or (other != me and other in await apart_ids(db, me)):
         raise not_found("We could not find that person.")
     relation, req = await _relation(db, me, other)
     shared = await shared_spaces(db, me, other) if relation != "me" else []
-    if relation == "none" and not shared:
+    if relation == "none" and not shared and not owner:
         raise not_found("We could not find that person.")
     prof = await db.get(Profile, other)
     return PersonCardOut(
@@ -146,6 +149,7 @@ async def person(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> PersonCar
         shared=shared,
         bio=prof.bio if prof else "",
         link=prof.link if prof else "",
+        email=await db.scalar(select(User.email).where(User.id == other)) if owner else None,
     )
 
 
@@ -294,7 +298,6 @@ async def _outs(db: AsyncSession, me: uuid.UUID, letters: list[Letter]) -> list[
                 paper=lt.paper,
                 style=lt.style,
                 signature=lt.signature,
-                sent_at=lt.created_at,
                 deliver_at=lt.deliver_at,
                 status=_status(lt, now),
                 opened=True if mine else lt.opened_at is not None,

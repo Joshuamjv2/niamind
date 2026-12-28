@@ -106,6 +106,12 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .hero .small { margin: 18px 0 0; }
 .hero .art { display: flex; flex-direction: column; gap: 18px; max-width: 470px; }
 
+/* ---------- what we don't do ---------- */
+.promises { background: var(--ink); color: var(--paper); padding: 44px 0; }
+.promises .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.promises h2 { font-size: 23px; line-height: 1.2; font-weight: 700; color: var(--mustard); }
+.promises p { margin: 6px 0 0; color: var(--letters); }
+
 /* ---------- cards and marks ---------- */
 .card { border: 1.5px solid var(--ink); border-radius: 22px; box-shadow: var(--shadow); padding: 24px; background: var(--paper); }
 .card p { margin: 0; }
@@ -149,6 +155,7 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .letter .body { margin: 6px 0 0; font-family: var(--hand); font-size: 23px; line-height: 1.32; }
 .letter .sig { margin: 14px 0 0; font-family: var(--hand); font-size: 30px; color: var(--teal); text-align: right; }
 .postmark { margin: 14px 0 0; font-size: 13px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.post-card .letter { margin-top: 18px; }
 .stamp { flex: none; width: 46px; height: 54px; border: 2px dashed #6b4fb8; border-radius: 4px; background: var(--letters); display: grid; place-items: center; }
 .stamp svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .stamps { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -260,7 +267,6 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
 
   /* pictures: smaller, so text and picture fit together */
   .hero .art { max-width: 100%; }
-  .hero-letter { display: none; } /* the letters section shows one */
   .journal-art { padding: 20px !important; transform: rotate(-0.6deg) !important; }
   .journal-line { font-size: 23px !important; }
   .spaces-art { gap: 10px !important; }
@@ -281,4 +287,8 @@ h3 { font-size: 23px; line-height: 1.2; font-weight: 700; }
   .faq summary { font-size: 17px; }
   .join-sec { padding-top: 56px !important; padding-bottom: 56px !important; }
   .join { padding: 28px 22px; gap: 22px; }
+
+  .promises { padding: 36px 0; }
+  .promises .wrap { grid-template-columns: 1fr; gap: 22px; }
+  .promises h2 { font-size: 21px; }
 }

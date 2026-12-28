@@ -159,15 +159,12 @@ class UserOut(BaseModel):
     email_verified: bool
     handle: str
     display_name: str
-    timezone: str
-    created_at: datetime
     profile: ProfileOut
     is_staff: bool = False  # the Niamind team: can set up spaces and put people in charge of them
 
 
 class AuthOut(BaseModel):
     access_token: str
-    token_type: str = "bearer"
     expires_in: int
     user: UserOut
 
@@ -253,7 +250,6 @@ class ProviderOut(BaseModel):
 class IdentityOut(BaseModel):
     provider: str
     email: str | None
-    linked_at: datetime
 
 
 class IdentitiesOut(BaseModel):

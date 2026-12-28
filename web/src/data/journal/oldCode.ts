@@ -7,7 +7,7 @@
  */
 type Bytes = Uint8Array<ArrayBuffer>;
 type OldSpare = { salt: string; rounds: number; wrapped: string };
-export type OldLock = OldSpare & { sealed_code: string; spare: OldSpare | null };
+export type OldLock = OldSpare & { spare: OldSpare | null };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

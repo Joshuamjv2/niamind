@@ -8,7 +8,6 @@ import { Photo } from './Photo';
 import { checkFile, uploadPhoto, waitUntilReady } from './upload';
 
 const LIMITS: MediaLimits = {
-  kinds: ['photo'],
   content_types: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
   max_bytes: 10 * 1024 * 1024,
   daily_uploads: 20,

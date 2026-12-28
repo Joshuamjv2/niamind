@@ -52,7 +52,6 @@ async def test_limits_are_published(client: httpx.AsyncClient, auth: dict[str, s
     r = await client.get("/v1/media/limits", headers=auth)
     assert r.status_code == 200
     body = r.json()
-    assert body["kinds"] == ["photo"]
     assert "image/heic" in body["content_types"]
     assert body["max_per_post"] == 4 and body["sizes"] == [320, 800, 1200, 1600]
 

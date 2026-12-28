@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     # the Niamind team signs in with a second step (an authenticator app) before anything team-only opens
     team_two_step: bool = True
+    # Niamind's owner: on the team, with this confirmed address. Only they see members' emails, one person at a time
+    owner_email: str = "joshuamjv22@gmail.com"
 
     # argon2id. Spec target: 64 MiB, 3 passes, tune to ~150 ms on the real server.
     argon2_memory_kib: int = 65536

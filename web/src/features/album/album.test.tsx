@@ -351,7 +351,7 @@ describe('a profile', () => {
     expect(screen.getByRole('button', { name: 'Posts', pressed: true })).toBeInTheDocument();
     expect(await screen.findByText(/The first flower on the plant/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Album' }));
-    expect(await screen.findByText('Only friends see each other’s albums.')).toBeInTheDocument();
+    expect(await screen.findByText('Albums are for friends')).toBeInTheDocument();
   });
 
   it('shares a whole collection at once', async () => {

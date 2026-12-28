@@ -36,12 +36,10 @@ async def find(db: AsyncSession, user_id: uuid.UUID) -> OldCopyOut | None:
         salt=c.salt,
         rounds=c.rounds,
         wrapped=c.wrapped,
-        sealed_code=c.sealed_code,
         spare=SpareLock(salt=c.spare_salt, rounds=c.spare_rounds, wrapped=c.spare_wrapped)
         if c.spare_salt and c.spare_rounds and c.spare_wrapped
         else None,
         items=items or 0,
-        updated_at=c.updated_at,
     )
 
 

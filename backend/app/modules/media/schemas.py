@@ -50,11 +50,9 @@ class MediaOut(BaseModel):
 
 
 class LimitsOut(BaseModel):
-    kinds: list[str]
     content_types: list[str]
     max_bytes: int
     daily_uploads: int
     max_per_post: int
     space_photos: int
-    album_photos: int
     sizes: list[int]

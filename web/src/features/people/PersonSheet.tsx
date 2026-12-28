@@ -58,6 +58,7 @@ export function PersonSheet() {
                 <PersonName p={p} />
               </p>
               <p className="nm-muted m-0 text-sm">{p.handle}</p>
+              {card.email ? <p className="nm-muted m-0 text-sm">{card.email}</p> : null}
             </div>
           </div>
           {card.shared.length ? (

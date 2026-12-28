@@ -1,5 +1,4 @@
 import uuid
-from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -22,10 +21,8 @@ class OldCopyOut(BaseModel):
     salt: str
     rounds: int
     wrapped: str
-    sealed_code: str
     spare: SpareLock | None
     items: int
-    updated_at: datetime
 
 
 class JournalOut(BaseModel):

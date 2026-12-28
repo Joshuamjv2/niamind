@@ -73,6 +73,10 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Out of a space is out of its rooms** (left or taken out, `rooms/leaving.py`): a room nobody else hosts closes with
   the usual warning, or is called off if it hadn't started. Listeners can't share notes, the same as messages.
 - Two people who blocked each other still see each other's face in a room, never what the other says.
+- **Answers carry only what the app shows.** Add a field to a response when a screen needs it, not before.
+- **Members' emails**: only Josh sees one, on a person's card or profile (`User.is_owner`: on the team, second step
+  given, confirmed address = `owner_email`). Never in a list, and never journals, letters or private photos: the
+  privacy page promises that.
 - Before saying the server is checked, run what GitHub runs, with `mypy app tests` (not only `app`): the server only
   deploys when that's green, while the app deploys on every push.
 

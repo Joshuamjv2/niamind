@@ -18,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.config import get_settings
 from app.db import Base
 from app.ids import uuid7
 
@@ -85,6 +86,15 @@ class User(Base):
     def acts_as_staff(self) -> bool:
         """On the team, and this session has given its second step. Use this, not is_staff, to allow anything."""
         return self.is_staff and getattr(self, "_team_open", False)
+
+    @property
+    def is_owner(self) -> bool:
+        """Niamind's owner, with their second step given. The address has to be confirmed, so nobody can claim it."""
+        return (
+            self.acts_as_staff
+            and self.email_verified_at is not None
+            and self.email == get_settings().owner_email
+        )
 
     profile: Mapped["Profile"] = relationship(back_populates="user", uselist=False, lazy="selectin")
 

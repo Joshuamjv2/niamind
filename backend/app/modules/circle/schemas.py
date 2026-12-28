@@ -42,6 +42,7 @@ class PersonCardOut(BaseModel):
     shared: list[str]  # names of spaces you are both in
     bio: str = ""  # their few words about themselves
     link: str = ""
+    email: str | None = None  # for Niamind's owner only; left out for everyone else
 
 
 class LetterIn(BaseModel):
@@ -68,7 +69,6 @@ class LetterOut(BaseModel):
     paper: str
     style: str
     signature: str
-    sent_at: datetime
     deliver_at: datetime
     status: Literal["sealed", "delivered", "returned"]
     opened: bool

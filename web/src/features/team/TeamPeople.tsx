@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { api } from '@/data/api';
 import { adminApi, PEOPLE_PAGE, type AccountInfo, type PeopleShown } from '@/data/api/admin';
 import { spaceError } from '@/features/spaces/messages';
 import { Avatar, Chip, DidNotLoad, Dots, EmptyPage, Sheet, TypeToConfirm, useToast, Waiting } from '@/ui';
@@ -128,6 +129,11 @@ function Someone({ p }: { p: AccountInfo }) {
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const { person } = p;
+  // their email, which only Niamind's owner gets
+  const { data: card } = useQuery({
+    queryKey: ['person', person.id],
+    queryFn: () => api.personCard(person.id),
+  });
   const suspend = async (on: boolean) => {
     setBusy(true);
     try {
@@ -149,6 +155,7 @@ function Someone({ p }: { p: AccountInfo }) {
           <p className="m-0 font-bold leading-tight">
             {person.handle} {p.suspended ? <Suspended /> : null}
           </p>
+          {card?.email ? <p className="m-0 mt-0.5 text-sm text-muted">{card.email}</p> : null}
           <p className="m-0 mt-0.5 truncate text-sm text-muted">
             Joined {new Date(p.joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
