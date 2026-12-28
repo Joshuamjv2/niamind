@@ -285,7 +285,11 @@ function EmojiBar({ into, open, onOpen }: { into: () => Box | null; open: boolea
     <div data-emojis className="mt-1">
       <EmojiButton open={open} onClick={() => onOpen(!open)} />
       {open ? (
-        <EmojiPanel into={into} className="mt-1 h-80 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5" />
+        <EmojiPanel
+          into={into}
+          onClose={() => onOpen(false)}
+          className="mt-1 h-80 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5"
+        />
       ) : null}
     </div>
   );

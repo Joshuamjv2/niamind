@@ -80,6 +80,19 @@ describe('emojis in a room', () => {
     expect(r.queryByRole('searchbox', { name: 'Find an emoji' })).toBeNull();
   }, 20_000);
 
+  it('goes away with the ✕, or Escape, and leaves what you were in', async () => {
+    const r = await talk();
+    const find = { name: 'Find an emoji' };
+    await userEvent.click(await r.findByRole('button', { name: 'Emojis' }));
+    await userEvent.click(r.getByRole('button', { name: 'Close emojis' }));
+    expect(r.queryByRole('searchbox', find)).toBeNull();
+    await userEvent.click(r.getByRole('button', { name: 'Emojis' }));
+    expect(r.getByRole('searchbox', find)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(r.queryByRole('searchbox', find)).toBeNull();
+    expect(r.getByRole('textbox', { name: 'Write a message' })).toBeInTheDocument();
+  });
+
   it('lets you add someone else’s to your own', async () => {
     const r = await talk();
     await api.sendRoomMessage(':boda~boda22:');

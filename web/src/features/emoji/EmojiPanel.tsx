@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
+import { CloseIcon } from '@/app/shell/icons';
 import { Button } from '@/ui';
 import type { MadeEmoji } from '@/data/api/emojis';
 import { EmojiPicture } from './Emojied';
@@ -64,17 +65,36 @@ export function EmojiButton({
 
 /**
  * Yours first, then the usual ones; one search finds both. A tap puts it where you were typing, or gives it to
- * `pick` (written the way it's kept).
+ * `pick` (written the way it's kept). The ✕ or Escape puts it away.
  */
 export function EmojiPanel({
   into,
   pick,
+  onClose,
   className = '',
 }: {
   into?: () => Box | null;
   pick?: (emoji: string) => void;
+  onClose: () => void;
   className?: string;
 }) {
+  const panel = useRef<HTMLElement>(null);
+  const shut = useRef(onClose);
+  useEffect(() => void (shut.current = onClose));
+  // under a comment or a post box it would open below the screen
+  useEffect(() => void panel.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), []);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const top = [...document.querySelectorAll('dialog[open]')].at(-1);
+      if (top && !top.contains(panel.current)) return; // a sheet over the emojis goes first
+      e.preventDefault(); // and the sheet they're in stays
+      e.stopPropagation();
+      shut.current();
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, []);
   const lib = useLibrary();
   const usual = useUsual();
   const { make, openMade, openUsual } = useEmojiSheet();
@@ -113,8 +133,8 @@ export function EmojiPanel({
     : [];
 
   return (
-    <section aria-label="Emojis" className={`flex min-h-0 flex-col ${className}`}>
-      <div className="flex flex-none gap-2.5">
+    <section ref={panel} aria-label="Emojis" className={`flex min-h-0 scroll-my-3 flex-col ${className}`}>
+      <div className="flex flex-none items-center gap-2">
         <input
           type="search"
           className="nm-field min-w-0 flex-1"
@@ -129,6 +149,14 @@ export function EmojiPanel({
         <Button type="button" className="flex-none px-4" onClick={() => make((e) => putMade(e))}>
           Make one
         </Button>
+        <button
+          type="button"
+          aria-label="Close emojis"
+          onClick={onClose}
+          className="-mr-1.5 grid size-11 flex-none place-items-center rounded-full bg-transparent text-ink"
+        >
+          <CloseIcon size={18} />
+        </button>
       </div>
       <div className="nm-scroll mt-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {t ? (

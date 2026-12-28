@@ -103,6 +103,10 @@ export function RoomScreen() {
   const openMade = useEmojiSheet((s) => s.openMade);
   const [emojis, setEmojis] = useState(false);
   const [reactTo, setReactTo] = useState<string | null>(null); // the message you're choosing an emoji for
+  const noEmojis = () => {
+    setEmojis(false);
+    setReactTo(null);
+  };
   const box = useRef<HTMLInputElement>(null);
   // what you said that hasn't come back from the server yet
   const all = useOutbox((s) => s.list);
@@ -686,6 +690,7 @@ export function RoomScreen() {
         <EmojiPanel
           into={() => box.current}
           pick={reactTo ? (e) => react(reactTo, e, true) : undefined}
+          onClose={noEmojis}
           className="min-h-[150px] flex-[0_1_330px] border-t-2 border-ink bg-cream px-3 pt-2.5"
         />
       ) : null}
@@ -702,10 +707,7 @@ export function RoomScreen() {
             <VoiceMessage
               onActive={(on) => {
                 setSpeaking(on);
-                if (on) {
-                  setEmojis(false);
-                  setReactTo(null);
-                }
+                if (on) noEmojis();
               }}
               // shown in the chat at once; the recorder is free for the next one
               onSend={(blob, secs) => sayInRoom(id, { voice: { blob, secs } }, view.messages, () => refresh(id))}
@@ -725,6 +727,7 @@ export function RoomScreen() {
                   className="nm-field min-w-0 flex-1 !rounded-full !px-4"
                   aria-label="Write a message"
                   placeholder="Say something"
+                  onPointerDown={phone ? noEmojis : undefined} // the keyboard takes their place
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                 />

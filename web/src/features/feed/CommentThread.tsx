@@ -287,7 +287,9 @@ function Thread({
                     <CloseIcon />
                   </button>
                 </form>
-                {emojis === 'reply' ? <EmojiPanel into={() => replyBox.current} className="mb-3 h-80" /> : null}
+                {emojis === 'reply' ? (
+                  <EmojiPanel into={() => replyBox.current} onClose={() => setEmojis(null)} className="mb-3 h-80" />
+                ) : null}
               </>
             )}
           </div>
@@ -323,7 +325,9 @@ function Thread({
           </Button>
         </form>
       )}
-      {emojis === 'new' && !commentsOff ? <EmojiPanel into={() => newBox.current} className="mt-2.5 h-80" /> : null}
+      {emojis === 'new' && !commentsOff ? (
+        <EmojiPanel into={() => newBox.current} onClose={() => setEmojis(null)} className="mt-2.5 h-80" />
+      ) : null}
     </section>
   );
 }
