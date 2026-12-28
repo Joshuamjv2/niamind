@@ -81,8 +81,11 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
   Inviting is one sheet (`spaces/InviteSheet.tsx`): from + anywhere, or from a space, whose invite the letter carries.
 - **Inviting to a room** (`rooms/invites.py`): Invite is on a room's card and inside it. Friends get it under the bell and
   on their phone; anyone else gets `niamind.com/rooms/<id>`, which says what it's about, when and how long, never who is
-  in it. They sign up, join its space, then go in. A private room: only its host invites, and the invite is the way in.
+  in it. They sign up, join its space, then go in. A private room: only its host invites friends (the invite is the way in); its link asks for the code, passed on apart.
   A host can make a room private, never open it again. A friend who is only listening isn't given away by the list.
+- **Weekly rooms** (`rooms/weekly.py`): when one is over, next week's is planned with the same id, so its link and code
+  keep working. The chat still goes. It stops when a host stops it, its starter leaves the space, or nobody comes three
+  weeks running.
 - People can hide who they are in a room (listening), never that someone is there. Josh decided that on 28 Dec 2026.
 - **Answers carry only what the app shows.** Add a field to a response when a screen needs it, not before.
 - **Members' emails**: only Josh sees one, on a person's card or profile (`User.is_owner`: on the team, second step

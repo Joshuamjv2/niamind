@@ -75,3 +75,31 @@ it('a reminder tapped before it starts opens the room’s card, not an empty roo
   expect(c.getByText(`Starts ${clock(tomorrow(9))}`)).toBeInTheDocument();
   if (router) expect(router.state.location.pathname).toBe('/');
 });
+
+it('every week: planned once, a week skipped, then stopped', async () => {
+  renderApp('/out-there?space=night');
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
+  const form = within(await screen.findByRole('dialog', { name: 'Open a room' }));
+  await userEvent.type(form.getByLabelText('Room name'), 'Slow Sunday check-in');
+  expect(form.queryByRole('button', { name: 'Every week' })).toBeNull(); // only for later
+  await userEvent.click(form.getByRole('button', { name: 'Later' }));
+  await userEvent.click(form.getByRole('button', { name: 'Tomorrow' }));
+  fireEvent.change(form.getByLabelText('Starts at'), { target: { value: '19:30' } });
+  await userEvent.click(form.getByRole('button', { name: 'Every week' }));
+  await userEvent.click(form.getByRole('button', { name: 'Plan it for tomorrow 7:30 pm' }));
+  const find = async () => (await api.rooms()).find((r) => r.title.startsWith('Slow Sunday') && r.weekly);
+  await waitFor(async () => expect(await find()).toBeDefined());
+
+  await userEvent.click(
+    (await within(screen.getByRole('main')).findAllByRole('button', { name: /Slow Sunday check-in/ })).at(-1)!,
+  );
+  const c = await card();
+  expect(c.getByText('Starts tomorrow 7:30 pm · every week')).toBeInTheDocument();
+  await userEvent.click(c.getByRole('button', { name: 'Skip or stop' }));
+  await userEvent.click(c.getByRole('button', { name: 'Skip this week' }));
+  await waitFor(async () => expect((await find())?.starts).toBe(tomorrow(19, 30) + 7 * 24 * 60 * 60_000));
+  await userEvent.click(await c.findByRole('button', { name: 'Skip or stop' }));
+  await waitFor(() => expect(c.getByRole('button', { name: 'Stop for good' })).toBeEnabled());
+  await userEvent.click(c.getByRole('button', { name: 'Stop for good' }));
+  await waitFor(async () => expect(await find()).toBeUndefined());
+}, 20_000);

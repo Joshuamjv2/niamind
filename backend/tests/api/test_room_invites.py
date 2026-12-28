@@ -128,7 +128,8 @@ async def test_its_page(client: httpx.AsyncClient) -> None:
     assert "A private room" in page.text and f"code={code}" in page.text
     assert "Late, quiet" not in page.text and TOPIC not in page.text
     assert "Night owls" not in page.text
-    assert code not in (await client.get(f"/p/rooms/{rid}")).text  # never told by the page itself
+    page = await client.get(f"/p/rooms/{rid}")  # what its host shares: the code goes apart from it
+    assert code not in page.text and "code=ask" in page.text and "need its code" in page.text
 
     async with SessionLocal() as db:
         ago = datetime.now(UTC) - timedelta(minutes=1)

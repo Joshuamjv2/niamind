@@ -135,7 +135,7 @@ function Pages({ user, done }: { user: string; done: () => void }) {
       <p className="m-0 text-[17px]">
         {much}, the last from {when(found.last)}.
       </p>
-      <p className="m-0 mt-2 text-muted">You’ll have it on any phone you sign in on. It stays private to you.</p>
+      <p className="m-0 mt-2 text-muted">You’ll have it on any device you sign in on. It stays private to you.</p>
       <Button className="mt-5 w-full" disabled={busy} onClick={() => void move()}>
         {busy ? 'Moving…' : found.sure ? 'Move it' : 'Yes, move it to my account'}
       </Button>

@@ -133,6 +133,7 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             here=here.get(r.id, 0),
             faces=ps(faces[r.id][:FACES]) if inside(r) else [],
             private=r.code is not None,
+            weekly=r.weekly_tz is not None,
             let_in=inside(r),
             code=r.code if user_id in hosts[r.id] else None,
             starts_at=None if _started(r, now) else r.starts_at,

@@ -194,7 +194,7 @@ export function CollectionSheet({
               onFromPhone();
             }}
           >
-            + From your phone
+            + From this device
           </Button>
           {outside.length ? (
             <ul className="m-0 mt-3 grid list-none grid-cols-3 gap-1 p-0 md:grid-cols-4">

@@ -6,7 +6,7 @@ import { env } from '@/lib/env';
 import { useCreate } from '@/features/create/createStore';
 import { glyph, Tile } from '@/features/create/StartSheet';
 import { Avatar, Button, DidNotLoad, Sheet, useToast, Waiting } from '@/ui';
-import { shareRoom } from '@/features/rooms/RoomCode';
+import { shareRoom, spaced } from '@/features/rooms/RoomCode';
 import { spaceError } from './messages';
 import { shareLink, sharePage } from './sharePage';
 
@@ -45,7 +45,7 @@ export function InviteSheet() {
           ? await sharePage({ id: slug, title: spaces.find((s) => s.id === slug)?.title ?? 'A space' })
           : await shareLink('Niamind', env.siteUrl);
       if (how === 'copied') say('Link copied.');
-      if (how !== 'cancelled') close();
+      if (how !== 'cancelled' && !room?.code) close(); // a private room: its code still to pass on
     } catch {
       say('Could not share just now.');
     }
@@ -112,10 +112,38 @@ export function InviteSheet() {
         <Tile
           bg="bg-mint"
           title="Share a link"
-          sub={room ? 'It works until the room ends' : slug ? 'To this space’s page' : 'To niamind.com'}
+          sub={
+            room?.code
+              ? 'They’ll need the code too'
+              : room
+                ? 'It works until the room ends'
+                : slug
+                  ? 'To this space’s page'
+                  : 'To niamind.com'
+          }
           icon={glyph('M12 15V4M8 8l4-4 4 4M5 13v6h14v-6')}
           onClick={() => void share()}
         />
+        {room?.code ? (
+          <div className="flex min-h-14 items-center justify-between gap-3 py-1.5">
+            <p className="m-0 whitespace-nowrap text-2xl font-extrabold tabular-nums tracking-[0.08em]">
+              <span className="sr-only">The code: </span>
+              {spaced(room.code)}
+            </p>
+            <Button
+              variant="secondary"
+              className="flex-none whitespace-nowrap !px-4"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(room.code!)
+                  .then(() => say('Code copied.'))
+                  .catch(() => say('Could not copy it. You can type it instead.'))
+              }
+            >
+              Copy code
+            </Button>
+          </div>
+        ) : null}
       </div>
     </Sheet>
   );

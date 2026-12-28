@@ -172,7 +172,8 @@ export interface NiamindApi {
   toggleGoing(id: string): Promise<boolean>;
   /** Its host, before it starts: another time (ms), or not at all. Whoever is coming is told. */
   moveRoom(id: string, starts: number): Promise<unknown>;
-  cancelRoom(id: string): Promise<unknown>;
+  /** `onlyThis`: a weekly room skips this week. Otherwise it stops for good. */
+  cancelRoom(id: string, onlyThis?: boolean): Promise<unknown>;
   openRoom(input: OpenRoomInput): Promise<string>;
   setRoomCap(cap: number): Promise<number>;
   closeRoom(): Promise<unknown>;

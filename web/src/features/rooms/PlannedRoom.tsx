@@ -67,20 +67,39 @@ export function PlannedRoom({ r, close }: { r: Room; close: () => void }) {
       </>
     );
 
+  const cancel = (onlyThis: boolean) =>
+    void act(async () => {
+      await api.cancelRoom(r.id, onlyThis);
+      if (onlyThis) return 'Skipped this week. Back the week after.';
+      close();
+      return 'Cancelled. Everyone who was coming will know.';
+    });
+
+  if (doing === 'cancel' && r.weekly)
+    return (
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={`${quiet} flex-1 whitespace-nowrap`}
+          disabled={busy}
+          onClick={() => cancel(true)}
+        >
+          Skip this week
+        </button>
+        <button
+          type="button"
+          className={`${quiet} flex-1 whitespace-nowrap !bg-rust text-white`}
+          disabled={busy}
+          onClick={() => cancel(false)}
+        >
+          Stop for good
+        </button>
+      </div>
+    );
+
   if (doing === 'cancel')
     return (
-      <button
-        type="button"
-        className={big.replace('bg-teal', 'bg-rust')}
-        disabled={busy}
-        onClick={() =>
-          void act(async () => {
-            await api.cancelRoom(r.id);
-            close();
-            return 'Cancelled. Everyone who was coming will know.';
-          })
-        }
-      >
+      <button type="button" className={big.replace('bg-teal', 'bg-rust')} disabled={busy} onClick={() => cancel(false)}>
         Yes, cancel it
       </button>
     );
@@ -98,7 +117,7 @@ export function PlannedRoom({ r, close }: { r: Room; close: () => void }) {
             className={quiet}
             onClick={() =>
               void shareRoom(r)
-                .then((how) => how === 'copied' && say('Link copied. It lets people in.'))
+                .then((how) => how === 'copied' && say('Link copied. They’ll need the code too.'))
                 .catch(() => say('Could not share just now.'))
             }
           >
@@ -118,7 +137,7 @@ export function PlannedRoom({ r, close }: { r: Room; close: () => void }) {
           Change the time
         </button>
         <button type="button" className={`${quiet} flex-1 whitespace-nowrap`} onClick={() => setDoing('cancel')}>
-          Cancel the room
+          {r.weekly ? 'Skip or stop' : 'Cancel the room'}
         </button>
       </div>
     </>

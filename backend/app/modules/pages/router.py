@@ -508,7 +508,14 @@ async def room_page(
         facts.append(_fact(CLOCK, "#fff1c7", f"{day}, {clock}", zone))
         if room.ends_at:
             minutes = round((room.ends_at - room.starts_at).total_seconds() / 60)
-            facts.append(_fact(GLASS, "#cbeae4", _length(minutes), "How long it lasts"))
+            facts.append(
+                _fact(
+                    GLASS,
+                    "#cbeae4",
+                    _length(minutes),
+                    "Every week at this time" if room.weekly_tz else "How long it lasts",
+                )
+            )
     else:
         until = ""
         if room.ends_at:
@@ -522,6 +529,8 @@ async def room_page(
         if where is not None and not secret
         else ""
     )
+    if secret and not (code.isdigit() and len(code) == 6):
+        in_ = '<p class="in"><span>Ask whoever invited you</span><b>You’ll need its code</b></p>'
     q = f"?code={code if code.isdigit() and len(code) == 6 else 'ask'}" if secret else ""
     if where is not None and not secret:
         q = f"?in={where.slug}"

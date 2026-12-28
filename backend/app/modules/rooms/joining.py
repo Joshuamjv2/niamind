@@ -64,6 +64,7 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
     await _step_out(db, user_id)
     db.add(RoomMember(user_id=user_id, room_id=room.id, speaking=host))
     room.emptied_at = None
+    room.weekly_missed = -1  # someone came
     await db.execute(
         delete(RoomLine).where(RoomLine.room_id == room.id, RoomLine.user_id == user_id)
     )

@@ -216,6 +216,8 @@ export type Room = {
   endsAt?: number;
   /** chosen on opening: added time waits for a host to say yes */
   hostApprovesTime?: boolean;
+  /** again every week, at the same time */
+  weekly?: boolean;
   /** people come in with a code (or a link with it) */
   private?: boolean;
   /** private, and you have not given its code */
@@ -269,6 +271,8 @@ export type OpenRoomInput = {
   hostApprovesTime?: boolean;
   /** later: when it starts (ms). Without it, now */
   starts?: number;
+  /** a planned one: again every week */
+  weekly?: boolean;
 };
 export type NewPostInput = {
   spaceId: string;
@@ -360,6 +364,7 @@ export type Update = {
     | 'post_sent'
     | 'space_invite'
     | 'room_invite'
+    | 'room_skip'
     | 'room_soon'
     | 'room_open'
     | 'room_moved'

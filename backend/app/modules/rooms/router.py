@@ -132,10 +132,13 @@ async def move(
 
 
 @router.delete("/{room_id}", status_code=204)
-async def call_off(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
-    """Hosts only, before it starts: it won't happen. Everyone who said they'd come is told. `already_open`."""
+async def call_off(
+    room_id: uuid.UUID, db: Session, user: CurrentUser, only_this: bool = False
+) -> Response:
+    """Hosts only, before it starts: it won't happen. Everyone who said they'd come is told. `already_open`.
+    A weekly room stops for good, or with `only_this` skips this week."""
     where = await service.spaces_of(db, [room_id])
-    await service.call_off(db, user.id, room_id)
+    await service.call_off(db, user.id, room_id, only_this)
     await live.room_changed(room_id, list_too=True, spaces=where)
     return NO_CONTENT
 

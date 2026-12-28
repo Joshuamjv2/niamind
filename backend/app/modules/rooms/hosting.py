@@ -97,6 +97,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
             Room.topic == body.topic,
             Room.cap == body.cap,
             Room.starts_at.is_not_distinct_from(later),
+            Room.weekly_tz.is_not(None) if body.weekly and later else Room.weekly_tz.is_(None),
             Room.host_approves_time == body.host_approves_time,
             Room.code.is_not(None) if body.private else Room.code.is_(None),
         )
@@ -115,6 +116,9 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         host_approves_time=body.host_approves_time,
         code=await _new_code(db) if body.private else None,
     )
+    if body.weekly and later:
+        room.weekly_tz = await db.scalar(select(User.timezone).where(User.id == user_id))
+        room.weekly_minutes = body.minutes
     db.add(room)
     await db.flush()
     db.add(RoomHost(room_id=room.id, user_id=user_id))

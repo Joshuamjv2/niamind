@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { api, errorCode, qk } from '@/data/api';
+import { api, errorCode, qk, type Room } from '@/data/api';
 import { Avatar, Lock, Sheet, useToast } from '@/ui';
 import { InviteButton } from './InviteButton';
 import { useCurrentRoom, useRefreshRooms, useRooms } from './hooks';
@@ -10,6 +10,9 @@ import { RoomCode } from './RoomCode';
 import { useRoomUi } from './roomStore';
 
 const big = 'w-full min-h-[54px] rounded-full border-[1.5px] border-cream bg-teal text-lg font-bold text-white';
+
+/** When it starts, and whether it comes round again. */
+const starting = (r: Room) => `Starts ${r.startsAt}${r.weekly ? ' · every week' : ''}`;
 
 /** The take-over before you go in: who hosts, who is here, what is on the table. You come in as a listener. */
 export function JoinRoomSheet() {
@@ -60,7 +63,7 @@ export function JoinRoomSheet() {
           {r.locked ? (
             <>
               <p className="m-0 flex items-center gap-2 text-[17px] font-bold">
-                <Lock size={18} /> {r.startsAt ? `Starts ${r.startsAt}` : `${r.here} here`}
+                <Lock size={18} /> {r.startsAt ? starting(r) : `${r.here} here`}
               </p>
               <RoomCode done={close} />
             </>
@@ -72,9 +75,7 @@ export function JoinRoomSheet() {
                     <Avatar a={f.avatar} size={44} />
                   </span>
                 ))}
-                <span className="ml-6 text-[17px] font-bold">
-                  {r.startsAt ? `Starts ${r.startsAt}` : `${r.here} here`}
-                </span>
+                <span className="ml-6 text-[17px] font-bold">{r.startsAt ? starting(r) : `${r.here} here`}</span>
               </div>
               <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
                 <p className="m-0 font-bold">{r.startsAt ? 'On the table' : 'On the table right now'}</p>

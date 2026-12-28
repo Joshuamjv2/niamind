@@ -21,7 +21,7 @@ afterEach(() => api.leaveRoom());
 
 const inside = () => screen.findByRole('region', { name: 'Late night, no talking required' });
 
-it('the host’s link has the code, so you walk straight in, and the code leaves the address', async () => {
+it('a link with the code walks straight in, and the code leaves the address', async () => {
   const { router } = renderApp('/rooms/r1?code=482913');
   await inside();
   await waitFor(() => expect(router.state.location.searchStr).toBe(''));
@@ -63,8 +63,11 @@ it('opening one: only its host has the code, shares it and can change it', async
   await userEvent.click(r.getByRole('button', { name: 'Invite' }));
   await userEvent.click(await screen.findByRole('button', { name: /^Share a link/ }));
   await waitFor(() =>
-    expect((writeText.mock.lastCall as unknown as string[] | undefined)?.[0]).toMatch(/\/rooms\/r\d+\?code=482913$/),
+    expect((writeText.mock.lastCall as unknown as string[] | undefined)?.[0]).toMatch(/\/rooms\/r\d+$/),
   );
+  await userEvent.click(screen.getByRole('button', { name: 'Copy code' })); // passed on apart from the link
+  await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('482913'));
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(r.getByRole('button', { name: /^Host tools/ }));
   expect(r.getByText('482 913')).toBeInTheDocument();
   await userEvent.click(r.getByRole('button', { name: 'New code' }));

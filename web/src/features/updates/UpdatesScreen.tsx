@@ -223,6 +223,8 @@ function said(u: Update): Said {
         label: u.kind === 'room_open' ? 'Go in' : 'See the room',
         go: d.room ? (p) => <Link to="/rooms/$id" params={{ id: d.room! }} {...p} /> : undefined,
       };
+    case 'room_skip':
+      return { mark: '◷', bg: 'var(--color-lavender)', line: `${title} isn’t on this week` };
     case 'room_off':
       return { mark: '◷', bg: 'var(--color-lavender)', line: `${title} was cancelled` };
     case 'report_handled':

@@ -34,6 +34,7 @@ class RoomOut(BaseModel):
     ends_at: datetime | None  # None for the porch, which stays open
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # you need its code
+    weekly: bool = False  # again every week, at the same time
     let_in: bool = True  # you host it, or gave the code
     code: str | None = None  # for its hosts only
 
@@ -122,6 +123,7 @@ class OpenRoomIn(BaseModel):
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # people come in with a code
+    weekly: bool = False  # a planned one: again every week, at the same time
 
     @field_validator("title", "topic")
     @classmethod

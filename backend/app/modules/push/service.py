@@ -31,7 +31,14 @@ DEVICES_MAX = 10
 TRIES = 5
 STALE = timedelta(hours=24)  # nobody wants yesterday's knock on the door
 Kind = Literal[
-    "letter", "friend_request", "room_soon", "room_open", "room_moved", "room_off", "room_invite"
+    "letter",
+    "friend_request",
+    "room_soon",
+    "room_open",
+    "room_moved",
+    "room_off",
+    "room_skip",
+    "room_invite",
 ]
 # These are only any use on time. They asked for them by saying they'd come, so they come at night too:
 # a room at eleven needs its reminder at eleven.
@@ -108,7 +115,7 @@ def words(kind: str, who: str, hide: bool, about: uuid.UUID | None = None) -> di
         said = end.get(kind[5:], "is not happening any more")
         return {
             "body": f"{'A room' if hide else who} {said}",
-            "url": "/updates" if kind == "room_off" else f"/rooms/{about}",
+            "url": "/updates" if kind in ("room_off", "room_skip") else f"/rooms/{about}",
         }
     if kind == "letter":
         body = f"A letter from {who} is here" if who and not hide else "A letter is here"
@@ -121,7 +128,7 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
     if w.kind == "letter":
         lt = await db.get(Letter, w.about, populate_existing=True)
         return lt is not None and lt.opened_at is None and lt.returned_at is None
-    if w.kind == "room_off":
+    if w.kind in ("room_off", "room_skip"):
         return True
     if w.kind == "room_invite":
         room = await db.get(Room, w.about, populate_existing=True)

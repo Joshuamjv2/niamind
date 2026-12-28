@@ -132,6 +132,7 @@ type RoomDto = {
   ends_at?: string | null;
   host_approves_time?: boolean;
   private?: boolean;
+  weekly?: boolean;
   let_in?: boolean;
   code?: string | null;
 };
@@ -331,6 +332,7 @@ const room = (r: RoomDto): Room => ({
   ...(r.host_approves_time ? { hostApprovesTime: true } : {}),
   ...(r.private ? { private: true, locked: r.let_in === false } : {}),
   ...(r.code ? { code: r.code } : {}),
+  ...(r.weekly ? { weekly: true } : {}),
 });
 export const roomFromApi = room;
 const message = (m: MessageDto): RoomMessage => ({
@@ -596,7 +598,8 @@ export const httpApi = {
   toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
   moveRoom: (id: string, starts: number) =>
     call<void>(`/v1/rooms/${enc(id)}`, { method: 'PATCH', body: { starts_at: new Date(starts).toISOString() } }),
-  cancelRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}`, { method: 'DELETE' }),
+  cancelRoom: (id: string, onlyThis = false) =>
+    call<void>(`/v1/rooms/${enc(id)}${onlyThis ? '?only_this=true' : ''}`, { method: 'DELETE' }),
   toggleGoing: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/going`, { method: 'POST' })).on,
   openRoom: async (input: OpenRoomInput) =>
     (
@@ -611,6 +614,7 @@ export const httpApi = {
           host_approves_time: !!input.hostApprovesTime,
           ...(input.private ? { private: true } : {}),
           ...(input.starts ? { starts_at: new Date(input.starts).toISOString() } : {}),
+          ...(input.starts && input.weekly ? { weekly: true } : {}),
         },
       })
     ).id,

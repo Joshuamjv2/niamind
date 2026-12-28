@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import live
 from app.errors import AppError
 from app.modules.push import service as push
+from app.modules.rooms import weekly
 from app.modules.rooms.common import _is_host, _now, _reachable, _room, _started
 from app.modules.rooms.models import Room, RoomGoing
 from app.modules.updates import service as updates
@@ -59,7 +60,7 @@ async def _tell(
 ) -> None:
     """Under the bell, and on the phones that want it. Whatever we said about this room before goes."""
     at = room.starts_at.isoformat() if room.starts_at else None
-    await updates.forget_room(db, room.id, None if kind == "room_off" else at)
+    await updates.forget_room(db, room.id, None if kind in ("room_off", "room_skip") else at)
     for u in await _coming(db, room):
         if u != but:
             updates.tell(db, u, kind, room=str(room.id), title=room.title, starts_at=at)
@@ -83,14 +84,22 @@ async def move(
     await db.commit()
 
 
-async def call_off(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None:
-    await drop(db, await _planned(db, user_id, room_id), user_id)
+async def call_off(
+    db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID, only_this: bool = False
+) -> None:
+    """`only_this`: a weekly room skips a week and is back the next."""
+    room = await _planned(db, user_id, room_id)
+    again = await weekly.before_it_goes(db, [room.id]) if only_this else []
+    await drop(db, room, user_id, "room_skip" if again else "room_off")
+    await db.flush()
+    for a in again:
+        await weekly.plan(db, a, skipped=True)
     await db.commit()
 
 
-async def drop(db: AsyncSession, room: Room, by: uuid.UUID) -> None:
+async def drop(db: AsyncSession, room: Room, by: uuid.UUID, kind: push.Kind = "room_off") -> None:
     """A planned room that won't happen. The caller commits."""
-    await _tell(db, room, "room_off", _now(), but=by)
+    await _tell(db, room, kind, _now(), but=by)
     await db.delete(room)
 
 

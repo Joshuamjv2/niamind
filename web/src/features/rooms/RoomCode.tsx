@@ -71,10 +71,11 @@ export function RoomCode({ done }: { done?: () => void }) {
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /**
- * A room's page on the website: what it's about and when, for anyone. A private one's link carries its code, so only
- * its host shares it. The others say which space they're in, for after the room has ended.
+ * A room's page on the website: what it's about and when, for anyone. A private one's link asks for its code, which
+ * its host passes on apart from it: a link that gets around lets nobody in. The others say which space they're in,
+ * for after the room has ended.
  */
 export function shareRoom(room: Pick<Room, 'id' | 'title' | 'spaceId' | 'code'>) {
-  const q = room.code ? `?code=${room.code}` : room.spaceId === 'open' ? '' : `?in=${encodeURIComponent(room.spaceId)}`;
+  const q = room.code || room.spaceId === 'open' ? '' : `?in=${encodeURIComponent(room.spaceId)}`;
   return shareLink(`${room.code ? 'A private room' : room.title} on Niamind`, `${env.siteUrl}/rooms/${room.id}${q}`);
 }

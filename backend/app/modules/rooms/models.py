@@ -50,6 +50,12 @@ class Room(Base):
     emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # chosen on opening: added time waits for a host to say yes (hosts add time straight away)
     host_approves_time: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # every week at the same time on this clock (the host's time zone), for this many minutes; None: just once.
+    # weekly.py plans the next one, with the same id, so its link and its code work week after week
+    weekly_tz: Mapped[str | None] = mapped_column(Text)
+    weekly_minutes: Mapped[int | None] = mapped_column(Integer)
+    # how many weeks running nobody has come; -1 once someone has, this week
+    weekly_missed: Mapped[int] = mapped_column(SmallInteger, server_default="0", default=0)
     # a private room's code, like a meeting code: whoever has it comes in. None: a room anyone who can see it joins
     code: Mapped[str | None] = mapped_column(Text)
     # one ask at a time, waiting for a host: how many minutes, and who asked

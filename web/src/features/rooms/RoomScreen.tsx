@@ -597,7 +597,7 @@ export function RoomScreen() {
                     className={ghost + ' !min-h-11'}
                     onClick={() =>
                       void shareRoom(room)
-                        .then((how) => how === 'copied' && say('Link copied. It lets people in.'))
+                        .then((how) => how === 'copied' && say('Link copied. They’ll need the code too.'))
                         .catch(() => say('Could not share just now.'))
                     }
                   >
@@ -606,9 +606,7 @@ export function RoomScreen() {
                   <button
                     type="button"
                     className={ghost + ' !min-h-11'}
-                    onClick={() =>
-                      void act(() => api.newRoomCode(), 'New code. The old one and its links have stopped working.')
-                    }
+                    onClick={() => void act(() => api.newRoomCode(), 'New code. The old one has stopped working.')}
                   >
                     New code
                   </button>

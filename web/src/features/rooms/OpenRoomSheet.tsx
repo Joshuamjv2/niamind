@@ -41,6 +41,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [approve, setApprove] = useState(false);
   const [secret, setSecret] = useState(false);
   const [when, setWhen] = useState<When | null>(null); // null: now
+  const [weekly, setWeekly] = useState(false);
   const at = when ? whenMs(when) : null;
   const [busy, setBusy] = useState(false);
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
@@ -61,12 +62,12 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
             minutes,
             hostApprovesTime: approve,
             private: secret,
-            ...(at ? { starts: at } : {}),
+            ...(at ? { starts: at, weekly } : {}),
           });
           await refresh(id);
           if (still()) close();
           if (at) {
-            say(`Planned for ${clock(at)}. We’ll remind you.`);
+            say(`Planned for ${clock(at)}${weekly ? ', and every week after' : ''}. We’ll remind you.`);
             if (secret) askJoin(id); // its code, to pass on
             return;
           }
@@ -115,7 +116,19 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           Later
         </Chip>
       </div>
-      {when ? <WhenPicker value={when} onChange={setWhen} /> : null}
+      {when ? (
+        <>
+          <WhenPicker value={when} onChange={setWhen} />
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="How often">
+            <Chip pressed={!weekly} className="min-h-11 text-[15px]" onClick={() => setWeekly(false)}>
+              Just once
+            </Chip>
+            <Chip pressed={weekly} className="min-h-11 text-[15px]" onClick={() => setWeekly(true)}>
+              Every week
+            </Chip>
+          </div>
+        </>
+      ) : null}
       <p className={label} id="room-who">
         Who can come in
       </p>

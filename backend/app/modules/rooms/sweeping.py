@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import live
 from app.config import get_settings
 from app.modules.media.storage import get_storage
+from app.modules.rooms import weekly
 from app.modules.rooms.common import _now, log
 from app.modules.rooms.models import (
     Room,
@@ -109,8 +110,12 @@ async def sweep(db: AsyncSession) -> dict[str, int]:
         )
     )
     keys = [k for k in sounds if k]
+    again = await weekly.before_it_goes(db, list(await db.scalars(doomed)))
     rooms = await db.execute(delete(Room).where(or_(closed, empty)).returning(Room.id))
     ended = list(rooms.scalars())
+    for a in again:
+        if a.room["id"] in ended:
+            await weekly.plan(db, a)
     chat = await db.execute(
         delete(RoomMessage).where(
             RoomMessage.room_id == porch,

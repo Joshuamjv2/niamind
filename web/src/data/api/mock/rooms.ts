@@ -157,7 +157,13 @@ export const roomsMock = {
     );
     return wait(true, 40);
   },
-  cancelRoom: async (id: string) => {
+  cancelRoom: async (id: string, onlyThis = false) => {
+    const r = db.rooms.find((x) => x.id === id);
+    if (onlyThis && r?.starts) {
+      const starts = r.starts + 7 * 24 * 60 * 60_000;
+      Object.assign(r, { starts, startsAt: clock(starts) });
+      return wait(true, 40);
+    }
     db.rooms = db.rooms.filter((x) => x.id !== id);
     return wait(true, 40);
   },
@@ -188,6 +194,7 @@ export const roomsMock = {
       endsAt: (input.starts ?? Date.now()) + (input.minutes ?? 60) * 60_000,
       ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
       ...(input.private ? { private: true, code: '482913' } : {}),
+      ...(input.starts && input.weekly ? { weekly: true } : {}),
     });
     db.roomMsgs[id] = [];
     db.roomNotes[id] = [];
