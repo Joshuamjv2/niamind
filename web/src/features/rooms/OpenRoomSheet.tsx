@@ -124,7 +124,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           The whole space
         </Chip>
         <Chip pressed={secret} className="min-h-11 text-[15px]" onClick={() => setSecret(true)}>
-          With a code
+          Private
         </Chip>
       </div>
       <p className={label}>How big</p>

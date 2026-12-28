@@ -42,7 +42,7 @@ class PushWaiting(Base):
     )
     kind: Mapped[str] = mapped_column(
         Text
-    )  # letter, friend_request, room_soon, room_open, room_moved, room_off
+    )  # letter, friend_request, room_soon, room_open, room_moved, room_off, room_invite
     about: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True)
     )  # the letter, the request or the room

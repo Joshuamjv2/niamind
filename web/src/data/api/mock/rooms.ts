@@ -69,6 +69,21 @@ export const roomsMock = {
     r.code = String(100_000 + ((Number(r.code ?? 0) * 7 + 12_345) % 900_000));
     return wait(r.code, 40);
   },
+  toInviteToRoom: async (id: string) => {
+    const r = db.rooms.find((x) => x.id === id);
+    return wait(db.friends.filter((f) => !r?.faces.some((x) => x === f)).map(person));
+  },
+  inviteToRoom: async (_id: string, people: string[]) => wait(people.length, 40),
+  roomOutside: async (id: string) => {
+    const r = db.rooms.find((x) => x.id === id);
+    return wait(r ? { title: r.title, spaceId: r.spaceId } : null, 40);
+  },
+  makeRoomPrivate: async () => {
+    const r = inRoom() as { code?: string; private?: boolean };
+    r.private = true;
+    r.code = '482913';
+    return wait(r.code, 40);
+  },
   leaveRoom: async () => {
     leave();
     return wait(true, 40);

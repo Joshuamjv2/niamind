@@ -18,6 +18,10 @@
       "destination": "https://api.niamind.com/p/posts/:id"
     },
     {
+      "source": "/rooms/:id",
+      "destination": "https://api.niamind.com/p/rooms/:id"
+    },
+    {
       "source": "/letters/no-more/:who",
       "destination": "https://api.niamind.com/p/letters/no-more/:who"
     },
@@ -32,7 +36,7 @@
   ],
   "headers": [
     {
-      "source": "/((?!spaces/|posts/|letters/).*)",
+      "source": "/((?!spaces/|posts/|letters/|rooms/).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",

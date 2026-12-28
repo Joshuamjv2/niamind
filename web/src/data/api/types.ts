@@ -75,6 +75,8 @@ export type AskOptions = JoinOptions & { words: string };
 type WantsIn = { person: Person; words: string; at: string };
 /** A friend of yours in a space. */
 export type KnownPerson = { person: Person };
+/** A room, before you're in its space. No title from a private space. */
+export type RoomOutside = { title: string; spaceId: string; starts?: number };
 type Keeper = { name: string; handle: string };
 /** A house rule: a short title, and a line on what it means here if that helps. */
 export type Rule = { title: string; detail?: string };
@@ -357,6 +359,7 @@ export type Update = {
     | 'comment_back'
     | 'post_sent'
     | 'space_invite'
+    | 'room_invite'
     | 'room_soon'
     | 'room_open'
     | 'room_moved'

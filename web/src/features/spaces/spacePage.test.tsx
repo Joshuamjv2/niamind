@@ -51,7 +51,7 @@ describe('a space’s public page link', () => {
     const head = await screen.findByRole('region', { name: 'Night owls' });
     await user.click(within(head).getByRole('button', { name: 'More for Night owls' }));
     await user.click(await screen.findByRole('button', { name: 'Share' }));
-    expect(copy).toHaveBeenCalledWith('https://niamind.com/spaces/night');
+    expect(copy).toHaveBeenCalledWith('https://niamind.com/spaces/night?invited=1');
     expect(await screen.findByText('Link to its page copied.')).toBeInTheDocument();
   });
 });

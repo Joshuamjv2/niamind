@@ -1,3 +1,4 @@
+import { isApiError } from '../http/errors';
 import { clock } from './clock';
 import { api as call } from '../http/client';
 import { useAuth } from '@/features/auth/store';
@@ -551,6 +552,23 @@ export const httpApi = {
   enterRoom: async (code: string) =>
     (await call<{ id: string }>('/v1/rooms/enter', { method: 'POST', body: { code } })).id,
   newRoomCode: async () => (await call<{ code: string }>('/v1/me/room/code', { method: 'POST' })).code,
+  toInviteToRoom: async (id: string) => (await call<PersonDto[]>(`/v1/rooms/${enc(id)}/invites`)).map(person),
+  inviteToRoom: async (id: string, people: string[]) => {
+    await call<void>(`/v1/rooms/${enc(id)}/invites`, { method: 'POST', body: { to: people } });
+    return people.length;
+  },
+  roomOutside: async (id: string) => {
+    try {
+      const r = await call<{ title: string; space_id: string; starts_at: string | null }>(
+        `/v1/rooms/${enc(id)}/outside`,
+      );
+      return { title: r.title, spaceId: r.space_id, ...(r.starts_at ? { starts: Date.parse(r.starts_at) } : {}) };
+    } catch (e) {
+      if (isApiError(e) && (e.status === 404 || e.status === 422)) return null;
+      throw e;
+    }
+  },
+  makeRoomPrivate: async () => (await call<{ code: string }>('/v1/me/room/private', { method: 'POST' })).code,
   leaveRoom: () => call<void>('/v1/me/room/leave', { method: 'POST' }),
   speak: () => call<void>('/v1/me/room/speak', { method: 'POST' }),
   uploadVoice: async (blob: Blob, secs: number) => {

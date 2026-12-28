@@ -6,7 +6,8 @@ from app import live
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
-from app.modules.rooms import service
+from app.modules.accounts.people import PersonOut
+from app.modules.rooms import invites, service
 from app.modules.rooms.schemas import (
     CapIn,
     CapOut,
@@ -15,11 +16,13 @@ from app.modules.rooms.schemas import (
     CreatedOut,
     CurrentOut,
     EndsOut,
+    InviteIn,
     MessageIn,
     MoreTimeIn,
     MoveIn,
     NoteIn,
     OpenRoomIn,
+    OutsideOut,
     ReactIn,
     RoomOut,
     RoomViewOut,
@@ -95,6 +98,28 @@ async def view(room_id: uuid.UUID, db: Session, user: CurrentUser) -> RoomViewOu
     return await service.view(db, user.id, room_id)
 
 
+@router.get("/{room_id}/outside", response_model=OutsideOut)
+async def from_outside(room_id: uuid.UUID, db: Session, user: CurrentUser) -> OutsideOut:
+    """A room whose space you aren't in, from its link: join the space to go in."""
+    return await invites.from_outside(db, user.id, room_id)
+
+
+@router.get("/{room_id}/invites", response_model=list[PersonOut])
+async def could_invite(room_id: uuid.UUID, db: Session, user: CurrentUser) -> list[PersonOut]:
+    """Friends you could invite to it. `not_host`: a private room."""
+    return await invites.could(db, user.id, room_id)
+
+
+@router.post("/{room_id}/invites", status_code=204)
+async def invite(
+    room_id: uuid.UUID, body: InviteIn, db: Session, user: ConfirmedUser, redis: Cache
+) -> Response:
+    """Invite friends to a room. The answer is the same whoever it reached. `not_host`, `not_friends`."""
+    await ratelimit.enforce(redis, f"rl:room-invites:{user.id}", 40, 86_400)
+    await invites.invite(db, user, room_id, set(body.to))
+    return NO_CONTENT
+
+
 @router.patch("/{room_id}", status_code=204)
 async def move(
     room_id: uuid.UUID, body: MoveIn, db: Session, user: CurrentUser, redis: Cache
@@ -160,6 +185,15 @@ async def new_code(db: Session, user: CurrentUser) -> CodeOut:
     """Hosts only: a new code. The old one, and links with it, stop working."""
     code = await service.new_code(db, user.id)
     await _inside(db, user.id)
+    return CodeOut(code=code)
+
+
+@mine.post("/private", response_model=CodeOut)
+async def make_private(db: Session, user: CurrentUser) -> CodeOut:
+    """Hosts only: from now on people need its code. Whoever is in, or said they'd come, still can. It can't be
+    undone: people talk there knowing it's private."""
+    code = await service.make_private(db, user.id)
+    await _inside(db, user.id, list_too=True)
     return CodeOut(code=code)
 
 

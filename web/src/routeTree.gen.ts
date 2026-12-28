@@ -28,6 +28,7 @@ import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as AuthOfflineRouteImport } from './routes/auth.offline'
 import { Route as AuthSignupRouteImport } from './routes/auth.signup'
 import { Route as AuthTwoStepRouteImport } from './routes/auth.two-step'
+import { Route as ComeIdRouteImport } from './routes/come.$id'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as LetterCodeRouteImport } from './routes/letter.$code'
 import { Route as LettersIdRouteImport } from './routes/letters.$id'
@@ -136,6 +137,11 @@ const AuthTwoStepRoute = AuthTwoStepRouteImport.update({
   path: '/auth/two-step',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComeIdRoute = ComeIdRouteImport.update({
+  id: '/come/$id',
+  path: '/come/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinSlugRoute = JoinSlugRouteImport.update({
   id: '/join/$slug',
   path: '/join/$slug',
@@ -221,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
+  '/come/$id': typeof ComeIdRoute
   '/join/$slug': typeof JoinSlugRoute
   '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
@@ -252,6 +259,7 @@ export interface FileRoutesByTo {
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
+  '/come/$id': typeof ComeIdRoute
   '/join/$slug': typeof JoinSlugRoute
   '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/auth/offline': typeof AuthOfflineRoute
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
+  '/come/$id': typeof ComeIdRoute
   '/join/$slug': typeof JoinSlugRoute
   '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/auth/offline'
     | '/auth/signup'
     | '/auth/two-step'
+    | '/come/$id'
     | '/join/$slug'
     | '/letter/$code'
     | '/letters/$id'
@@ -354,6 +364,7 @@ export interface FileRouteTypes {
     | '/auth/offline'
     | '/auth/signup'
     | '/auth/two-step'
+    | '/come/$id'
     | '/join/$slug'
     | '/letter/$code'
     | '/letters/$id'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/auth/offline'
     | '/auth/signup'
     | '/auth/two-step'
+    | '/come/$id'
     | '/join/$slug'
     | '/letter/$code'
     | '/letters/$id'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   AuthOfflineRoute: typeof AuthOfflineRoute
   AuthSignupRoute: typeof AuthSignupRoute
   AuthTwoStepRoute: typeof AuthTwoStepRoute
+  ComeIdRoute: typeof ComeIdRoute
   JoinSlugRoute: typeof JoinSlugRoute
   LetterCodeRoute: typeof LetterCodeRoute
   LettersIdRoute: typeof LettersIdRoute
@@ -553,6 +566,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/two-step'
       fullPath: '/auth/two-step'
       preLoaderRoute: typeof AuthTwoStepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/come/$id': {
+      id: '/come/$id'
+      path: '/come/$id'
+      fullPath: '/come/$id'
+      preLoaderRoute: typeof ComeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/$slug': {
@@ -714,6 +734,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthOfflineRoute: AuthOfflineRoute,
   AuthSignupRoute: AuthSignupRoute,
   AuthTwoStepRoute: AuthTwoStepRoute,
+  ComeIdRoute: ComeIdRoute,
   JoinSlugRoute: JoinSlugRoute,
   LetterCodeRoute: LetterCodeRoute,
   LettersIdRoute: LettersIdRoute,

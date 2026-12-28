@@ -201,6 +201,15 @@ function said(u: Update): Said {
         label: `Go to ${title}`,
         go: (p) => <Link to="/space/$slug" params={{ slug: space }} {...p} />,
       };
+    case 'room_invite':
+      return {
+        mark: '◷',
+        bg: 'var(--color-peach)',
+        line: `${d.who ?? 'A friend'} invited you to a room`,
+        sub: d.starts_at ? `${title} · ${clock(d.starts_at)}` : title,
+        label: 'See the room',
+        go: d.room ? (p) => <Link to="/rooms/$id" params={{ id: d.room! }} {...p} /> : undefined,
+      };
     case 'room_soon':
     case 'room_open':
     case 'room_moved':

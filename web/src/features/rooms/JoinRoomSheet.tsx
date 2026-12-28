@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
 import { Avatar, Lock, Sheet, useToast } from '@/ui';
+import { InviteButton } from './InviteButton';
 import { useCurrentRoom, useRefreshRooms, useRooms } from './hooks';
 import { PlannedRoom } from './PlannedRoom';
 import { RoomCode } from './RoomCode';
@@ -48,7 +49,10 @@ export function JoinRoomSheet() {
     <Sheet open={!!r} onClose={close} title={r ? `Join ${r.title}` : 'Join a room'} hideTitle tone="ink">
       {r ? (
         <div className="flex flex-col gap-4 pb-2">
-          <p className="nm-label !text-mustard text-[25px]">{space}</p>
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <p className="nm-label !text-mustard min-w-0 text-[25px]">{space}</p>
+            <InviteButton room={r} onInk before={close} />
+          </div>
           <h2 className="m-0 font-display text-[40px] font-bold leading-none tracking-tight">{r.title}</h2>
           <p className="m-0 text-[17px] text-cream/85">
             Hosted by {r.hosts.map((h) => (h.id === 'me' ? 'you' : h.name)).join(' and ')}

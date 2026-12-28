@@ -9,9 +9,11 @@ import asyncio
 import uuid
 from datetime import UTC, datetime
 from html import escape
+from typing import Annotated
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.accounts.deps import Session
+from app.modules.accounts.models import User
 from app.modules.circle import links
 from app.modules.emojis.words import plain
 from app.modules.media import service as media
@@ -27,6 +30,7 @@ from app.modules.media.storage import get_storage
 from app.modules.pages import share_image
 from app.modules.posts import service as posts
 from app.modules.posts.models import Post
+from app.modules.rooms.models import Room
 from app.modules.spaces.models import Space
 from app.modules.spaces.service import get_open
 from app.modules.topics import service as topics
@@ -121,7 +125,9 @@ def _shell(title: str, head: str, body: str) -> str:
 """
 
 
-def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) -> str:
+def _space_page(
+    space: Space, cover: MediaOut | None, photos: list[MediaOut], invited: bool = False
+) -> str:
     s = get_settings()
     name = escape(space.title)
     url = f"{s.site_url}/spaces/{space.slug}"
@@ -175,7 +181,7 @@ def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) ->
     body = f"""
     <article class="space">
       {hero}
-      <p class="kicker">a space on Niamind</p>
+      <p class="kicker">{"you’re invited to a space" if invited else "a space on Niamind"}</p>
       <h1>{name}</h1>
       <div class="about">{about}</div>
       <p class="cta"><a class="btn" href="{escape(join)}">{cta}</a></p>
@@ -187,7 +193,7 @@ def _space_page(space: Space, cover: MediaOut | None, photos: list[MediaOut]) ->
 
 
 @router.get("/spaces/{slug}")
-async def space_page(slug: str, db: Session) -> Response:
+async def space_page(slug: str, db: Session, invited: bool = False) -> Response:
     try:
         space = await get_open(db, slug)
     except AppError:
@@ -196,7 +202,7 @@ async def space_page(slug: str, db: Session) -> Response:
         return Response(html, status_code=404, media_type="text/html", headers=_headers())
     covers = await media.covers(db, [space.id])
     photos = (await media.galleries(db, [space.id])).get(space.id, [])
-    html = _space_page(space, covers.get(space.id), photos)
+    html = _space_page(space, covers.get(space.id), photos, invited)
     return Response(html, media_type="text/html", headers=_headers())
 
 
@@ -419,6 +425,123 @@ async def post_image(post_id: uuid.UUID, db: Session) -> Response:
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
     )
+
+
+# ---------- an invite to a room ----------
+# niamind.com/rooms/<id>?in=<its space> from anyone in it; ?code=<digits> from a private room's host. What it's
+# about, when and how long; never who is in it, not even its host.
+
+
+def _when(t: datetime, tz: str) -> tuple[str, str, str]:
+    """The day, the time and whose clock: the page can't know the reader's."""
+    try:
+        here, city = t.astimezone(ZoneInfo(tz)), tz.rsplit("/", 1)[-1].replace("_", " ")
+    except (ZoneInfoNotFoundError, ValueError):
+        here, city = t.astimezone(UTC), "UTC"
+    clock = f"{here.hour % 12 or 12}:{here:%M} {'am' if here.hour < 12 else 'pm'}"
+    return f"{here:%A} {here.day} {here:%B}", clock, f"{city} time"
+
+
+def _length(minutes: int) -> str:
+    hours, left = divmod(minutes, 60)
+    parts = [f"{hours} hour{'s' if hours > 1 else ''}"] if hours else []
+    return " ".join([*parts, *([f"{left} minutes"] if left or not hours else [])])
+
+
+def _fact(path: str, bg: str, title: str, sub: str) -> str:
+    return (
+        f'<li><svg viewBox="0 0 24 24" aria-hidden="true" style="background:{bg}"><path d="{path}"/></svg>'
+        f"<div><b>{escape(title)}</b><span>{escape(sub)}</span></div></li>"
+    )
+
+
+CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"
+GLASS = "M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"
+PEOPLE = "M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c.6-3 2.6-5 5-5s4.4 2 5 5M11 20c.6-3 2.6-5 5-5s4.4 2 5 5"
+
+
+def _room_shell(title: str, inner: str, head: str = "", status: int = 200) -> Response:
+    html = _shell(
+        title,
+        f'<meta name="robots" content="noindex">\n  {head}',
+        f'<article class="space room">{inner}</article>',
+    )
+    return Response(html, status_code=status, media_type="text/html", headers=_headers(secret=True))
+
+
+@router.get("/rooms/{room_id}")
+async def room_page(
+    room_id: uuid.UUID,
+    db: Session,
+    code: Annotated[str, Query(max_length=12)] = "",
+    space: Annotated[str, Query(alias="in", max_length=80)] = "",
+) -> Response:
+    s = get_settings()
+    now = datetime.now(UTC)
+    room = await db.get(Room, room_id)
+    where = await db.get(Space, room.space_id) if room is not None and room.space_id else None
+    over = room is None or room.closing_at or (room.ends_at is not None and room.ends_at <= now)
+    if room is None or over or (where is not None and where.status != "open"):
+        try:
+            its = await get_open(db, space) if space else None
+        except AppError:
+            its = None
+        more = (
+            f'<p>It was in {escape(its.title)}.</p><p class="cta"><a class="btn" href="{s.site_url}/spaces/{its.slug}">See {escape(its.title)}</a></p>'
+            if its
+            else f'<p class="cta"><a class="btn" href="{s.site_url}/">Go to Niamind</a></p>'
+        )
+        return _room_shell(
+            "This room has ended · Niamind",
+            f'<div class="box"><h1>This room has ended</h1>{more}</div>',
+            status=404,
+        )
+    host = await db.get(User, room.created_by) if room.created_by else None
+    tz = host.timezone if host else "Africa/Kampala"
+    secret = room.code is not None
+    hidden = secret or (where is not None and where.private)
+    title = "A private room" if secret else "A room" if hidden else room.title
+    facts, at = [], "Open now"
+    if room.starts_at and room.starts_at > now:
+        day, clock, zone = _when(room.starts_at, tz)
+        at = f"{day}, {clock} {zone}"
+        facts.append(_fact(CLOCK, "#fff1c7", f"{day}, {clock}", zone))
+        if room.ends_at:
+            minutes = round((room.ends_at - room.starts_at).total_seconds() / 60)
+            facts.append(_fact(GLASS, "#cbeae4", _length(minutes), "How long it lasts"))
+    else:
+        until = ""
+        if room.ends_at:
+            _, clock, zone = _when(room.ends_at, tz)
+            until = f"Until {clock} {zone}"
+        facts.append(_fact(CLOCK, "#fff1c7", "Open now", until))
+    facts.append(_fact(PEOPLE, "#fbd9c6", f"Up to {room.cap} people", "You come in listening"))
+    about = f'<p class="about">{escape(room.topic)}</p>' if room.topic and not hidden else ""
+    in_ = (
+        f'<p class="in"><span>In the space</span><b>{escape(where.title)}</b></p>'
+        if where is not None and not secret
+        else ""
+    )
+    q = f"?code={code if code.isdigit() and len(code) == 6 else 'ask'}" if secret else ""
+    if where is not None and not secret:
+        q = f"?in={where.slug}"
+    said = escape(" · ".join([at, *([where.title] if where and not secret else [])]))
+    head = f"""<meta property="og:type" content="website">
+  <meta property="og:site_name" content="Niamind">
+  <meta property="og:title" content="You’re invited: {escape(title)}">
+  <meta property="og:description" content="{said}">
+  <meta property="og:image" content="{s.site_url}/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">"""
+    inner = f"""<div class="box"><p class="kicker">you’re invited to a room</p>
+      <h1>{escape(title)}</h1>
+      {about}
+      <ul class="when">{"".join(facts)}</ul>
+      {in_}</div>
+      <p class="cta"><a class="btn wide" href="{escape(f"{s.frontend_url}/come/{room.id}{q}")}">Join to come in</a></p>
+      <p class="small">Free, for 18 and over. Nothing to install.</p>"""
+    return _room_shell(f"{title} · Niamind", inner, head)
 
 
 # ---------- a letter from a link ----------

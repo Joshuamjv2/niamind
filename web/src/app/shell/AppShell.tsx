@@ -16,6 +16,7 @@ import { ComposeSheet } from '@/features/compose/ComposeSheet';
 import { StartSheet } from '@/features/create/StartSheet';
 import { PauseOverlay } from '@/features/create/PauseOverlay';
 import { CreateSpaceSheet, EditSpaceSheet, JoinSpaceSheet } from '@/features/spaces/CreateSpaceSheet';
+import { forgetRoom, pendingRoom } from '@/features/rooms/pendingRoom';
 import { InviteSheet } from '@/features/spaces/InviteSheet';
 import { useReminders } from '@/features/journal/useReminders';
 import { useQueryClient } from '@tanstack/react-query';
@@ -40,9 +41,15 @@ import { EmojiSheets } from '@/features/emoji/EmojiSheets';
  */
 export function AppShell() {
   useReminders();
-  // signed in after tapping Join on a space's public page: that space first
+  // signed in after tapping Join on a room's or a space's public page: that first
   const navigate = useNavigate();
   useEffect(() => {
+    const room = pendingRoom();
+    if (room) {
+      const { id, ...search } = room;
+      forgetRoom();
+      return void navigate({ to: '/rooms/$id', params: { id }, search, replace: true });
+    }
     const slug = pendingJoin();
     if (slug) void navigate({ to: '/space/$slug', params: { slug }, search: { via: 'page' }, replace: true });
   }, [navigate]);

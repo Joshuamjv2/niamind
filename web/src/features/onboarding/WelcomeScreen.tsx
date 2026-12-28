@@ -10,6 +10,8 @@ import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { every, useLive } from '@/data/live';
+import { pendingLetter } from '@/features/letters/pendingLetter';
+import { pendingRoom } from '@/features/rooms/pendingRoom';
 import { forgetJoin, pendingJoin } from '@/features/spaces/pendingJoin';
 import { TopicPicker } from '@/features/interests/TopicPicker';
 import type { Space } from '@/data/api';
@@ -72,7 +74,8 @@ export function WelcomeScreen() {
 
   const keepFace = () =>
     saveFace.mutate(face, {
-      onSuccess: () => setStep('interests'),
+      // they came for a room, or to write back: that won't wait for interests
+      onSuccess: () => (pendingRoom() || pendingLetter() ? home() : setStep('interests')),
       onError: () => say('Could not save your face just now. Try again.'),
     });
   const home = () => {
@@ -80,7 +83,8 @@ export function WelcomeScreen() {
     // the space they came for, if they haven't joined it here
     const waiting = pendingJoin();
     forgetJoin();
-    if (waiting) void navigate({ to: '/space/$slug', params: { slug: waiting }, search: { via: 'page' } });
+    if (waiting && !pendingRoom())
+      void navigate({ to: '/space/$slug', params: { slug: waiting }, search: { via: 'page' } });
     else void navigate({ to: '/' });
   };
   const joinSpaces = async () => {

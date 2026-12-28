@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api, errorCode } from '@/data/api';
+import { api, errorCode, type Room } from '@/data/api';
+import { env } from '@/lib/env';
+import { shareLink } from '@/features/spaces/sharePage';
 import { describeError } from '@/features/auth/messages';
 import { Button, CodeBoxes, useToast } from '@/ui';
 import { useRefreshRooms } from './hooks';
@@ -68,16 +70,11 @@ export function RoomCode({ done }: { done?: () => void }) {
 
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
-/** A private room's link. Only a host has the code to put in it; anyone else's link asks for it. */
-export async function shareRoom(room: { id: string; title: string; code?: string }): Promise<'copied' | 'shared'> {
-  const url = `${window.location.origin}/rooms/${room.id}?code=${room.code ?? 'ask'}`;
-  if (typeof navigator.share === 'function')
-    try {
-      await navigator.share({ title: `${room.title} on Niamind`, url });
-      return 'shared';
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'shared';
-    }
-  await navigator.clipboard.writeText(url);
-  return 'copied';
+/**
+ * A room's page on the website: what it's about and when, for anyone. A private one's link carries its code, so only
+ * its host shares it. The others say which space they're in, for after the room has ended.
+ */
+export function shareRoom(room: Pick<Room, 'id' | 'title' | 'spaceId' | 'code'>) {
+  const q = room.code ? `?code=${room.code}` : room.spaceId === 'open' ? '' : `?in=${encodeURIComponent(room.spaceId)}`;
+  return shareLink(`${room.code ? 'A private room' : room.title} on Niamind`, `${env.siteUrl}/rooms/${room.id}${q}`);
 }

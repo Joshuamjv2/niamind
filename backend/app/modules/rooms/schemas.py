@@ -93,6 +93,18 @@ class RoomViewOut(BaseModel):
     time_ask: TimeAskOut | None = None  # waiting for a host to say yes; everyone inside sees it
 
 
+class OutsideOut(BaseModel):
+    """A room, for someone who isn't in its space yet: enough to know what they're joining it for."""
+
+    title: str  # empty in a private space
+    space_id: str
+    starts_at: datetime | None
+
+
+class InviteIn(BaseModel):
+    to: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
 class CurrentOut(BaseModel):
     id: uuid.UUID | None
 

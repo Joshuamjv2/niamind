@@ -1,3 +1,6 @@
+import { InviteButton } from './InviteButton';
+import { MakePrivate } from './MakePrivate';
+import { RoomFromOutside } from './RoomFromOutside';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePersonSheet } from '@/features/people/personSheetStore';
@@ -135,7 +138,7 @@ export function RoomScreen() {
   }, [saying]);
 
   // came with a link that has the code: straight in. Without it, or if it's an old one, they're asked for it
-  const { code } = useSearch({ from: '/_app/rooms/$id' });
+  const { code, in: inSpace } = useSearch({ from: '/_app/rooms/$id' });
   const comeIn = useComeIn();
   const tried = useRef<string | null>(null);
   useEffect(() => {
@@ -181,7 +184,15 @@ export function RoomScreen() {
       </section>
     );
   if (error && view === undefined) return <DidNotLoad error={error} again={refetch} />;
-  if (!view || !room || ended) return <RoomAlreadyClosed room={here.current?.room ?? recalledRoom(id)} />;
+  if (!view || !room || ended)
+    return (
+      <RoomFromOutside
+        id={id}
+        ask={!ended && !room}
+        inSpace={inSpace}
+        closed={<RoomAlreadyClosed room={here.current?.room ?? recalledRoom(id)} />}
+      />
+    );
   const left = closesAt !== undefined ? Math.max(0, Math.ceil((closesAt - now) / 1000)) : null;
 
   const spaceName =
@@ -290,23 +301,7 @@ export function RoomScreen() {
           <span className="text-muted">On the table:</span> <b>{room.topic || 'Whatever comes up'}</b>
         </p>
         <div className={tight ? 'hidden' : 'nm-scroll flex gap-1.5 overflow-x-auto px-3 pt-1'}>
-          {room.private && view.joined ? (
-            <button
-              type="button"
-              onClick={() =>
-                void shareRoom(room)
-                  .then(
-                    (how) =>
-                      how === 'copied' &&
-                      say(room.code ? 'Link copied. It lets people in.' : 'Link copied. They’ll need the code.'),
-                  )
-                  .catch(() => say('Could not share just now.'))
-              }
-              className="min-h-11 flex-none rounded-full bg-transparent px-2 text-sm font-bold text-link"
-            >
-              Invite
-            </button>
-          ) : null}
+          {view.joined ? <InviteButton room={room} /> : null}
           {room.faces.map((p) => (
             <button
               key={p.id}
@@ -620,6 +615,7 @@ export function RoomScreen() {
                 </div>
               </div>
             ) : null}
+            {room.private || room.spaceId === 'open' ? null : <MakePrivate id={id} />}
             <h3 className="nm-heading mb-2">Pin suggestions</h3>
             {view.pinRequests.length === 0 ? (
               <p className="nm-muted mb-2.5 mt-0 text-[15px] leading-snug">

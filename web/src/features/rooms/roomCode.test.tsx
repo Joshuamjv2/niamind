@@ -55,12 +55,13 @@ it('opening one: only its host has the code, shares it and can change it', async
   await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
   const sheet = within(await screen.findByRole('dialog', { name: 'Open a room' }));
   await userEvent.type(sheet.getByLabelText('Room name'), 'Altos only');
-  await userEvent.click(sheet.getByRole('button', { name: 'With a code' }));
+  await userEvent.click(sheet.getByRole('button', { name: 'Private' }));
   await press(() => sheet.getByRole('button', { name: 'Open the room' }));
   const r = within(await screen.findByRole('region', { name: 'Altos only' }));
   const writeText = vi.fn(() => Promise.resolve());
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   await userEvent.click(r.getByRole('button', { name: 'Invite' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Share a link/ }));
   await waitFor(() =>
     expect((writeText.mock.lastCall as unknown as string[] | undefined)?.[0]).toMatch(/\/rooms\/r\d+\?code=482913$/),
   );

@@ -21,7 +21,7 @@ from app.modules.accounts.models import User
 from app.modules.circle.models import FriendRequest, Letter
 from app.modules.push import webpush
 from app.modules.push.models import PushDevice, PushWaiting
-from app.modules.rooms.models import Room, RoomGoing
+from app.modules.rooms.models import Room, RoomGoing, RoomMember
 from app.timezones import zone
 
 log = logging.getLogger(__name__)
@@ -30,7 +30,9 @@ NIGHT, MORNING = time(22), time(7)
 DEVICES_MAX = 10
 TRIES = 5
 STALE = timedelta(hours=24)  # nobody wants yesterday's knock on the door
-Kind = Literal["letter", "friend_request", "room_soon", "room_open", "room_moved", "room_off"]
+Kind = Literal[
+    "letter", "friend_request", "room_soon", "room_open", "room_moved", "room_off", "room_invite"
+]
 # These are only any use on time. They asked for them by saying they'd come, so they come at night too:
 # a room at eleven needs its reminder at eleven.
 ON_TIME = {"room_soon": timedelta(minutes=9), "room_open": timedelta(minutes=10)}
@@ -98,6 +100,9 @@ def wait_until(now: datetime, tz_name: str) -> datetime | None:
 
 
 def words(kind: str, who: str, hide: bool, about: uuid.UUID | None = None) -> dict[str, str]:
+    if kind == "room_invite":
+        body = "Someone invited you to a room" if hide else who
+        return {"body": body, "url": f"/rooms/{about}"}
     if kind.startswith("room_"):
         end = {"soon": "starts in 10 minutes", "open": "is open", "moved": "has a new time"}
         said = end.get(kind[5:], "is not happening any more")
@@ -118,6 +123,15 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
         return lt is not None and lt.opened_at is None and lt.returned_at is None
     if w.kind == "room_off":
         return True
+    if w.kind == "room_invite":
+        room = await db.get(Room, w.about, populate_existing=True)
+        there = await db.get(RoomMember, w.user_id, populate_existing=True)
+        return (
+            room is not None
+            and room.closing_at is None
+            and not (room.ends_at and room.ends_at <= datetime.now(UTC))
+            and (there is None or there.room_id != room.id)
+        )
     if w.kind.startswith("room_"):
         room = await db.get(Room, w.about, populate_existing=True)
         going = await db.get(RoomGoing, (w.about, w.user_id), populate_existing=True)

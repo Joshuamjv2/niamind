@@ -5,6 +5,7 @@ import uuid
 from datetime import timedelta
 
 from sqlalchemy import delete, exists, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden
@@ -49,6 +50,24 @@ async def new_code(db: AsyncSession, user_id: uuid.UUID) -> str:
         delete(RoomPass).where(RoomPass.room_id == room.id, RoomPass.user_id.not_in(inside))
     )
     await db.commit()
+    return room.code
+
+
+async def make_private(db: AsyncSession, user_id: uuid.UUID) -> str:
+    """A code from now on. Whoever is inside, or said they'd come, can still come back."""
+    room = await _hosted(db, user_id)
+    if room.porch:
+        raise AppError("porch", "The porch stays open.", 409)
+    if room.code is None:
+        room.code = await _new_code(db)
+        for who in (
+            select(RoomMember.room_id, RoomMember.user_id).where(RoomMember.room_id == room.id),
+            select(RoomGoing.room_id, RoomGoing.user_id).where(RoomGoing.room_id == room.id),
+        ):
+            await db.execute(
+                insert(RoomPass).from_select(["room_id", "user_id"], who).on_conflict_do_nothing()
+            )
+        await db.commit()
     return room.code
 
 

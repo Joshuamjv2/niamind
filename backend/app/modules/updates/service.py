@@ -2,8 +2,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, delete, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import ColumnElement, and_, cast, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.updates.models import Update, UpdatesSeen
@@ -38,9 +38,20 @@ async def forget_letters(db: AsyncSession, letter_ids: list[str]) -> None:
         await db.execute(delete(Update).where(Update.data["letter"].astext.in_(letter_ids)))
 
 
-async def forget_room(db: AsyncSession, room_id: uuid.UUID) -> None:
-    """What was said about a room (it's soon, it moved) gives way to what's true now."""
-    await db.execute(delete(Update).where(Update.data["room"].astext == str(room_id)))
+async def forget_room(db: AsyncSession, room_id: uuid.UUID, starts_at: str | None = None) -> None:
+    """What was said about a room (it's soon, it moved) gives way to what's true now. Invites to it stay, with its
+    new time, unless it's off (no `starts_at`)."""
+    about = Update.data["room"].astext == str(room_id)
+    if starts_at:
+        await db.execute(delete(Update).where(about, Update.kind != "room_invite"))
+        await db.execute(
+            update(Update)
+            .where(about)
+            .values(data=Update.data.concat(cast({"starts_at": starts_at}, JSONB)))
+            .execution_options(synchronize_session=False)
+        )
+    else:
+        await db.execute(delete(Update).where(about))
 
 
 async def forget_sends(db: AsyncSession, send_ids: list[str]) -> None:

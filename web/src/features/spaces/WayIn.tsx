@@ -10,7 +10,18 @@ import { ShowMe } from './ShowMe';
  * The way into a space you're not in: Join, or for a private one, ask and wait for a keeper.
  * Its house rules are shown above this, so the button agrees to them.
  */
-export function WayIn({ space: s, via, joined }: { space: Space; via?: 'page' | undefined; joined: () => void }) {
+export function WayIn({
+  space: s,
+  via,
+  go,
+  joined,
+}: {
+  space: Space;
+  via?: 'page' | undefined;
+  /** what joining also does, for the button: "go to the room" */
+  go?: string | undefined;
+  joined: () => void;
+}) {
   const qc = useQueryClient();
   const say = useToast((x) => x.say);
   const [shown, setShown] = useState(false);
@@ -92,7 +103,15 @@ export function WayIn({ space: s, via, joined }: { space: Space; via?: 'page' | 
             : run(() => api.joinSpace(s.id, { agreeRules: agree, via, shown }), joined))
         }
       >
-        {ask ? (agree ? 'Agree and ask to join' : 'Ask to join') : agree ? 'Agree and join' : 'Join'}
+        {ask
+          ? agree
+            ? 'Agree and ask to join'
+            : 'Ask to join'
+          : go
+            ? `Join and ${go}`
+            : agree
+              ? 'Agree and join'
+              : 'Join'}
       </Button>
     </div>
   );

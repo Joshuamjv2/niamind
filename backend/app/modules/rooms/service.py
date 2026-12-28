@@ -25,7 +25,7 @@ from app.modules.rooms.chat import (
     suggest_pin,
 )
 from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
-from app.modules.rooms.hosting import close, new_code, open_room, set_cap
+from app.modules.rooms.hosting import close, make_private, new_code, open_room, set_cap
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
 from app.modules.rooms.leaving import out_of_space
 from app.modules.rooms.leaving import tell as tell_left
@@ -43,6 +43,7 @@ __all__ = [
     "call_off",
     "close",
     "current",
+    "make_private",
     "dismiss_pin",
     "give_code",
     "join",

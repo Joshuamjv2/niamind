@@ -6,6 +6,7 @@ import type {
   Letter,
   MyPost,
   Person,
+  RoomOutside,
   NewPostInput,
   OpenRoomInput,
   Post,
@@ -147,6 +148,13 @@ export interface NiamindApi {
   enterRoom(code: string): Promise<string>;
   /** Hosts: a new code; the old one and links with it stop working. */
   newRoomCode(): Promise<string>;
+  /** Friends you could invite to it (a friend you can see in it isn't there). */
+  toInviteToRoom(id: string): Promise<Person[]>;
+  inviteToRoom(id: string, people: string[]): Promise<number>;
+  /** A room whose space you aren't in, from its link; null when it's gone (or private). */
+  roomOutside(id: string): Promise<RoomOutside | null>;
+  /** Hosts: from now on it needs a code. It can't be undone. */
+  makeRoomPrivate(): Promise<string>;
   leaveRoom(): Promise<unknown>;
   speak(): Promise<unknown>;
   /** a voice note for the room you are in: the recording itself, played by everyone in the room */

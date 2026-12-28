@@ -58,8 +58,8 @@ async def _tell(
     db: AsyncSession, room: Room, kind: push.Kind, now: datetime, but: uuid.UUID | None = None
 ) -> None:
     """Under the bell, and on the phones that want it. Whatever we said about this room before goes."""
-    await updates.forget_room(db, room.id)
     at = room.starts_at.isoformat() if room.starts_at else None
+    await updates.forget_room(db, room.id, None if kind == "room_off" else at)
     for u in await _coming(db, room):
         if u != but:
             updates.tell(db, u, kind, room=str(room.id), title=room.title, starts_at=at)

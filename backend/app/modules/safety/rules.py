@@ -11,7 +11,8 @@ from app.modules.safety.models import Block, Report
 
 
 def kept_apart(
-    viewer: uuid.UUID, other: ColumnElement[uuid.UUID] | InstrumentedAttribute[uuid.UUID]
+    viewer: uuid.UUID | InstrumentedAttribute[uuid.UUID],
+    other: ColumnElement[uuid.UUID] | InstrumentedAttribute[uuid.UUID],
 ) -> ColumnElement[bool]:
     """A block between the viewer and `other`, either way."""
     return exists().where(
