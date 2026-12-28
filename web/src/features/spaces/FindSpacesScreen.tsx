@@ -3,7 +3,7 @@ import { KnownHere } from './KnownHere';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
-import { Button, EmptyPage, Hint, Lock, useToast, Waiting } from '@/ui';
+import { Button, DidNotLoad, EmptyPage, Hint, Lock, useToast, Waiting } from '@/ui';
 import { BackIcon } from '@/app/shell/icons';
 import { useCreate } from '@/features/create/createStore';
 import { NO_LINES, spaceError } from './messages';
@@ -112,7 +112,13 @@ function Mine({ s, main, edit }: { s: Space; main: 'primary' | 'secondary'; edit
 export function FindSpacesScreen() {
   const [q, setQ] = useState('');
   const startSpace = useCreate((x) => x.startSpace);
-  const { data: list = [], isPending } = useQuery({
+  const {
+    data: list = [],
+    isPending,
+    isSuccess,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: qk.findSpaces(q),
     queryFn: () => api.findSpaces(q),
     refetchInterval: 15_000,
@@ -159,7 +165,8 @@ export function FindSpacesScreen() {
       </div>
       <h2 className="nm-heading mb-3 mt-8">{q ? 'What we found' : 'You might like'}</h2>
       {isPending ? <Waiting as="cards" /> : null}
-      {!isPending && rest.length === 0 ? (
+      {error && !list.length ? <DidNotLoad error={error} again={refetch} /> : null}
+      {isSuccess && rest.length === 0 ? (
         <EmptyPage art="search" line={q.trim() ? `No space for “${q.trim()}” yet` : 'You’re in all of them'}>
           <Button onClick={startSpace}>Start a space</Button>
         </EmptyPage>

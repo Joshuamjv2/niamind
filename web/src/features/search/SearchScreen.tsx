@@ -5,7 +5,7 @@ import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { book, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from '@/features/journal/dates';
-import { Avatar, Button, EmptyPage, PersonName, Waiting } from '@/ui';
+import { Avatar, Button, DidNotLoad, EmptyPage, PersonName, Waiting } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { snippetOf } from '@/features/feed/snippet';
@@ -65,6 +65,8 @@ export function SearchScreen() {
   const people = (on && inPeople.data) || [];
   const posts = (q.length > 1 && inPosts.data) || [];
   const looking = [inSpaces, inPeople, inPosts].some((x) => x.isFetching && (x.isPending || x.isPlaceholderData));
+  const asked = [inSpaces, inPeople, inPosts];
+  const failed = on ? asked.find((x) => x.error && !x.isPlaceholderData)?.error : null;
   const { data: rooms = [], isPending: roomsComing } = useQuery({ queryKey: qk.rooms, queryFn: api.rooms });
   // before you type: rooms on now, your spaces, and the friends you're most in touch with
   const { data: mySpaces = [], isPending: mineComing } = useQuery({
@@ -119,7 +121,10 @@ export function SearchScreen() {
         onChange={(e) => setText(e.target.value)}
       />
       {(nothing && looking) || (!on && (roomsComing || mineComing)) ? <Waiting as="list" className="mt-4" /> : null}
-      {nothing && !looking ? (
+      {nothing && !looking && failed ? (
+        <DidNotLoad error={failed} again={() => Promise.all(asked.filter((x) => x.error).map((x) => x.refetch()))} />
+      ) : null}
+      {nothing && !looking && !failed ? (
         <EmptyPage art="search" line={`Nothing for “${text.trim()}”`}>
           <Button onClick={startSpace}>Start a space</Button>
         </EmptyPage>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, FEED_PAGE } from '@/data/api';
-import { Button, Dots, emptyLink, EmptyPage, Lock, QuickMenu, Sheet, useToast, Waiting } from '@/ui';
+import { Button, DidNotLoad, Dots, emptyLink, EmptyPage, Lock, QuickMenu, Sheet, useToast, Waiting } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
@@ -39,7 +39,8 @@ export function FeedScreen() {
   useEffect(() => {
     if (space) markSeen(space);
   }, [space, markSeen]);
-  const { data: spaces = [], isPending: spacesComing } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const mine = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const { data: spaces = [], isPending: spacesComing } = mine;
   const feed = useInfiniteQuery({
     queryKey: qk.feed(space ?? 'all', muted.join(',')),
     queryFn: ({ pageParam }) => api.feed(space, muted, pageParam),
@@ -47,6 +48,7 @@ export function FeedScreen() {
     getNextPageParam: (last) => (last.length >= FEED_PAGE ? last[last.length - 1]!.id : undefined),
   });
   const posts = feed.data?.pages.flat();
+  const failed = (!mine.data && mine.error) || (!posts && feed.error);
   const isPending = feed.isPending;
   const newest = feed.data?.pages[0]?.[0]?.createdAt;
   useEffect(() => {
@@ -191,13 +193,18 @@ export function FeedScreen() {
               Your spaces ▾
             </button>
           </div>
-          {!spacesComing && joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
+          {mine.data && joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
           <h2 className="sr-only">Posts</h2>
         </div>
       )}
 
-      {isPending || (spacesComing && !posts?.length) ? <Waiting as="posts" n={3} className="mt-4" /> : null}
-      {posts?.length === 0 && !spacesComing ? (
+      {failed ? (
+        <DidNotLoad error={failed} again={() => Promise.all([mine.data ?? mine.refetch(), posts ?? feed.refetch()])} />
+      ) : null}
+      {!failed && (isPending || (spacesComing && !posts?.length)) ? (
+        <Waiting as="posts" n={3} className="mt-4" />
+      ) : null}
+      {posts?.length === 0 && mine.data ? (
         here || joinedOpen ? (
           <FirstPost spaceId={here?.id} />
         ) : (

@@ -5,7 +5,7 @@ import { useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-ro
 import { useQuery } from '@tanstack/react-query';
 import { api, errorCode, qk, type RoomMessage } from '@/data/api';
 import { ROOM_CAP_MIN, ROOM_MORE_TIME } from '@/data/api/types';
-import { Avatar, Button, EmptyPage, Lock, Tabs, useToast, useVisible, Waiting } from '@/ui';
+import { Avatar, Button, DidNotLoad, EmptyPage, Lock, Tabs, useToast, useVisible, Waiting } from '@/ui';
 import { useUi } from '@/lib/ui-store';
 import { journalRepo } from '@/data/journal/book';
 import { needsOpening } from '@/features/journal/lockStore';
@@ -46,7 +46,7 @@ export function RoomScreen() {
   const refresh = useRefreshRooms();
   const { askJoin, markSeen } = useRoomUi();
   const { setNotebook, setNotebookRoom } = useUi();
-  const { data: view, isPending } = useRoomView(id);
+  const { data: view, isPending, error, refetch } = useRoomView(id);
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const [tab, setTab] = useState<Tab>('chat');
   const [menu, setMenu] = useState<string | null>(null);
@@ -180,6 +180,7 @@ export function RoomScreen() {
         <RoomCode />
       </section>
     );
+  if (error && view === undefined) return <DidNotLoad error={error} again={refetch} />;
   if (!view || !room || ended) return <RoomAlreadyClosed room={here.current?.room ?? recalledRoom(id)} />;
   const left = closesAt !== undefined ? Math.max(0, Math.ceil((closesAt - now) / 1000)) : null;
 

@@ -37,6 +37,7 @@ async function run(force: boolean, minLifeMs: number): Promise<RefreshOutcome> {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(20_000), // everything else waits for this: it can't hang (a phone waking up, say)
     });
     if (r.status === 401 || r.status === 403) {
       notifySessionLost(); // also covers the background refresh, which has no caller to tell

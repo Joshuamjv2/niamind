@@ -3,7 +3,7 @@ import { useAuth } from '@/features/auth/store';
 import { Link, useParams } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Button, Waiting } from '@/ui';
+import { Button, DidNotLoad, Waiting } from '@/ui';
 import { SafetySheets } from '@/features/safety/SafetySheets';
 import { useSafety } from '@/features/safety/safetyStore';
 import { Handwriting, Paper, Postmark, RuledText, Signature, Stamp, WaxSeal } from '@/paper';
@@ -14,7 +14,12 @@ export function LetterReader() {
   const me = useAuth((st) => st.user);
   const { id } = useParams({ from: '/letters/$id' });
   const qc = useQueryClient();
-  const { data: letter, isPending } = useQuery({ queryKey: qk.letter(id), queryFn: () => api.letter(id) });
+  const {
+    data: letter,
+    isPending,
+    error,
+    refetch,
+  } = useQuery({ queryKey: qk.letter(id), queryFn: () => api.letter(id) });
   const [broken, setBroken] = useState(false);
   const safety = useSafety();
   const open = useMutation({
@@ -41,7 +46,7 @@ export function LetterReader() {
     return (
       <main className="mx-auto max-w-[480px] px-4">
         {back}
-        <p>This letter is not here any more.</p>
+        {error ? <DidNotLoad error={error} again={refetch} /> : <p>This letter is not here any more.</p>}
       </main>
     );
 

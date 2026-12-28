@@ -7,7 +7,7 @@ import { mediaApi } from '@/data/api/media';
 import { describeError } from '@/features/auth/messages';
 import { uploadPhoto } from '@/features/media/upload';
 import { PhotoViewer, viewerSource, type ViewerPhoto } from '@/ui/PhotoViewer';
-import { Button, emptyLink, emptyLinkQuiet, EmptyPage, QuickMenu, useToast, Waiting } from '@/ui';
+import { Button, DidNotLoad, emptyLink, emptyLinkQuiet, EmptyPage, QuickMenu, useToast, Waiting } from '@/ui';
 import { byMonth, dayLabel, dayOf, fromWhen, onThisDay } from './dates';
 import { AlbumFooter, CollectSheet, DeletePhotoSheet } from './AlbumFooter';
 import { PhonePictures } from './PhonePictures';
@@ -34,7 +34,7 @@ export function AlbumScreen({
 }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: albumKey(who),
     queryFn: () => albumApi.get(who),
     retry: (n, e) => errorCode(e) !== 'not_friends' && n < 2,
@@ -156,9 +156,11 @@ export function AlbumScreen({
     return (
       <div className="mt-6">
         {embedded ? null : <AlbumHeader who={who} album={data} />}
-        <p className="mt-4">
-          {notFriends ? 'Only friends see each other’s albums.' : 'We could not open this album right now.'}
-        </p>
+        {notFriends ? (
+          <p className="mt-4">Only friends see each other’s albums.</p>
+        ) : (
+          <DidNotLoad error={error} again={refetch} />
+        )}
       </div>
     );
   }

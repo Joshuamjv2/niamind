@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter, createMemoryHistory, type AnyRoute } from '@tanstack/react-router';
 import '@fontsource-variable/figtree/wght.css';
 import '@fontsource-variable/bricolage-grotesque/wght.css';
@@ -17,13 +17,12 @@ import { Splash } from './ui/Logo';
 import { Crashed } from './app/Crashed';
 import { watchForProblems } from './app/crash';
 import { liftSplash } from './app/boot';
+import { makeQueryClient } from './app/queries';
 
 // The person's theme and fonts go on before the first paint, so there is no flash of the default look.
 applyAppearance(loadAppearance());
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } },
-});
+const queryClient = makeQueryClient();
 
 // A hosted preview cannot use the address bar, so it keeps the route in memory.
 const history = import.meta.env.VITE_MEMORY_HISTORY ? createMemoryHistory({ initialEntries: ['/'] }) : undefined;

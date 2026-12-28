@@ -3,7 +3,7 @@ import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
-import { Avatar, Button, Dot, emptyLink, EmptyPage, EmptyRow, Tabs, useToast, Waiting } from '@/ui';
+import { Avatar, Button, DidNotLoad, Dot, emptyLink, EmptyPage, EmptyRow, Tabs, useToast, Waiting } from '@/ui';
 import {
   affirmRepo,
   draftRepo,
@@ -348,16 +348,22 @@ function Today({ todos }: { todos: Todo[] }) {
 }
 
 export function HomeScreen() {
-  const { data: letters = [], isPending: lettersComing } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
+  const got = useQuery({ queryKey: qk.letters, queryFn: api.letters });
+  const { data: letters = [], isPending: lettersComing } = got;
   const waiting = letters.filter((l) => l.dir === 'in' && !l.opened);
-  const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
+  const people = useQuery({ queryKey: qk.circle, queryFn: api.circle });
+  const circle = people.data;
   const asking = circle?.requests ?? [];
-  const { data: sent = [], isPending: sentComing } = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
+  const posted = useQuery({ queryKey: qk.sentToMe, queryFn: api.sentToMe });
+  const { data: sent = [], isPending: sentComing } = posted;
+  const fromFriends = [got, people, posted];
+  const failed = fromFriends.find((x) => x.error)?.error;
   const note = useNoteToSelf();
   const journal = useJournal((s) => s.status);
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
-  const { data: myPosts = [] } = useMyPosts();
+  const written = useMyPosts();
+  const myPosts = written.data ?? [];
   const mineNew = myPosts.some((p) => p.newLikes + p.newComments > 0);
   const [open, toggle] = useFolds();
   const fold = (k: Fold) => ({ open: open[k], onToggle: () => toggle(k) });
@@ -371,7 +377,11 @@ export function HomeScreen() {
       badge={myPosts.length || undefined}
       dot={mineNew}
     >
-      <YourPosts posts={myPosts} spaces={spaces} />
+      {written.error && !written.data ? (
+        <DidNotLoad error={written.error} again={written.refetch} className="mt-1" />
+      ) : (
+        <YourPosts posts={myPosts} spaces={spaces} />
+      )}
     </HomeSection>
   );
 
@@ -406,7 +416,13 @@ export function HomeScreen() {
           dot={sent.length + waiting.length > 0}
         >
           {sent.length + waiting.length + asking.length === 0 ? (
-            lettersComing || sentComing || !circle ? (
+            failed ? (
+              <DidNotLoad
+                error={failed}
+                again={() => Promise.all(fromFriends.filter((x) => x.error).map((x) => x.refetch()))}
+                className="mt-1"
+              />
+            ) : lettersComing || sentComing || !circle ? (
               <Waiting as="list" n={2} className="mt-1" />
             ) : circle.friends.length ? (
               <EmptyPage art="letter" line="Write to someone you miss">
