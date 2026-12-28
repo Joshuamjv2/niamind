@@ -339,6 +339,7 @@ async def test_worker_round_runs_every_job(storage: LocalStorage) -> None:
         "unconfirmed",
         "taken_down",
         "report_copies",
+        "letter_links",
         "files_moved",
         "updates",
         "sends",

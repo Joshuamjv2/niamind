@@ -24,6 +24,7 @@ from app.modules.rooms.schemas import (
     CAP_MIN,
     OpenRoomIn,
 )
+from app.modules.spaces import gathering
 from app.modules.spaces import service as spaces
 
 AGAIN = timedelta(seconds=10)
@@ -56,6 +57,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
     space = await spaces.get_by_slug(db, body.space_id) if body.space_id != "open" else None
     if space is None or space.status != "open" or not await spaces.is_member(db, space.id, user_id):
         raise forbidden("Rooms open inside a space you are in.")
+    gathering.check(space)
     now = _now()
     # one at a time, so a second tap or a retry on bad internet finds the room the first one opened
     await db.scalar(select(User.id).where(User.id == user_id).with_for_update())

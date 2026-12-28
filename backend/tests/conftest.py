@@ -46,6 +46,7 @@ os.environ.update(
     EMAIL_BACKEND="console",
     COOKIE_SECURE="false",
     LOG_LEVEL="WARNING",
+    SPACE_PEOPLE="1",  # new spaces open at once; test_gathering.py is about the waiting
     TEAM_TWO_STEP="false",  # test_two_step.py turns it on
 )
 

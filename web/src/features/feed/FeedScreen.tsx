@@ -105,12 +105,20 @@ export function FeedScreen() {
             </FoldSection>
           ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button className="!px-4" onClick={() => compose(here.id)}>
-              Post here
-            </Button>
-            <Button variant="secondary" className="!px-4" onClick={() => startRoom(here.id)}>
-              Open a room
-            </Button>
+            {here.gathering ? (
+              <Button className="!px-4" onClick={() => invite(here.id)}>
+                Invite friends
+              </Button>
+            ) : (
+              <>
+                <Button className="!px-4" onClick={() => compose(here.id)}>
+                  Post here
+                </Button>
+                <Button variant="secondary" className="!px-4" onClick={() => startRoom(here.id)}>
+                  Open a room
+                </Button>
+              </>
+            )}
             {(here.canEdit ?? here.mine) ? (
               <Button variant="secondary" className="!px-4" onClick={() => editSpace(here)}>
                 Edit
@@ -146,10 +154,7 @@ export function FeedScreen() {
                     }
                   },
                 },
-                {
-                  label: 'Invite friends',
-                  onSelect: () => invite(here.id),
-                },
+                ...(here.gathering ? [] : [{ label: 'Invite friends', onSelect: () => invite(here.id) }]),
                 {
                   label: 'Share',
                   onSelect: async () => {
@@ -177,9 +182,15 @@ export function FeedScreen() {
           </div>
           <WantsIn space={here} />
           <AskingBack space={here} />
-          <h2 className="nm-heading mt-7">Rooms</h2>
-          <RoomsBlock spaceId={here.id} hasOpen />
-          <h2 className="nm-heading mt-7">Posts</h2>
+          {here.gathering ? (
+            <EmptyPage art="post" line="Opens when a few more join" />
+          ) : (
+            <>
+              <h2 className="nm-heading mt-7">Rooms</h2>
+              <RoomsBlock spaceId={here.id} hasOpen />
+              <h2 className="nm-heading mt-7">Posts</h2>
+            </>
+          )}
         </section>
       ) : (
         <div className="mt-3">
@@ -204,7 +215,7 @@ export function FeedScreen() {
       {!failed && (isPending || (spacesComing && !posts?.length)) ? (
         <Waiting as="posts" n={3} className="mt-4" />
       ) : null}
-      {posts?.length === 0 && mine.data ? (
+      {posts?.length === 0 && mine.data && !here?.gathering ? (
         here || joinedOpen ? (
           <FirstPost spaceId={here?.id} />
         ) : (

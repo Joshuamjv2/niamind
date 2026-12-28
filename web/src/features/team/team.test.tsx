@@ -385,6 +385,28 @@ describe('the team page', () => {
     expect(await page.findByRole('button', { name: /Warm-up/ })).toBeInTheDocument();
   });
 
+  it('changes how many people a new space needs', async () => {
+    let need = 3;
+    const people = () => [
+      { key: 'space_people', label: 'People a new space needs', hint: '', value: need, default: 3, min: 1, max: 50 },
+    ];
+    server.use(
+      ...teamHandlers([]),
+      http.get(`${API}/v1/admin/limits`, () => HttpResponse.json(people())),
+      http.put(`${API}/v1/admin/limits`, async ({ request }) => {
+        need = ((await request.json()) as { values: { space_people: number } }).values.space_people;
+        return HttpResponse.json(people());
+      }),
+    );
+    renderApp('/team/approve');
+    const box = await screen.findByRole('region', { name: 'People a new space needs' });
+    const field = await within(box).findByRole('spinbutton');
+    await userEvent.clear(field);
+    await userEvent.type(field, '20');
+    await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(need).toBe(20));
+  });
+
   it('changes the photo limits, within their ranges', async () => {
     const sent: Record<string, number>[] = [];
     let limits = [

@@ -21,7 +21,7 @@ from app.mail_look import Button, app_url, write
 from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
-from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.circle.models import FriendRequest, Friendship, Letter, LetterLink
 from app.modules.emojis import service as emojis
 from app.modules.emojis.models import Emoji
 from app.modules.posts import files
@@ -411,6 +411,7 @@ async def remove(
         await _delete_message(db, target)
     elif kind == "letter":
         await db.execute(delete(Letter).where(Letter.id == target))
+        await db.execute(delete(LetterLink).where(LetterLink.id == target))
     elif kind == "emoji":
         await emojis.delete_for_all(db, target)  # from every library and message, picture too
     else:
@@ -449,6 +450,7 @@ async def wipe(db: AsyncSession, kind: str, target: uuid.UUID) -> None:
         await _delete_message(db, target)
     elif kind == "letter":
         await db.execute(delete(Letter).where(Letter.id == target))
+        await db.execute(delete(LetterLink).where(LetterLink.id == target))
         await db.commit()
     elif kind == "emoji":
         await emojis.delete_for_all(db, target)

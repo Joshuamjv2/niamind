@@ -19,6 +19,9 @@ class Mail:
     subject: str
     body: str  # plain words
     html: str | None = None  # the same, designed (see mail_look.py)
+    unsubscribe: str | None = (
+        None  # for mail nobody signed up for: a page that stops it with one POST
+    )
 
 
 class Mailer(Protocol):
@@ -43,6 +46,9 @@ class SmtpMailer:
         msg["From"] = s.email_from
         msg["To"] = mail.to
         msg["Subject"] = mail.subject
+        if mail.unsubscribe:
+            msg["List-Unsubscribe"] = f"<{mail.unsubscribe}>"
+            msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
         msg.set_content(mail.body)
         if mail.html:
             msg.add_alternative(mail.html, subtype="html")

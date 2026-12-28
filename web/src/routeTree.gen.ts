@@ -29,6 +29,7 @@ import { Route as AuthOfflineRouteImport } from './routes/auth.offline'
 import { Route as AuthSignupRouteImport } from './routes/auth.signup'
 import { Route as AuthTwoStepRouteImport } from './routes/auth.two-step'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
+import { Route as LetterCodeRouteImport } from './routes/letter.$code'
 import { Route as LettersIdRouteImport } from './routes/letters.$id'
 import { Route as LettersNewRouteImport } from './routes/letters.new'
 import { Route as AppAlbumIndexRouteImport } from './routes/_app/album.index'
@@ -140,6 +141,11 @@ const JoinSlugRoute = JoinSlugRouteImport.update({
   path: '/join/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LetterCodeRoute = LetterCodeRouteImport.update({
+  id: '/letter/$code',
+  path: '/letter/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LettersIdRoute = LettersIdRouteImport.update({
   id: '/letters/$id',
   path: '/letters/$id',
@@ -216,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/album/$id': typeof AppAlbumIdRoute
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/': typeof AppIndexRoute
@@ -280,6 +288,7 @@ export interface FileRoutesById {
   '/auth/signup': typeof AuthSignupRoute
   '/auth/two-step': typeof AuthTwoStepRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/letter/$code': typeof LetterCodeRoute
   '/letters/$id': typeof LettersIdRoute
   '/letters/new': typeof LettersNewRoute
   '/_app/': typeof AppIndexRoute
@@ -315,6 +324,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/two-step'
     | '/join/$slug'
+    | '/letter/$code'
     | '/letters/$id'
     | '/letters/new'
     | '/album/$id'
@@ -345,6 +355,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/two-step'
     | '/join/$slug'
+    | '/letter/$code'
     | '/letters/$id'
     | '/letters/new'
     | '/'
@@ -378,6 +389,7 @@ export interface FileRouteTypes {
     | '/auth/signup'
     | '/auth/two-step'
     | '/join/$slug'
+    | '/letter/$code'
     | '/letters/$id'
     | '/letters/new'
     | '/_app/'
@@ -403,6 +415,7 @@ export interface RootRouteChildren {
   AuthSignupRoute: typeof AuthSignupRoute
   AuthTwoStepRoute: typeof AuthTwoStepRoute
   JoinSlugRoute: typeof JoinSlugRoute
+  LetterCodeRoute: typeof LetterCodeRoute
   LettersIdRoute: typeof LettersIdRoute
   LettersNewRoute: typeof LettersNewRoute
 }
@@ -547,6 +560,13 @@ declare module '@tanstack/react-router' {
       path: '/join/$slug'
       fullPath: '/join/$slug'
       preLoaderRoute: typeof JoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/letter/$code': {
+      id: '/letter/$code'
+      path: '/letter/$code'
+      fullPath: '/letter/$code'
+      preLoaderRoute: typeof LetterCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/letters/$id': {
@@ -695,6 +715,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSignupRoute: AuthSignupRoute,
   AuthTwoStepRoute: AuthTwoStepRoute,
   JoinSlugRoute: JoinSlugRoute,
+  LetterCodeRoute: LetterCodeRoute,
   LettersIdRoute: LettersIdRoute,
   LettersNewRoute: LettersNewRoute,
 }

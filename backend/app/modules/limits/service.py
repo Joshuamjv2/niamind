@@ -14,7 +14,7 @@ from app.modules.accounts.models import User
 from app.modules.limits.models import AppLimit
 from app.modules.teamlog import service as teamlog
 
-Key = Literal["daily_uploads", "per_post", "space_photos", "album_photos"]
+Key = Literal["daily_uploads", "per_post", "space_photos", "album_photos", "space_people"]
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,7 @@ LIMITS: dict[Key, Limit] = {
         Limit("per_post", "Photos in one post", "", 1, 10, lambda s: s.media_max_per_post),
         Limit("space_photos", "Photos on a space", "", 1, 12, lambda s: s.space_photos_max),
         Limit("album_photos", "Photos in one album", "", 10, 5000, lambda s: s.album_max_photos),
+        Limit("space_people", "People a new space needs", "", 1, 50, lambda s: s.space_people),
     )
 }
 

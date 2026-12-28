@@ -46,6 +46,8 @@ class Button:
 @dataclass(frozen=True)
 class Small:
     text: str
+    link: str = ""  # words to tap after it, and where they go
+    url: str = ""
 
 
 Part = str | Code | Box | Button | Small
@@ -65,8 +67,8 @@ def _plain(p: Part) -> str:
             return f"{title}\n{line}"
         case Button(label, url):
             return f"{label}: {url}"
-        case Small(text):
-            return text
+        case Small(text, link, url):
+            return f"{text} {link}: {url}" if url else text
 
 
 def _designed(p: Part) -> str:
@@ -96,8 +98,11 @@ def _designed(p: Part) -> str:
                 f'<a href="{escape(url)}" style="display:block;padding:13px 20px;font-size:16px;line-height:1.3;'
                 f'font-weight:700;color:#FFFFFF;text-decoration:none">{escape(label)}</a></td></tr></table>'
             )
-        case Small(text):
-            return f'<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:{MUTED}">{escape(text)}</p>'
+        case Small(text, link, url):
+            tap = (
+                f' <a href="{escape(url)}" style="color:{MUTED}">{escape(link)}</a>' if url else ""
+            )
+            return f'<p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:{MUTED}">{escape(text)}{tap}</p>'
 
 
 def write(

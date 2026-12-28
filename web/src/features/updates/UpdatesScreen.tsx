@@ -91,7 +91,7 @@ function said(u: Update): Said {
         mark: (d.who ?? '?')[0]!.toUpperCase(),
         bg: 'var(--color-mint)',
         line: `${d.who ?? 'Someone'} asked to be friends`,
-        sub: d.via ? `From ${d.via}` : undefined,
+        sub: d.letter ? 'Joined from your letter' : d.via ? `From ${d.via}` : undefined,
         go: (p) => <Link to="/circle" {...p} />,
       };
     case 'space_invite':
@@ -106,8 +106,8 @@ function said(u: Update): Said {
       return {
         mark: title[0]!.toUpperCase(),
         bg: 'var(--color-mint)',
-        line: `${title} is open`,
-        sub: 'People can find it and join now',
+        line: `${title} is ${d.gathering ? 'approved' : 'open'}`,
+        sub: d.gathering ? 'It opens when a few more people join' : 'Posts and rooms are open',
         label: `Go to ${title}`,
         go: (p) => <Link to="/out-there" search={{ space } as never} {...p} />,
       };

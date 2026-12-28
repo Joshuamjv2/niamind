@@ -95,6 +95,14 @@ h2 { font-size: 26px; font-weight: 800; }
 .facts span { color: var(--muted); font-size: 16px; }
 .more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-weight: 700; color: var(--ink); }
 
+/* a letter from a link (niamind.com/letters/<code>): sealed until they open it in the app */
+.sealed .box { margin-top: 14px; padding: 34px 24px 30px; text-align: center; box-shadow: 3px 3px 0 var(--ink); }
+.sealed .seal { display: block; width: 112px; height: 112px; margin: 0 auto 18px; font-family: var(--display); }
+.sealed h1 { font-family: var(--hand); font-size: 36px; font-weight: 600; line-height: 1.1; letter-spacing: 0; overflow-wrap: anywhere; }
+.sealed p { margin: 12px 0 0; color: var(--muted); }
+.sealed .cta { margin-top: 24px; }
+button.btn { font-family: inherit; cursor: pointer; }
+
 .foot { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-wrap: wrap; gap: 8px 20px;
   border-top: 1.5px dashed var(--sand); font-size: 15px; }
 .foot a { color: var(--muted); }

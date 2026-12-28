@@ -126,9 +126,9 @@ async def letters(db: Session, user: CurrentUser) -> list[LetterOut]:
 
 @router.post("/v1/letters", response_model=SentOut, status_code=201)
 async def send(body: LetterIn, db: Session, user: ConfirmedUser) -> SentOut:
-    """One stamp. Arrives at the next post. `not_friends`, `no_stamps`."""
-    lid, at = await service.send(db, user, body)
-    return SentOut(id=lid, deliver_at=at)
+    """One stamp. Arrives at the next post. `not_friends`, `no_stamps`, `one_waiting`."""
+    lt = await service.send(db, user, body)
+    return SentOut(id=lt.id, deliver_at=lt.deliver_at, held=lt.held)
 
 
 @router.get("/v1/letters/{letter_id}", response_model=LetterOut)

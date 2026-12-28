@@ -46,9 +46,10 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
   const t = q.trim().toLowerCase();
   const isMine = (id: string) => mine.some((m) => m.id === id);
   const yours = [...mine]
+    .filter((s) => !s.gathering)
     .filter((s) => !t || `${s.title} ${s.about}`.toLowerCase().includes(t))
     .sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)));
-  const others = found.filter((s) => s.status === 'open' && !s.private && !isMine(s.id));
+  const others = found.filter((s) => s.status === 'open' && !s.gathering && !s.private && !isMine(s.id));
   const picked = mine.find((s) => s.id === value) ?? (other?.id === value ? other : undefined);
   const pick = (s: Space) => {
     setOpen(false);

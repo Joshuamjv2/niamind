@@ -35,6 +35,8 @@ class Space(Base):
     # house rules: [{"title": "Be kind", "detail": "..."}], shown before anyone joins
     rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     status: Mapped[str] = mapped_column(Text, server_default="open")
+    # open to join, but posts and rooms wait for enough people (gathering.py)
+    gathering: Mapped[bool] = mapped_column(server_default=false())
     # private: people ask to join and a keeper lets them in. Its name and description can still be found
     private: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

@@ -40,7 +40,9 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **The journal lives in the account** (23 Dec 2026), so it's there on any phone. It's encrypted, but with our key: the
   privacy page says so. People can put a lock of their own on it. Old pages still on a phone move when their owner says
   so (`web/src/data/journal/moving.ts`); that code can go once nobody has any left.
-- **New spaces wait for the team.** The "8 people first" rule is gone. The switch is under Team › Spaces to approve.
+- **New spaces wait for the team**, then open for posts and rooms once enough people are in (`spaces/gathering.py`).
+  The number (1 to 50, usually 3; 1 = nobody waits) and the approving switch are under Team › Spaces to approve. Open
+  once is open for good. The app says "a few more", never how many.
 - **Who sees you in a space**: only friends, and only if you switch it on for that space.
 - **Reaching people needs a confirmed email**; reading, joining and the journal don't. The app asks for the 6 digits and
   then does what you were doing (`web/src/data/http/confirmFirst.ts`).
@@ -73,6 +75,9 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Out of a space is out of its rooms** (left or taken out, `rooms/leaving.py`): a room nobody else hosts closes with
   the usual warning, or is called off if it hadn't started. Listeners can't share notes, the same as messages.
 - Two people who blocked each other still see each other's face in a room, never what the other says.
+- **Letters to someone not on Niamind** (`circle/links.py`): a link that opens without an account, for 30 days, or one
+  email that never quotes the letter. The address isn't kept; "Don't email me again" keeps only a scrambled mark. Whoever
+  writes back becomes a friend request, and their reply waits for the yes. The page is `niamind.com/letters/<code>`.
 - **Answers carry only what the app shows.** Add a field to a response when a screen needs it, not before.
 - **Members' emails**: only Josh sees one, on a person's card or profile (`User.is_owner`: on the team, second step
   given, confirmed address = `owner_email`). Never in a list, and never journals, letters or private photos: the

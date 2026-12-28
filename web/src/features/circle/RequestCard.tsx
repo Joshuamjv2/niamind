@@ -12,7 +12,11 @@ type Request = Circle['requests'][number];
 export const sharedCount = (n: number) => `You share ${n > 4 ? '4+' : n} spaces`;
 /** The same, as one line of words, for places that only mention the request. */
 export const sharedLine = (r: Request) =>
-  r.spaces.length > 1 ? sharedCount(r.spaces.length) : `You are both in ${r.spaces[0]?.title ?? r.via}`;
+  r.byLetter
+    ? 'Joined from your letter'
+    : r.spaces.length > 1
+      ? sharedCount(r.spaces.length)
+      : `You are both in ${r.spaces[0]?.title ?? r.via}`;
 
 /** Someone asking to be friends: who, the spaces you share, then Not now and Accept underneath. */
 export function RequestCard({ r, onAccept, onDecline }: { r: Request; onAccept: () => void; onDecline: () => void }) {
@@ -28,7 +32,10 @@ export function RequestCard({ r, onAccept, onDecline }: { r: Request; onAccept: 
           <p className="m-0 font-bold">
             <PersonName p={r.person} />
           </p>
-          {r.spaces.length === 0 ? <p className="m-0 text-sm text-muted">You are both in {r.via}</p> : null}
+          {r.byLetter ? <p className="m-0 text-sm text-muted">Joined from your letter</p> : null}
+          {!r.byLetter && r.spaces.length === 0 ? (
+            <p className="m-0 text-sm text-muted">You are both in {r.via}</p>
+          ) : null}
           {r.spaces.length === 1 ? (
             <button type="button" onClick={() => setSpace(r.spaces[0]!)} className={link}>
               You are both in {r.spaces[0]!.title}

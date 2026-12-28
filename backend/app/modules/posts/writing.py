@@ -15,6 +15,7 @@ from app.modules.posts.schemas import (
     NewPostIn,
     PostSettingsIn,
 )
+from app.modules.spaces import gathering
 from app.modules.spaces.service import get_by_slug, is_member
 from app.modules.voice import service as voice
 
@@ -23,6 +24,7 @@ async def create(db: AsyncSession, user_id: uuid.UUID, body: NewPostIn) -> uuid.
     space = await get_by_slug(db, body.space_id)
     if space.status != "open" or not await is_member(db, space.id, user_id):
         raise forbidden("You can post in open spaces you are in.")
+    gathering.check(space)
     post = Post(
         space_id=space.id,
         author_id=user_id,

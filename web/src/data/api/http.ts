@@ -69,6 +69,7 @@ type SpaceDto = {
   new_title?: string | null;
   shown?: boolean;
   private?: boolean;
+  gathering?: boolean;
   asked?: Space['asked'] | null;
   invited?: boolean;
   wants_in?: { person: PersonDto; words: string; at: string }[];
@@ -169,8 +170,15 @@ type LetterDto = {
 };
 type CircleDto = {
   friends: PersonDto[];
-  requests: { id: string; person: PersonDto; via: string; spaces?: { slug: string; title: string }[] }[];
+  requests: {
+    id: string;
+    person: PersonDto;
+    via: string;
+    by_letter?: boolean;
+    spaces?: { slug: string; title: string }[];
+  }[];
   asked: PersonDto[];
+  write_back?: string[];
 };
 type CommentDto = {
   id: string;
@@ -233,6 +241,7 @@ const space = (s: SpaceDto): Space => ({
     : {}),
   ...(s.shown ? { shown: true } : {}),
   ...(s.private ? { private: true } : {}),
+  ...(s.gathering ? { gathering: true } : {}),
   ...(s.asked ? { asked: s.asked } : {}),
   ...(s.invited ? { invited: true } : {}),
   ...(s.wants_in?.length
@@ -349,9 +358,11 @@ const letter = (l: LetterDto): Letter => ({
   when:
     l.status === 'returned'
       ? 'Came back unread'
-      : l.status === 'sealed'
-        ? 'Sealed, on its way'
-        : `${l.dir === 'in' ? 'Arrived' : 'Delivered'} ${ago(l.deliver_at).toLowerCase()}`,
+      : l.status === 'held'
+        ? `Waiting for ${l.person.name}’s yes`
+        : l.status === 'sealed'
+          ? 'Sealed, on its way'
+          : `${l.dir === 'in' ? 'Arrived' : 'Delivered'} ${ago(l.deliver_at).toLowerCase()}`,
 });
 
 const enc = encodeURIComponent;
@@ -604,11 +615,13 @@ export const httpApi = {
     return {
       friends: c.friends.map(person),
       asked: c.asked.map(person),
+      writeBack: c.write_back ?? [],
       requests: c.requests.map((r) => ({
         id: r.id,
         personId: who(r.person.id),
         person: person(r.person),
         via: r.via,
+        byLetter: !!r.by_letter,
         spaces: r.spaces ? r.spaces.map((x) => ({ id: x.slug, title: x.title })) : [],
       })),
     };
@@ -651,5 +664,6 @@ export const httpApi = {
     const s = await call<{ left: number; per_week: number; resets_at: string }>('/v1/me/stamps');
     return { left: s.left, perWeek: s.per_week, resetsAt: s.resets_at };
   },
-  sendLetter: (input: SendLetterInput) => call<{ id: string }>('/v1/letters', { method: 'POST', body: input }),
+  sendLetter: (input: SendLetterInput) =>
+    call<{ id: string; held?: boolean }>('/v1/letters', { method: 'POST', body: input }),
 } satisfies Full;

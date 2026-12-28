@@ -6,7 +6,8 @@ import { api, qk } from '@/data/api';
 import { Button, DidNotLoad, Waiting } from '@/ui';
 import { SafetySheets } from '@/features/safety/SafetySheets';
 import { useSafety } from '@/features/safety/safetyStore';
-import { Handwriting, Paper, Postmark, RuledText, Signature, Stamp, WaxSeal } from '@/paper';
+import { WaxSeal } from '@/paper';
+import { TheLetter } from './TheLetter';
 import { BackIcon } from '@/app/shell/icons';
 
 /** Reading a letter. Unopened letters arrive sealed; breaking the seal is the only way in. */
@@ -51,6 +52,8 @@ export function LetterReader() {
     );
 
   const from = letter.person;
+  // the seal is the writer's, on the ones you sent too
+  const initial = ((letter.dir === 'in' ? from.name : me?.display_name) ?? 'N').slice(0, 1);
   const sealed = letter.dir === 'in' && !letter.opened && !broken;
 
   return (
@@ -62,7 +65,7 @@ export function LetterReader() {
 
       {sealed ? (
         <div className="grid place-items-center gap-5 rounded-2xl border-[1.5px] border-ink bg-paper px-6 py-12 text-center shadow-[3px_3px_0_var(--color-shadow)]">
-          <WaxSeal seed={letter.id} letter={(from.name ?? 'N').slice(0, 1)} />
+          <WaxSeal seed={letter.id} letter={initial} />
           <p className="m-0 font-hand text-[30px] font-semibold leading-tight">{from.name} sealed this for you.</p>
           <p className="m-0 text-muted">
             {letter.when}. Open it when you are ready. There is no rush and nobody sees when you read it.
@@ -70,20 +73,13 @@ export function LetterReader() {
           <Button onClick={() => open.mutate()}>Break the seal</Button>
         </div>
       ) : (
-        <Paper tint={letter.paper} seed={letter.id} mode={letter.style} folds label="Letter">
-          <div className="np-head">
-            <p className="np-to">To {letter.dir === 'in' ? (me?.display_name?.split(' ')[0] ?? 'you') : from.name},</p>
-            <Postmark date={letter.postmark} />
-            <Stamp />
-          </div>
-          <RuledText className="px-[18px] pl-[54px]">
-            {letter.style === 'hand' ? <Handwriting text={letter.body} seed={letter.id} /> : letter.body}
-          </RuledText>
-          <div className="np-foot">
-            <div>{letter.signature ? <Signature path={letter.signature} /> : null}</div>
-            <WaxSeal seed={letter.id} letter={(from.name ?? 'N').slice(0, 1)} />
-          </div>
-        </Paper>
+        <TheLetter
+          to={letter.dir === 'in' ? (me?.display_name?.split(' ')[0] ?? 'you') : from.name}
+          from={initial}
+          postmark={letter.postmark}
+          seed={letter.id}
+          l={letter}
+        />
       )}
 
       {!sealed && letter.dir === 'in' ? (

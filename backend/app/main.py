@@ -18,6 +18,7 @@ from app.modules.accounts.router import auth, me
 from app.modules.accounts.team import team
 from app.modules.accounts.two_step_router import router as two_step
 from app.modules.album.router import router as album
+from app.modules.circle.links import router as letter_links
 from app.modules.circle.router import router as circle
 from app.modules.dev.router import router as dev
 from app.modules.emojis.router import router as emojis
@@ -137,6 +138,7 @@ def create_app() -> FastAPI:
     app.include_router(updates, dependencies=Limited)
     app.include_router(removals, dependencies=Limited)
     app.include_router(circle, dependencies=Limited)
+    app.include_router(letter_links, dependencies=Limited)
     app.include_router(album, dependencies=Limited)
     app.include_router(voice, dependencies=Limited)
     app.include_router(emojis, dependencies=Limited)

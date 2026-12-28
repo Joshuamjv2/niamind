@@ -17,6 +17,7 @@ from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.limits.models import AppLimit
 from app.modules.safety.service import team_emails
+from app.modules.spaces import gathering
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import get_by_slug, slugify
 from app.modules.teamlog import service as teamlog
@@ -114,11 +115,19 @@ async def _open(db: AsyncSession, space: Space, by: uuid.UUID | None = None) -> 
         space.slug = slug
     space.status, space.opened_at = "open", datetime.now(UTC)
     space.no_reason, space.no_words = None, ""
+    await gathering.starts(db, space)
     for person in list(
         await db.scalars(select(SpaceMember.user_id).where(SpaceMember.space_id == space.id))
     ):
         if person != by:
-            updates.tell(db, person, "space_opened", space=space.slug, title=space.title)
+            updates.tell(
+                db,
+                person,
+                "space_opened",
+                space=space.slug,
+                title=space.title,
+                gathering=space.gathering or None,
+            )
 
 
 async def ask_name(db: AsyncSession, space: Space, by: uuid.UUID, title: str) -> None:

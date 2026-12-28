@@ -42,7 +42,7 @@ const SCREENS: Record<TeamPart, () => ReactNode> = {
   rooms: TeamRooms,
   more: More,
   topics: TeamTopics,
-  limits: TeamLimits,
+  limits: () => <TeamLimits />,
   us: () => (
     <>
       <TeamMembers />

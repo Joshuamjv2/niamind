@@ -19,12 +19,16 @@ class RequestOut(BaseModel):
     person: PersonOut
     via: str
     spaces: list[SpaceRefOut] = []  # every open space you are both in now
+    by_letter: bool = False  # they joined from a letter you wrote them
 
 
 class CircleOut(BaseModel):
     friends: list[PersonOut]
     requests: list[RequestOut]  # people asking you
     asked: list[PersonOut]  # people you asked, still waiting
+    write_back: list[
+        uuid.UUID
+    ] = []  # of those, whose letter brought you here: you can write already
 
 
 class AskIn(BaseModel):
@@ -45,8 +49,7 @@ class PersonCardOut(BaseModel):
     email: str | None = None  # for Niamind's owner only; left out for everyone else
 
 
-class LetterIn(BaseModel):
-    to: uuid.UUID
+class LetterWords(BaseModel):
     body: str = Field(min_length=1, max_length=1500)
     paper: Literal["cream", "sky", "blush", "sage"] = "cream"
     style: Literal["hand", "lined", "plain"] = "hand"
@@ -61,6 +64,10 @@ class LetterIn(BaseModel):
         return v
 
 
+class LetterIn(LetterWords):
+    to: uuid.UUID
+
+
 class LetterOut(BaseModel):
     id: uuid.UUID
     dir: Literal["in", "out"]
@@ -70,13 +77,14 @@ class LetterOut(BaseModel):
     style: str
     signature: str
     deliver_at: datetime
-    status: Literal["sealed", "delivered", "returned"]
+    status: Literal["sealed", "held", "delivered", "returned"]
     opened: bool
 
 
 class SentOut(BaseModel):
     id: uuid.UUID
     deliver_at: datetime
+    held: bool = False  # it waits until they say yes to being friends
 
 
 class StampsOut(BaseModel):

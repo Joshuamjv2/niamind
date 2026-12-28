@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.errors import AppError
 from app.modules.accounts.deps import Session
+from app.modules.circle import links
 from app.modules.emojis.words import plain
 from app.modules.media import service as media
 from app.modules.media.schemas import MediaOut
@@ -48,23 +49,25 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
 
 
-def _headers() -> dict[str, str]:
-    """A strict policy of its own: no scripts at all; styles and fonts from the website it's shown on (with or
+def _headers(*, secret: bool = False) -> dict[str, str]:
+    """`secret`: a letter's page. A strict policy of its own: no scripts at all; styles and fonts from the website it's shown on (with or
     without www: the website passes the page through, so its files come from the same place); photos from
     the photo store."""
     storage = get_storage()
     images = {"'self'"}
     if storage is not None:
         images.add(_origin(storage.public_url("x")))
+    form = "'self'" if secret else "'none'"
     return {
         "Content-Security-Policy": (
             "default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; "
             f"img-src {' '.join(sorted(images))} data:; "
-            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            f"base-uri 'none'; form-action {form}; frame-ancestors 'none'"
         ),
         "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Cache-Control": CACHE,
+        # a letter's address is its key: never kept in between, never passed on
+        "Referrer-Policy": "no-referrer" if secret else "strict-origin-when-cross-origin",
+        "Cache-Control": "no-store" if secret else CACHE,
     }
 
 
@@ -416,3 +419,76 @@ async def post_image(post_id: uuid.UUID, db: Session) -> Response:
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff"},
     )
+
+
+# ---------- a letter from a link ----------
+# niamind.com/letters/<code>, also what a chat app reads for its preview: who wrote and a picture of a sealed
+# letter. Never a word of it: those are fetched by the app when the seal is broken (circle/links.py).
+
+WAX = "M63 34 60 44 57 52 48 57 41 62 32 61 23 60 16 54 9 47 7 38 6 29 11 21 17 13 26 9 35 5 44 9 52 13 58 21Z"
+
+
+def _seal(letter: str) -> str:
+    return (
+        '<svg class="seal" viewBox="0 0 68 68" aria-hidden="true">'
+        f'<path d="{WAX}" fill="#C2410C" stroke="#7A2605"/>'
+        '<circle cx="34" cy="34" r="19" fill="none" stroke="#8A2C06" stroke-width="1.6"/>'
+        '<text x="34" y="42" text-anchor="middle" font-size="23" font-weight="800" fill="#F0753F">'
+        f"{escape(letter)}</text></svg>"
+    )
+
+
+def _letter_page(title: str, inner: str, head: str = "", status: int = 200) -> Response:
+    html = _shell(
+        title,
+        f'<meta name="robots" content="noindex">\n  {head}',
+        f'<article class="space sealed"><div class="box">{inner}</div></article>',
+    )
+    return Response(html, status_code=status, media_type="text/html", headers=_headers(secret=True))
+
+
+@router.get("/letters/{code}")
+async def letter_page(code: str, db: Session) -> Response:
+    s = get_settings()
+    found = await links.find(db, code)
+    if found is None:
+        return _letter_page(
+            "A letter on Niamind",
+            "<h1>This letter isn’t here any more</h1><p>Ask your friend to send another.</p>",
+            status=404,
+        )
+    link, writer = found
+    who = links.first_name(writer)
+    title = f"{who} wrote you a letter"
+    head = f"""<meta name="description" content="Open it when you’re ready.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Niamind">
+  <meta property="og:title" content="{escape(title)}">
+  <meta property="og:description" content="Open it when you’re ready.">
+  <meta property="og:image" content="{s.site_url}/letter.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A sealed letter">
+  <meta name="twitter:card" content="summary_large_image">"""
+    go = f"{s.frontend_url}/letter/{link.code}"
+    inner = f"""{_seal(who[:1])}
+      <h1>{escape(who)} sealed this for you.</h1>
+      <p>Open it when you’re ready. You don’t need an account to read it.</p>
+      <p class="cta"><a class="btn" href="{escape(go)}">Break the seal</a></p>"""
+    return _letter_page(title, inner, head)
+
+
+@router.get("/letters/no-more/{who}")
+async def no_more_page(who: str) -> Response:
+    """Asks first: email apps open links by themselves."""
+    inner = """<h1>No more letters by email?</h1>
+      <p>We won’t email you anyone’s letter again.</p>
+      <form method="post" class="cta"><button class="btn" type="submit">Don’t email me again</button></form>"""
+    return _letter_page("No more letters by email", inner)
+
+
+@router.post("/letters/no-more/{who}")
+async def no_more(who: str, db: Session) -> Response:
+    if len(who) == 64 and all(c in "0123456789abcdef" for c in who):
+        await links.no_more(db, who)
+    return _letter_page("Done", "<h1>Done</h1><p>We won’t email you letters again.</p>")

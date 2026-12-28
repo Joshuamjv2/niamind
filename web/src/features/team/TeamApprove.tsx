@@ -10,6 +10,7 @@ import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { HouseRules } from '@/features/spaces/HouseRules';
 import { SpacePhotos } from '@/features/spaces/SpacePhotos';
 import { TopicChips } from '@/features/spaces/TopicChips';
+import { TeamLimits } from './TeamLimits';
 import { Button, Chip, DidNotLoad, EmptyPage, Sheet, Switch, useToast, Waiting } from '@/ui';
 
 /** New spaces and new names, waiting for a yes or a no, the longest wait first. And whether they wait at all. */
@@ -43,6 +44,7 @@ export function TeamApprove() {
           onChange={(on) => set.mutate(on)}
         />
       </div>
+      <TeamLimits spaces />
       {spaces.isPending ? <Waiting as="cards" n={2} className="mt-5" /> : null}
       {spaces.isError ? <DidNotLoad error={spaces.error} again={spaces.refetch} className="mt-5" /> : null}
       {spaces.isSuccess && !waiting.length && !names.length ? <EmptyPage art="quiet" line="Nothing waiting" /> : null}

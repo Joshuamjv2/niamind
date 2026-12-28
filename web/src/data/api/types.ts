@@ -49,6 +49,8 @@ export type Space = {
   canDelete?: boolean;
   /** people ask to join, and a keeper lets them in */
   private?: boolean;
+  /** it can be joined, but posts and rooms open once a few more people are in it */
+  gathering?: boolean;
   /** you asked to join this private one; after a "not now" you can ask again in a week */
   asked?: 'waiting' | 'not_now';
   /** a keeper of this private one invited you: you can just join */
@@ -278,7 +280,7 @@ export type NewPostInput = {
   commentsOff?: boolean;
 };
 
-type LetterStatus = 'sealed' | 'delivered' | 'returned';
+type LetterStatus = 'sealed' | 'held' | 'delivered' | 'returned';
 export type Letter = {
   id: string;
   dir: 'in' | 'out';
@@ -315,12 +317,13 @@ export type PersonCard = {
 };
 
 /** `spaces`: every open space you are both in now (`via` is the one they asked from). */
-type FriendRequest = { id: string; personId: string; via: string; spaces: SpaceRef[] };
+type FriendRequest = { id: string; personId: string; via: string; spaces: SpaceRef[]; byLetter?: boolean };
 export type SpaceRef = { id: string; title: string };
 export type Circle = {
   friends: Person[];
   requests: (FriendRequest & { person: Person })[];
   /** people you asked, still waiting */ asked: Person[];
+  /** of those, whoever's letter brought you here: you can write already */ writeBack?: string[];
 };
 export type SendLetterInput = { to: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 
@@ -359,9 +362,12 @@ export type Update = {
     | 'room_moved'
     | 'room_off';
   data: {
+    letter?: string;
     room?: string;
     starts_at?: string;
     who?: string;
+    /** approved, but it opens once a few more people are in it */
+    gathering?: boolean;
     via?: string;
     space?: string;
     title?: string;

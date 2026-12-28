@@ -62,6 +62,7 @@ export function JoinSpaceScreen() {
           <HouseRules rules={space.rules} title="House rules" />
         </div>
       ) : null}
+      {space.gathering ? <p className="mb-0 mt-5 font-bold">Opens when a few more join</p> : null}
       <div className="mt-5">
         <WayIn
           space={space}

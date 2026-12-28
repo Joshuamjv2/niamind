@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.errors import AppError, forbidden, not_found
 from app.modules.accounts.models import Profile, User
 from app.modules.accounts.people import PersonOut, people_by_id
-from app.modules.circle.models import FriendRequest, Friendship, Letter
+from app.modules.circle.models import FriendRequest, Friendship, Letter, LetterLink
 from app.modules.circle.schemas import (
     CircleOut,
     LetterIn,
@@ -107,11 +107,8 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
             )
         ).all()
     )
-    outgoing = list(
-        (
-            await db.scalars(select(FriendRequest.to_id).where(FriendRequest.from_id == user_id))
-        ).all()
-    )
+    sent = list(await db.scalars(select(FriendRequest).where(FriendRequest.from_id == user_id)))
+    outgoing = [r.to_id for r in sent]
     people = await people_by_id(db, {*friends, *outgoing, *(r.from_id for r in incoming)})
     return CircleOut(
         friends=sorted((people[f] for f in friends if f in people), key=lambda p: p.name.lower()),
@@ -121,11 +118,13 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
                 person=people[r.from_id],
                 via=r.via,
                 spaces=await shared_space_refs(db, user_id, r.from_id),
+                by_letter=r.by_letter,
             )
             for r in incoming
             if r.from_id in people
         ],
         asked=[people[u] for u in outgoing if u in people],
+        write_back=[r.to_id for r in sent if r.by_letter and r.to_id in people],
     )
 
 
@@ -163,6 +162,25 @@ async def _befriend(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> None:
                 and_(FriendRequest.from_id == b, FriendRequest.to_id == a),
             )
         )
+    )
+    # what they wrote back while they waited goes with the next post
+    for lt in await db.scalars(select(Letter).where(_held_between(a, b)).with_for_update()):
+        to = await db.get(User, lt.to_id)
+        lt.held, lt.deliver_at = False, next_post(_now(), _tz(to.timezone if to else None))
+        await _will_land(db, lt)
+
+
+# a letter that waits for a yes: far enough away that nothing thinks it has arrived
+HELD = timedelta(days=3650)
+
+
+def _held_between(a: uuid.UUID, b: uuid.UUID) -> ColumnElement[bool]:
+    return and_(
+        Letter.held,
+        or_(
+            and_(Letter.from_id == a, Letter.to_id == b),
+            and_(Letter.from_id == b, Letter.to_id == a),
+        ),
     )
 
 
@@ -207,14 +225,19 @@ async def drop_request(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -
     req = await db.get(FriendRequest, request_id)
     if req is None or me not in (req.to_id, req.from_id):
         raise not_found("That request is not there any more.")
-    await db.delete(req)
+    await _drop(db, req)
     await db.commit()
+
+
+async def _drop(db: AsyncSession, req: FriendRequest) -> None:
+    await db.delete(req)
+    await db.execute(delete(Letter).where(_held_between(req.from_id, req.to_id)))
 
 
 async def take_back(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> None:
     req = await _request_between(db, me, other)
     if req:
-        await db.delete(req)
+        await _drop(db, req)
         await db.commit()
 
 
@@ -262,6 +285,17 @@ async def stamps(db: AsyncSession, user: User) -> StampsOut:
         )
         or 0
     )
+    # one in a link uses a stamp too; once somebody joined from it, it's counted among the letters
+    used += (
+        await db.scalar(
+            select(func.count()).where(
+                LetterLink.from_id == user.id,
+                LetterLink.created_at >= start,
+                LetterLink.taken_at.is_(None),
+            )
+        )
+        or 0
+    )
     per_week = get_settings().stamps_per_week
     return StampsOut(
         left=max(0, per_week - used), per_week=per_week, resets_at=start + timedelta(days=7)
@@ -271,9 +305,11 @@ async def stamps(db: AsyncSession, user: User) -> StampsOut:
 # ---------- letters ----------
 
 
-def _status(letter: Letter, now: datetime) -> Literal["sealed", "delivered", "returned"]:
+def _status(letter: Letter, now: datetime) -> Literal["sealed", "held", "delivered", "returned"]:
     if letter.returned_at is not None:
         return "returned"
+    if letter.held:
+        return "held"
     return "delivered" if letter.deliver_at <= now else "sealed"
 
 
@@ -349,11 +385,17 @@ async def mark_opened(db: AsyncSession, me: uuid.UUID, letter_id: uuid.UUID) -> 
     await db.commit()
 
 
-async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID, datetime]:
+async def send(db: AsyncSession, user: User, body: LetterIn) -> Letter:
     # lock the writer's row so two letters sent at once cannot share a stamp
     await db.execute(select(User.id).where(User.id == user.id).with_for_update())
-    if not await are_friends(db, user.id, body.to):
-        raise AppError("not_friends", "Letters go only to friends.", 403)
+    held = not await are_friends(db, user.id, body.to)
+    if held:
+        # they joined from this person's letter and write back: one, which waits for the yes
+        asked = await _request_between(db, user.id, body.to)
+        if asked is None or not asked.by_letter:
+            raise AppError("not_friends", "Letters go only to friends.", 403)
+        if await db.scalar(select(Letter.id).where(_held_between(user.id, body.to))):
+            raise AppError("one_waiting", "Your first letter is still waiting for their yes.", 409)
     if (await stamps(db, user)).left < 1:
         raise AppError("no_stamps", "You are out of stamps this week.", 409)
     now = _now()
@@ -366,23 +408,34 @@ async def send(db: AsyncSession, user: User, body: LetterIn) -> tuple[uuid.UUID,
         style=body.style,
         signature=body.signature,
         created_at=now,
-        deliver_at=next_post(now, _tz(to.timezone if to else None)),
+        deliver_at=now + HELD if held else next_post(now, _tz(to.timezone if to else None)),
+        held=held,
     )
     db.add(lt)
     await db.flush()
-    # nobody hears anything until it lands: then their bell, their phone, and the writer's bell
-    updates.tell(db, body.to, "letter", at=lt.deliver_at, who=user.display_name, letter=str(lt.id))
-    push.later(db, body.to, "letter", lt.id, user.display_name, lt.deliver_at)
+    if not held:
+        await _will_land(db, lt)
+    await db.commit()
+    return lt
+
+
+async def _will_land(db: AsyncSession, lt: Letter) -> None:
+    """Nobody hears anything until it lands: then their bell, their phone, and the writer's bell."""
+    writer, reader = await db.get(User, lt.from_id), await db.get(User, lt.to_id)
+    if writer is None or reader is None:
+        return
+    updates.tell(
+        db, reader.id, "letter", at=lt.deliver_at, who=writer.display_name, letter=str(lt.id)
+    )
+    push.later(db, reader.id, "letter", lt.id, writer.display_name, lt.deliver_at)
     updates.tell(
         db,
-        user.id,
+        writer.id,
         "letter_arrived",
         at=lt.deliver_at,
-        who=to.display_name if to else None,
+        who=reader.display_name,
         letter=str(lt.id),
     )
-    await db.commit()
-    return lt.id, lt.deliver_at
 
 
 async def find_people(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PersonOut]:

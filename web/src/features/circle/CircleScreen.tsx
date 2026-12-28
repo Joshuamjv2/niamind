@@ -18,6 +18,8 @@ import {
 import { StampRow } from '@/features/letters/StampRow';
 import { usePersonSheet } from '@/features/people/personSheetStore';
 import { RequestCard } from './RequestCard';
+import { letterLinks, letterLinksKey } from '@/data/api/letterLinks';
+import { SendLink } from '@/features/letters/LinkSheet';
 
 export function CircleScreen() {
   const qc = useQueryClient();
@@ -30,6 +32,9 @@ export function CircleScreen() {
   const received = letters.filter((l) => l.dir === 'in');
   // the server already drops arrived ones; this also keeps an older server's answer honest
   const onTheWay = letters.filter((l) => l.dir === 'out' && l.status !== 'delivered');
+  const { data: links = [] } = useQuery({ queryKey: letterLinksKey, queryFn: letterLinks.mine });
+  const [linkId, setLinkId] = useState<string | null>(null);
+  const link = links.find((x) => x.id === linkId);
   const [showWay, setShowWay] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: qk.circle });
   const accept = useMutation({
@@ -144,6 +149,28 @@ export function CircleScreen() {
             </span>
           </Link>
         ))}
+      </Sheet>
+
+      {links.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          onClick={() => setLinkId(x.id)}
+          className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-2xl border-[1.5px] border-ink bg-paper p-3 text-left text-ink"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Sealed for {x.name}</span>
+            <span className="block text-sm text-muted">
+              Link works until {new Date(x.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-xl">
+            ›
+          </span>
+        </button>
+      ))}
+      <Sheet open={!!link} onClose={() => setLinkId(null)} title={link ? `Sealed for ${link.name}` : ''}>
+        {link ? <SendLink key={link.id} link={link} onGone={() => setLinkId(null)} /> : null}
       </Sheet>
 
       <FoldSection title="Letters">

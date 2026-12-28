@@ -18,13 +18,21 @@
       "destination": "https://api.niamind.com/p/posts/:id"
     },
     {
+      "source": "/letters/no-more/:who",
+      "destination": "https://api.niamind.com/p/letters/no-more/:who"
+    },
+    {
+      "source": "/letters/:code",
+      "destination": "https://api.niamind.com/p/letters/:code"
+    },
+    {
       "source": "/sitemap-spaces.xml",
       "destination": "https://api.niamind.com/p/sitemap-spaces.xml"
     }
   ],
   "headers": [
     {
-      "source": "/((?!spaces/|posts/).*)",
+      "source": "/((?!spaces/|posts/|letters/).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",

@@ -17,6 +17,7 @@ from app.http import close_http, get_http
 from app.mailer import get_mailer
 from app.modules.accounts import devices, two_step
 from app.modules.accounts.models import AuthChallenge, RefreshToken
+from app.modules.circle import links as letter_links
 from app.modules.media import service as media
 from app.modules.posts import files as post_files
 from app.modules.posts import service as posts
@@ -67,6 +68,7 @@ async def run_once() -> dict[str, Any]:
         result["space_asks"] = await asking.sweep(db)
         result["trusted_devices"] = await two_step.sweep(db)
         result["known_devices"] = await devices.sweep(db)
+        result["letter_links"] = await letter_links.sweep(db)
         result["sends"] = await posts.sweep_sends(db)
         result["problems"] = await problems.sweep(db)
         result["team_log"] = await teamlog.sweep(db)

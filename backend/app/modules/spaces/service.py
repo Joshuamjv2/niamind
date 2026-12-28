@@ -17,7 +17,7 @@ from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.safety.models import SpaceRemoval
-from app.modules.spaces import asking
+from app.modules.spaces import asking, gathering
 from app.modules.spaces.known import all_known, known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import (
@@ -180,6 +180,7 @@ async def _out(
                 joined=s.id in mine,
                 mine=s.created_by == user_id,
                 private=s.private,
+                gathering=s.gathering,
                 asked=asked.get(s.id),
                 invited=s.id in invited,
                 live=s.id in live and (not s.private or s.id in mine),
@@ -384,6 +385,7 @@ async def join(
         )
     db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via, shown=shown))
     await asking.forget(db, space, user_id)
+    await gathering.joined(db, space)
     await db.commit()
 
 
@@ -473,6 +475,8 @@ async def create(
         await media.set_gallery(
             db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
         )
+    if opens and not staff:
+        await gathering.starts(db, space)
     return space
 
 
@@ -653,6 +657,7 @@ async def add_keeper(db: AsyncSession, staff_id: uuid.UUID, slug: str, handle: s
     db.add(SpaceKeeper(space_id=space.id, user_id=person.id, added_by=staff_id))
     if not await is_member(db, space.id, person.id):
         db.add(SpaceMember(space_id=space.id, user_id=person.id))
+        await gathering.joined(db, space)
     await db.commit()
 
 

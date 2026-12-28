@@ -113,6 +113,9 @@ class Settings(BaseSettings):
     media_max_per_post: int = 4
 
     # ---- spaces and posts
+    space_people: int = (
+        3  # in a new space before posts and rooms open; the team changes it in the app
+    )
     space_cap: int = 12  # soft cap on open spaces per person
     spaces_waiting_per_person: int = 3  # not approved yet, at once
     spaces_created_per_day: int = 3

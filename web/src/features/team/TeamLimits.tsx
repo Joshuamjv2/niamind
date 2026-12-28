@@ -4,15 +4,18 @@ import { adminApi, type AppLimit } from '@/data/api/admin';
 import { describeError } from '@/features/auth/messages';
 import { Button, DidNotLoad, useToast, Waiting } from '@/ui';
 
-/** Photo limits: how many a day, per post, per space and per album. They apply as soon as they are saved. */
-export function TeamLimits() {
+/**
+ * Photo limits: how many a day, per post, per space and per album. Or, for `spaces`, how many people a new one needs
+ * before it opens. They apply as soon as they are saved.
+ */
+export function TeamLimits({ spaces = false }: { spaces?: boolean }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const limits = useQuery({ queryKey: ['admin', 'limits'], queryFn: adminApi.limits });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const list = limits.data ?? [];
+  const list = (limits.data ?? []).filter((l) => (l.key === 'space_people') === spaces);
   const valueOf = (l: AppLimit) => draft[l.key] ?? String(l.value);
   const changed = list.filter((l) => valueOf(l) !== String(l.value));
   const bad = list.find((l) => {
@@ -39,7 +42,10 @@ export function TeamLimits() {
   };
 
   return (
-    <section aria-label="Photo limits" className="mt-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5">
+    <section
+      aria-label={spaces ? 'People a new space needs' : 'Photo limits'}
+      className="mt-3 rounded-[20px] border-[1.5px] border-ink bg-paper p-3.5"
+    >
       {limits.isPending ? <Waiting as="list" /> : null}
       {limits.isError ? <DidNotLoad error={limits.error} again={limits.refetch} className="mt-1" /> : null}
       <form noValidate onSubmit={(e) => void save(e)}>
@@ -71,7 +77,7 @@ export function TeamLimits() {
         {list.length ? (
           <div className="mt-4 flex gap-2.5">
             <Button type="submit" disabled={busy || !changed.length}>
-              Save limits
+              {spaces ? 'Save' : 'Save limits'}
             </Button>
             {changed.length ? (
               <Button

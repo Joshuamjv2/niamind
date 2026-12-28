@@ -29,7 +29,7 @@ async def test_only_the_team_sees_and_changes_them(
     assert r.status_code == 404
 
     got = {x["key"]: x for x in (await client.get("/v1/admin/limits", headers=team)).json()}
-    assert set(got) == {"daily_uploads", "per_post", "space_photos", "album_photos"}
+    assert set(got) == {"daily_uploads", "per_post", "space_photos", "album_photos", "space_people"}
     assert got["per_post"]["value"] == got["per_post"]["default"] == 4
     assert (got["space_photos"]["value"], got["space_photos"]["max"]) == (6, 12)
     assert got["per_post"]["label"] == "Photos in one post"

@@ -5,27 +5,27 @@ import { api, errorCode, qk } from '@/data/api';
 import { postmarkOf } from '@/data/api/postmark';
 import { Avatar, Button, Chip, useToast, Hint } from '@/ui';
 import {
-  Handwriting,
   LETTER_STYLES,
-  Paper,
   PAPER_TINTS,
   PAPER_TINT_KEYS,
-  Postmark,
-  RuledText,
   Signature,
   SignaturePad,
-  Stamp,
   WaxSeal,
   type LetterStyle,
   type PaperTint,
 } from '@/paper';
 import { BackIcon } from '@/app/shell/icons';
 import { StampRow } from './StampRow';
+import { TheLetter } from './TheLetter';
+import { SendLink } from './LinkSheet';
+import { letterLinks, letterLinksKey, type LetterLink } from '@/data/api/letterLinks';
 import { savedSignature, saveSignature } from './savedSignature';
 import { offerAfterLetter } from '@/features/push/pushSteps';
 import { useAuth } from '@/features/auth/store';
 
 const MAX = 1500;
+/** the "To" for someone who isn't on Niamind yet */
+const NEW = 'new';
 
 /** Write, look it over exactly as they will see it, then seal. Sealing spends a stamp and cannot be undone. */
 export function LetterWriter() {
@@ -40,6 +40,7 @@ export function LetterWriter() {
   const [paper, setPaper] = useState<PaperTint>('cream');
   const [style, setStyle] = useState<LetterStyle>('hand');
   const userId = useAuth((s) => s.user?.id);
+  const myInitial = useAuth((s) => (s.user?.display_name ?? 'N').slice(0, 1));
   const [saved, setSaved] = useState(() => savedSignature(userId));
   const [signature, setSignature] = useState(saved);
   const [resigning, setResigning] = useState(!saved);
@@ -53,18 +54,30 @@ export function LetterWriter() {
     setSignature(s);
     setResigning(false);
   }, [userId]);
+  const [newName, setNewName] = useState('');
+  const [done, setDone] = useState<LetterLink | 'waiting' | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState('');
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [previewing]); // the letter from its top, not from where you were writing
+  }, [previewing, done]); // the letter from its top, not from where you were writing
 
   const send = useMutation({
-    mutationFn: () => api.sendLetter({ to: recipient!, body: body.trim(), paper, style, signature }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const words = { body: body.trim(), paper, style, signature };
+      if (recipient === NEW) return { link: await letterLinks.make({ name: newName.trim(), ...words }) };
+      const sent = (await api.sendLetter({ to: recipient!, ...words })) as { held?: boolean };
+      return { held: !!sent?.held };
+    },
+    onSuccess: (sent) => {
       if (resigning && remember && signature) saveSignature(userId, signature);
       void qc.invalidateQueries({ queryKey: qk.letters });
       void qc.invalidateQueries({ queryKey: qk.stamps });
+      if (sent.link) {
+        void qc.invalidateQueries({ queryKey: letterLinksKey });
+        return setDone(sent.link);
+      }
+      if (sent.held) return setDone('waiting');
       say('Sealed. It goes out with the next post.');
       void navigate({ to: '/circle' }).then(() => offerAfterLetter(userId, to_?.name ?? ''));
     },
@@ -75,20 +88,27 @@ export function LetterWriter() {
           ? 'You are out of stamps this week. New ones arrive on Monday.'
           : code === 'not_friends'
             ? 'Letters can only go to friends.'
-            : code === 'validation_error'
-              ? 'Something in this letter could not be sent. Go back, clear the signature and sign once more.'
-              : code === 'network'
-                ? 'You seem to be offline. Your letter is still here; try again when you are back.'
-                : 'Could not send it. Try again in a moment.',
+            : code === 'one_waiting'
+              ? 'Your first letter is still waiting for their yes.'
+              : code === 'validation_error'
+                ? 'Something in this letter could not be sent. Go back, clear the signature and sign once more.'
+                : code === 'network'
+                  ? 'You seem to be offline. Your letter is still here; try again when you are back.'
+                  : 'Could not send it. Try again in a moment.',
       );
     },
   });
 
-  const friends = circle?.friends ?? [];
+  // friends, and whoever wrote the letter that brought you here
+  const back_ = (circle?.asked ?? []).filter((p) => circle?.writeBack?.includes(p.id));
+  const friends = [...(circle?.friends ?? []), ...back_];
   const to_ = friends.find((f) => f.id === recipient);
   // only a known zero blocks sealing; if the count could not be loaded, let the server decide
   const outOfStamps = !!stamps && stamps.left < 1;
-  const ready = !!to_ && body.trim().length > 0;
+  const isNew = recipient === NEW;
+  const waits = back_.some((p) => p.id === recipient);
+  const toName = isNew ? newName.trim() : (to_?.name ?? '');
+  const ready = !!toName && body.trim().length > 0;
 
   const back = (
     <Link to="/circle" className="mt-3 inline-flex min-h-11 items-center gap-1 font-bold text-link">
@@ -96,7 +116,33 @@ export function LetterWriter() {
     </Link>
   );
 
-  if (previewing && to_) {
+  if (done) {
+    const waiting = done === 'waiting';
+    return (
+      <main className="mx-auto min-h-dvh max-w-[480px] px-4 pb-16 pt-14">
+        <div className="mx-auto w-24 [&_svg]:h-auto [&_svg]:w-full">
+          <WaxSeal seed="done" letter={myInitial} />
+        </div>
+        <h1 className="mb-2 mt-5 text-center font-display text-2xl font-bold tracking-tight">
+          {waiting ? 'Your letter is ready' : `Sealed for ${done.name}`}
+        </h1>
+        {waiting ? (
+          <p className="nm-muted m-0 mb-6 text-center">It goes with the next post once {to_?.name} says it’s you.</p>
+        ) : (
+          <SendLink link={done} onGone={() => void navigate({ to: '/circle' })} />
+        )}
+        <Button
+          variant={waiting ? 'primary' : 'quiet'}
+          className="mt-2 w-full"
+          onClick={() => void navigate({ to: waiting ? '/' : '/circle' })}
+        >
+          {waiting ? 'Look around' : 'Done'}
+        </Button>
+      </main>
+    );
+  }
+
+  if (previewing && toName) {
     return (
       <main className="mx-auto min-h-dvh max-w-[480px] px-4 pb-16">
         <button
@@ -108,24 +154,22 @@ export function LetterWriter() {
         </button>
         <h1 className="mb-1 mt-1 font-display text-2xl font-bold tracking-tight">Before you seal it</h1>
         <p className="mb-4 mt-0 text-muted">
-          This is how {to_.name} will see it when they open it. Once it is sealed, it cannot be changed.
+          This is how {toName} will see it when they open it. Once it is sealed, it cannot be changed.
         </p>
-        <Paper tint={paper} seed="preview" mode={style} folds label="Letter preview">
-          <div className="np-head">
-            <p className="np-to">To {to_.name},</p>
-            <Postmark date={postmarkOf(new Date())} />
-            <Stamp />
-          </div>
-          <RuledText className="px-[18px] pl-[54px]">
-            {style === 'hand' ? <Handwriting text={body.trim()} seed="preview" /> : body.trim()}
-          </RuledText>
-          <div className="np-foot">
-            <div>{signature ? <Signature path={signature} /> : null}</div>
-            <WaxSeal seed="preview" letter="N" />
-          </div>
-        </Paper>
+        <TheLetter
+          to={toName}
+          from={myInitial}
+          postmark={postmarkOf(new Date())}
+          seed="preview"
+          l={{ body: body.trim(), paper, style, signature }}
+          label="Letter preview"
+        />
         <p className="mb-0 mt-4 text-sm text-muted">
-          It goes out with the next post (8 am or 5 pm their time), never instantly. This uses one stamp.
+          {isNew
+            ? 'You’ll get a link to send them. This uses one stamp.'
+            : waits
+              ? `It goes with the next post once ${toName} says it’s you. This uses one stamp.`
+              : 'It goes out with the next post (8 am or 5 pm their time), never instantly. This uses one stamp.'}
         </p>
         {outOfStamps ? (
           <p className="mb-0 mt-3 font-semibold text-rust">
@@ -146,7 +190,7 @@ export function LetterWriter() {
               send.mutate();
             }}
           >
-            {send.isPending ? 'Sealing…' : 'Seal and send'}
+            {send.isPending ? 'Sealing…' : isNew ? 'Seal it' : 'Seal and send'}
           </Button>
           <Button variant="quiet" onClick={() => setPreviewing(false)}>
             Keep writing
@@ -166,12 +210,6 @@ export function LetterWriter() {
 
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-2 font-bold">To</legend>
-        {friends.length === 0 ? (
-          <p className="m-0 text-muted">
-            Letters go to people in your circle. Ask someone you share a space with to be friends, and once they accept
-            you can write.
-          </p>
-        ) : null}
         <div className="flex flex-wrap gap-2">
           {friends.map((f) => (
             <button
@@ -188,7 +226,29 @@ export function LetterWriter() {
               {f.name}
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={isNew}
+            onClick={() => setRecipient(NEW)}
+            className={[
+              'inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink px-4 font-bold',
+              isNew ? 'bg-mustard' : 'border-dashed bg-paper',
+            ].join(' ')}
+          >
+            Someone not on Niamind
+          </button>
         </div>
+        {isNew ? (
+          <input
+            className="nm-field mt-3"
+            aria-label="Their first name"
+            placeholder="Their first name"
+            maxLength={40}
+            autoComplete="off"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value.replace(/[<>]/g, ''))}
+          />
+        ) : null}
       </fieldset>
 
       <fieldset className="m-0 mt-5 border-0 p-0">
