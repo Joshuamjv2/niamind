@@ -29,12 +29,14 @@ const NEW = 'new';
 
 /** Write, look it over exactly as they will see it, then seal. Sealing spends a stamp and cannot be undone. */
 export function LetterWriter() {
-  const { to } = useSearch({ from: '/letters/new' });
+  const { to, space } = useSearch({ from: '/letters/new' });
   const navigate = useNavigate();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
   const { data: stamps } = useQuery({ queryKey: qk.stamps, queryFn: api.stamps });
+  const { data: spaces } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces, enabled: !!space });
+  const spaceName = spaces?.find((s) => s.id === space)?.title;
   const [recipient, setRecipient] = useState<string | undefined>(to);
   const [body, setBody] = useState('');
   const [paper, setPaper] = useState<PaperTint>('cream');
@@ -65,7 +67,8 @@ export function LetterWriter() {
   const send = useMutation({
     mutationFn: async () => {
       const words = { body: body.trim(), paper, style, signature };
-      if (recipient === NEW) return { link: await letterLinks.make({ name: newName.trim(), ...words }) };
+      if (recipient === NEW)
+        return { link: await letterLinks.make({ name: newName.trim(), ...words, ...(space ? { space } : {}) }) };
       const sent = (await api.sendLetter({ to: recipient!, ...words })) as { held?: boolean };
       return { held: !!sent?.held };
     },
@@ -134,9 +137,13 @@ export function LetterWriter() {
         <Button
           variant={waiting ? 'primary' : 'quiet'}
           className="mt-2 w-full"
-          onClick={() => void navigate({ to: waiting ? '/' : '/circle' })}
+          onClick={() =>
+            void (waiting && space
+              ? navigate({ to: '/space/$slug', params: { slug: space } })
+              : navigate({ to: waiting ? '/' : '/circle' }))
+          }
         >
-          {waiting ? 'Look around' : 'Done'}
+          {waiting ? (space ? 'See the space' : 'Look around') : 'Done'}
         </Button>
       </main>
     );
@@ -249,6 +256,7 @@ export function LetterWriter() {
             onChange={(e) => setNewName(e.target.value.replace(/[<>]/g, ''))}
           />
         ) : null}
+        {isNew && spaceName ? <p className="nm-muted mb-0 mt-2 text-sm">With an invite to {spaceName}</p> : null}
       </fieldset>
 
       <fieldset className="m-0 mt-5 border-0 p-0">

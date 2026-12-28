@@ -136,6 +136,26 @@ describe('Find a space and Start a space', () => {
     expect(invite).toHaveBeenCalledWith('night', [expect.any(String)]);
   });
 
+  it('invites someone to Niamind from anywhere, with a letter or a link', async () => {
+    const { router } = renderApp('/journal');
+    const menu = await openMenu();
+    await userEvent.click(within(menu).getByRole('button', { name: /Invite someone/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Invite someone' });
+    expect(within(sheet).getByRole('button', { name: /Share a link/ })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: /Write them a letter/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/letters/new'));
+    expect(await screen.findByRole('textbox', { name: 'Their first name' })).toBeInTheDocument();
+  });
+
+  it('a letter from a space brings its invite along', async () => {
+    renderApp('/out-there?space=night');
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Night owls' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Invite friends' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Invite friends' });
+    await userEvent.click(within(sheet).getByRole('button', { name: /Write them a letter/ }));
+    expect(await screen.findByText('With an invite to Night owls')).toBeInTheDocument();
+  });
+
   it('shows why a name will not do', async () => {
     renderApp('/spaces');
     await userEvent.click(await screen.findByRole('button', { name: 'Start a space' }));

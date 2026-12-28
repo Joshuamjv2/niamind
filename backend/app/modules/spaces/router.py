@@ -160,6 +160,12 @@ async def send_again(
     return Response(status_code=204)
 
 
+@router.get("/{slug}/invites", response_model=list[PersonOut])
+async def could_invite(slug: str, db: Session, user: CurrentUser) -> list[PersonOut]:
+    """Friends you could invite to a space you're in: the ones not in it yet."""
+    return await invites.could(db, user, slug)
+
+
 @router.post("/{slug}/invites", status_code=204)
 async def invite(
     slug: str, body: InviteIn, db: Session, user: ConfirmedUser, redis: Cache

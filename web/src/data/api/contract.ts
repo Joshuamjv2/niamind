@@ -78,6 +78,8 @@ export interface NiamindApi {
   createSpace(input: CreateSpaceInput): Promise<{ id: string; status: 'open' | 'waiting' }>;
   /** After a no: changed, and back to the team. */
   sendSpaceAgain(id: string): Promise<unknown>;
+  /** Friends who aren't in it yet. */
+  toInvite(id: string): Promise<Person[]>;
   inviteToSpace(id: string, people: string[]): Promise<number>;
 
   // posts, hearts, comments

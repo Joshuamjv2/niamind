@@ -5,11 +5,10 @@ import type { Space } from '@/data/api';
 const pageUrl = (id: string) => `${env.siteUrl}/spaces/${encodeURIComponent(id)}`;
 
 /** The phone's own share sheet where there is one; otherwise copy the link. Says which happened. */
-export async function sharePage(space: Pick<Space, 'id' | 'title'>): Promise<'shared' | 'copied' | 'cancelled'> {
-  const url = pageUrl(space.id);
+export async function shareLink(title: string, url: string): Promise<'shared' | 'copied' | 'cancelled'> {
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: `${space.title} on Niamind`, url });
+      await navigator.share({ title, url });
       return 'shared';
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
@@ -18,3 +17,6 @@ export async function sharePage(space: Pick<Space, 'id' | 'title'>): Promise<'sh
   await navigator.clipboard.writeText(url);
   return 'copied';
 }
+
+export const sharePage = (space: Pick<Space, 'id' | 'title'>) =>
+  shareLink(`${space.title} on Niamind`, pageUrl(space.id));

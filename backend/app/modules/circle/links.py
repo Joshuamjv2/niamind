@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import live
 from app.config import get_settings
-from app.errors import AppError, conflict, not_found
+from app.errors import AppError, conflict, forbidden, not_found
 from app.mail_look import Button, Small, write
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import Client, ConfirmedUser, CurrentUser, Session
@@ -33,6 +33,8 @@ from app.modules.circle.service import are_friends, stamps
 from app.modules.push import service as push
 from app.modules.safety.models import Report
 from app.modules.safety.rules import apart_ids
+from app.modules.spaces.models import Space
+from app.modules.spaces.service import get_open, is_member
 from app.modules.updates import service as updates
 from app.redis import Cache
 from app.security import ratelimit
@@ -64,6 +66,7 @@ class LinkIn(LetterWords):
             strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[^\x00-\x1f\x7f<>]+$"
         ),
     ]
+    space: str | None = Field(default=None, max_length=80)  # a space you're in, to invite them to
 
 
 class LinkOut(BaseModel):
@@ -84,6 +87,7 @@ class OpenedOut(BaseModel):
     style: str
     signature: str
     written_at: datetime
+    space: str | None  # the name of the space they're invited to
 
 
 class EmailIn(BaseModel):
@@ -97,6 +101,7 @@ class TellIn(BaseModel):
 
 class ClaimOut(BaseModel):
     to: uuid.UUID  # who to write back to
+    space: str | None  # the space they're invited to
 
 
 def _out(link: LetterLink) -> LinkOut:
@@ -114,7 +119,10 @@ def _out(link: LetterLink) -> LinkOut:
 
 @router.post("/v1/letter-links", response_model=LinkOut, status_code=201)
 async def make(body: LinkIn, db: Session, user: ConfirmedUser, redis: Cache) -> LinkOut:
-    """Seal a letter for someone who isn't here yet. `no_stamps`."""
+    """Seal a letter for someone who isn't here yet, with an invite to a space you're in if you like. `no_stamps`."""
+    space = await get_open(db, body.space) if body.space else None
+    if space is not None and not await is_member(db, space.id, user.id):
+        raise forbidden("Join this space first.")
     await ratelimit.enforce(redis, f"rl:letter-link:{user.id}", MADE_PER_DAY, DAY)
     # one at a time, so two sealed at once can't share a stamp
     await db.execute(select(User.id).where(User.id == user.id).with_for_update())
@@ -129,6 +137,7 @@ async def make(body: LinkIn, db: Session, user: ConfirmedUser, redis: Cache) -> 
         paper=body.paper,
         style=body.style,
         signature=body.signature,
+        space_id=space.id if space else None,
         created_at=now,
         expires_at=now + LASTS,
     )
@@ -257,6 +266,16 @@ async def _found(
     return found
 
 
+async def _space(db: AsyncSession, link: LetterLink) -> Space | None:
+    space = await db.get(Space, link.space_id) if link.space_id else None
+    return space if space is not None and space.status == "open" else None
+
+
+async def _claimed(db: AsyncSession, link: LetterLink) -> ClaimOut:
+    space = await _space(db, link)
+    return ClaimOut(to=link.from_id, space=space.slug if space else None)
+
+
 @router.post("/v1/open-letters/{code}", response_model=OpenedOut)
 async def open_it(code: str, db: Session, redis: Cache, client: Client) -> OpenedOut:
     """Break the seal. No account needed, and as often as they like until it ends."""
@@ -264,6 +283,7 @@ async def open_it(code: str, db: Session, redis: Cache, client: Client) -> Opene
     if link.opened_at is None:
         link.opened_at = _now()
         await db.commit()
+    space = await _space(db, link)
     return OpenedOut(
         writer=first_name(writer),
         name=link.name,
@@ -272,6 +292,7 @@ async def open_it(code: str, db: Session, redis: Cache, client: Client) -> Opene
         style=link.style,
         signature=link.signature,
         written_at=link.created_at,
+        space=space.title if space else None,
     )
 
 
@@ -323,7 +344,7 @@ async def claim(
     await ratelimit.enforce(redis, f"rl:open-letter:{client.ip}", 60, 60)
     link = await db.scalar(select(LetterLink).where(LetterLink.code == code).with_for_update())
     if link is not None and link.taken_by == user.id:  # again, on another phone
-        return ClaimOut(to=link.from_id)
+        return await _claimed(db, link)
     if link is not None and link.from_id == user.id:
         raise conflict("yours", "You wrote this one.")
     if link is None or await find(db, code) is None or link.from_id in await apart_ids(db, user.id):
@@ -359,7 +380,7 @@ async def claim(
     await db.commit()
     for p in (user.id, writer):
         await live.user_changed(p, "circle")
-    return ClaimOut(to=writer)
+    return await _claimed(db, link)
 
 
 async def sweep(db: AsyncSession) -> int:

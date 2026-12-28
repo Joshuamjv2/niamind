@@ -195,6 +195,7 @@ export const spacesMock = {
     db.spaces = db.spaces.filter((x) => x.id !== id);
     return wait(true, 60);
   },
+  toInvite: async (): Promise<Person[]> => wait(db.friends.map(person)),
   /** Invite people from your circle. */
   inviteToSpace: async (id: string, people: string[]) => {
     const s = db.spaces.find((x) => x.id === id);

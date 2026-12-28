@@ -13,8 +13,10 @@ export type OpenedLetter = {
   style: LetterStyle;
   signature: string;
   written_at: string;
+  /** the name of the space they're invited to */
+  space?: string | null;
 };
-type Words = { name: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
+type Words = { space?: string; name: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 
 export const letterLinksKey = ['letters', 'links'] as const;
 const enc = encodeURIComponent;
@@ -29,7 +31,8 @@ const real = {
   report: (code: string, reason: string, note: string) =>
     call<void>(`/v1/open-letters/${enc(code)}/report`, { ...open, body: { reason, note } }),
   /** You're signed in and it was for you. Who to write back to. */
-  claim: (code: string) => call<{ to: string }>(`/v1/open-letters/${enc(code)}/claim`, { method: 'POST' }),
+  claim: (code: string) =>
+    call<{ to: string; space?: string | null }>(`/v1/open-letters/${enc(code)}/claim`, { method: 'POST' }),
 };
 
 /** Pretend ones, for tests and the demo. */
@@ -60,8 +63,9 @@ const pretend: typeof real = {
       style: 'hand' as const,
       signature: 'M8 44 C14 20 20 18 24 36 C27 48 30 22 38 24 C44 26 40 44 50 38 C58 33 62 26 70 30 C78 36 84 40 96 28',
       written_at: new Date().toISOString(),
+      space: 'Night owls',
     }),
   report: () => Promise.resolve(),
-  claim: () => Promise.resolve({ to: 'amara' }),
+  claim: () => Promise.resolve({ to: 'amara', space: 'night' }),
 };
 export const letterLinks = env.mockData ? pretend : real;

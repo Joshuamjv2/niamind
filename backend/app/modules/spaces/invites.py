@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import forbidden
 from app.modules.accounts.models import User
+from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.service import friend_ids
 from app.modules.safety.models import SpaceRemoval
 from app.modules.safety.rules import kept_apart
@@ -14,6 +15,22 @@ from app.modules.spaces.models import SpaceMember
 from app.modules.spaces.service import get_open, is_member
 from app.modules.updates import service as updates
 from app.modules.updates.models import Update
+
+
+async def could(db: AsyncSession, me: User, slug: str) -> list[PersonOut]:
+    """Your friends who aren't in it yet, by name. Everyone in a space can already see who's there."""
+    space = await get_open(db, slug)
+    if not await is_member(db, space.id, me.id):
+        raise forbidden("Join this space first.")
+    ids = set(await friend_ids(db, me.id))
+    ids -= set(
+        await db.scalars(
+            select(SpaceMember.user_id).where(
+                SpaceMember.space_id == space.id, SpaceMember.user_id.in_(ids)
+            )
+        )
+    )
+    return sorted((await people_by_id(db, ids)).values(), key=lambda p: p.name.lower())
 
 
 async def invite(db: AsyncSession, me: User, slug: str, to: set[uuid.UUID]) -> None:

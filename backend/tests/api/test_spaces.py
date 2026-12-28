@@ -219,6 +219,9 @@ async def test_inviting_friends_tells_them_once_and_you_nothing(client: httpx.As
         items = (await client.get("/v1/updates", headers=h)).json()["items"]
         return [u["data"] for u in items if u["kind"] == "space_invite"]
 
+    left = await client.get(url, headers=me[0])
+    assert [p["id"] for p in left.json()] == [friend[1]]  # not the one who is in it
+    assert (await client.get(url, headers=friend[0])).status_code == 403
     for _ in range(2):
         r = await client.post(url, headers=me[0], json={"to": [friend[1], inside[1]]})
         assert r.status_code == 204, r.text

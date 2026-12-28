@@ -37,9 +37,9 @@ export function OpenLetter() {
     }
     setJoining(true);
     try {
-      const { to } = await letterLinks.claim(code);
+      const { to, space } = await letterLinks.claim(code);
       forgetLetter();
-      void navigate({ to: '/letters/new', search: { to }, replace: true });
+      void navigate({ to: '/letters/new', search: { to, ...(space ? { space } : {}) }, replace: true });
     } catch (e) {
       forgetLetter();
       setJoining(false);
@@ -81,6 +81,7 @@ export function OpenLetter() {
             <p className="m-0 mb-3.5 mt-1 text-[15px] leading-snug">
               {signedIn ? '' : 'Join Niamind and '}
               {signedIn ? 'Your' : 'your'} letter goes to {l.writer} with the next post.
+              {l.space ? ` You’re invited to ${l.space} too.` : ''}
             </p>
             <Button className="w-full" onClick={() => void writeBack()}>
               {signedIn ? 'Write back' : 'Join and write back'}

@@ -66,8 +66,11 @@ async def test_from_a_link_to_friends(client: httpx.AsyncClient, amara: Headers)
     jackson = bearer(await signup(client, 2, display_name="Jackson Okello"))
     a, j = await me(client, amara), await me(client, jackson)
     r = await claim(client, jackson, link["code"])
-    assert r.json() == {"to": a}
-    assert (await claim(client, jackson, link["code"])).json() == {"to": a}  # another phone
+    assert r.json() == {"to": a, "space": None}
+    assert (await claim(client, jackson, link["code"])).json() == {
+        "to": a,
+        "space": None,
+    }  # another phone
     assert await left(client, amara) == 9  # still the one stamp
     (first,) = (await client.get("/v1/letters", headers=jackson)).json()
     assert first["body"] == WORDS and first["opened"] is True
@@ -198,3 +201,17 @@ async def test_an_unconfirmed_writer_or_no_stamps(client: httpx.AsyncClient) -> 
         await seal(client, b)
     r = await client.post("/v1/letter-links", headers=b, json={"name": "J", "body": "hi"})
     assert r.json()["error"]["code"] == "no_stamps"
+
+
+async def test_it_can_invite_to_a_space(
+    client: httpx.AsyncClient, amara: Headers, seeded: None
+) -> None:
+    body = {"name": "Jackson", "body": WORDS, "space": "night-owls"}
+    r = await client.post("/v1/letter-links", headers=amara, json=body)
+    assert r.status_code == 403  # only one you're in
+    await client.post("/v1/spaces/night-owls/join", headers=amara, json={"agree_rules": True})
+    link = await seal(client, amara, space="night-owls")
+    r = await client.post(f"/v1/open-letters/{link['code']}")
+    assert r.json()["space"] == "Night owls"
+    jackson = bearer(await signup(client, 2, display_name="Jackson Okello"))
+    assert (await claim(client, jackson, link["code"])).json()["space"] == "night-owls"

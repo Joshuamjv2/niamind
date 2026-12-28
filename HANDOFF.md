@@ -78,6 +78,7 @@ Updated: 26 Dec 2026. Read this first, then ask Josh what to work on. How the co
 - **Letters to someone not on Niamind** (`circle/links.py`): a link that opens without an account, for 30 days, or one
   email that never quotes the letter. The address isn't kept; "Don't email me again" keeps only a scrambled mark. Whoever
   writes back becomes a friend request, and their reply waits for the yes. The page is `niamind.com/letters/<code>`.
+  Inviting is one sheet (`spaces/InviteSheet.tsx`): from + anywhere, or from a space, whose invite the letter carries.
 - **Answers carry only what the app shows.** Add a field to a response when a screen needs it, not before.
 - **Members' emails**: only Josh sees one, on a person's card or profile (`User.is_owner`: on the team, second step
   given, confirmed address = `owner_email`). Never in a list, and never journals, letters or private photos: the

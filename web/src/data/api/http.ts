@@ -423,6 +423,7 @@ export const httpApi = {
   createSpace: (input: CreateSpaceInput) =>
     call<{ id: string; status: 'open' | 'waiting' }>('/v1/spaces', { method: 'POST', body: input }),
   sendSpaceAgain: (id: string) => call<void>(`/v1/spaces/${enc(id)}/send-again`, { method: 'POST' }),
+  toInvite: async (id: string) => (await call<PersonDto[]>(`/v1/spaces/${enc(id)}/invites`)).map(person),
   inviteToSpace: async (id: string, people: string[]): Promise<number> => {
     await call<void>(`/v1/spaces/${enc(id)}/invites`, { method: 'POST', body: { to: people } });
     return people.length;

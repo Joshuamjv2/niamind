@@ -12,7 +12,7 @@ import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
 import { useAuth } from '@/features/auth/store';
-import { Avatar, Button, Sheet, useToast, Hint, TypeToConfirm, useStillHere } from '@/ui';
+import { Button, Hint, Sheet, TypeToConfirm, useStillHere, useToast } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
 import { TopicChips } from './TopicChips';
@@ -376,64 +376,5 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
         <WayIn space={now ?? s} joined={joined} />
       </div>
     </div>
-  );
-}
-
-/** Invite people from your circle to a space. */
-export function InviteSheet() {
-  const { inviteFor, closeInvite } = useCreate();
-  const qc = useQueryClient();
-  const say = useToast((s) => s.say);
-  const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle, enabled: !!inviteFor });
-  const [picked, setPicked] = useState<string[]>([]);
-  const friends = circle?.friends ?? [];
-  const close = () => {
-    setPicked([]);
-    closeInvite();
-  };
-  return (
-    <Sheet open={!!inviteFor} onClose={close} title="Invite friends">
-      <p className="m-0 text-[15px] leading-snug text-muted">
-        Only people in your circle. They get one quiet invite, and can say no without you being told.
-      </p>
-      <div className="mt-3 flex flex-col">
-        {friends.map((f) => {
-          const on = picked.includes(f.id);
-          return (
-            <label key={f.id} className="nm-line flex min-h-14 items-center gap-3 py-1.5">
-              <Avatar a={f.avatar} size={40} />
-              <span className="flex-1 text-[17px] font-bold">{f.name}</span>
-              <input
-                type="checkbox"
-                className="size-6 accent-teal"
-                checked={on}
-                onChange={() => setPicked((p) => (on ? p.filter((x) => x !== f.id) : [...p, f.id]))}
-              />
-            </label>
-          );
-        })}
-      </div>
-      <div className="mt-4 flex gap-2.5">
-        <Button
-          className="flex-1"
-          disabled={picked.length === 0}
-          onClick={async () => {
-            try {
-              const n = await api.inviteToSpace(inviteFor!, picked);
-              await qc.invalidateQueries({ queryKey: ['spaces'] });
-              say(n === 1 ? 'Invite sent.' : `${n} invites sent.`);
-              close();
-            } catch (e) {
-              say(spaceError(e));
-            }
-          }}
-        >
-          Send {picked.length ? picked.length : ''} {picked.length === 1 ? 'invite' : 'invites'}
-        </Button>
-        <Button variant="secondary" onClick={close}>
-          Later
-        </Button>
-      </div>
-    </Sheet>
   );
 }

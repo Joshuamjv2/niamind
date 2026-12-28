@@ -5,6 +5,7 @@ import type { Space } from '@/data/api';
 type CreateUi = {
   menuOpen: boolean;
   createSpaceOpen: boolean;
+  /** the space to invite to; '' is Niamind itself */
   inviteFor: string | null;
   /** the space being edited by its starter */
   editFor: Space | null;
