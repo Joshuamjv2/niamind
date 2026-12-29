@@ -5,6 +5,7 @@ import { useRoomUi } from '@/features/rooms/roomStore';
 import { useSpaces } from './store';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
+import { db } from '@/data/api/mock/state';
 import { server } from '@/test/server';
 
 it('a space still waiting for people: no posting, just inviting', async () => {
@@ -40,4 +41,27 @@ it.each([
   await waitFor(() => expect(pick).not.toHaveAccessibleName(name));
   await userEvent.click(pick);
   expect(within(screen.getByRole('dialog')).queryByRole('button', { name })).toBeNull();
+});
+
+it('says how many are missing before and after joining, and doesn’t offer a post', async () => {
+  server.use(...signedInHandlers());
+  const money = db.spaces.find((s) => s.id === 'money')!;
+  Object.assign(money, { gathering: true, opensWith: 5, needs: 3, joined: false });
+  const join = api.joinSpace;
+  vi.spyOn(api, 'joinSpace').mockImplementation(async (...a) => {
+    const r = await join(...a);
+    money.needs = 2;
+    return r;
+  });
+  renderApp('/spaces');
+  const card = (await screen.findByRole('heading', { name: money.title })).closest('article')!;
+  expect(within(card).getByText('3 more to open')).toBeInTheDocument();
+  await userEvent.click(within(card).getByRole('button', { name: 'Have a look' }));
+  const sheet = within(await screen.findByRole('dialog', { name: money.title }));
+  expect(await sheet.findByText('3 more people and this space opens')).toBeInTheDocument();
+  await userEvent.click(sheet.getByRole('button', { name: /join/i }));
+  expect(await screen.findByText(`You joined ${money.title}. 2 more people and it opens.`)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Invite' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Post' })).toBeNull();
+  expect(await screen.findByText('2 more people and this space opens')).toBeInTheDocument();
 });

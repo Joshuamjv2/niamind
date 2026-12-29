@@ -178,7 +178,7 @@ export function RoomScreen() {
           <Lock /> Private room
         </p>
         <h1 className="m-0 mb-4 mt-1 font-display text-[28px] font-bold leading-tight tracking-tight">
-          {room?.title ?? 'Type the code to come in'}
+          {room?.title ?? 'This room is private'}
         </h1>
         <RoomCode />
       </section>

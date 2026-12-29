@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/store';
 import { Button, useToast, Waiting } from '@/ui';
 import { markWelcomed } from './welcomed';
 import { HouseRules } from '@/features/spaces/HouseRules';
+import { toOpen } from '@/features/spaces/ToOpen';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
@@ -322,6 +323,7 @@ function SpaceList({
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{short(s.title)}</span>
                 {s.about ? <span className="block text-sm leading-snug text-muted">{s.about}</span> : null}
+                {toOpen(s) ? <span className="mt-1 block text-[12px] font-bold">{toOpen(s)}</span> : null}
                 {because ? <span className="mt-1 block text-[12px] font-bold text-rust">{because}</span> : null}
                 {s.rules?.length ? (
                   <span className="mt-1 block text-[12px] font-bold text-muted">

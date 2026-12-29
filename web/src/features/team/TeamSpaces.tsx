@@ -5,6 +5,7 @@ import { adminApi, type AdminSpace } from '@/data/api/admin';
 import { useCreate } from '@/features/create/createStore';
 import { findAnyone, PersonField } from '@/features/people/PersonField';
 import { spaceError } from '@/features/spaces/messages';
+import { RemoveKeeper } from '@/features/spaces/RemoveKeeper';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { Button, Chip, DidNotLoad, EmptyPage, Lock, Sheet, TypeToConfirm, useToast, Waiting } from '@/ui';
 
@@ -106,6 +107,7 @@ function OneSpace({ s, done }: { s: AdminSpace; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [off, setOff] = useState<{ name: string; handle: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
@@ -152,9 +154,7 @@ function OneSpace({ s, done }: { s: AdminSpace; done: () => void }) {
                   type="button"
                   disabled={busy}
                   aria-label={`Take ${k.name} off ${s.title}`}
-                  onClick={() =>
-                    void run(() => adminApi.removeKeeper(s.id, k.handle), `${k.name} no longer looks after ${s.title}.`)
-                  }
+                  onClick={() => setOff({ name: k.name, handle: k.handle })}
                   className="grid size-8 place-items-center rounded-full text-[17px] leading-none"
                 >
                   ×
@@ -165,6 +165,18 @@ function OneSpace({ s, done }: { s: AdminSpace; done: () => void }) {
         ) : (
           <p className="m-0 mt-0.5 text-[14px] text-muted">Nobody yet.</p>
         )}
+        <RemoveKeeper
+          keeper={off}
+          space={s.title}
+          busy={busy}
+          error={error}
+          onClose={() => setOff(null)}
+          onConfirm={(k) =>
+            void run(() => adminApi.removeKeeper(s.id, k.handle), `${k.name} no longer looks after ${s.title}.`).then(
+              (ok) => ok && setOff(null),
+            )
+          }
+        />
         <form onSubmit={(e) => void add(e)} className="mt-2 flex items-start gap-2">
           <PersonField
             label={`Someone to put in charge of ${s.title}`}

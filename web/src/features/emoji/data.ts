@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { emojiApi, type MadeEmoji } from '@/data/api/emojis';
+import { emojiApi, type EmojiLibrary, type MadeEmoji } from '@/data/api/emojis';
 import { withCodes } from './text';
 
 export const libraryKey = ['me', 'emojis'] as const;
@@ -40,9 +40,18 @@ async function ask() {
   }
 }
 
+export function useMadeOne(code: string) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: oneKey(code),
+    queryFn: () => look(code),
+    staleTime: 10 * 60_000,
+    // one of yours is known already: nothing to wait for
+    placeholderData: () => qc.getQueryData<EmojiLibrary>(libraryKey)?.emojis.find((e) => e.code === code),
+  });
+}
 /** The picture behind a code: undefined while asking, null when it's gone. */
-export const useMade = (code: string) =>
-  useQuery({ queryKey: oneKey(code), queryFn: () => look(code), staleTime: 10 * 60_000 }).data;
+export const useMade = (code: string) => useMadeOne(code).data;
 
 export async function refreshEmojis(qc: QueryClient, code?: string) {
   await Promise.all([

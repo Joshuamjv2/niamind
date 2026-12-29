@@ -30,7 +30,7 @@ export function CodeBoxes({
           <span
             key={i}
             className={[
-              'grid h-14 min-w-0 flex-1 place-items-center rounded-[13px] border-[1.5px] bg-cream text-[25px] font-bold',
+              'grid h-14 min-w-0 flex-1 place-items-center rounded-[13px] border-[1.5px] bg-cream text-[25px] font-bold text-ink',
               wrong ? 'border-rust-deep' : 'border-ink',
               focused && i === at ? 'shadow-[0_0_0_3px_var(--color-mint)]' : '',
             ].join(' ')}

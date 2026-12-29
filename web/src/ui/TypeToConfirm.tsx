@@ -11,20 +11,26 @@ export function TypeToConfirm({
   onConfirm,
   onCancel,
   action = 'Delete',
+  what = 'it',
+  keep = 'Keep it',
 }: {
   name: string;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   action?: string;
+  what?: string;
+  keep?: string;
 }) {
   const id = useId();
   const [typed, setTyped] = useState('');
-  const ok = typed.trim().toLowerCase() === name.trim().toLowerCase();
+  // a handle counts with or without its @
+  const plain = (s: string) => s.trim().toLowerCase().replace(/^@/, '');
+  const ok = plain(typed) === plain(name);
   return (
     <div className="flex flex-col gap-2.5">
       <label htmlFor={id} className="text-[15px] font-bold">
-        Type <span className="select-all rounded bg-sand px-1">{name}</span> to {action.toLowerCase()} it
+        Type <span className="select-all rounded bg-sand px-1">{name}</span> to {action.toLowerCase()} {what}
       </label>
       <input
         id={id}
@@ -37,9 +43,14 @@ export function TypeToConfirm({
       />
       <div className="mt-1.5 flex gap-2.5">
         <Button type="button" variant="secondary" className="flex-1" onClick={onCancel}>
-          Keep it
+          {keep}
         </Button>
-        <Button type="button" className="flex-1 !bg-rust-deep !text-paper" disabled={!ok || busy} onClick={onConfirm}>
+        <Button
+          type="button"
+          className="flex-1 !bg-rust-deep !text-paper disabled:!opacity-40"
+          disabled={!ok || busy}
+          onClick={onConfirm}
+        >
           {action}
         </Button>
       </div>

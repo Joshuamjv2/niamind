@@ -318,6 +318,11 @@ describe('the team page', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
     expect(await within(row).findByText('@kito')).toBeInTheDocument();
     await userEvent.click(within(row).getByRole('button', { name: 'Take Amara off Quiet readers' }));
+    // a warning first: nothing happens until their handle is typed
+    const sure = within(await screen.findByRole('dialog', { name: 'Remove Amara?' }));
+    expect(sure.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await userEvent.type(sure.getByRole('textbox'), 'amara');
+    await userEvent.click(sure.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(within(row).queryByText('@amara')).not.toBeInTheDocument());
 
     await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));

@@ -55,6 +55,10 @@ export function RoomCode({ done }: { done?: () => void }) {
   };
   return (
     <form noValidate onSubmit={(e) => void submit(e)}>
+      <p className="m-0 mb-3 text-[17px] leading-snug">
+        <b className="block">Type the 6-digit code to come in</b>
+        Ask the host for it.
+      </p>
       <CodeBoxes label="The room’s code" autoFocus value={code} onChange={setCode} wrong={!!error && !code} />
       {error && !code ? (
         <p role="alert" className="m-0 mt-2 font-bold">

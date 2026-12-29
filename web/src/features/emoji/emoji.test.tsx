@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
-import { emojiApi } from '@/data/api/emojis';
+import { emojiApi, type MadeEmoji } from '@/data/api/emojis';
+import { Emojied } from './Emojied';
 import { mockTiming } from '@/data/api/mockDb';
 import { madeIn, pieces, plainEmojis, tidyName, withCodes } from './text';
 
@@ -101,4 +103,22 @@ describe('emojis in a room', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add to my emojis' }));
     await waitFor(async () => expect((await emojiApi.library()).emojis.map((e) => e.name)).toContain('boda'));
   }, 20_000);
+});
+
+it('holds its place while its picture comes, and never shows its name first', async () => {
+  let come: (found: MadeEmoji[]) => void = () => undefined;
+  vi.spyOn(emojiApi, 'find').mockReturnValue(new Promise((ok) => (come = ok)));
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Emojied text="lunch :boda~boda22:" still />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('img', { name: 'boda' })).toBeInTheDocument();
+  expect(container).toHaveTextContent(/^lunch$/);
+  await waitFor(() => expect(emojiApi.find).toHaveBeenCalled());
+  come([{ id: 'e2', code: 'boda22', name: 'boda', url: 'boda.png', mine: false, saved: false }]);
+  await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'boda.png'));
+  // the picture itself is gone: the name after all
+  fireEvent.error(container.querySelector('img')!);
+  expect(container).toHaveTextContent('lunch :boda:');
 });

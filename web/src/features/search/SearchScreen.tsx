@@ -7,6 +7,7 @@ import { book, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from '@/features/journal/dates';
 import { Avatar, Button, DidNotLoad, EmptyPage, PersonName, Waiting } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
+import { toOpen } from '@/features/spaces/ToOpen';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { snippetOf } from '@/features/feed/snippet';
 import { dayLabel } from '@/features/album/dates';
@@ -18,7 +19,9 @@ const spaceRow = (s: Space) => (
     <SpaceBadge space={s} size={36} />
     <span className="min-w-0">
       <span className="block font-bold">{s.title}</span>
-      <span className="block truncate text-[13px] text-muted">{s.joined ? 'You’re in it' : s.about}</span>
+      <span className="block truncate text-[13px] text-muted">
+        {toOpen(s) || (s.joined ? 'You’re in it' : s.about)}
+      </span>
     </span>
   </>
 );

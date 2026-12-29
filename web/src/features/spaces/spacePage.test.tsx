@@ -105,6 +105,17 @@ describe('leaving and looking after a space', () => {
     await user.click(within(keepers).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(String), '@kito'));
     expect(await within(keepers).findByText('@kito')).toBeInTheDocument();
+    // taking someone off asks first, and wants their handle
+    const remove = vi.spyOn(api, 'removeKeeper');
+    await user.click(within(keepers).getByRole('button', { name: /^Take Kito/ }));
+    const sure = within(await screen.findByRole('dialog', { name: /^Remove Kito/ }));
+    await user.type(sure.getByRole('textbox'), '@kit');
+    expect(sure.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await user.type(sure.getByRole('textbox'), 'o');
+    expect(remove).not.toHaveBeenCalled();
+    await user.click(sure.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(keepers).queryByText('@kito')).toBeNull());
+    expect(remove).toHaveBeenCalledWith('night', '@kito');
     expect(save).not.toHaveBeenCalled(); // adding a keeper isn't "Save changes": the sheet stays
   });
 });

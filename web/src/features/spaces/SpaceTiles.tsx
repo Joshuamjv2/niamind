@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { useSpaces } from './store';
+import { toOpen } from './ToOpen';
 import { spaceStatus } from './status';
 import { textOn } from '@/ui/contrast';
 
@@ -67,7 +68,7 @@ export function SpaceTiles() {
             </span>
             <span className="mt-2.5 line-clamp-2 block text-base font-bold leading-tight">{s.title.split(',')[0]}</span>
             <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: on.muted }}>
-              {muted.includes(s.id) ? 'Muted' : STATUS[st]}
+              {toOpen(s) || (muted.includes(s.id) ? 'Muted' : STATUS[st])}
             </span>
           </Link>
         );

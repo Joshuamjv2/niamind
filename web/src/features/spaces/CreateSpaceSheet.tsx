@@ -1,4 +1,6 @@
 import { SpaceCover } from '@/features/spaces/SpaceCover';
+import { ToOpen } from './ToOpen';
+import { RemoveKeeper } from './RemoveKeeper';
 import { WayIn } from './WayIn';
 import { KnownHere } from './KnownHere';
 import { SpaceReports } from '@/features/team/TeamReports';
@@ -232,6 +234,7 @@ function Keepers({ space }: { space: Space }) {
   const [who, setWho] = useState<Person | null>(null);
   const [busy, setBusy] = useState(false);
   const [keepers, setKeepers] = useState(space.keepers ?? []);
+  const [off, setOff] = useState<(typeof keepers)[number] | null>(null);
   const run = async (fn: () => Promise<unknown>, after: () => void) => {
     setBusy(true);
     try {
@@ -259,12 +262,7 @@ function Keepers({ space }: { space: Space }) {
               type="button"
               disabled={busy}
               aria-label={`Take ${k.name} off`}
-              onClick={() =>
-                void run(
-                  () => api.removeKeeper(space.id, k.handle),
-                  () => setKeepers((ks) => ks.filter((x) => x.handle !== k.handle)),
-                )
-              }
+              onClick={() => setOff(k)}
               className="grid size-11 place-items-center rounded-full bg-transparent text-muted"
             >
               <svg
@@ -283,6 +281,18 @@ function Keepers({ space }: { space: Space }) {
           </li>
         ))}
       </ul>
+      <RemoveKeeper
+        keeper={off}
+        space={space.title}
+        busy={busy}
+        onClose={() => setOff(null)}
+        onConfirm={(k) =>
+          void run(
+            () => api.removeKeeper(space.id, k.handle),
+            () => setKeepers((ks) => ks.filter((x) => x.handle !== k.handle)),
+          ).then(() => setOff(null))
+        }
+      />
       <form
         className="mt-2 flex items-start gap-2"
         onSubmit={(e) => {
@@ -376,7 +386,8 @@ function JoinPreview({ space: s, then, close }: { space: Space; then: (() => voi
           <HouseRules rules={rules} className="mt-1" />
         </details>
       ) : null}
-      <div className="mt-4">
+      {(now ?? s).gathering ? <ToOpen space={now ?? s} className="mt-5" /> : null}
+      <div className="mt-5">
         <WayIn space={now ?? s} joined={joined} />
       </div>
     </div>

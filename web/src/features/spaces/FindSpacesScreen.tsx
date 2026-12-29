@@ -7,6 +7,7 @@ import { Button, DidNotLoad, EmptyPage, Hint, Lock, useToast, Waiting } from '@/
 import { BackIcon } from '@/app/shell/icons';
 import { useCreate } from '@/features/create/createStore';
 import { NO_LINES, spaceError } from './messages';
+import { toOpen } from './ToOpen';
 import { SpaceBadge } from './SpaceBadge';
 import { textOn } from '@/ui/contrast';
 
@@ -15,14 +16,7 @@ function Row({ s }: { s: Space }) {
   const on = textOn(s.colour);
   // on a deep colour (teal, say) the teal main button would melt into the card: use the outlined one
   const main = on.dark ? 'secondary' : 'primary';
-  const chip =
-    s.status === 'waiting'
-      ? 'Waiting for approval'
-      : s.status === 'declined'
-        ? 'Not approved'
-        : s.needs
-          ? `${s.needs} more to open`
-          : '';
+  const chip = s.status === 'waiting' ? 'Waiting for approval' : s.status === 'declined' ? 'Not approved' : toOpen(s);
   return (
     <article
       className="rounded-[20px] border-[1.5px] border-ink p-3.5 shadow-[2px_2px_0_var(--color-shadow)]"

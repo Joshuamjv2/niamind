@@ -3,6 +3,9 @@ import type { Space } from '@/data/api';
 const COLOURS = ['var(--color-mint)', 'var(--color-peach)', 'var(--color-lavender)', 'var(--color-mustard)'];
 const TILTS = [-3, 2, -1.5, 3];
 
+/** The same in a few words, for a list. Nothing once it's open. */
+export const toOpen = (s: Space) => (s.gathering && s.needs ? `${s.needs} more to open` : '');
+
 /** A space still waiting for people: a card for each one it needs, filled in as they join. No names or faces on them. */
 export function ToOpen({ space, className = '' }: { space: Space; className?: string }) {
   const { needs, opensWith = 0 } = space;

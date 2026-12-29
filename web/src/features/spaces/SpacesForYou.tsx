@@ -3,6 +3,7 @@ import { api, type Space } from '@/data/api';
 import { Lock, Waiting } from '@/ui';
 import { textOn } from '@/ui/contrast';
 import { useCreate } from '@/features/create/createStore';
+import { toOpen } from './ToOpen';
 import { TopicChips } from './TopicChips';
 
 /** Below this many spaces, Out there suggests a few more right at the top. */
@@ -54,6 +55,7 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
       <p className="m-0 mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>
         {s.about}
       </p>
+      {toOpen(s) ? <p className="m-0 mt-2 text-[13px] font-bold">{toOpen(s)}</p> : null}
       <TopicChips ids={s.topics?.slice(0, 2)} className="mt-2" />
       <div className="mt-auto pt-3">
         <button

@@ -63,7 +63,7 @@ export function JoinRoomSheet() {
           {r.locked ? (
             <>
               <p className="m-0 flex items-center gap-2 text-[17px] font-bold">
-                <Lock size={18} /> {r.startsAt ? starting(r) : `${r.here} here`}
+                <Lock size={18} /> Private room · {r.startsAt ? starting(r) : `${r.here} here`}
               </p>
               <RoomCode done={close} />
             </>

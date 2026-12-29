@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Space } from '@/data/api';
 import { Button, useToast } from '@/ui';
+import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
 import { RemovedBox } from './RemovedBox';
 import { ShowMe } from './ShowMe';
@@ -24,6 +25,7 @@ export function WayIn({
 }) {
   const qc = useQueryClient();
   const say = useToast((x) => x.say);
+  const invite = useCreate((x) => x.invite);
   const [shown, setShown] = useState(false);
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,17 @@ export function WayIn({
     } finally {
       setBusy(false);
     }
+  };
+
+  const youreIn = () => {
+    joined();
+    // still filling up: nothing to post yet, so say how many are missing instead
+    const now = qc.getQueryData<Space>(qk.space(s.id));
+    if (now?.gathering && now.needs)
+      say(`You joined ${s.title}. ${now.needs} more ${now.needs === 1 ? 'person' : 'people'} and it opens.`, {
+        label: 'Invite',
+        run: () => invite(s.id),
+      });
   };
 
   if (s.removed) return <RemovedBox slug={s.id} title={s.title} state={s.removed} />;
@@ -100,7 +113,7 @@ export function WayIn({
                 () => api.askToJoin(s.id, { words: words.trim(), agreeRules: agree, via, shown }),
                 () => say('Asked. We’ll tell you when you’re in.'),
               )
-            : run(() => api.joinSpace(s.id, { agreeRules: agree, via, shown }), joined))
+            : run(() => api.joinSpace(s.id, { agreeRules: agree, via, shown }), youreIn))
         }
       >
         {ask

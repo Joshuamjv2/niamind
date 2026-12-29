@@ -45,6 +45,7 @@ it('tapping one in the app asks for it too', async () => {
   await screen.findAllByRole('button', { name: /^Start something/ });
   act(() => useRoomUi.getState().askJoin('r1'));
   const sheet = within(await screen.findByRole('dialog', { name: /^Join Late night/ }));
+  expect(sheet.getByText('Type the 6-digit code to come in')).toBeInTheDocument();
   await userEvent.type(sheet.getByLabelText('The room’s code'), '482913');
   await userEvent.click(sheet.getByRole('button', { name: 'Come in' }));
   await inside();

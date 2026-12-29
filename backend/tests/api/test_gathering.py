@@ -91,3 +91,20 @@ async def test_one_is_enough_when_the_team_says_so(client: httpx.AsyncClient) ->
     await number(client, team, 1)
     await start(client, team, a)
     assert not await gathering(client, a) and await post(client, a) == "ok"
+
+
+async def test_a_private_one_counts_the_people_its_keeper_lets_in(
+    client: httpx.AsyncClient,
+) -> None:
+    team, a, b = await staff(client, 9), await person(client, 1), await person(client, 2)
+    await number(client, team, 2)
+    r = await client.post("/v1/spaces", headers=a, json={**NEW, "private": True})
+    assert r.status_code == 201, r.text
+    await client.post(f"/v1/admin/spaces/{SLUG}/approve", headers=team)
+    assert await needs(client, a) == 1
+    assert (await client.post(f"/v1/spaces/{SLUG}/ask", headers=b, json={})).status_code == 204
+    assert await gathering(client, a)  # asking isn't being in
+    me = (await client.get("/v1/me", headers=b)).json()["id"]
+    yes = {"people": [me], "yes": True}
+    assert (await client.post(f"/v1/spaces/{SLUG}/asks", headers=a, json=yes)).status_code == 204
+    assert not await gathering(client, a) and await post(client, b) == "ok"

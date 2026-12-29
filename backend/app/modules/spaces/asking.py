@@ -16,6 +16,7 @@ from app.errors import AppError, conflict, not_found
 from app.modules.accounts.models import User, UserStatus
 from app.modules.accounts.people import people_by_id
 from app.modules.safety.models import SpaceRemoval
+from app.modules.spaces import gathering
 from app.modules.spaces.models import Space, SpaceAsk, SpaceKeeper, SpaceMember
 from app.modules.spaces.schemas import AskIn, WantsInOut
 from app.modules.updates import service as updates
@@ -173,6 +174,7 @@ async def _let_in(db: AsyncSession, space: Space, asks: list[SpaceAsk]) -> None:
         updates.tell(db, a.user_id, "space_let_in", space=space.slug, title=space.title)
         await db.delete(a)
     await db.flush()
+    await gathering.joined(db, space)
 
 
 async def answer(db: AsyncSession, space: Space, people: list[uuid.UUID], yes: bool) -> None:
