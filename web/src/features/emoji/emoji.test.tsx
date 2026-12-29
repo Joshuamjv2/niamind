@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
@@ -6,6 +6,7 @@ import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
 import { api } from '@/data/api';
 import { emojiApi, type MadeEmoji } from '@/data/api/emojis';
+import { useEmojiSheet } from './data';
 import { Emojied } from './Emojied';
 import { mockTiming } from '@/data/api/mockDb';
 import { madeIn, pieces, plainEmojis, tidyName, withCodes } from './text';
@@ -104,10 +105,24 @@ describe('emojis in a room', () => {
     const r = await talk();
     await api.sendRoomMessage(':boda~boda22:');
     await userEvent.click(await r.findByRole('button', { name: 'boda' }, { timeout: 8000 }));
-    await userEvent.click(r.getByRole('button', { name: 'Emoji: boda' }));
+    await userEvent.click(await r.findByRole('button', { name: /Save or send/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Add to my emojis' }));
     await waitFor(async () => expect((await emojiApi.library()).emojis.map((e) => e.name)).toContain('boda'));
   }, 20_000);
+
+  it('sends one to a friend, once', async () => {
+    const send = vi.spyOn(emojiApi, 'send');
+    renderApp('/');
+    act(() => useEmojiSheet.getState().openMade('boda22'));
+    const sheet = await screen.findByRole('dialog', { name: 'Emoji' });
+    const [face] = within(await within(sheet).findByRole('list', { name: 'Send to a friend' })).getAllByRole('button');
+    const name = face!.textContent!;
+    await userEvent.click(face!);
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Send to / }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith('boda22', [expect.any(String)]));
+    act(() => useEmojiSheet.getState().openMade('boda22'));
+    expect(await screen.findByRole('button', { name: new RegExp(`${name}, sent$`) })).toBeDisabled();
+  });
 });
 
 it('holds its place while its picture comes, and never shows its name first', async () => {

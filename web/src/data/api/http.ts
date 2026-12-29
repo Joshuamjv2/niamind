@@ -60,6 +60,7 @@ type SpaceDto = {
   fresh: boolean;
   rules?: { title: string; detail: string }[];
   cover?: PostPhoto | null;
+  picture?: PostPhoto | null;
   photos?: PostPhoto[];
   keepers?: { name: string; handle: string }[];
   can_edit?: boolean;
@@ -231,6 +232,7 @@ const space = (s: SpaceDto): Space => ({
   activity: '',
   rules: (s.rules ?? []).map((r) => (r.detail ? { title: r.title, detail: r.detail } : { title: r.title })),
   cover: s.cover ?? null,
+  picture: (s.picture === undefined ? s.cover : s.picture) ?? null, // an older server has only the cover
   photos: s.photos ?? [],
   keepers: s.keepers ?? [],
   canEdit: s.can_edit ?? s.mine,

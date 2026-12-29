@@ -60,6 +60,11 @@ async def forget_sends(db: AsyncSession, send_ids: list[str]) -> None:
         await db.execute(delete(Update).where(Update.data["send"].astext.in_(send_ids)))
 
 
+async def forget_emoji(db: AsyncSession, code: str) -> None:
+    """A deleted emoji takes "Sam sent you an emoji" with it."""
+    await db.execute(delete(Update).where(Update.data["emoji"].astext == code))
+
+
 def _shown(user_id: uuid.UUID) -> ColumnElement[bool]:
     now = datetime.now(UTC)
     return and_(

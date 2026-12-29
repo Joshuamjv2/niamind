@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { emojiApi, type MadeEmoji } from '@/data/api/emojis';
 import { mediaApi } from '@/data/api/media';
-import { errorCode } from '@/data/api';
+import { api, errorCode, qk } from '@/data/api';
+import { PickFriends, andNames } from '@/features/people/PickFriends';
 import { describeError } from '@/features/auth/messages';
 import { useSafety } from '@/features/safety/safetyStore';
 import { uploadPhoto } from '@/features/media/upload';
@@ -11,7 +12,7 @@ import { EmojiPicture } from './Emojied';
 import { useEmojiSheet, useLibrary, useMade, useRefreshEmojis, type UsualEmoji } from './data';
 import { spoken, tidyName } from './text';
 
-/** One emoji (add it, rename it, report it), and making a new one. */
+/** One emoji (add it, send it, rename it, report it), and making a new one. */
 export function EmojiSheets() {
   const { made, usual, making, close } = useEmojiSheet();
   return (
@@ -87,6 +88,7 @@ function Made({ code }: { code: string }) {
       <Top art={<EmojiPicture url={e.url} name="" className="size-16" />} name={spoken(e.name)} />
       {e.saved ? (
         <>
+          <SendIt e={e} />
           <NameField value={typed} onChange={setName} />
           <Button
             className="mt-4 w-full"
@@ -117,6 +119,7 @@ function Made({ code }: { code: string }) {
           Add to my emojis
         </Button>
       )}
+      {e.saved ? null : <SendIt e={e} />}
       {!e.mine ? (
         <button
           type="button"
@@ -130,6 +133,55 @@ function Made({ code }: { code: string }) {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** To friends, inside Niamind. Closed until a face is tapped, so it stays small. */
+function SendIt({ e }: { e: MadeEmoji }) {
+  const qc = useQueryClient();
+  const say = useToast((s) => s.say);
+  const close = useEmojiSheet((s) => s.close);
+  const sentKey = ['emoji', e.code, 'sent'];
+  const { data: circle } = useQuery({ queryKey: qk.circle, queryFn: api.circle });
+  const { data: already = [] } = useQuery({ queryKey: sentKey, queryFn: () => emojiApi.sentTo(e.code) });
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const friends = circle?.friends ?? [];
+  if (!friends.length) return null;
+  const names = andNames(friends.filter((f) => picked.includes(f.id)).map((f) => f.name));
+  const send = async () => {
+    setBusy(true);
+    try {
+      await emojiApi.send(e.code, picked);
+      void qc.invalidateQueries({ queryKey: sentKey });
+      close();
+      say(`Sent to ${names}.`);
+    } catch (err) {
+      if (errorCode(err) !== 'confirm_email') say(failed(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label="Send it to a friend" className="mt-3">
+      <h3 className="nm-heading m-0 mb-1">Send it to a friend</h3>
+      <PickFriends friends={friends} already={already} picked={picked} onChange={setPicked} busy={busy} />
+      {picked.length ? (
+        <Button className="mt-3 w-full" disabled={busy} onClick={() => void send()}>
+          {busy ? 'Sending…' : `Send to ${names}`}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/** What a message's emoji offers, in the room's menu under it. */
+export function SaveOrSend({ code, name }: { code: string; name: string }) {
+  const e = useMade(code);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {e ? <EmojiPicture url={e.url} name={spoken(name)} className="size-6" /> : spoken(name)}
+      {e?.saved ? 'Send' : 'Save or send'}
+    </span>
   );
 }
 

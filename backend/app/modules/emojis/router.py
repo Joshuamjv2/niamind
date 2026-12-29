@@ -3,8 +3,16 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Response
 
 from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
-from app.modules.emojis import service
-from app.modules.emojis.schemas import EmojiOut, LibraryOut, MakeIn, NameIn, UsualNameIn
+from app.modules.emojis import sending, service
+from app.modules.emojis.schemas import (
+    EmojiOut,
+    LibraryOut,
+    MakeIn,
+    NameIn,
+    SendIn,
+    SentToOut,
+    UsualNameIn,
+)
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -46,6 +54,22 @@ async def name_usual(body: UsualNameIn, db: Session, user: CurrentUser) -> Respo
 async def save(code: Code, db: Session, user: CurrentUser) -> EmojiOut:
     """Add one somebody used to your library."""
     return await service.save(db, user.id, code)
+
+
+@router.post("/{code}/send", status_code=204)
+async def send(
+    code: Code, body: SendIn, db: Session, user: ConfirmedUser, redis: Cache
+) -> Response:
+    """Send one you can see to friends in your circle. The same one reaches the same friend once."""
+    await ratelimit.enforce(redis, f"rl:emoji-sends:{user.id}", 60, DAY)
+    await sending.send(db, user, code, set(body.to))
+    return Response(status_code=204)
+
+
+@router.get("/{code}/sent", response_model=SentToOut)
+async def sent_by_me(code: Code, db: Session, user: CurrentUser) -> SentToOut:
+    """The friends you already sent it to."""
+    return SentToOut(people=await sending.sent_by_me(db, user.id, code))
 
 
 @router.patch("/{code}", response_model=EmojiOut)

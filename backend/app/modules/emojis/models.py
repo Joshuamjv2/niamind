@@ -55,6 +55,28 @@ class SavedEmoji(Base):
     )
 
 
+class EmojiSend(Base):
+    """Someone sent an emoji to a friend, once (sending.py)."""
+
+    __tablename__ = "emoji_sends"
+
+    emoji_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("emojis.id", ondelete="CASCADE"), primary_key=True
+    )
+    from_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    to_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        Index("ix_emoji_sends_from", "from_id"),
+        Index("ix_emoji_sends_to", "to_id"),
+    )
+
+
 class EmojiName(Base):
     """What someone calls one of the usual emojis. Only they see it."""
 

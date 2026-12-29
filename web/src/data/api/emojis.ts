@@ -22,6 +22,9 @@ const real = {
     call<MadeEmoji>(`/v1/emojis/${enc(code)}`, { method: 'PATCH', body: { name } }),
   /** Out of your library. One you made is gone for everyone. */
   remove: (code: string) => call<void>(`/v1/emojis/${enc(code)}`, { method: 'DELETE' }),
+  /** To friends in your circle: each gets the same one once. */
+  send: (code: string, to: string[]) => call<void>(`/v1/emojis/${enc(code)}/send`, { method: 'POST', body: { to } }),
+  sentTo: (code: string) => call<{ people: string[] }>(`/v1/emojis/${enc(code)}/sent`).then((r) => r.people),
   /** Your own name for a usual one; empty puts the usual name back. */
   nameUsual: (emoji: string, name: string) => call<void>('/v1/emojis/names', { method: 'PUT', body: { emoji, name } }),
 };
@@ -35,9 +38,11 @@ const start = (): MadeEmoji[] => [
 ];
 let made = start();
 let names: Record<string, string> = {};
+let sent: Record<string, string[]> = {};
 export function resetMockEmojis() {
   made = start();
   names = {};
+  sent = {};
 }
 const change = (code: string, patch: Partial<MadeEmoji>) => {
   made = made.map((e) => (e.code === code ? { ...e, ...patch } : e));
@@ -65,6 +70,11 @@ const pretend: typeof real = {
     made = e?.mine ? made.filter((x) => x !== e) : made.map((x) => (x === e ? { ...x, saved: false } : x));
     return Promise.resolve();
   },
+  send: (code, to) => {
+    sent[code] = [...(sent[code] ?? []), ...to];
+    return Promise.resolve();
+  },
+  sentTo: (code) => Promise.resolve(sent[code] ?? []),
   nameUsual: (emoji, name) => {
     if (name) names[emoji] = name;
     else delete names[emoji];

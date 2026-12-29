@@ -1,12 +1,17 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, clock, qk, type Update } from '@/data/api';
+import { api, clock, errorCode, qk, type Update } from '@/data/api';
 import { NO_LINES } from '@/features/spaces/messages';
 import { SEND_LINES } from '@/features/feed/sendLines';
 import { PushRow } from '@/features/push/PushRow';
 import { BackIcon } from '@/app/shell/icons';
-import { DidNotLoad, EmptyPage, Waiting } from '@/ui';
+import { emojiApi } from '@/data/api/emojis';
+import { describeError } from '@/features/auth/messages';
+import { EmojiPicture } from '@/features/emoji/Emojied';
+import { useEmojiSheet, useMade, useRefreshEmojis } from '@/features/emoji/data';
+import { spoken } from '@/features/emoji/text';
+import { DidNotLoad, EmptyPage, Waiting, useToast } from '@/ui';
 
 /** Everything under the bell, newest first: Today, then Earlier. Opening it clears the dot. */
 export function UpdatesScreen() {
@@ -266,31 +271,114 @@ function when(iso: string) {
 }
 
 function Row({ u }: { u: Update }) {
+  if (u.kind === 'emoji_sent' && u.data.emoji) return <EmojiRow u={u} code={u.data.emoji} />;
   const s = said(u);
+  return (
+    <Line
+      u={u}
+      line={s.line}
+      sub={s.sub}
+      mark={
+        <span
+          aria-hidden="true"
+          className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-ink font-display font-extrabold"
+          style={{ background: s.bg }}
+        >
+          {s.mark}
+        </span>
+      }
+    >
+      {s.go && s.label
+        ? s.go({ className: `${pill} no-underline`, children: s.label })
+        : s.go
+          ? s.go({ className: 'absolute inset-0', 'aria-label': s.line })
+          : null}
+    </Line>
+  );
+}
+
+const pill =
+  'mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-extrabold text-ink';
+
+function Line({
+  u,
+  mark,
+  line,
+  sub,
+  children,
+}: {
+  u: Update;
+  mark: ReactNode;
+  line: string;
+  sub?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
     <li className="relative flex gap-3 border-b-[1.5px] border-dashed border-line py-3.5 pl-3.5 pr-1">
       {u.new ? <span aria-label="New" className="absolute left-0 top-5 size-2 rounded-full bg-rust" /> : null}
-      <span
-        aria-hidden="true"
-        className="grid size-11 flex-none place-items-center rounded-full border-[1.5px] border-ink font-display font-extrabold"
-        style={{ background: s.bg }}
-      >
-        {s.mark}
-      </span>
+      {mark}
       <div className="min-w-0 flex-1">
-        <p className={['m-0 leading-snug', u.new ? 'font-extrabold' : 'font-semibold'].join(' ')}>{s.line}</p>
-        {s.sub ? <p className="nm-muted m-0 mt-0.5 text-[14px]">{s.sub}</p> : null}
-        {s.go && s.label
-          ? s.go({
-              className:
-                'mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-extrabold text-ink no-underline',
-              children: s.label,
-            })
-          : s.go
-            ? s.go({ className: 'absolute inset-0', 'aria-label': s.line })
-            : null}
+        <p className={['m-0 leading-snug', u.new ? 'font-extrabold' : 'font-semibold'].join(' ')}>{line}</p>
+        {sub ? <p className="nm-muted m-0 mt-0.5 text-[14px]">{sub}</p> : null}
+        {children}
       </div>
       <span className="nm-muted flex-none text-[13px]">{when(u.at)}</span>
     </li>
+  );
+}
+
+/** One a friend sent: add it from here, or tap its picture for the rest. */
+function EmojiRow({ u, code }: { u: Update; code: string }) {
+  const e = useMade(code);
+  const open = useEmojiSheet((s) => s.openMade);
+  const refresh = useRefreshEmojis();
+  const say = useToast((s) => s.say);
+  const [busy, setBusy] = useState(false);
+  const name = spoken(e?.name ?? u.data.name ?? 'emoji');
+  return (
+    <Line
+      u={u}
+      line={`${u.data.who ?? 'A friend'} sent you an emoji`}
+      sub={name}
+      mark={
+        <button
+          type="button"
+          aria-label={`The emoji ${name}`}
+          disabled={!e}
+          onClick={() => open(code)}
+          className="size-11 flex-none self-start bg-transparent p-0"
+        >
+          {e ? <EmojiPicture url={e.url} name="" className="size-11" /> : null}
+        </button>
+      }
+    >
+      {e?.saved ? (
+        <p className="nm-muted m-0 mt-1.5 text-sm font-bold">In your emojis</p>
+      ) : e ? (
+        <button
+          type="button"
+          disabled={busy}
+          className={pill}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await emojiApi.save(code);
+              await refresh(code);
+              say('Added to your emojis.');
+            } catch (err) {
+              say(
+                ['library_full', 'not_found'].includes(errorCode(err))
+                  ? describeError(err)
+                  : 'That did not work. Try again.',
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Add to my emojis
+        </button>
+      ) : null}
+    </Line>
   );
 }

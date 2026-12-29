@@ -10,6 +10,7 @@ import {
   type Rule,
   type Space,
 } from '@/data/api';
+import { Photo } from '@/features/media/Photo';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
 import type { Media } from '@/data/api/dto';
 import { mediaApi } from '@/data/api/media';
@@ -52,8 +53,12 @@ export type SpaceDraft = {
   title: string;
   about: string;
   colour: string;
+  /** what stands for it in lists; `mark` is its emoji, `picture` its photo */
+  look: Look;
   mark: string | null;
-  cover: Media | Space['cover'] | null;
+  picture: PostPhoto | null;
+  /** across the top of it */
+  cover: PostPhoto | null;
   private: boolean;
   rules: Rule[];
   photos: PostPhoto[];
@@ -67,7 +72,9 @@ export function draftOf(s?: Space): SpaceDraft {
       title: '',
       about: '',
       colour: SPACE_COLOURS[0]!.hex,
+      look: 'ours',
       mark: null,
+      picture: null,
       cover: null,
       private: false,
       rules: [],
@@ -80,7 +87,9 @@ export function draftOf(s?: Space): SpaceDraft {
     title: s.title,
     about: s.about,
     colour: s.colour,
-    mark: s.initial === letter ? null : s.initial,
+    look: s.picture ? 'photo' : !s.initial ? 'ours' : s.initial === letter ? 'letter' : 'emoji',
+    mark: s.initial === letter ? null : s.initial || null,
+    picture: s.picture ?? null,
     cover: s.cover ?? null,
     private: !!s.private,
     rules: s.rules ?? [],
@@ -90,7 +99,8 @@ export function draftOf(s?: Space): SpaceDraft {
   };
 }
 
-type Look = 'letter' | 'emoji' | 'photo';
+const LOOKS = { ours: 'Ours', emoji: 'Emoji', photo: 'Photo', letter: 'Letter' };
+type Look = keyof typeof LOOKS;
 
 type Props = {
   initial: SpaceDraft;
@@ -112,7 +122,9 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
       ?.space_photos ?? SPACE_PHOTOS_MAX;
   const uid = useId();
   const [d, setD] = useState<SpaceDraft>(initial);
-  const [look, setLook] = useState<Look>(initial.cover ? 'photo' : initial.mark ? 'emoji' : 'letter');
+  // an emoji not picked yet is still ours
+  const look = d.look === 'emoji' && !d.mark ? 'ours' : d.look;
+  const [chose, setChose] = useState(!!initial.title);
   const [uploading, setUploading] = useState(false);
   const [sendingPhotos, setSendingPhotos] = useState(false);
   const [kept] = useState(() => new Set(initial.photos.map((p) => p.id)));
@@ -126,13 +138,13 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
     rulesOk &&
     !uploading &&
     !sendingPhotos &&
-    (look !== 'photo' || !!d.cover);
+    (look !== 'photo' || !!d.picture);
   const label = 'mb-1.5 mt-5 block text-[13px] font-bold text-muted';
   const preview = {
     title: d.title || 'Your space',
-    initial: (look === 'emoji' && d.mark) || (d.title.trim()[0] ?? 'S').toUpperCase(),
+    initial: look === 'ours' ? '' : (look === 'emoji' && d.mark) || (d.title.trim()[0] ?? 'S').toUpperCase(),
     colour: d.colour,
-    cover: look === 'photo' ? d.cover : null,
+    picture: look === 'photo' ? d.picture : null,
   };
 
   return (
@@ -144,8 +156,9 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
           if (ready)
             onSubmit({
               ...d,
+              look,
               mark: look === 'emoji' ? d.mark : null,
-              cover: look === 'photo' ? d.cover : null,
+              picture: look === 'photo' ? d.picture : null,
               rules: d.rules.map((r) => ({
                 title: r.title.trim(),
                 ...(r.detail?.trim() ? { detail: r.detail.trim() } : {}),
@@ -210,7 +223,7 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
         </p>
 
         <fieldset className="m-0 mt-5 border-0 p-0">
-          <legend className="mb-2 p-0 text-[13px] font-bold text-muted">How it looks</legend>
+          <legend className="mb-2 p-0 text-[13px] font-bold text-muted">Its picture</legend>
           <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-ink/40 p-3">
             <SpaceBadge space={preview} size={52} />
             <div className="min-w-0">
@@ -218,25 +231,28 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
               <p className="m-0 text-[13px] text-muted">This is how it shows in lists.</p>
             </div>
           </div>
-          <div role="radiogroup" aria-label="Show it with" className="mt-4 grid grid-cols-3 gap-2">
-            {(['letter', 'emoji', 'photo'] as const).map((k) => (
+          <div role="radiogroup" aria-label="Show it with" className="mt-4 grid grid-cols-4 gap-2">
+            {(Object.keys(LOOKS) as Look[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 role="radio"
-                aria-checked={look === k}
-                onClick={() => setLook(k)}
+                aria-checked={d.look === k}
+                onClick={() => {
+                  setChose(true);
+                  set({ look: k });
+                }}
                 className={[
                   'min-h-11 rounded-full border-[1.5px] border-ink text-[15px] font-bold',
-                  look === k ? 'bg-ink text-paper' : 'bg-paper text-ink',
+                  d.look === k ? 'bg-ink text-paper' : 'bg-paper text-ink',
                 ].join(' ')}
               >
-                {k === 'letter' ? 'Letter' : k === 'emoji' ? 'Emoji' : 'Photo'}
+                {LOOKS[k]}
               </button>
             ))}
           </div>
 
-          {look === 'emoji' ? (
+          {d.look === 'emoji' ? (
             <div className="mt-3">
               <div className="flex flex-wrap gap-1.5">
                 {EMOJI.map((e) => (
@@ -267,46 +283,70 @@ export function SpaceEditor({ initial, submitLabel, busy, error, onSubmit, waiti
             </div>
           ) : null}
 
-          {look === 'photo' ? (
-            <CoverPicker cover={d.cover} onChange={(cover) => set({ cover })} onBusy={setUploading} />
+          {d.look === 'photo' ? (
+            <PhotoPicker
+              what="its picture"
+              photo={d.picture}
+              onChange={(picture) => set({ picture })}
+              onBusy={setUploading}
+            />
           ) : null}
+        </fieldset>
 
-          {look !== 'photo' ? (
-            <div className="mt-3">
-              <div className="grid grid-cols-6 gap-2 sm:grid-cols-9" role="radiogroup" aria-label="Colour">
-                {SPACE_COLOURS.map((c) => {
-                  const on = d.colour.toUpperCase() === c.hex;
-                  return (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      role="radio"
-                      aria-label={c.name}
-                      aria-checked={on}
-                      onClick={() => set({ colour: c.hex })}
-                      className="aspect-square min-h-11 w-full rounded-xl"
-                      style={{
-                        background: c.hex,
-                        border: on
-                          ? '3px solid var(--color-ink)'
-                          : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
-                        boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined,
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              <label className="mt-2.5 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold text-muted">
-                <input
-                  type="color"
-                  className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1"
-                  value={d.colour}
-                  onChange={(e) => set({ colour: e.target.value.toUpperCase() })}
-                />
-                {SPACE_COLOURS.some((c) => c.hex === d.colour.toUpperCase()) ? 'Or pick any colour' : 'Your own colour'}
-              </label>
+        <fieldset className="m-0 mt-6 border-0 p-0">
+          <legend className="p-0 text-[13px] font-bold text-muted">
+            Cover, across the top <span className="font-semibold">(optional)</span>
+          </legend>
+          {d.cover ? (
+            <div className="mt-2 overflow-hidden rounded-2xl border-[1.5px] border-ink">
+              <Photo media={d.cover} ratio="3 / 1" frameless rounded="rounded-none" sizes="560px" />
             </div>
           ) : null}
+          <PhotoPicker
+            what="a cover photo"
+            photo={d.cover}
+            // until they choose a picture themselves, it stands for the space in lists too
+            onChange={(cover) => set({ cover, ...(cover && !chose ? { look: 'photo', picture: cover } : {}) })}
+            onBusy={setUploading}
+          />
+        </fieldset>
+
+        <fieldset className="m-0 mt-6 border-0 p-0">
+          <legend className="mb-2 p-0 text-[13px] font-bold text-muted">Its colour</legend>
+          <div>
+            <div className="grid grid-cols-6 gap-2 sm:grid-cols-9" role="radiogroup" aria-label="Colour">
+              {SPACE_COLOURS.map((c) => {
+                const on = d.colour.toUpperCase() === c.hex;
+                return (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    role="radio"
+                    aria-label={c.name}
+                    aria-checked={on}
+                    onClick={() => set({ colour: c.hex })}
+                    className="aspect-square min-h-11 w-full rounded-xl"
+                    style={{
+                      background: c.hex,
+                      border: on
+                        ? '3px solid var(--color-ink)'
+                        : '2px solid color-mix(in srgb, var(--color-ink) 30%, transparent)',
+                      boxShadow: on ? 'inset 0 0 0 2px var(--color-paper)' : undefined,
+                    }}
+                  />
+                );
+              })}
+            </div>
+            <label className="mt-2.5 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold text-muted">
+              <input
+                type="color"
+                className="h-11 w-14 cursor-pointer rounded-lg border-[1.5px] border-ink bg-paper p-1"
+                value={d.colour}
+                onChange={(e) => set({ colour: e.target.value.toUpperCase() })}
+              />
+              {SPACE_COLOURS.some((c) => c.hex === d.colour.toUpperCase()) ? 'Or pick any colour' : 'Your own colour'}
+            </label>
+          </div>
         </fieldset>
 
         <fieldset className="m-0 mt-6 border-0 p-0">
@@ -367,12 +407,14 @@ function firstEmoji(v: string): string | null {
   return seg && !/[\p{L}\p{N}\s]/u.test(seg) && seg.length <= 8 ? seg : null;
 }
 
-function CoverPicker({
-  cover,
+function PhotoPicker({
+  what,
+  photo,
   onChange,
   onBusy,
 }: {
-  cover: SpaceDraft['cover'];
+  what: string;
+  photo: PostPhoto | null;
   onChange: (m: Media | null) => void;
   onBusy: (b: boolean) => void;
 }) {
@@ -410,7 +452,7 @@ function CoverPicker({
         accept={(limits.data?.content_types ?? ['image/jpeg', 'image/png', 'image/webp']).join(',')}
         className="sr-only"
         tabIndex={-1}
-        aria-label="Choose a cover photo"
+        aria-label={`Choose ${what}`}
         onChange={(e) => void picked(e.target.files?.[0])}
       />
       <div className="flex flex-wrap items-center gap-2.5">
@@ -420,23 +462,20 @@ function CoverPicker({
           disabled={progress !== null || limits.isError}
           onClick={() => input.current?.click()}
         >
-          {progress !== null ? `Uploading… ${progress}%` : cover ? 'Choose another photo' : 'Choose a photo'}
+          {progress !== null ? `Uploading… ${progress}%` : photo ? 'Change it' : 'Choose a photo'}
         </Button>
-        {cover && progress === null ? (
+        {photo && progress === null ? (
           <button
             type="button"
+            aria-label={`Take off ${what}`}
             onClick={() => onChange(null)}
             className="min-h-11 bg-transparent px-1 text-sm font-semibold text-muted underline"
           >
-            Remove
+            Take it off
           </button>
         ) : null}
       </div>
-      <p className="m-0 mt-1.5 text-[13px] text-muted">
-        {limits.isError
-          ? 'Photos are switched off for now. Use a letter or an emoji.'
-          : 'Something that says what the space is about: your street, your team, your shelf of books.'}
-      </p>
+      {limits.isError ? <p className="m-0 mt-1.5 text-[13px] text-muted">Photos are switched off for now.</p> : null}
       {problem ? (
         <p role="alert" className="m-0 mt-1.5 text-sm font-semibold text-rust">
           {problem}

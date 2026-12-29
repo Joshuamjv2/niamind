@@ -3,6 +3,7 @@ import { api, type Space } from '@/data/api';
 import { Lock, Waiting } from '@/ui';
 import { textOn } from '@/ui/contrast';
 import { useCreate } from '@/features/create/createStore';
+import { SpaceBadge } from './SpaceBadge';
 import { toOpen } from './ToOpen';
 import { TopicChips } from './TopicChips';
 
@@ -46,13 +47,16 @@ function ForYou({ s, onJoin }: { s: Space; onJoin: () => void }) {
   const on = textOn(s.colour);
   return (
     <li
-      className="flex w-[220px] flex-none flex-col rounded-[18px] border-[1.5px] border-ink p-3 shadow-[2px_2px_0_var(--color-shadow)]"
+      className="flex w-[226px] flex-none flex-col rounded-[18px] border-[1.5px] border-ink p-3 shadow-[2px_2px_0_var(--color-shadow)]"
       style={{ background: s.colour, color: on.ink }}
     >
-      <h3 className="m-0 text-[16px] font-bold leading-tight">
-        {s.title} {s.private ? <Lock size={13} /> : null}
-      </h3>
-      <p className="m-0 mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>
+      <div className="flex items-center gap-2.5">
+        <SpaceBadge space={{ ...s, colour: '#FFFDF8' }} size={48} />
+        <h3 className="m-0 line-clamp-2 min-w-0 text-[16px] font-bold leading-tight [overflow-wrap:anywhere]">
+          {s.title} {s.private ? <Lock size={13} /> : null}
+        </h3>
+      </div>
+      <p className="m-0 mt-2 line-clamp-2 text-[13px] leading-snug" style={{ color: on.muted }}>
         {s.about}
       </p>
       {toOpen(s) ? <p className="m-0 mt-2 text-[13px] font-bold">{toOpen(s)}</p> : null}

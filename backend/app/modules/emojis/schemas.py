@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 
 from app.modules.emojis.words import tidy_name
 
@@ -38,6 +38,14 @@ class MakeIn(BaseModel):
 
 class NameIn(BaseModel):
     name: Name
+
+
+class SendIn(BaseModel):
+    to: list[uuid.UUID] = Field(min_length=1, max_length=10)
+
+
+class SentToOut(BaseModel):
+    people: list[uuid.UUID]
 
 
 class UsualNameIn(BaseModel):

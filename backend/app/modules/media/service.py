@@ -386,15 +386,17 @@ async def for_posts(db: AsyncSession, post_ids: list[uuid.UUID]) -> dict[uuid.UU
     return out
 
 
-async def covers(db: AsyncSession, space_ids: list[uuid.UUID]) -> dict[uuid.UUID, MediaOut]:
-    """Each space's cover photo, if it has one."""
+async def covers(
+    db: AsyncSession, space_ids: list[uuid.UUID], *, picture: bool = False
+) -> dict[uuid.UUID, MediaOut]:
+    """Each space's cover photo, if it has one; or the photo that stands for it in lists."""
     if not space_ids:
         return {}
     storage = get_storage()
     rows = await db.scalars(
         select(Media).where(
             Media.space_id.in_(space_ids),
-            Media.space_gallery.is_(False),
+            Media.space_picture if picture else Media.space_cover,
             Media.status == MediaStatus.READY,
         )
     )
@@ -424,6 +426,23 @@ async def galleries(
     return out
 
 
+async def set_space_photos(
+    db: AsyncSession, user_id: uuid.UUID, space_id: uuid.UUID, now: dict[str, uuid.UUID | None]
+) -> list[Media]:
+    """Its `cover` and its `picture` in lists, whichever are given; None: none. One it already has can be used for
+    the other too. Returns the ones used for neither any more, for purging after the commit."""
+    own = Media.space_id == space_id, Media.space_gallery.is_(False)
+    for what, mid in now.items():
+        have = {m.id: m for m in await db.scalars(select(Media).where(*own))}
+        if mid is not None and mid not in have:
+            (have[mid],) = await attach(db, user_id, [mid], space_id=space_id)
+        for m in have.values():
+            setattr(m, f"space_{what}", m.id == mid)
+        await db.flush()
+    left = select(Media).where(*own, ~Media.space_cover, ~Media.space_picture)
+    return list(await db.scalars(left))
+
+
 async def set_gallery(
     db: AsyncSession, user_id: uuid.UUID, space_id: uuid.UUID, ids: list[uuid.UUID], most: int
 ) -> list[Media]:
@@ -451,20 +470,9 @@ async def set_gallery(
     return [m for m in current if m.id not in keep]
 
 
-async def purge_space_media(
-    db: AsyncSession,
-    space_id: uuid.UUID,
-    keep: uuid.UUID | None = None,
-    *,
-    covers_only: bool = False,
-) -> None:
-    """Delete a space's photos (files and rows), except `keep`; with covers_only, just its cover."""
-    q = select(Media).where(Media.space_id == space_id)
-    if covers_only:
-        q = q.where(Media.space_gallery.is_(False))
-    if keep is not None:
-        q = q.where(Media.id != keep)
-    rows = list((await db.scalars(q)).all())
+async def purge_space_media(db: AsyncSession, space_id: uuid.UUID) -> None:
+    """Delete a space's photos (files and rows)."""
+    rows = list((await db.scalars(select(Media).where(Media.space_id == space_id))).all())
     await purge_rows(db, rows)
 
 

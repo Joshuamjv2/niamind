@@ -156,6 +156,7 @@ async def _out(
         )
     )
     covers = await media.covers(db, ids)
+    pictures = await media.covers(db, ids, picture=True)
     photos = await media.galleries(db, ids)
     keepers = await _keepers(db, ids)
     about = await topics.for_spaces(db, ids)
@@ -199,6 +200,7 @@ async def _out(
                 fresh=s.id in fresh and (not s.private or s.id in mine),
                 rules=[Rule(**r) for r in s.rules or []],
                 cover=covers.get(s.id),
+                picture=pictures.get(s.id),
                 photos=photos.get(s.id, []),
                 keepers=[Keeper(name=u.display_name, handle=f"@{u.handle}") for u in kept_by],
                 can_edit=staff or starter or any(u.id == user_id for u in kept_by),
@@ -473,7 +475,7 @@ async def create(
     space = Space(
         slug=slug,
         title=body.title,
-        initial=body.mark or body.title[0].upper(),
+        initial="" if body.ours else body.mark or body.title[0].upper(),
         colour=body.colour,
         about=body.about,
         rules=[r.model_dump() for r in body.rules],
@@ -494,8 +496,8 @@ async def create(
         await topics.set_for_space(db, space.id, body.topics)
     if body.own_topics:
         await topics.set_space_own(db, user_id, space.id, body.own_topics)
-    if body.cover:
-        await media.attach(db, user_id, [body.cover], space_id=space.id)
+    looks = {"cover": body.cover, "picture": body.picture}
+    await media.set_space_photos(db, user_id, space.id, {k: v for k, v in looks.items() if v})
     if body.photos:
         await media.set_gallery(
             db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
@@ -552,7 +554,9 @@ async def update(
     elif body.title is not None:  # said at once, or back to the name it has
         space.title = body.title
         await approving.name_settled(db, space)
-    if body.mark is not None:
+    if body.ours:
+        space.initial = ""
+    elif body.mark is not None:
         space.initial = body.mark
     if body.rules is not None:
         space.rules = [r.model_dump() for r in body.rules]
@@ -564,19 +568,15 @@ async def update(
         await topics.set_for_space(db, space.id, body.topics)
     if body.own_topics is not None:
         await topics.set_space_own(db, user_id, space.id, body.own_topics)
-    new_cover = "cover" in sent and body.cover is not None
-    if new_cover:
-        assert body.cover is not None
-        await media.attach(db, user_id, [body.cover], space_id=space.id)
-    dropped = []
+    looks = {"cover": body.cover, "picture": body.picture}
+    dropped = await media.set_space_photos(
+        db, user_id, space.id, {k: v for k, v in looks.items() if k in sent}
+    )
     if body.photos is not None:
-        dropped = await media.set_gallery(
+        dropped += await media.set_gallery(
             db, user_id, space.id, body.photos, await limits_service.get(db, "space_photos")
         )
     await db.commit()
-    if "cover" in sent:
-        # the old cover goes (or the only one, if the cover was removed)
-        await media.purge_space_media(db, space.id, keep=body.cover, covers_only=True)
     if dropped:
         await media.purge_rows(db, dropped)
 

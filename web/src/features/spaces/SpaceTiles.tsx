@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { useSpaces } from './store';
+import { SpaceBadge } from './SpaceBadge';
 import { toOpen } from './ToOpen';
 import { spaceStatus } from './status';
 import { textOn } from '@/ui/contrast';
@@ -51,13 +52,7 @@ export function SpaceTiles() {
             style={{ background: s.colour, color: on.ink }}
           >
             <span className="flex items-center justify-between gap-2">
-              <span
-                aria-hidden="true"
-                className={glyph}
-                style={{ borderColor: '#1B2240', background: '#FFFDF8', color: '#1B2240' }}
-              >
-                {s.initial}
-              </span>
+              <SpaceBadge space={{ ...s, colour: '#FFFDF8' }} size={34} />
               {st !== 'caught-up' ? (
                 <span
                   aria-hidden="true"

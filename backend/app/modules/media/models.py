@@ -65,11 +65,14 @@ class Media(Base):
         UUID(as_uuid=True), ForeignKey("posts.id", ondelete="SET NULL")
     )
     position: Mapped[int] = mapped_column(Integer, server_default="0")
-    # or the space it belongs to: its cover, or (space_gallery) one of its photos, in `position` order
+    # or the space it belongs to: its cover, its picture in lists (one photo can be both), or (space_gallery) one of
+    # its photos, in `position` order
     space_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("spaces.id", ondelete="SET NULL")
     )
     space_gallery: Mapped[bool] = mapped_column(server_default=text("false"))
+    space_cover: Mapped[bool] = mapped_column(server_default=text("false"))
+    space_picture: Mapped[bool] = mapped_column(server_default=text("false"))
     # or it is in its owner's album (album_photos points here)
     in_album: Mapped[bool] = mapped_column(server_default=text("false"))
     # or it is an emoji someone made (emojis points here)

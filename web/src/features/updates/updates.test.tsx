@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { server } from '@/test/server';
 import { signedInHandlers } from '@/test/api';
 import { renderApp } from '@/test/renderApp';
@@ -39,5 +40,19 @@ describe('the bell', () => {
     await waitFor(() => expect(db.updatesSeen && db.updatesSeen > db.updates[0]!.at).toBe(true));
     const quick = screen.getByRole('navigation', { name: 'Quick' });
     await waitFor(() => expect(within(quick).getByRole('link', { name: 'Updates' })).toBeInTheDocument());
+  });
+
+  it('adds an emoji a friend sent from its line', async () => {
+    db.updates.unshift({
+      id: 'u9',
+      kind: 'emoji_sent',
+      data: { who: 'Sam', emoji: 'boda22', name: 'boda' },
+      at: new Date().toISOString(),
+      new: true,
+    });
+    renderApp('/updates');
+    expect(await screen.findByText('Sam sent you an emoji')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to my emojis' }));
+    expect(await screen.findByText('In your emojis')).toBeInTheDocument();
   });
 });

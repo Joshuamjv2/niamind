@@ -124,7 +124,7 @@ export const spacesMock = {
     db.spaces.push({
       id,
       title,
-      initial: input.mark ?? title[0]!.toUpperCase(),
+      initial: input.ours ? '' : (input.mark ?? title[0]!.toUpperCase()),
       colour: input.colour,
       about: input.about.trim(),
       status: 'waiting',
@@ -165,7 +165,9 @@ export const spacesMock = {
     }
     if (input.about !== undefined) s.about = input.about.trim();
     if (input.colour !== undefined) s.colour = input.colour;
-    if (input.mark !== undefined) s.initial = input.mark;
+    if (input.ours) s.initial = '';
+    else if (input.mark !== undefined) s.initial = input.mark;
+    if (input.picture === null) s.picture = null;
     if (input.private !== undefined) s.private = input.private;
     if (input.rules !== undefined) s.rules = input.rules;
     if (input.topics !== undefined) s.topics = input.topics;

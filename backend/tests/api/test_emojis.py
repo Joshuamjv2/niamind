@@ -8,7 +8,9 @@ import pytest
 from app.modules.emojis import service
 from app.modules.emojis.words import TOKEN, plain, tidy_name
 from app.modules.media.storage import LocalStorage
+from tests.api.test_circle import friends
 from tests.api.test_media import upload
+from tests.api.test_private import me
 from tests.api.test_rooms import open_room, person
 from tests.api.test_safety import staff
 from tests.helpers import bearer, make_image, signup
@@ -194,3 +196,25 @@ async def test_a_letter_opened_with_no_account_brings_its_pictures(
     seen = (await client.post(f"/v1/open-letters/{r.json()['url'].rsplit('/', 1)[1]}")).json()
     (pic,) = seen["emojis"]
     assert (pic["code"], pic["url"], pic["mine"]) == (one["code"], one["url"], False)
+
+
+async def test_send_one_to_a_friend_once(client: httpx.AsyncClient, storage: LocalStorage) -> None:
+    a, b, c = [await person(client, n, "night-owls") for n in (1, 2, 3)]
+    a_id, b_id, c_id = [await me(client, h) for h in (a, b, c)]
+    await friends(client, (a, a_id), (b, b_id))
+    one = await make(client, a)
+    send = f"{E}/{one['code']}/send"
+
+    async def told(h: Headers) -> list[dict[str, Any]]:
+        got = (await client.get("/v1/updates", headers=h)).json()["items"]
+        return [u["data"] for u in got if u["kind"] == "emoji_sent"]
+
+    assert (await client.post(send, headers=a, json={"to": [c_id]})).status_code == 403
+    for _ in range(2):  # twice is the same as once
+        assert (await client.post(send, headers=a, json={"to": [b_id]})).status_code == 204
+    (got,) = await told(b)
+    assert (got["emoji"], got["name"], bool(got["who"])) == (one["code"], "rolex", True)
+    assert (await client.get(f"{E}/{one['code']}/sent", headers=a)).json() == {"people": [b_id]}
+    # deleted by its maker: nothing left to add
+    await client.delete(f"{E}/{one['code']}", headers=a)
+    assert await told(b) == []

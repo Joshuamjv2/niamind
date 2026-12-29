@@ -9,7 +9,6 @@ export { Avatar } from './Avatar';
 export { PersonName, TeamMark } from './PersonName';
 export type { DrawnAvatar } from './Avatar';
 export { START_FACE } from './face';
-export { SpaceTile } from './SpaceTile';
 export { Toasts, useToast } from './Toast';
 export { Field, PasswordField, Check } from './Field';
 export { Hint, resetHints } from './Hint';

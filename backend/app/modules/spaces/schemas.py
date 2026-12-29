@@ -58,8 +58,11 @@ class SpaceFields(BaseModel):
 
     about: str = Field(default="", max_length=ABOUT_MAX)
     colour: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    # in lists: Niamind's own small drawing, one letter or emoji, or a photo (over either)
+    ours: bool = False
     mark: str | None = Field(default=None, max_length=8)
-    cover: uuid.UUID | None = None
+    picture: uuid.UUID | None = None
+    cover: uuid.UUID | None = None  # across the top of it
     topics: list[str] = Field(default=[], max_length=3)  # what it's about, from the team's list
     # its starter's own words for what it's about, when the list has nothing that fits (the team sorts them)
     own_topics: list[Annotated[str, Field(min_length=2, max_length=40)]] = Field(
@@ -90,13 +93,16 @@ class CreateSpaceIn(SpaceFields):
 
 
 class UpdateSpaceIn(BaseModel):
-    """Only the fields you send change. Send cover: null to remove the photo."""
+    """Only the fields you send change. Send cover or picture: null to remove that photo."""
 
     title: str | None = Field(default=None, min_length=3, max_length=40)
     about: str | None = Field(default=None, max_length=ABOUT_MAX)
     colour: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    # in lists: Niamind's own small drawing, one letter or emoji, or a photo (over either)
+    ours: bool = False
     mark: str | None = Field(default=None, max_length=8)
-    cover: uuid.UUID | None = None
+    picture: uuid.UUID | None = None
+    cover: uuid.UUID | None = None  # across the top of it
     rules: list[Rule] | None = Field(default=None, max_length=RULES_MAX)
     private: bool | None = None
     topics: list[str] | None = Field(default=None, max_length=3)  # the whole set
@@ -216,7 +222,7 @@ class SpaceOut(BaseModel):
 
     id: str
     title: str
-    initial: str
+    initial: str  # its letter or emoji; "": our own small drawing
     colour: str
     about: str
     status: Literal["open", "waiting", "declined"]
@@ -227,6 +233,7 @@ class SpaceOut(BaseModel):
     fresh: bool = False
     rules: list[Rule] = []
     cover: MediaOut | None = None
+    picture: MediaOut | None = None  # the photo that stands for it in lists
     photos: list[MediaOut] = []
     keepers: list[Keeper] = []  # the people in charge, shown so everyone knows who looks after it
     can_edit: bool = False  # its starter, a keeper, or the Niamind team

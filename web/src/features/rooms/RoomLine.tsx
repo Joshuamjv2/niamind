@@ -92,7 +92,7 @@ export function RoomLine({
               <p className={['m-0 mx-1 mb-2 text-sm leading-snug text-muted', mine ? 'text-right' : ''].join(' ')}>
                 {on.map((r) => (
                   <span key={r.emoji} className="mx-1 inline-block">
-                    <Emojied text={r.emoji} still /> {r.by.join(', ')}
+                    <Emojied text={r.emoji} /> {r.by.join(', ')}
                   </span>
                 ))}
               </p>

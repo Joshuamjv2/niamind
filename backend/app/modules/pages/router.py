@@ -137,6 +137,21 @@ def _shell(title: str, head: str, body: str) -> str:
 """
 
 
+# what stands for a space nobody has picked a picture for (the app's SpaceBadge draws the same)
+CUP = (
+    '<svg viewBox="0 0 48 48" width="62%" fill="none" stroke="#1B2240" stroke-width="2.2" stroke-linecap="round" '
+    'stroke-linejoin="round"><path d="M10 20h22v9a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="#CBEAE4"/>'
+    '<path d="M32 23h3a4.5 4.5 0 0 1 0 9h-4"/><path d="M18 14c-2.5-3 2.5-4 0-7M25 14c-2.5-3 2.5-4 0-7" '
+    'stroke="#C2410C"/></svg>'
+)
+
+
+def _badge(space: Space, small: bool = False) -> str:
+    c, what = (space.colour, escape(space.initial)) if space.initial else ("#F3E6CF", CUP)
+    kind = "badge small" if small else "badge"
+    return f'<span class="{kind}" style="--c:{escape(c)}" aria-hidden="true">{what}</span>'
+
+
 def _space_page(
     space: Space, cover: MediaOut | None, photos: list[MediaOut], invited: bool = False
 ) -> str:
@@ -164,7 +179,7 @@ def _space_page(
     hero = (
         _picture(cover, space.title, "(min-width: 760px) 720px, 100vw", "cover", eager=True)
         if cover
-        else f'<span class="badge" style="--c:{escape(space.colour)}" aria-hidden="true">{escape(space.initial)}</span>'
+        else _badge(space)
     )
     about = "".join(f"<p>{escape(p)}</p>" for p in space.about.split("\n") if p.strip())
     gallery = ""
@@ -341,7 +356,7 @@ def _from_space(space: Space, topics: list[str], join: str) -> str:
         <p class="label">Where it’s from</p>
         <div class="box">
           <div class="sp">
-            <span class="badge small" style="--c:{escape(space.colour)}" aria-hidden="true">{escape(space.initial)}</span>
+            {_badge(space, small=True)}
             <div><h2 id="from">{escape(space.title)}</h2><span class="status">Open · anyone can join</span></div>
           </div>
           <p class="about-short">{escape(_clip(space.about, 220))}</p>

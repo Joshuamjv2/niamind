@@ -9,7 +9,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk, type Person, type Space } from '@/data/api';
 
-import { SpaceEditor, draftOf, type SpaceDraft } from './SpaceEditor';
+import { SpaceEditor, draftOf } from './SpaceEditor';
 import { SpaceBadge } from './SpaceBadge';
 import { HouseRules } from './HouseRules';
 import { SpacePhotos } from './SpacePhotos';
@@ -30,8 +30,6 @@ export function CreateSpaceSheet() {
     </Sheet>
   );
 }
-
-const coverId = (d: SpaceDraft) => (d.cover && 'id' in d.cover ? d.cover.id : undefined);
 
 function CreateForm() {
   const qc = useQueryClient();
@@ -57,13 +55,14 @@ function CreateForm() {
           setError(null);
           setBusy(true);
           try {
-            const cover = coverId(d);
             const { id, status } = await api.createSpace({
               title: d.title,
               about: d.about,
               colour: d.colour,
+              ...(d.look === 'ours' ? { ours: true } : {}),
               ...(d.mark ? { mark: d.mark } : {}),
-              ...(cover ? { cover } : {}),
+              ...(d.picture ? { picture: d.picture.id } : {}),
+              ...(d.cover ? { cover: d.cover.id } : {}),
               rules: d.rules,
               ...(d.private ? { private: true } : {}),
               ...(d.photos.length ? { photos: d.photos.map((p) => p.id) } : {}),
@@ -154,8 +153,6 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
         setError(null);
         setBusy(true);
         try {
-          const before = coverId(initial);
-          const after = coverId(d);
           const photos = d.photos.map((p) => p.id);
           const photosChanged = photos.join() !== initial.photos.map((p) => p.id).join();
           await api.updateSpace(space.id, {
@@ -163,12 +160,14 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
             about: d.about,
             colour: d.colour,
             // a letter follows the name that is up, not one still waiting
+            ...(d.look === 'ours' ? { ours: true } : {}),
             mark: d.mark ?? ((d.title.trim() === initial.title ? space.title : d.title.trim())[0] ?? 'S').toUpperCase(),
             rules: d.rules,
             private: d.private,
             topics: d.topics,
             own_topics: d.ownTopics,
-            ...(after !== before ? { cover: after ?? null } : {}),
+            ...(d.cover?.id !== initial.cover?.id ? { cover: d.cover?.id ?? null } : {}),
+            ...(d.picture?.id !== initial.picture?.id ? { picture: d.picture?.id ?? null } : {}),
             ...(photosChanged ? { photos } : {}),
           });
           // close as soon as it's saved; the lists catch up behind

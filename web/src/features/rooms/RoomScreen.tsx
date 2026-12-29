@@ -28,8 +28,9 @@ import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type E
 import { Emojied } from '@/features/emoji/Emojied';
 import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
 import { useEmojiSheet, useWithCodes } from '@/features/emoji/data';
+import { SaveOrSend } from '@/features/emoji/EmojiSheets';
 import { InBox } from '@/features/emoji/inBox';
-import { madeIn, plainEmojis, spoken } from '@/features/emoji/text';
+import { madeIn, plainEmojis } from '@/features/emoji/text';
 
 type Tab = 'chat' | 'about' | 'kept' | 'host';
 
@@ -486,7 +487,7 @@ export function RoomScreen() {
                         openMade(e.code);
                       }}
                     >
-                      Emoji: {spoken(e.name)}
+                      <SaveOrSend code={e.code} name={e.name} />
                     </button>
                   ))}
                   <button type="button" className={ghost} onClick={() => void keep(m)}>

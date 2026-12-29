@@ -15,6 +15,7 @@ from app.modules.emojis.words import TOKEN, is_usual, tidy_name
 from app.modules.media import service as media
 from app.modules.media.models import Media
 from app.modules.safety.models import Report
+from app.modules.updates import service as updates
 
 MOST = 50
 MOST_NAMES = 200
@@ -181,6 +182,7 @@ async def delete_for_all(db: AsyncSession, emoji_id: uuid.UUID) -> None:
     if e is None:
         return
     m = await db.get(Media, e.media_id)
+    await updates.forget_emoji(db, e.code)
     await db.delete(e)
     if m is not None:
         # attached to nothing now: if deleting the files fails, the tidy-up tries again

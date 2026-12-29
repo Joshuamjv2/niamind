@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
-import { Sheet, SpaceTile } from '@/ui';
+import { Sheet } from '@/ui';
+import { SpaceBadge } from './SpaceBadge';
 import { CheckIcon, SearchIcon, StarIcon } from '@/app/shell/icons';
 import { useSpaces } from './store';
 
@@ -58,7 +59,7 @@ export function SpacePicker({ current }: { current?: string } = {}) {
                 }}
                 className="flex min-h-14 min-w-0 flex-1 items-center gap-3 bg-transparent py-2 text-left"
               >
-                <SpaceTile initial={r.space.initial} colour={r.space.colour} />
+                <SpaceBadge space={r.space} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{r.space.title}</span>
                   <span className="block truncate text-sm text-muted">

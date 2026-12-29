@@ -476,6 +476,37 @@ async def test_a_space_cover_photo(
     assert not list((storage.root / "public").rglob("*.webp"))
 
 
+async def test_a_spaces_picture_apart_from_its_cover(
+    client: httpx.AsyncClient, auth: dict[str, str], storage: LocalStorage
+) -> None:
+    about = "For people who read slowly, and like to talk about it after."
+    one, two = [await upload(client, auth, make_image()) for _ in range(2)]
+    body = {"title": "Quiet readers", "about": about, "colour": "#FFF1C7", "ours": True}
+    slug = (await client.post("/v1/spaces", headers=auth, json=body)).json()["id"]
+
+    async def looks(**change: Any) -> tuple[str, str | None, str | None]:
+        if change:
+            r = await client.patch(f"/v1/spaces/{slug}", headers=auth, json=change)
+            assert r.status_code == 204, r.text
+        s = (await client.get(f"/v1/spaces/{slug}", headers=auth)).json()
+        return s["initial"], *(s[k] and s[k]["id"] for k in ("picture", "cover"))
+
+    assert await looks() == ("", None, None)
+    assert await looks(mark="☕", cover=one["id"]) == (
+        "☕",
+        None,
+        one["id"],
+    )  # an emoji, and a cover
+    assert await looks(picture=one["id"]) == ("☕", one["id"], one["id"])  # one photo as both
+    assert await looks(cover=two["id"]) == ("☕", one["id"], two["id"])  # the picture stays
+    assert await looks(picture=None, ours=True) == (
+        "",
+        None,
+        two["id"],
+    )  # nobody uses the first now
+    assert (await client.get(f"/v1/media/{one['id']}", headers=auth)).status_code == 404
+
+
 async def test_describing_a_photo_for_people_who_cannot_see_it(
     client: httpx.AsyncClient, auth: dict[str, str]
 ) -> None:

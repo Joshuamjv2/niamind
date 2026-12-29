@@ -14,7 +14,10 @@ export type NoReason = 'same' | 'name' | 'about' | 'not_for_us';
 export type Space = {
   id: string;
   title: string;
+  /** its letter or emoji; empty: our small drawing */
   initial: string;
+  /** the photo that stands for it in lists, over either */
+  picture?: PostPhoto | null;
   colour: string;
   about: string;
   /** waiting (for the team) and declined ones are only ever seen by their starter and the team */
@@ -97,7 +100,10 @@ export type CreateSpaceInput = {
   colour: string;
   /** one letter or one emoji; the first letter of the name if left out */
   mark?: string;
-  /** a photo uploaded through the media API, as the space's cover */
+  /** our small drawing instead of either */
+  ours?: boolean;
+  /** photos uploaded through the media API: what stands for it in lists, and what goes across the top of it */
+  picture?: string;
   cover?: string;
   rules?: Rule[];
   /** photos uploaded through the media API, in order; when editing, the whole set (left out = removed) */
@@ -107,8 +113,11 @@ export type CreateSpaceInput = {
   /** your own words, when the list has nothing that fits */
   own_topics?: string[];
 };
-/** Only the fields given change. cover: null removes the photo. */
-export type UpdateSpaceInput = Partial<Omit<CreateSpaceInput, 'cover'>> & { cover?: string | null };
+/** Only the fields given change. cover or picture: null removes that photo. */
+export type UpdateSpaceInput = Partial<Omit<CreateSpaceInput, 'cover' | 'picture'>> & {
+  cover?: string | null;
+  picture?: string | null;
+};
 
 type PostKind = 'words' | 'photo' | 'list' | 'voice';
 export type Post = {
@@ -379,6 +388,7 @@ export type Update = {
     | 'post_back'
     | 'comment_back'
     | 'post_sent'
+    | 'emoji_sent'
     | 'friend_yes'
     | 'space_invite'
     | 'room_invite'
@@ -405,6 +415,8 @@ export type Update = {
     reason?: NoReason;
     post?: string;
     send?: string;
+    /** the code of one a friend sent you */
+    emoji?: string;
     line?: SendLine;
   };
   at: string;

@@ -37,6 +37,23 @@ describe('starting a space with a look and house rules', () => {
     ]);
   });
 
+  it('starts with our small drawing until something else is picked', async () => {
+    const made = vi.spyOn(api, 'createSpace');
+    renderApp('/spaces');
+    await userEvent.click((await screen.findAllByRole('button', { name: /^Start a/ }))[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Start a space' });
+    expect(within(sheet).getByRole('radio', { name: 'Ours' })).toBeChecked();
+    await userEvent.type(within(sheet).getByLabelText('Name'), 'Slow walks');
+    await userEvent.type(
+      within(sheet).getByLabelText('What’s it about?'),
+      'Easy walks around town after work, at a gentle pace.',
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Start it' }));
+    await waitFor(() => expect(made).toHaveBeenCalled());
+    expect(made.mock.calls[0]![0]).toMatchObject({ ours: true });
+    expect(made.mock.calls[0]![0].mark).toBeUndefined();
+  });
+
   it('will not start with an empty rule', async () => {
     const sheet = await startSheet();
     await userEvent.type(within(sheet).getByLabelText('Name'), 'Empty rules');

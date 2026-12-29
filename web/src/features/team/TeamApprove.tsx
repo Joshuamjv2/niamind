@@ -148,7 +148,15 @@ function Asked({ s }: { s: AdminSpace }) {
           ) : null}
         </div>
       </div>
-      <SpacePhotos photos={[...(s.cover ? [s.cover] : []), ...(s.photos ?? [])]} title={s.title} className="mt-3" />
+      <SpacePhotos
+        photos={[
+          ...(s.cover ? [s.cover] : []),
+          ...(s.picture && s.picture.id !== s.cover?.id ? [s.picture] : []),
+          ...(s.photos ?? []),
+        ]}
+        title={s.title}
+        className="mt-3"
+      />
       {s.rules?.length ? (
         <details className="mt-2">
           <summary className="inline-flex min-h-11 cursor-pointer items-center text-[15px] font-bold underline">
