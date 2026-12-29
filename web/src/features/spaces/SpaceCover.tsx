@@ -6,7 +6,7 @@ import { toViewer, usePhotoViewer } from '@/ui';
 export function SpaceCover({
   cover,
   title,
-  ratio = '16 / 7',
+  ratio = '3 / 1',
   sizes = '(min-width: 640px) 640px, 100vw',
 }: {
   cover: PostPhoto;

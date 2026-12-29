@@ -24,24 +24,14 @@ export function SpacePhotos({
         ].join(' ')}
       >
         {photos.map((p, i) => (
-          <li
-            key={p.id}
-            className={['flex-none snap-start', photos.length === 1 ? 'w-full' : 'w-[72%] sm:w-[46%]'].join(' ')}
-          >
+          <li key={p.id} className="w-[104px] flex-none snap-start sm:w-[120px]">
             <button
               type="button"
               onClick={() => open(i)}
               aria-label={`Open ${title}, photo ${i + 1} of ${photos.length}`}
               className="block w-full bg-transparent p-0"
             >
-              <Photo
-                media={p}
-                alt=""
-                ratio="4 / 3"
-                rounded="rounded-[18px]"
-                sizes="(min-width: 640px) 300px, 72vw"
-                eager={i < 2}
-              />
+              <Photo media={p} alt="" ratio="1 / 1" rounded="rounded-[18px]" sizes="120px" eager={i < 4} />
             </button>
           </li>
         ))}
