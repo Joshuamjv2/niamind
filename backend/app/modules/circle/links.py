@@ -30,6 +30,8 @@ from app.modules.accounts.models import User, UserStatus
 from app.modules.circle.models import FriendRequest, Letter, LetterLink, NoLetters
 from app.modules.circle.schemas import LetterWords
 from app.modules.circle.service import are_friends, stamps
+from app.modules.emojis.schemas import EmojiOut
+from app.modules.emojis.service import pictures_in
 from app.modules.push import service as push
 from app.modules.safety.models import Report
 from app.modules.safety.rules import apart_ids
@@ -88,6 +90,7 @@ class OpenedOut(BaseModel):
     signature: str
     written_at: datetime
     space: str | None  # the name of the space they're invited to
+    emojis: list[EmojiOut]  # the pictures of the ones in it: they have no account to ask with
 
 
 class EmailIn(BaseModel):
@@ -293,6 +296,7 @@ async def open_it(code: str, db: Session, redis: Cache, client: Client) -> Opene
         signature=link.signature,
         written_at=link.created_at,
         space=space.title if space else None,
+        emojis=await pictures_in(db, link.body),
     )
 
 

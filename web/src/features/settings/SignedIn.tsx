@@ -45,13 +45,27 @@ function Device({ s }: { s: Pick<ApiSession, 'kind' | 'here'> }) {
   );
 }
 
+/** One phone can sign in more than once: Safari, its Home Screen app, a private tab, or after clearing its cookies.
+ *  Those that look the same are one line, with this one on its own. */
+type Line = ApiSession & { ids: string[] };
+export function lines(list: ApiSession[]): Line[] {
+  const out: Line[] = [];
+  for (const s of list) {
+    const same = s.here ? undefined : out.find((l) => !l.here && l.name === s.name);
+    if (same) same.ids.push(s.id);
+    else out.push({ ...s, ids: [s.id] });
+  }
+  return out;
+}
+
 /** Signing out here, and one line that opens the list of phones and browsers you're signed in on. */
 export function SignedInCard() {
   const router = useRouter();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const signOut = useAuth((s) => s.signOut);
-  const { data: list = [] } = useQuery({ queryKey: key, queryFn: authApi.sessions });
+  const { data = [] } = useQuery({ queryKey: key, queryFn: authApi.sessions });
+  const list = lines(data);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const others = list.filter((s) => !s.here);
@@ -118,14 +132,17 @@ export function SignedInCard() {
                     </span>
                   ) : null}
                 </span>
-                <span className="block text-sm text-muted">{s.here ? 'Now' : ago(s.last_at)}</span>
+                <span className="block text-sm text-muted">
+                  {s.here ? 'Now' : ago(s.last_at)}
+                  {s.ids.length > 1 ? ` · signed in ${s.ids.length} times` : ''}
+                </span>
               </span>
               {s.here ? null : (
                 <button
                   type="button"
                   disabled={busy}
                   aria-label={`Sign out ${s.name}`}
-                  onClick={() => void run(() => authApi.endSession(s.id), `Signed out of ${s.name}.`)}
+                  onClick={() => void run(() => authApi.endSessions(s.ids), `Signed out of ${s.name}.`)}
                   className="inline-flex min-h-11 flex-none items-center rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-60"
                 >
                   Sign out
@@ -134,7 +151,7 @@ export function SignedInCard() {
             </li>
           ))}
         </ul>
-        {others.length > 1 ? (
+        {others.length ? (
           <Button
             variant="secondary"
             className="mt-3 w-full"

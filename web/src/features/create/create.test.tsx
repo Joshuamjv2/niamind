@@ -210,11 +210,12 @@ describe('Home shows spaces and rooms by how many there are', () => {
     expect(within(region).getAllByRole('link')).toHaveLength(3);
   });
 
-  it('a space with one room lists it as a row; with none, a calm line', async () => {
+  it('a space with one room lists it as a row; with none, no rooms at all', async () => {
     const { router } = renderApp('/out-there?space=scared');
     expect(await screen.findByRole('button', { name: /Pitch practice.*Full/ })).toHaveTextContent('Full');
     await router.navigate({ to: '/out-there', search: { space: 'garden' } });
-    expect(await screen.findByText('Pull up a chair')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Rooms' })).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'Posts' })).toBeInTheDocument();
   });
 });
 

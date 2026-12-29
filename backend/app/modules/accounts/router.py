@@ -14,6 +14,7 @@ from app.modules.accounts.schemas import (
     ChangePasswordIn,
     CodeNextOut,
     CorrectEmailIn,
+    EndSessionsIn,
     ForgotIn,
     HandleCheckOut,
     IdentitiesOut,
@@ -156,11 +157,19 @@ async def end_other_sessions(db: Session, user: CurrentUser, token: RefreshCooki
     await service.end_sessions(db, user, token, None)
 
 
+@auth.post("/sessions/end", status_code=status.HTTP_204_NO_CONTENT)
+async def end_some_sessions(
+    body: EndSessionsIn, db: Session, user: CurrentUser, token: RefreshCookie = None
+) -> None:
+    """One phone can be on the list more than once (Safari, its Home Screen app, a private tab): all together."""
+    await service.end_sessions(db, user, token, body.ids)
+
+
 @auth.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def end_session(
     session_id: uuid.UUID, db: Session, user: CurrentUser, token: RefreshCookie = None
 ) -> None:
-    await service.end_sessions(db, user, token, session_id)
+    await service.end_sessions(db, user, token, [session_id])
 
 
 @auth.post("/password/change", response_model=AuthOut)

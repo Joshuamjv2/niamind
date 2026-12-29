@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { draftRepo, type VoiceRef } from '@/data/journal/book';
 import { beforeClosing } from '@/data/journal/keeper';
+import { lettersToCodes } from '@/features/emoji/inBox';
 import { DEFAULT_LOOK, keepLook, type Look } from './look';
 
 type Writing = { writing: boolean; text: string; look: Look; styling: boolean; voice?: VoiceRef };
@@ -26,7 +27,7 @@ export const FRESH: Partial<Writing> = {
 export function putAway(): boolean {
   const { writing, text, look, voice, set } = useWriting.getState();
   const some = writing && (!!text.trim() || !!voice);
-  if (some) void draftRepo.add(text, keepLook(look), voice, true);
+  if (some) void draftRepo.add(lettersToCodes(text), keepLook(look), voice, true);
   set(FRESH);
   return some;
 }

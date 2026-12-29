@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import { Emojied } from '@/features/emoji/Emojied';
 import { book, type JournalPage, useLiveQuery } from '@/data/journal/book';
 import { useUi } from '@/lib/ui-store';
 import { RoomsBlock } from './RoomsBlock';
@@ -76,7 +77,9 @@ export function RoomClosedForYou({ room }: { room: EndedRoom }) {
             <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.1em]" style={{ color: '#C9CBD6' }}>
               You took with you
             </p>
-            <p className="m-0 mt-2 line-clamp-3 font-hand text-[22px] leading-tight">{last.text}</p>
+            <p className="m-0 mt-2 line-clamp-3 font-hand text-[22px] leading-tight">
+              <Emojied text={last.text} still />
+            </p>
             {notes.length > 1 ? (
               <p className="m-0 mt-1.5 text-[15px]" style={{ color: '#C9CBD6' }}>
                 {notes.length} notes in your notebook
@@ -130,8 +133,10 @@ export function RoomAlreadyClosed({ room }: { room: EndedRoom | null }) {
       <p className="nm-muted m-0 mt-1.5">
         {space ? `It was in ${space}. Nothing in it was kept.` : 'Nothing in it was kept.'}
       </p>
-      <h2 className="nm-heading mt-7">{space ? `Open now in ${space}` : 'Open now'}</h2>
-      <RoomsBlock {...(space && room ? { spaceId: room.spaceId } : {})} hasOpen />
+      <RoomsBlock
+        title={space ? `Open now in ${space}` : 'Open now'}
+        {...(space && room ? { spaceId: room.spaceId } : {})}
+      />
       {/* wide screens have this button in the rooms list on the right */}
       <button
         type="button"

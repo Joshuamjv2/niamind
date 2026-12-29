@@ -4,7 +4,7 @@ import type { EmojiLibrary } from '@/data/api/emojis';
  * Emojis people made, in text. Sent and kept as `:rolex~k3f9a2:` (the code finds the picture); while you type it's
  * just `:rolex:`. The same shape as the server's emojis/words.py.
  */
-const TOKEN = /:([^\s:~]{1,24})~([a-z0-9]{6}):/g;
+export const TOKEN = /:([^\s:~]{1,24})~([a-z0-9]{6}):/g;
 const TYPED = /:([^\s:~]{1,24}):/g;
 
 export type Piece = string | { name: string; code: string };
@@ -68,4 +68,6 @@ export function typeInto(box: HTMLInputElement | HTMLTextAreaElement | null, wha
   const end = a + what.length;
   // no focus(): on a phone that would bring the keyboard up over the emojis
   box.setSelectionRange(end, end);
+  // nor does the box move along by itself when you're not in it
+  if (end === box.value.length) box.scrollTo?.(box.scrollWidth, box.scrollHeight);
 }

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
-import { Button, Chip, Sheet, useToast, useStillHere } from '@/ui';
+import { Button, Chip, Sheet, Switch, useToast, useStillHere } from '@/ui';
 import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRoomUi, type ComposeDraft, type ComposeStart } from '@/features/rooms/roomStore';
@@ -17,8 +17,10 @@ import type { VoiceRef } from '@/data/api';
 import type { Media } from '@/data/api/dto';
 import { ComposePhotos } from '@/features/media/ComposePhotos';
 import { useAuth } from '@/features/auth/store';
-import { EmojiButton, EmojiPanel, type Box } from '@/features/emoji/EmojiPanel';
-import { useWithCodes } from '@/features/emoji/data';
+import { EmojiBar } from '@/features/emoji/EmojiBar';
+import type { Box } from '@/features/emoji/EmojiPanel';
+import { InBox } from '@/features/emoji/inBox';
+import { useToBox, useWithCodes } from '@/features/emoji/data';
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
@@ -60,7 +62,8 @@ function Form({
   // the journal keeps its own voice note: taking it out of the post must not delete it there
   const journalVoice = draft?.voice?.ref;
   // from your journal: the same words, looking the way they do there
-  const [text, setText] = useState(draft?.text ?? '');
+  const toBox = useToBox();
+  const [text, setText] = useState(() => toBox(draft?.text ?? ''));
   const [look, setLook] = useState<Look>(draft ? { ...draft.look, mood: undefined } : PLAIN_POST);
   const [title, setTitle] = useState('');
   const [items, setItems] = useState('');
@@ -96,13 +99,14 @@ function Form({
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
   // emojis go in the box they were last typing in
   const codes = useWithCodes();
-  const [emojis, setEmojis] = useState(false);
   const lastBox = useRef<Box | null>(null);
   const boxes = useRef<HTMLDivElement>(null);
   const box = () =>
     lastBox.current?.isConnected
       ? lastBox.current
       : (boxes.current?.querySelector<Box>('[data-words] textarea, [data-words] input.nm-field') ?? null);
+
+  const at = (which: string) => boxes.current?.querySelector<Box>(`[data-words] ${which}`) ?? null;
 
   /** a voice note from your journal is uploaded first, so others can hear it */
   const sendable = async (v: VoiceRef): Promise<VoiceRef> => {
@@ -152,6 +156,16 @@ function Form({
     }
   };
 
+  /** under the words: emojis, photos, and whether people can comment */
+  const bar = (photo?: ReactNode) => (
+    <EmojiBar into={box}>
+      {photo}
+      <div className="ml-auto">
+        <Switch on={!commentsOff} label="Comments" onChange={(on) => setCommentsOff(!on)} />
+      </div>
+    </EmojiBar>
+  );
+
   return (
     <div
       ref={boxes}
@@ -184,7 +198,13 @@ function Form({
             onChange={(e) => setText(e.target.value)}
             rows={photos.length ? 3 : 5}
           />
-          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
+          <ComposePhotos
+            value={photos}
+            onChange={setPhotos}
+            onBusy={setUploading}
+            openNow={start === 'photo'}
+            bar={bar}
+          />
           {/* the style choices sit right under the words, always there, so every change shows as you tap */}
           <LookPicker
             look={{ ...look, mood }}
@@ -193,7 +213,6 @@ function Form({
               setMood(l.mood);
             }}
           />
-          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} openNow={start === 'photo'} />
         </div>
       ) : kind === 'voice' ? (
         <div data-words className="mt-3">
@@ -224,11 +243,11 @@ function Form({
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
+          <InBox box={() => at('input.nm-field')} text={text} />
+          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} bar={bar} />
           {lineTooLong ? (
             <p className="m-0 mt-1 text-right text-[13px] font-bold text-rust-deep">{text.trim().length}/280</p>
           ) : null}
-          <ComposePhotos value={photos} onChange={setPhotos} onBusy={setUploading} />
         </div>
       ) : (
         <div data-words className="mt-3">
@@ -239,6 +258,7 @@ function Form({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
+          <InBox box={() => at('input')} text={title} />
           <textarea
             className="nm-field nm-lined mt-4"
             aria-label="List items, one per line"
@@ -247,7 +267,8 @@ function Form({
             value={items}
             onChange={(e) => setItems(e.target.value)}
           />
-          <EmojiBar into={box} open={emojis} onOpen={setEmojis} />
+          <InBox box={() => at('textarea')} text={items} />
+          {bar()}
         </div>
       )}
       {kind !== 'words' ? (
@@ -267,11 +288,6 @@ function Form({
           </div>
         </>
       ) : null}
-      <div className="mt-4 flex">
-        <Chip pressed={commentsOff} className="min-h-11 text-[15px]" onClick={() => setCommentsOff((v) => !v)}>
-          Comments off
-        </Chip>
-      </div>
       <p className="nm-muted m-0 mt-3 text-sm">
         People in {space?.title.split(',')[0] ?? 'this space'} see it
         {othersMayShare ? ', and can share it without your name' : ''}. Hearts are private; nobody sees a total.
@@ -279,21 +295,6 @@ function Form({
       <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>
         {uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}
       </Button>
-    </div>
-  );
-}
-
-function EmojiBar({ into, open, onOpen }: { into: () => Box | null; open: boolean; onOpen: (v: boolean) => void }) {
-  return (
-    <div data-emojis className="mt-1">
-      <EmojiButton open={open} onClick={() => onOpen(!open)} />
-      {open ? (
-        <EmojiPanel
-          into={into}
-          onClose={() => onOpen(false)}
-          className="mt-1 h-80 rounded-[20px] border-[1.5px] border-ink bg-paper p-2.5"
-        />
-      ) : null}
     </div>
   );
 }

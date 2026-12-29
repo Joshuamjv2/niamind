@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { EmojiBar } from '@/features/emoji/EmojiBar';
+import { Emojied } from '@/features/emoji/Emojied';
+import { useWithCodes } from '@/features/emoji/data';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
@@ -25,6 +28,8 @@ export function NotebookSheet() {
   const say = useToast((s) => s.say);
   const navigate = useNavigate();
   const locked = useJournal((s) => s.status === 'locked');
+  const codes = useWithCodes();
+  const page = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'write' | 'notes'>('write');
   const [text, setText] = useState('');
   const [look, setLook] = useState<Look>({ ...DEFAULT_LOOK });
@@ -56,7 +61,7 @@ export function NotebookSheet() {
       </div>
 
       {view === 'write' ? (
-        <div>
+        <div ref={page}>
           <StyledTextarea
             look={look}
             aria-label="Write a note"
@@ -65,7 +70,18 @@ export function NotebookSheet() {
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <div className="mt-4">
+          <EmojiBar into={() => page.current?.querySelector('textarea') ?? null}>
+            <button
+              type="button"
+              aria-expanded={styling}
+              onClick={() => setStyling((v) => !v)}
+              className="flex min-h-11 items-center bg-transparent p-0 text-[15px] font-bold text-link"
+            >
+              {styling ? 'Done styling' : 'Make it yours'}
+            </button>
+          </EmojiBar>
+          {styling ? <LookPicker look={look} onChange={setLook} /> : null}
+          <div className="mt-2">
             {voice ? (
               <VoicePlayer
                 voice={voice}
@@ -78,15 +94,6 @@ export function NotebookSheet() {
               <VoiceRecorder label="Add a voice note" onDone={setVoice} />
             )}
           </div>
-          <button
-            type="button"
-            aria-expanded={styling}
-            onClick={() => setStyling((v) => !v)}
-            className="mt-1.5 flex min-h-11 items-center bg-transparent p-0 text-[15px] font-bold text-link"
-          >
-            {styling ? 'Done styling' : 'Make it yours'}
-          </button>
-          {styling ? <LookPicker look={look} onChange={setLook} /> : null}
           {names.length > 0 ? (
             <div className="nm-scroll mt-2.5 flex gap-2 overflow-x-auto pb-1">
               {names.map((n) => (
@@ -110,7 +117,12 @@ export function NotebookSheet() {
             className="mt-3.5 min-h-[50px] w-full text-base"
             disabled={!text.trim() && !voice}
             onClick={async () => {
-              await journalRepo.add(text, room ? { roomId: room.id, title: room.title } : null, keepLook(look), voice);
+              await journalRepo.add(
+                codes(text),
+                room ? { roomId: room.id, title: room.title } : null,
+                keepLook(look),
+                voice,
+              );
               setText('');
               setVoice(undefined);
               setLook({ ...DEFAULT_LOOK });
@@ -126,10 +138,10 @@ export function NotebookSheet() {
               className="mt-2.5 w-full"
               disabled={!text.trim()}
               onClick={async () => {
-                await journalRepo.add(text, { roomId: room.id, title: room.title }, keepLook(look));
+                await journalRepo.add(codes(text), { roomId: room.id, title: room.title }, keepLook(look));
                 setText('');
                 try {
-                  await api.shareRoomNote(text);
+                  await api.shareRoomNote(codes(text));
                 } catch {
                   say('Saved to your notebook, but it couldn’t be shared.');
                   return;
@@ -152,7 +164,9 @@ export function NotebookSheet() {
               <p className="nm-label text-xl">{pageDate(p.date)}</p>
               {p.ctx ? <p className="nm-muted m-0 mt-px text-[13px] font-bold">From “{p.ctx.title}”</p> : null}
               {p.text ? (
-                <p className="m-0 mt-1 whitespace-pre-wrap text-base leading-snug">{clip(p.text, 140)}</p>
+                <p className="m-0 mt-1 whitespace-pre-wrap text-base leading-snug">
+                  <Emojied text={clip(p.text, 140)} />
+                </p>
               ) : null}
               {p.voice ? (
                 <div className="mt-1.5">

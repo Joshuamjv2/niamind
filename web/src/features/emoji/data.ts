@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { emojiApi, type EmojiLibrary, type MadeEmoji } from '@/data/api/emojis';
-import { withCodes } from './text';
+import { useAuth } from '@/features/auth/store';
+import { letterFor, lettersToCodes } from './inBox';
+import { TOKEN, madeIn, withCodes } from './text';
 
 export const libraryKey = ['me', 'emojis'] as const;
 const oneKey = (code: string) => ['emoji', code] as const;
@@ -12,8 +14,23 @@ export const useLibrary = () =>
 /** Turns :rolex: into yours, just before something is sent. */
 export function useWithCodes() {
   const lib = useLibrary();
-  return (text: string) => withCodes(text, lib);
+  return (text: string) => lettersToCodes(withCodes(text, lib));
 }
+
+/** Kept words back into a box to go on with: the codes as their letters, for the ones we know. */
+export function useToBox() {
+  const lib = useLibrary();
+  const qc = useQueryClient();
+  return (text: string) =>
+    text.replace(TOKEN, (kept, _name: string, code: string) => {
+      const e = lib?.emojis.find((x) => x.code === code) ?? qc.getQueryData<MadeEmoji | null>(oneKey(code));
+      return e ? letterFor(e) : kept;
+    });
+}
+
+/** Pictures that came along with something, for someone who can't ask for them (no account). */
+export const bringEmojis = (qc: QueryClient, text: string, came: MadeEmoji[]) =>
+  madeIn(text).forEach(({ code }) => qc.setQueryData(oneKey(code), came.find((e) => e.code === code) ?? null));
 
 // every emoji on the screen asks at once: gathered into one question to the server
 let waiting = new Map<string, ((e: MadeEmoji | null) => void)[]>();
@@ -42,7 +59,9 @@ async function ask() {
 
 export function useMadeOne(code: string) {
   const qc = useQueryClient();
+  const out = useAuth((s) => s.status === 'signedOut');
   return useQuery({
+    enabled: !out,
     queryKey: oneKey(code),
     queryFn: () => look(code),
     staleTime: 10 * 60_000,

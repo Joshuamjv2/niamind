@@ -96,6 +96,14 @@ function said(u: Update): Said {
         sub: d.letter ? 'Joined from your letter' : d.via ? `From ${d.via}` : undefined,
         go: (p) => <Link to="/circle" {...p} />,
       };
+    case 'friend_yes':
+      return {
+        mark: (d.who ?? '?')[0]!.toUpperCase(),
+        bg: 'var(--color-mint)',
+        line: `You and ${d.who ?? 'someone'} are friends now`,
+        label: 'Write a letter',
+        go: d.person ? (p) => <Link to="/letters/new" search={{ to: d.person! } as never} {...p} /> : undefined,
+      };
     case 'space_invite':
       return {
         mark: title[0]!.toUpperCase(),

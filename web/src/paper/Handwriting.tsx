@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type CSSProperties } from 'react';
+import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { hashSeed, rng } from '@/lib/seed';
 
 type Props = {
@@ -6,6 +6,8 @@ type Props = {
   seed: string | number;
   /** turn the per-word variation off */
   plain?: boolean;
+  /** draws a word's own pictures */
+  draw?: (words: string) => ReactNode;
 };
 
 const MAX_CHARS = 3000;
@@ -14,7 +16,7 @@ const MAX_CHARS = 3000;
  * Real text in a handwriting font, each word nudged a little (height, tilt, weight, spacing).
  * Beyond MAX_CHARS it falls back to plain text in the same font for speed.
  */
-export function Handwriting({ text, seed, plain = false }: Props) {
+export function Handwriting({ text, seed, plain = false, draw = (w) => w }: Props) {
   const lines = useMemo(() => {
     if (plain || text.length > MAX_CHARS) return null;
     const r = rng(hashSeed(seed));
@@ -32,7 +34,7 @@ export function Handwriting({ text, seed, plain = false }: Props) {
     );
   }, [text, seed, plain]);
 
-  if (!lines) return <>{text}</>;
+  if (!lines) return <>{draw(text)}</>;
   return (
     <>
       {lines.map((line, li) => (
@@ -41,7 +43,7 @@ export function Handwriting({ text, seed, plain = false }: Props) {
           {line.map((w, wi) =>
             w.style ? (
               <span key={wi} className="np-w" style={w.style}>
-                {w.tok}
+                {draw(w.tok)}
               </span>
             ) : (
               w.tok

@@ -79,7 +79,14 @@ export function pageDate(ts: number, now: Date = new Date()): string {
 
 export function clip(text: string, n: number): string {
   const t = text.replace(/\s+/g, ' ').trim();
-  return t.length > n ? t.slice(0, n - 1).trim() + '…' : t;
+  // an emoji somebody made counts as one letter, and is never cut in half
+  const letters = t.match(/:[^\s:~]{1,24}~[a-z0-9]{6}:|[^]/gu) ?? [];
+  return letters.length > n
+    ? letters
+        .slice(0, n - 1)
+        .join('')
+        .trim() + '…'
+    : t;
 }
 
 /** 12 → "0:12" */

@@ -404,19 +404,19 @@ async def sessions(
 
 
 async def end_sessions(
-    db: AsyncSession, user: User, raw_token: str | None, only: uuid.UUID | None
+    db: AsyncSession, user: User, raw_token: str | None, only: list[uuid.UUID] | None
 ) -> None:
-    """Sign out one phone or browser, or all but this one. It stops at once, not when its token runs out:
+    """Sign out some phones or browsers, or all but this one. It stops at once, not when its token runs out:
     every access token dies, and the ones still signed in quietly get a new one."""
     here = await _this_one(db, user, raw_token)
     live = await _live(db, user)
     if only is None:
         going = [t for t in live if not _same_device(t, here)]
     else:
-        one = next((t for t in live if t.family_id == only), None)
-        if one is None:
+        picked = [t for t in live if t.family_id in only]
+        if not picked:
             raise AppError("not_found", "It's already signed out.", 404)
-        going = [t for t in live if _same_device(t, one)]
+        going = [t for t in live if any(_same_device(t, one) for one in picked)]
     for t in going:
         await revoke_family(db, t.family_id)
     # if it comes back, that's a new sign-in and worth an email

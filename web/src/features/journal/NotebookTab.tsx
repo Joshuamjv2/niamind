@@ -1,5 +1,8 @@
 import { splitPrompt } from './prompts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { EmojiBar } from '@/features/emoji/EmojiBar';
+import { Emojied } from '@/features/emoji/Emojied';
+import { useToBox, useWithCodes } from '@/features/emoji/data';
 import { Button, useToast } from '@/ui';
 import { draftRepo, isToday, journalRepo, type Draft, type JournalPage, useLiveQuery } from '@/data/journal/book';
 import { clip, pageDate } from './dates';
@@ -21,7 +24,9 @@ function PageText({ page: p }: { page: JournalPage }) {
       {prompt ? <p className="m-0 mb-2 text-[15px] font-bold leading-snug">{prompt}</p> : null}
       {rest ? (
         isDefaultLook(p.look) || !p.look ? (
-          <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">{rest}</p>
+          <p className="m-0 whitespace-pre-wrap text-[17px] leading-normal">
+            <Emojied text={rest} />
+          </p>
         ) : (
           <StyledPage text={rest} look={p.look} />
         )
@@ -38,13 +43,16 @@ export function NotebookTab() {
   const pages = useLiveQuery(() => journalRepo.recent(500), [], [] as JournalPage[]);
   const empty = text.trim() === '' && !voice;
   // only today's pages can be changed; earlier days are kept as written
+  const codes = useWithCodes();
+  const toBox = useToBox();
+  const page = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <div>
       {!writing ? <Button onClick={() => set({ writing: true })}>New page</Button> : null}
       {writing ? (
-        <div className="nm-pop">
+        <div ref={page} className="nm-pop">
           <StyledTextarea
             look={look}
             aria-label="Write a page"
@@ -54,7 +62,18 @@ export function NotebookTab() {
             onChange={(e) => set({ text: e.target.value })}
             autoFocus
           />
-          <div className="mt-4">
+          <EmojiBar into={() => page.current?.querySelector('textarea') ?? null}>
+            <button
+              type="button"
+              aria-expanded={styling}
+              onClick={() => set({ styling: !styling })}
+              className="flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
+            >
+              {styling ? 'Done styling' : 'Make it yours'}
+            </button>
+          </EmojiBar>
+          {styling ? <LookPicker look={look} onChange={(l) => set({ look: l })} /> : null}
+          <div className="mt-2">
             {voice ? (
               <VoicePlayer
                 voice={voice}
@@ -67,20 +86,11 @@ export function NotebookTab() {
               <VoiceRecorder label="Add a voice note" onDone={(v) => set({ voice: v })} />
             )}
           </div>
-          <button
-            type="button"
-            aria-expanded={styling}
-            onClick={() => set({ styling: !styling })}
-            className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
-          >
-            {styling ? 'Done styling' : 'Make it yours'}
-          </button>
-          {styling ? <LookPicker look={look} onChange={(l) => set({ look: l })} /> : null}
           <div className="mt-3.5 flex flex-wrap gap-2.5">
             <Button
               disabled={empty}
               onClick={async () => {
-                await journalRepo.add(text, null, keepLook(look), voice);
+                await journalRepo.add(codes(text), null, keepLook(look), voice);
                 set(FRESH);
                 say('Saved to your notebook. Private to you.');
               }}
@@ -91,7 +101,7 @@ export function NotebookTab() {
               variant="secondary"
               disabled={empty}
               onClick={async () => {
-                await draftRepo.add(text, keepLook(look), voice);
+                await draftRepo.add(codes(text), keepLook(look), voice);
                 set(FRESH);
                 say('Draft saved. It’s waiting in your notebook.');
               }}
@@ -117,7 +127,7 @@ export function NotebookTab() {
           {drafts.map((d) => (
             <div key={d.id} className="mb-2.5 rounded-[14px] border-2 border-dashed border-ink bg-paper px-3.5 py-3">
               <p className="m-0 text-base leading-snug">
-                {d.text ? clip(d.text, 80) : 'A voice note'}
+                {d.text ? <Emojied text={clip(d.text, 80)} /> : 'A voice note'}
                 {d.text && d.voice ? ' · with a voice note' : ''}
               </p>
               <div className="mt-0.5 flex gap-4">
@@ -127,7 +137,7 @@ export function NotebookTab() {
                   onClick={async () => {
                     set({
                       writing: true,
-                      text: d.text,
+                      text: toBox(d.text),
                       look: d.look ?? { ...DEFAULT_LOOK },
                       styling: false,
                       voice: d.voice,
@@ -226,11 +236,14 @@ export function NotebookTab() {
 /** Changing one of today's pages: its words and its look. */
 function PageEditor({ page, onDone }: { page: JournalPage; onDone: () => void }) {
   const say = useToast((s) => s.say);
-  const [text, setText] = useState(page.text);
+  const codes = useWithCodes();
+  const toBox = useToBox();
+  const area = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState(() => toBox(page.text));
   const [look, setLook] = useState<Look>(page.look ?? { ...DEFAULT_LOOK });
   const [styling, setStyling] = useState(false);
   return (
-    <div className="mt-1.5">
+    <div ref={area} className="mt-1.5">
       <StyledTextarea
         look={look}
         aria-label="Change this page"
@@ -239,21 +252,24 @@ function PageEditor({ page, onDone }: { page: JournalPage; onDone: () => void })
         onChange={(e) => setText(e.target.value)}
         autoFocus
       />
-      <button
-        type="button"
-        aria-expanded={styling}
-        onClick={() => setStyling((v) => !v)}
-        className="mt-2 flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
-      >
-        {styling ? 'Done styling' : 'Make it yours'}
-      </button>
+      <EmojiBar into={() => area.current?.querySelector('textarea') ?? null}>
+        <button
+          type="button"
+          aria-expanded={styling}
+          onClick={() => setStyling((v) => !v)}
+          className="flex min-h-11 items-center gap-2 bg-transparent p-0 text-[15px] font-bold text-link"
+        >
+          {styling ? 'Done styling' : 'Make it yours'}
+        </button>
+      </EmojiBar>
       {styling ? <LookPicker look={look} onChange={setLook} /> : null}
       <div className="mt-3 flex flex-wrap gap-2.5">
         <Button
           disabled={!text.trim() && !page.voice}
           onClick={async () => {
             const kept = keepLook(look);
-            if (await journalRepo.edit(page.id, { text, ...(kept ? { look: kept } : {}) })) say('Page saved.');
+            if (await journalRepo.edit(page.id, { text: codes(text), ...(kept ? { look: kept } : {}) }))
+              say('Page saved.');
             else say('Only today’s pages can be changed.');
             onDone();
           }}

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.modules.accounts.models import User
-from app.modules.circle.models import FriendRequest, Letter
+from app.modules.circle.models import FriendRequest, Friendship, Letter
 from app.modules.push import webpush
 from app.modules.push.models import PushDevice, PushWaiting
 from app.modules.rooms.models import Room, RoomGoing, RoomMember
@@ -34,6 +34,7 @@ STALE = timedelta(hours=24)  # nobody wants yesterday's knock on the door
 Kind = Literal[
     "letter",
     "friend_request",
+    "friend_yes",
     "room_soon",
     "room_open",
     "room_moved",
@@ -117,6 +118,9 @@ def words(
     if kind == "post_sent":
         body = f"{who} sent you a post" if who and not hide else "Someone sent you a post"
         return {"body": body, "url": f"/sent/{about}"}
+    if kind == "friend_yes":
+        body = f"You and {who} are friends now" if who and not hide else "You have a new friend"
+        return {"body": body, "url": f"/people/{about}"}
     if kind == "space_invite":
         return {"body": "Someone invited you to a space" if hide else who, "url": f"/space/{space}"}
     if kind == "space_opened":
@@ -149,6 +153,9 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
         from app.modules.posts.sending import still_waiting  # it uses this module
 
         return await still_waiting(db, w.user_id, w.about)
+    if w.kind == "friend_yes":
+        a, b = sorted((w.user_id, w.about))
+        return await db.get(Friendship, (a, b), populate_existing=True) is not None
     if w.kind in ("space_invite", "space_opened"):
         space = await db.get(Space, w.about, populate_existing=True)
         inside = await db.get(SpaceMember, (w.about, w.user_id), populate_existing=True)

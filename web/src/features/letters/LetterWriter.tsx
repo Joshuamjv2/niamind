@@ -21,6 +21,9 @@ import { SendLink } from './LinkSheet';
 import { letterLinks, letterLinksKey, type LetterLink } from '@/data/api/letterLinks';
 import { savedSignature, saveSignature } from './savedSignature';
 import { offerAfterLetter } from '@/features/push/pushSteps';
+import { EmojiBar } from '@/features/emoji/EmojiBar';
+import { InBox } from '@/features/emoji/inBox';
+import { useWithCodes } from '@/features/emoji/data';
 import { useAuth } from '@/features/auth/store';
 
 const MAX = 1500;
@@ -38,6 +41,8 @@ export function LetterWriter() {
   const { data: spaces } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces, enabled: !!space });
   const spaceName = spaces?.find((s) => s.id === space)?.title;
   const [recipient, setRecipient] = useState<string | undefined>(to);
+  const codes = useWithCodes();
+  const box = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState('');
   const [paper, setPaper] = useState<PaperTint>('cream');
   const [style, setStyle] = useState<LetterStyle>('hand');
@@ -66,7 +71,7 @@ export function LetterWriter() {
 
   const send = useMutation({
     mutationFn: async () => {
-      const words = { body: body.trim(), paper, style, signature };
+      const words = { body: codes(body.trim()), paper, style, signature };
       if (recipient === NEW)
         return { link: await letterLinks.make({ name: newName.trim(), ...words, ...(space ? { space } : {}) }) };
       const sent = (await api.sendLetter({ to: recipient!, ...words })) as { held?: boolean };
@@ -168,7 +173,7 @@ export function LetterWriter() {
           from={myInitial}
           postmark={postmarkOf(new Date())}
           seed="preview"
-          l={{ body: body.trim(), paper, style, signature }}
+          l={{ body: codes(body.trim()), paper, style, signature }}
           label="Letter preview"
         />
         <p className="mb-0 mt-4 text-sm text-muted">
@@ -289,7 +294,12 @@ export function LetterWriter() {
       <div className="mt-5">
         <textarea
           value={body}
-          onChange={(e) => setBody(e.target.value.slice(0, MAX))}
+          ref={box}
+          onChange={(e) => {
+            let v = e.target.value.slice(0, MAX);
+            while (codes(v).length > MAX) v = v.slice(0, -1); // an emoji takes a few letters' room
+            setBody(v);
+          }}
           aria-label="Your letter"
           placeholder="Dear…"
           rows={9}
@@ -297,9 +307,12 @@ export function LetterWriter() {
           className="np-write"
           style={{ '--tint': PAPER_TINTS[paper] } as CSSProperties}
         />
-        <p className="mb-0 mt-1 text-right text-xs font-semibold text-muted">
-          {body.length} / {MAX}
-        </p>
+        <InBox key={style} box={() => box.current} text={body} />
+        <EmojiBar into={() => box.current}>
+          <span className="ml-auto text-xs font-semibold text-muted">
+            {codes(body).length} / {MAX}
+          </span>
+        </EmojiBar>
       </div>
 
       <section className="mt-4">

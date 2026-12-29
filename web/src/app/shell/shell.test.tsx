@@ -21,6 +21,19 @@ describe('the bottom bar', () => {
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it.each([
+    ['/updates', 'Updates'],
+    ['/settings', 'You'],
+    ['/profile', 'You'],
+    ['/', null],
+  ])('the icons at the top show which one you’re on: %s', async (path, on) => {
+    renderApp(path);
+    const quick = await screen.findByRole('navigation', { name: 'Quick' });
+    const marked = () => within(quick).queryAllByRole('link', { current: 'page' });
+    await waitFor(() => expect(marked()).toHaveLength(on ? 1 : 0));
+    if (on) expect(marked()[0]).toHaveTextContent(on);
+  });
+
   it('search suggests things before you type: rooms on now, your spaces, your people', async () => {
     const user = userEvent.setup();
     renderApp('/search');

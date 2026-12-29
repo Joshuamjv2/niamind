@@ -27,6 +27,7 @@ import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type E
 import { Emojied } from '@/features/emoji/Emojied';
 import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
 import { useEmojiSheet, useWithCodes } from '@/features/emoji/data';
+import { InBox } from '@/features/emoji/inBox';
 import { madeIn, plainEmojis, spoken } from '@/features/emoji/text';
 
 type Tab = 'chat' | 'about' | 'kept' | 'host';
@@ -582,7 +583,9 @@ export function RoomScreen() {
                   <Avatar a={n.author.avatar} size={24} />
                   <span className="text-sm font-bold">{n.author.id === 'me' ? 'You' : n.author.name}</span>
                 </div>
-                <p className="m-0 mt-1.5 whitespace-pre-wrap text-[17px] leading-normal">{n.text}</p>
+                <p className="m-0 mt-1.5 whitespace-pre-wrap text-[17px] leading-normal">
+                  <Emojied text={n.text} />
+                </p>
               </div>
             ))}
             {view.speaking ? (
@@ -736,6 +739,7 @@ export function RoomScreen() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                 />
+                <InBox box={() => box.current} text={draft} />
                 <Button type="submit" aria-label="Send" disabled={!draft.trim()} className="!min-w-12 !px-0">
                   →
                 </Button>

@@ -55,7 +55,12 @@ describe('emojis in a room', () => {
     await userEvent.click(r.getByRole('button', { name: 'Emojis' }));
     await userEvent.type(r.getByRole('searchbox', { name: 'Find an emoji' }), 'rol');
     await userEvent.click(await r.findByRole('button', { name: /^rolex/ }));
-    expect(box.value).toBe('lunch :rolex:');
+    // in the box it's one letter with its picture over it, and the picture goes with the letter
+    expect(box.value).toHaveLength(7);
+    expect(await r.findByRole('img', { name: 'rolex' })).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: 'lunch ' } });
+    expect(r.queryByRole('img', { name: 'rolex' })).toBeNull();
+    await userEvent.click(r.getByRole('button', { name: /^rolex/ }));
     await userEvent.click(r.getByRole('button', { name: 'Send' }));
     expect(await r.findByRole('img', { name: 'rolex' })).toBeInTheDocument();
     expect((await api.roomView('r1'))!.messages[0]!.text).toBe('lunch :rolex~rolex2:');

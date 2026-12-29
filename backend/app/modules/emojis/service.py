@@ -11,7 +11,7 @@ from app.errors import AppError, conflict, not_found
 from app.modules.accounts.models import User
 from app.modules.emojis.models import Emoji, EmojiName, SavedEmoji
 from app.modules.emojis.schemas import EmojiOut, LibraryOut
-from app.modules.emojis.words import is_usual, tidy_name
+from app.modules.emojis.words import TOKEN, is_usual, tidy_name
 from app.modules.media import service as media
 from app.modules.media.models import Media
 from app.modules.safety.models import Report
@@ -74,6 +74,12 @@ async def look_up(db: AsyncSession, me: uuid.UUID, codes: list[str]) -> list[Emo
         .where(Emoji.code.in_(codes), _not_reported(me))
     )
     return [o for e, m, name in rows if (o := _out(e, m, me, name))]
+
+
+async def pictures_in(db: AsyncSession, text: str) -> list[EmojiOut]:
+    """The ones in these words, for a reader with no account."""
+    codes = list({m[2] for m in TOKEN.finditer(text)})
+    return await look_up(db, uuid.UUID(int=0), codes) if codes else []
 
 
 async def _by_code(db: AsyncSession, code: str) -> Emoji:

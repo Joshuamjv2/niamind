@@ -23,7 +23,7 @@ export const authApi = {
     api<AuthResponse | { two_step: true }>('/v1/auth/login', { method: 'POST', body, ...none }),
   logout: () => api<void>('/v1/auth/logout', { method: 'POST', ...none }),
   sessions: () => api<ApiSession[]>('/v1/auth/sessions'),
-  endSession: (id: string) => api<void>(`/v1/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  endSessions: (ids: string[]) => api<void>('/v1/auth/sessions/end', { method: 'POST', body: { ids } }),
   endOtherSessions: () => api<void>('/v1/auth/sessions/end-others', { method: 'POST' }),
   forgot: (email: string) =>
     api<{ message: string }>('/v1/auth/password/forgot', { method: 'POST', body: { email }, ...none }),

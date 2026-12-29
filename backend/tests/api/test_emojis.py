@@ -182,3 +182,15 @@ async def test_emojis_on_a_room_message(client: httpx.AsyncClient, storage: Loca
     assert (await put(a, ":gone~zzzzzz:")).status_code == 404
     await put(b, "🙏")
     assert (await put(b, "🔥")).json()["error"]["code"] == "enough"  # three each
+
+
+async def test_a_letter_opened_with_no_account_brings_its_pictures(
+    client: httpx.AsyncClient, storage: LocalStorage
+) -> None:
+    a = bearer(await signup(client, 1))
+    one = await make(client, a)
+    body = f"Lunch :rolex~{one['code']}: and :gone~zzzzzz:"
+    r = await client.post("/v1/letter-links", headers=a, json={"name": "Jackson", "body": body})
+    seen = (await client.post(f"/v1/open-letters/{r.json()['url'].rsplit('/', 1)[1]}")).json()
+    (pic,) = seen["emojis"]
+    assert (pic["code"], pic["url"], pic["mine"]) == (one["code"], one["url"], False)

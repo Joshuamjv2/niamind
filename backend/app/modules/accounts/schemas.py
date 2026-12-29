@@ -175,6 +175,10 @@ class CodeNextOut(BaseModel):
     two_step: bool = True
 
 
+class EndSessionsIn(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
 class SessionOut(BaseModel):
     id: uuid.UUID
     name: str  # "Chrome on Windows"

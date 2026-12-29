@@ -77,6 +77,19 @@ describe('Notebook tab', () => {
     expect(await book.journal.count()).toBe(1);
   });
 
+  it('keeps your own emojis: their picture on the page, and back in the box to change it', async () => {
+    renderApp('/journal?tab=notebook');
+    await userEvent.click(await screen.findByRole('button', { name: 'New page' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Write a page' }), 'lunch ');
+    await userEvent.click(screen.getByRole('button', { name: 'Emojis' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find an emoji' }), 'rol');
+    await userEvent.click(await screen.findByRole('button', { name: /^rolex/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save page' }));
+    expect(await screen.findByRole('img', { name: 'rolex' })).toBeInTheDocument();
+    expect((await journalRepo.recent(1))[0]!.text).toMatch(/^lunch :rolex~[a-z0-9]{6}:$/);
+    await userEvent.click(screen.getByRole('button', { name: /^Edit the page/ }));
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Change this page' }).value).toHaveLength(7);
+  });
   it('keeps a draft, and resuming it puts the words back', async () => {
     renderApp('/journal?tab=notebook');
     await userEvent.click(await screen.findByRole('button', { name: 'New page' }));

@@ -20,14 +20,14 @@ function One({ name, code, still }: { name: string; code: string; still: boolean
   const open = useEmojiSheet((s) => s.openMade);
   // its place is held while it comes, so the name never shows first and the words don't move
   if (e === undefined && !isError)
-    return <span role="img" aria-label={spoken(name)} className={`mx-px inline-block size-[1.5em] ${SITS}`} />;
+    return <span role="img" aria-label={spoken(name)} className={`nm-made mx-px inline-block size-[1.5em] ${SITS}`} />;
   if (!e || broken) return `:${name}:`; // gone, or it can't be shown
   const img = (
     <EmojiPicture
       url={e.url}
       name={spoken(name)}
       onError={() => setBroken(true)}
-      className="mx-px size-[1.5em] text-transparent"
+      className="nm-made mx-px size-[1.5em] text-transparent"
     />
   );
   if (still) return img;

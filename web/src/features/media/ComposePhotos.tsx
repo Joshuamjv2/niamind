@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { mediaApi } from '@/data/api/media';
 import type { PostPhoto } from '@/data/api/types';
@@ -21,6 +21,7 @@ export function ComposePhotos<T extends PostPhoto>({
   kept,
   what = 'post',
   openNow = false,
+  bar,
 }: {
   value: T[];
   onChange: (m: T[]) => void;
@@ -32,6 +33,8 @@ export function ComposePhotos<T extends PostPhoto>({
   what?: 'post' | 'space';
   /** open the phone's photo picker straight away (they tapped "Photo" to get here) */
   openNow?: boolean;
+  /** the line its button sits on, just above the photos; without one it's a button of its own */
+  bar?: (button: ReactNode) => ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const ctl = useRef<AbortController | null>(null);
@@ -96,7 +99,18 @@ export function ComposePhotos<T extends PostPhoto>({
   }
 
   return (
-    <div className="mt-3">
+    <div className={bar ? undefined : 'mt-3'}>
+      {bar?.(
+        <button
+          type="button"
+          aria-label="Photos"
+          disabled={room <= 0 || limits.isError}
+          onClick={() => input.current?.click()}
+          className="grid size-11 flex-none place-items-center rounded-full bg-transparent text-ink disabled:opacity-40"
+        >
+          <PictureIcon size={24} />
+        </button>,
+      )}
       {value.length || sending.length ? (
         <ul
           className="m-0 mb-2.5 grid list-none grid-cols-4 gap-2 p-0"
@@ -169,29 +183,17 @@ export function ComposePhotos<T extends PostPhoto>({
         tabIndex={-1}
         onChange={(e) => void picked([...(e.target.files ?? [])])}
       />
-      <button
-        type="button"
-        disabled={room <= 0 || limits.isError}
-        onClick={() => input.current?.click()}
-        className="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink disabled:opacity-50"
-      >
-        <svg
-          aria-hidden="true"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {bar ? null : (
+        <button
+          type="button"
+          disabled={room <= 0 || limits.isError}
+          onClick={() => input.current?.click()}
+          className="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-ink bg-paper px-4 text-[15px] font-bold text-ink disabled:opacity-50"
         >
-          <rect x="3" y="5" width="18" height="14" rx="3" />
-          <circle cx="9" cy="10" r="1.6" />
-          <path d="m21 16-5-5-9 8" />
-        </svg>
-        {value.length ? 'Add more' : 'Photos'}
-      </button>
+          <PictureIcon size={18} />
+          {value.length ? 'Add more' : 'Photos'}
+        </button>
+      )}
       {limits.isError ? <p className="nm-muted m-0 mt-2 text-[13px]">Photos are switched off for now.</p> : null}
       {problem ? (
         <p role="alert" className="m-0 mt-2 text-sm font-semibold text-rust">
@@ -201,6 +203,24 @@ export function ComposePhotos<T extends PostPhoto>({
     </div>
   );
 }
+
+const PictureIcon = ({ size }: { size: number }) => (
+  <svg
+    aria-hidden="true"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m21 16-5-5-9 8" />
+  </svg>
+);
 
 /** Say what a photo shows, for people using a screen reader. Saved on the photo straight away. */
 function Describe({

@@ -132,3 +132,19 @@ async def test_after_a_reset_only_that_browser_is_known(
     assert told(mailer) == 1  # they just proved it's them
     await login(phone, new)
     assert told(mailer) == 2
+
+
+async def test_one_phone_signed_in_twice_goes_together(
+    client: httpx.AsyncClient, phone: httpx.AsyncClient
+) -> None:
+    pc = await signup(client, 1)
+    await login(phone)
+    phone.cookies.clear()  # its Home Screen app, or after clearing Safari
+    await login(phone)
+    rows = (await client.get("/v1/auth/sessions", headers=bearer(pc))).json()
+    ids = [r["id"] for r in rows if not r["here"]]
+    assert len(ids) == 2
+    r = await client.post("/v1/auth/sessions/end", headers=bearer(pc), json={"ids": ids})
+    assert r.status_code == 204
+    pc = (await client.post("/v1/auth/refresh")).json()
+    assert len((await client.get("/v1/auth/sessions", headers=bearer(pc))).json()) == 1

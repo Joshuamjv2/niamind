@@ -153,7 +153,9 @@ async def _out(
 
 
 async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
-    """The porch first, then live rooms, then ones still to start."""
+    """The porch first, then live rooms, then ones still to start. One that's closing, or that everybody has left,
+    is over: only whoever is still in it sees it."""
+    mine = await room_of(db, user_id)
     rooms = list(
         (
             await db.scalars(
@@ -162,6 +164,11 @@ async def list_rooms(db: AsyncSession, user_id: uuid.UUID) -> list[RoomOut]:
         ).all()
     )
     now = _now()
+    rooms = [
+        r
+        for r in rooms
+        if r.id == mine or (r.emptied_at is None and _closing_since(r, now) is None)
+    ]
     rooms.sort(key=lambda r: (not r.porch, not _started(r, now), r.starts_at or r.created_at))
     return await _out(db, rooms, user_id)
 

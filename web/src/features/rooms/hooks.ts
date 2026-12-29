@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qk } from '@/data/api';
+import { api, qk, type Room } from '@/data/api';
+import { useNow } from './roomTime';
 import { every, useLive } from '@/data/live';
+
+const over = (r: Room, now: number) => !r.startsAt && (!!r.closing || (!!r.endsAt && r.endsAt <= now));
 
 /**
  * Rooms are live. With the live connection on, the server says when something changed and these barely
@@ -8,7 +11,12 @@ import { every, useLive } from '@/data/live';
  */
 export const useRooms = () => {
   const on = useLive((s) => s.on);
-  return useQuery({ queryKey: qk.rooms, queryFn: api.rooms, refetchInterval: every(on, 10_000) });
+  const { data: current } = useCurrentRoom();
+  const now = useNow();
+  const q = useQuery({ queryKey: qk.rooms, queryFn: api.rooms, refetchInterval: every(on, 10_000) });
+  // one whose time ran out since we last asked isn't a room to join any more
+  const data = q.data?.filter((r) => r.id === current || !over(r, now));
+  return { ...q, data };
 };
 export const useCurrentRoom = () => {
   const on = useLive((s) => s.on);
@@ -32,15 +40,4 @@ export function useRefreshRooms() {
       qc.invalidateQueries({ queryKey: qk.currentRoom }),
       id ? qc.invalidateQueries({ queryKey: qk.room(id) }) : Promise.resolve(),
     ]);
-}
-
-export function roomSub(
-  r: { here: number; cap: number; startsAt?: string; going?: boolean; closing?: boolean },
-  youAreIn: boolean,
-): string {
-  if (youAreIn) return 'You’re here';
-  if (r.closing) return 'Closing';
-  if (r.startsAt) return r.going ? 'You’re going' : 'Coming up';
-  if (r.here >= r.cap) return 'Full';
-  return `${r.here} here`;
 }

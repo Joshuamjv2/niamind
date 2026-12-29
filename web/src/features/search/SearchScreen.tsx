@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api, qk, type Space } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { book, useLiveQuery } from '@/data/journal/book';
+import { Emojied } from '@/features/emoji/Emojied';
 import { clip, pageDate } from '@/features/journal/dates';
 import { Avatar, Button, DidNotLoad, EmptyPage, PersonName, Waiting } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
@@ -266,7 +267,9 @@ export function SearchScreen() {
                 <span className="block text-[13px] font-bold text-muted">
                   {m.kind} · {pageDate(m.date)}
                 </span>
-                <span className="block truncate">{clip(m.text, 100)}</span>
+                <span className="block truncate">
+                  <Emojied text={clip(m.text, 100)} still />
+                </span>
               </Link>
             </li>
           ))}

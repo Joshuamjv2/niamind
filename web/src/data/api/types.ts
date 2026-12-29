@@ -368,6 +368,7 @@ export type Update = {
     | 'post_back'
     | 'comment_back'
     | 'post_sent'
+    | 'friend_yes'
     | 'space_invite'
     | 'room_invite'
     | 'room_skip'
@@ -380,6 +381,8 @@ export type Update = {
     room?: string;
     starts_at?: string;
     who?: string;
+    /** who it is: their id */
+    person?: string;
     /** approved, but it opens once a few more people are in it */
     gathering?: boolean;
     via?: string;

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useUpdatesDot } from '@/features/updates/useUpdatesDot';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { QuickMenu, Wordmark, useLongPress, useToast } from '@/ui';
 import { useAuth } from '@/features/auth/store';
 import { describeError } from '@/features/auth/messages';
@@ -9,7 +9,13 @@ import { useCreate } from '@/features/create/createStore';
 
 // each icon carries its word, so nobody has to guess what it does
 const item =
-  'flex min-h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-full bg-transparent px-1.5 text-[11px] font-bold leading-none text-ink no-underline';
+  'group flex min-h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-full bg-transparent px-1 text-[11px] font-bold leading-none text-ink no-underline';
+/** the one you're on: the same mark as in the bar at the bottom */
+const Mark = ({ children }: { children: ReactNode }) => (
+  <span className="grid h-[27px] w-11 place-items-center rounded-full group-aria-[current=page]:bg-mustard/60">
+    {children}
+  </span>
+);
 
 /** Phones: the logo, Pause, and You (press and hold You for your profile, settings or signing out). */
 export function TopBar() {
@@ -21,6 +27,8 @@ export function TopBar() {
   const [menu, setMenu] = useState(false);
   const hold = useLongPress(() => setMenu(true));
   const news = useUpdatesDot();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const at = (...to: string[]) => (to.some((t) => path === t || path.startsWith(`${t}/`)) ? 'page' : undefined);
   return (
     <header className="flex items-center justify-between px-4 pt-2 md:hidden">
       <Link to="/" aria-label="Niamind, home" className="flex min-h-11 items-center">
@@ -28,11 +36,20 @@ export function TopBar() {
       </Link>
       <nav aria-label="Quick" className="flex items-center gap-0.5">
         <button type="button" onClick={pause} className={item}>
-          <BreatheIcon />
+          <Mark>
+            <BreatheIcon />
+          </Mark>
           Pause
         </button>
-        <Link to="/updates" className={`${item} relative`} aria-label={news ? 'Updates, something new' : 'Updates'}>
-          <BellIcon />
+        <Link
+          to="/updates"
+          className={`${item} relative`}
+          aria-label={news ? 'Updates, something new' : 'Updates'}
+          aria-current={at('/updates')}
+        >
+          <Mark>
+            <BellIcon />
+          </Mark>
           Updates
           {news ? (
             <span
@@ -41,8 +58,16 @@ export function TopBar() {
             />
           ) : null}
         </Link>
-        <Link to="/settings" className={item} aria-haspopup="dialog" {...hold}>
-          <UserIcon />
+        <Link
+          to="/settings"
+          className={item}
+          aria-haspopup="dialog"
+          aria-current={at('/settings', '/profile', '/team')}
+          {...hold}
+        >
+          <Mark>
+            <UserIcon />
+          </Mark>
           You
         </Link>
       </nav>

@@ -1,5 +1,6 @@
 import { env } from '@/lib/env';
 import { api as call } from '../http/client';
+import type { MadeEmoji } from './emojis';
 import type { PaperTint, LetterStyle } from '@/paper';
 
 /** A letter you sealed for someone who isn't on Niamind yet, while its link still works. */
@@ -15,6 +16,8 @@ export type OpenedLetter = {
   written_at: string;
   /** the name of the space they're invited to */
   space?: string | null;
+  /** the pictures of the emojis in it */
+  emojis?: MadeEmoji[];
 };
 type Words = { space?: string; name: string; body: string; paper: PaperTint; style: LetterStyle; signature: string };
 

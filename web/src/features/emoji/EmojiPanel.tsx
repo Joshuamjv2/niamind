@@ -4,6 +4,7 @@ import { Button } from '@/ui';
 import type { MadeEmoji } from '@/data/api/emojis';
 import { EmojiPicture } from './Emojied';
 import { useEmojiSheet, useLibrary } from './data';
+import { letterFor } from './inBox';
 import { spoken, tidyName, typeInto } from './text';
 
 /** [emoji, name, other words], by kind. A big list, so it's only fetched when someone opens the emojis. */
@@ -103,7 +104,7 @@ export function EmojiPanel({
   const [editing, setEditing] = useState(false);
   const t = useDeferredValue(q.trim().toLowerCase());
   const put = (what: string) => (pick ? pick(what) : typeInto(into?.() ?? null, what));
-  const putMade = (e: MadeEmoji) => put(pick ? `:${e.name}~${e.code}:` : `:${e.name}:`);
+  const putMade = (e: MadeEmoji) => put(pick ? `:${e.name}~${e.code}:` : letterFor(e));
   const yours = lib?.emojis ?? [];
   const names = lib?.names ?? {};
   const asName = tidyName(t);

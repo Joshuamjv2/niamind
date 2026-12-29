@@ -10,7 +10,6 @@ import { api, qk, FEED_PAGE } from '@/data/api';
 import { Button, DidNotLoad, Dots, emptyLink, EmptyPage, Lock, QuickMenu, Sheet, useToast, Waiting } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
-import { useRooms } from '@/features/rooms/hooks';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { FirstPost } from './FirstPost';
@@ -71,8 +70,6 @@ export function FeedScreen() {
   useEffect(() => {
     if (space && shown && isNew) saw(space);
   }, [space, shown, isNew, saw]);
-  const { data: rooms } = useRooms();
-  const noRooms = !!rooms && !rooms.some((r) => r.spaceId === space);
   const joinedOpen = spaces.filter((s) => s.joined && s.status === 'open').length;
   const suggest = !here && !!mine.data && joinedOpen < SUGGEST_UNDER;
   const { coming: suggestionsComing } = useSpacesForYou(suggest);
@@ -201,11 +198,7 @@ export function FeedScreen() {
           <AskingBack space={here} />
           {here.gathering ? null : (
             <>
-              {/* no rooms: wide screens say so once, in the rooms list on the right */}
-              <div className={noRooms ? 'xl:hidden' : undefined}>
-                <h2 className="nm-heading mt-7">Rooms</h2>
-                <RoomsBlock spaceId={here.id} hasOpen />
-              </div>
+              <RoomsBlock spaceId={here.id} title="Rooms" />
               <h2 className="nm-heading mt-7">Posts</h2>
             </>
           )}

@@ -68,6 +68,30 @@ async def test_everyone_sees_the_porch_and_only_rooms_in_their_spaces(
     assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 404
 
 
+async def test_a_room_that_is_over_is_not_listed(client: httpx.AsyncClient) -> None:
+    a = await person(client, 1, "night-owls")
+    b = await person(client, 2, "night-owls")
+
+    async def titles(h: dict[str, str]) -> list[str]:
+        return [r["title"] for r in (await client.get("/v1/rooms", headers=h)).json()]
+
+    # everyone left: nothing to join, though its link still works for a few minutes
+    rid = await open_room(client, a)
+    assert "Late, quiet" in await titles(b)
+    await client.post("/v1/me/room/leave", headers=a)
+    assert await titles(b) == ["The porch"] == await titles(a)
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=a)).status_code == 204
+    assert "Late, quiet" in await titles(b)
+    # its time ran out: only whoever is in it still sees it
+    async with SessionLocal() as db:
+        await db.execute(
+            update(Room).where(Room.title == "Late, quiet").values(ends_at=datetime.now(UTC))
+        )
+        await db.commit()
+    assert await titles(b) == ["The porch"]
+    assert "Late, quiet" in await titles(a)
+
+
 async def test_one_room_at_a_time_and_chat_starts_when_you_come_in(
     client: httpx.AsyncClient,
 ) -> None:

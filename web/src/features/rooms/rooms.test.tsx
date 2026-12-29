@@ -240,7 +240,7 @@ describe('hosting', () => {
     expect(within(screen.getByRole('main')).getAllByRole('button', { name: 'Open a room' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeInTheDocument();
     expect(screen.getByText('It was in Night owls. Nothing in it was kept.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Open now in Night owls' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Open now in Night owls' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Go to Night owls' })).toBeInTheDocument();
   });
 });

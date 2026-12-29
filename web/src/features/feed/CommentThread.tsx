@@ -7,6 +7,7 @@ import { every, useLive, watchPost } from '@/data/live';
 import { useSafety } from '@/features/safety/safetyStore';
 import { Emojied } from '@/features/emoji/Emojied';
 import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
+import { InBox } from '@/features/emoji/inBox';
 import { useWithCodes } from '@/features/emoji/data';
 
 /** The space this thread is in, when you look after it: its keepers can take a commenter out of it. */
@@ -275,6 +276,7 @@ function Thread({
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                   />
+                  <InBox box={() => replyBox.current} text={replyText} />
                   <Button type="submit" disabled={!replyText.trim()} className="!min-h-10 px-3.5 text-sm">
                     Reply
                   </Button>
@@ -320,6 +322,7 @@ function Thread({
             value={newText}
             onChange={(e) => setNewText(e.target.value)}
           />
+          <InBox box={() => newBox.current} text={newText} />
           <Button type="submit" disabled={!newText.trim()} className="px-5">
             Post
           </Button>

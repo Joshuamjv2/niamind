@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { EmojiBar } from '@/features/emoji/EmojiBar';
+import { InBox } from '@/features/emoji/inBox';
+import { useToBox, useWithCodes } from '@/features/emoji/data';
+import { useEffect, useState, useRef } from 'react';
 import { sharedLine } from '@/features/circle/RequestCard';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -202,6 +205,11 @@ function Journal({ todos }: { todos: Todo[] }) {
 function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: boolean) => void }) {
   const say = useToast((s) => s.say);
   const { text, look, voice, set } = useWriting();
+  const codes = useWithCodes();
+  const back = useToBox();
+  const toBox = useRef(back);
+  useEffect(() => void (toBox.current = back));
+  const box = useRef<HTMLTextAreaElement>(null);
 
   // pick up a page you walked away from, if it was recent; leaving Home keeps it the same way
   useEffect(() => {
@@ -209,7 +217,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
     if (!useWriting.getState().text.trim() && !useWriting.getState().voice) {
       void draftRepo.takeLeft(Date.now() - IDLE_MS).then((d) => {
         if (!live || !d) return;
-        set({ writing: true, text: d.text, ...(d.look ? { look: d.look } : {}), voice: d.voice });
+        set({ writing: true, text: toBox.current(d.text), ...(d.look ? { look: d.look } : {}), voice: d.voice });
         onResumed(true);
       });
     }
@@ -229,6 +237,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
     <div className="mt-3">
       {resumed ? <p className="nm-heading">where you left off</p> : null}
       <textarea
+        ref={box}
         className="nm-lined mt-1 block w-full border-0 bg-transparent p-0 text-[17px] text-ink placeholder:text-muted"
         // no box around it while typing: the lines are enough
         style={{ backgroundColor: 'transparent', outline: 'none' }}
@@ -238,11 +247,12 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
         value={text}
         onChange={(e) => set({ writing: true, text: e.target.value })}
       />
+      <InBox box={() => box.current} text={text} />
       {started ? (
-        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+        <EmojiBar into={() => box.current} className="mt-3">
           <Button
             onClick={async () => {
-              await journalRepo.add(text, null, keepLook(look), voice);
+              await journalRepo.add(codes(text), null, keepLook(look), voice);
               done();
               say('Saved to your notebook. Private to you.');
             }}
@@ -252,7 +262,7 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
           <button type="button" className={linkBtn} onClick={done}>
             Clear
           </button>
-        </div>
+        </EmojiBar>
       ) : null}
     </div>
   );

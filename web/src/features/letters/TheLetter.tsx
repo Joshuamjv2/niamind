@@ -1,3 +1,4 @@
+import { Emojied } from '@/features/emoji/Emojied';
 import {
   Handwriting,
   Paper,
@@ -18,6 +19,7 @@ export function TheLetter({
   seed,
   l,
   label = 'Letter',
+  still = false,
 }: {
   to: string;
   /** the writer: it's their seal */
@@ -26,7 +28,10 @@ export function TheLetter({
   seed: string;
   l: { body: string; paper: PaperTint; style: LetterStyle; signature: string };
   label?: string;
+  /** someone with no account can't add its emojis to theirs */
+  still?: boolean;
 }) {
+  const draw = (words: string) => <Emojied text={words} still={still} />;
   return (
     <Paper tint={l.paper} seed={seed} mode={l.style} folds label={label}>
       <div className="np-head">
@@ -34,8 +39,8 @@ export function TheLetter({
         <Postmark date={postmark} />
         <Stamp />
       </div>
-      <RuledText className="px-[18px] pl-[54px]">
-        {l.style === 'hand' ? <Handwriting text={l.body} seed={seed} /> : l.body}
+      <RuledText className={`px-[18px] pl-[54px] ${l.style === 'plain' ? '' : 'nm-on-lines'}`}>
+        {l.style === 'hand' ? <Handwriting text={l.body} seed={seed} draw={draw} /> : draw(l.body)}
       </RuledText>
       <div className="np-foot">
         <div>{l.signature ? <Signature path={l.signature} /> : null}</div>

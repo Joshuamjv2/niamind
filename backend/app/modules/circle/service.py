@@ -194,6 +194,7 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
         raise not_found("We could not find that person.")
     if theirs is not None:  # they asked first: that is a yes both ways
         await _befriend(db, me, other)
+        await _said_yes(db, me, other)
         await db.commit()
         return "friends"
     shared = await shared_spaces(db, me, other)
@@ -216,8 +217,18 @@ async def accept(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None
     req = await db.get(FriendRequest, request_id)
     if req is None or req.to_id != me:
         raise not_found("That request is not there any more.")
-    await _befriend(db, me, req.from_id)
+    asker = req.from_id
+    await _befriend(db, me, asker)
+    await _said_yes(db, me, asker)
     await db.commit()
+
+
+async def _said_yes(db: AsyncSession, me: uuid.UUID, asker: uuid.UUID) -> None:
+    """The one who asked hears that you're friends now."""
+    who = await db.get(User, me)
+    name = who.display_name if who else ""
+    push.later(db, asker, "friend_yes", me, name, _now())
+    updates.tell(db, asker, "friend_yes", who=name or None, person=str(me))
 
 
 async def drop_request(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None:

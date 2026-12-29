@@ -313,3 +313,19 @@ async def test_everyone_waiting_hears_when_their_space_opens(client: httpx.Async
     assert await post.round() == 1  # not the one who just came in
     got = here.open(post.got[0].content)
     assert (got["body"], got["url"]) == ("Early runners is open", "/out-there?space=early-runners")
+
+
+async def test_the_one_who_asked_hears_you_are_friends(client: httpx.AsyncClient) -> None:
+    a, b = await someone(client, 1, "night-owls"), await someone(client, 2, "night-owls")
+    phone, post = Browser(1), Post()
+    await turn_on(client, a[0], phone)
+    await friends(client, a, b)  # a asks, b says yes
+    who = (await client.get("/v1/me", headers=b[0])).json()["display_name"]
+    assert await post.round() == 1
+    got = phone.open(post.got[0].content)
+    assert (got["body"], got["url"]) == (f"You and {who} are friends now", f"/people/{b[1]}")
+    items = (await client.get("/v1/updates", headers=a[0])).json()["items"]
+    assert (items[0]["kind"], items[0]["data"]) == ("friend_yes", {"who": who, "person": b[1]})
+    # the one who said yes isn't told about their own yes
+    items = (await client.get("/v1/updates", headers=b[0])).json()["items"]
+    assert [u["kind"] for u in items] == ["friend_request"]

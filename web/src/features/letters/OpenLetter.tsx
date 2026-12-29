@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorCode } from '@/data/api';
 import { letterLinks } from '@/data/api/letterLinks';
 import { postmarkOf } from '@/data/api/postmark';
 import { isApiError } from '@/data/http/errors';
+import { bringEmojis } from '@/features/emoji/data';
 import { useAuth } from '@/features/auth/store';
 import { Button, Chip, DidNotLoad, Sheet, useToast, Waiting, Wordmark } from '@/ui';
 import { forgetLetter, pendingLetter, rememberLetter } from './pendingLetter';
@@ -13,6 +14,7 @@ import { TheLetter } from './TheLetter';
 /** A letter from a link, for someone who may not have an account. The page before this one is where they broke the seal. */
 export function OpenLetter() {
   const { code } = useParams({ from: '/letter/$code' });
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const say = useToast((s) => s.say);
   const signedIn = useAuth((s) => s.status === 'signedIn');
@@ -25,7 +27,11 @@ export function OpenLetter() {
     refetch,
   } = useQuery({
     queryKey: ['open-letter', code],
-    queryFn: () => letterLinks.open(code),
+    queryFn: async () => {
+      const opened = await letterLinks.open(code);
+      if (!signedIn) bringEmojis(qc, opened.body, opened.emojis ?? []);
+      return opened;
+    },
     enabled: !joining,
     staleTime: Infinity,
   });
@@ -74,7 +80,14 @@ export function OpenLetter() {
         <>
           <h1 className="sr-only">A letter from {l.writer}</h1>
           <div className="mt-4">
-            <TheLetter to={l.name} from={l.writer} postmark={postmarkOf(new Date(l.written_at))} seed={code} l={l} />
+            <TheLetter
+              to={l.name}
+              from={l.writer}
+              postmark={postmarkOf(new Date(l.written_at))}
+              seed={code}
+              l={l}
+              still={!signedIn}
+            />
           </div>
           <section className="mt-7 rounded-[20px] border-[1.5px] border-ink bg-butter p-4">
             <h2 className="m-0 font-display text-xl font-bold tracking-tight">Write back?</h2>

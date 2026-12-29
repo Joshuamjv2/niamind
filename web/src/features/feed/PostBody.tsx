@@ -75,7 +75,7 @@ function Words({ post }: { post: Post }) {
     <p
       className={[
         'mb-0 mt-3 whitespace-pre-wrap rounded-2xl [overflow-wrap:anywhere]',
-        s.paper ? 'border border-line' : 'nm-postcolour',
+        s.paper ? 'nm-on-lines border border-line' : 'nm-postcolour',
       ].join(' ')}
       style={{
         background: s.bg,

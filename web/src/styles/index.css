@@ -1,6 +1,34 @@
 @import 'tailwindcss';
 @import './paper.css';
 
+/* blank letters, one picture wide: where the emojis people made go in a box (features/emoji/inBox.tsx) */
+@font-face {
+  font-family: 'Nia Gap';
+  src: url('/nia-gap.woff2') format('woff2');
+  font-display: block;
+  unicode-range: U+E000-E3FF;
+}
+/* the same, narrower: on ruled paper the pictures are smaller so they stay between the lines */
+@font-face {
+  font-family: 'Nia Gap Lined';
+  src: url('/nia-gap-lined.woff2') format('woff2');
+  font-display: block;
+  unicode-range: U+E000-E3FF;
+}
+/* on ruled paper they stand on the writing, under the line above and over the one below */
+.nm-on-lines .nm-made {
+  width: 1.05em;
+  height: 1.05em;
+  margin-top: -0.5em;
+  vertical-align: baseline;
+}
+@supports (height: 1lh) {
+  .nm-on-lines .nm-made {
+    width: min(1.42em, 0.8lh);
+    height: min(1.42em, 0.8lh);
+  }
+}
+
 /* Design tokens. One place; Tailwind reads them through @theme. */
 @theme {
   --color-cream: #fcf4e7;
