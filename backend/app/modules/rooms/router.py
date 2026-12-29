@@ -19,6 +19,7 @@ from app.modules.rooms.schemas import (
     EndsOut,
     InviteIn,
     JoinedOut,
+    KnockIn,
     MessageIn,
     MoreTimeIn,
     MoveIn,
@@ -222,6 +223,14 @@ async def make_private(db: Session, user: CurrentUser) -> CodeOut:
     code = await service.make_private(db, user.id)
     await _inside(db, user.id, list_too=True)
     return CodeOut(code=code)
+
+
+@mine.put("/knock", status_code=204)
+async def set_knock(body: KnockIn, db: Session, user: CurrentUser) -> Response:
+    """Hosts only: people knock and a host lets them in, or they come straight in."""
+    await service.set_knock(db, user.id, body.on)
+    await _inside(db, user.id, list_too=True)
+    return NO_CONTENT
 
 
 @mine.post("/leave", status_code=204)

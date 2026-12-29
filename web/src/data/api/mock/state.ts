@@ -107,6 +107,7 @@ const fresh = () => ({
     openedAt?: number;
     endsAt?: number;
     hostApprovesTime?: boolean;
+    knock?: boolean;
     timeAsk?: { minutes: number; by: string };
   }[],
   roomMsgs: Object.fromEntries(

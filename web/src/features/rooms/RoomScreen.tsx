@@ -23,7 +23,7 @@ import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceMessage } from '@/features/voice/VoiceMessage';
 import { clock } from '@/features/journal/dates';
-import { AtTheDoor, InTheRoom, KnockKnock, canRemove } from './RoomDoor';
+import { AtTheDoor, InTheRoom, KnockChips, KnockKnock, canRemove } from './RoomDoor';
 import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type EndedRoom } from './RoomEnded';
 import { Emojied } from '@/features/emoji/Emojied';
 import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
@@ -657,6 +657,18 @@ export function RoomScreen() {
               </div>
             ) : null}
             {room.private || room.spaceId === 'open' ? null : <MakePrivate id={id} />}
+            {room.spaceId === 'open' ? null : (
+              <div className="mb-6">
+                <h3 id="room-door" className="nm-heading mb-2">
+                  Coming in
+                </h3>
+                <KnockChips
+                  on={room.knock ?? true}
+                  onChange={(on) => void act(() => api.setRoomKnock(on))}
+                  labelledBy="room-door"
+                />
+              </div>
+            )}
             <h3 className="nm-heading mb-2">Pin suggestions</h3>
             {view.pinRequests.length === 0 ? (
               <p className="nm-muted mb-2.5 mt-0 text-[15px] leading-snug">

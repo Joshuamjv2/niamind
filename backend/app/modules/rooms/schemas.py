@@ -42,6 +42,7 @@ class RoomOut(BaseModel):
     space_name: str  # the space's own name ("The porch" for the porch)
     ends_at: datetime | None  # None for the porch, which stays open
     host_approves_time: bool = False  # added time waits for a host to say yes
+    knock: bool = True  # while a host is in, they let people in; false: straight in
     private: bool = False  # you need its code
     weekly: bool = False  # again every week, at the same time
     let_in: bool = True  # you host it, or gave the code
@@ -156,6 +157,7 @@ class OpenRoomIn(RoomAboutIn):
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # people come in with a code
+    knock: bool = True  # then a host lets them in; false: straight in
     weekly: bool = False  # a planned one: again every week, at the same time
 
 
@@ -211,6 +213,10 @@ class CodeIn(BaseModel):
 
 class CodeOut(BaseModel):
     code: str
+
+
+class KnockIn(BaseModel):
+    on: bool
 
 
 class CapOut(BaseModel):

@@ -3,7 +3,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { BackIcon } from '@/app/shell/icons';
 import { api, type Person, type Room, type RoomView } from '@/data/api';
 import { usePersonSheet } from '@/features/people/personSheetStore';
-import { Avatar, Button, EmptyPage, useToast } from '@/ui';
+import { Avatar, Button, Chip, EmptyPage, useToast } from '@/ui';
 import { useRefreshRooms } from './hooks';
 
 /** You're at the door: waiting for a host, told not now, or removed by one. The whole screen, like the room. */
@@ -72,6 +72,26 @@ export function AtTheDoor({
     </section>
   );
 }
+
+/** The host's choice: people knock and are let in, or come straight in. */
+export const KnockChips = ({
+  on,
+  onChange,
+  labelledBy,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  labelledBy: string;
+}) => (
+  <div className="flex flex-wrap gap-2" role="group" aria-labelledby={labelledBy}>
+    <Chip pressed={on} className="min-h-11 text-[15px]" onClick={() => onChange(true)}>
+      I let people in
+    </Chip>
+    <Chip pressed={!on} className="min-h-11 text-[15px]" onClick={() => onChange(false)}>
+      Straight in
+    </Chip>
+  </div>
+);
 
 /** For its hosts: who's at the door. */
 export function KnockKnock({ who, act }: { who: Person[]; act: (fn: () => Promise<unknown>) => Promise<void> }) {

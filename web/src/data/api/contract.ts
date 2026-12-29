@@ -152,6 +152,8 @@ export interface NiamindApi {
   stopWaiting(id: string): Promise<unknown>;
   /** Hosts: let someone in, or everyone waiting (null), or not now. */
   answerDoor(who: string | null, yes: boolean): Promise<unknown>;
+  /** Hosts: people knock and you let them in, or they come straight in. */
+  setRoomKnock(on: boolean): Promise<unknown>;
   /** Hosts: out of the room you're in, for good. */
   removeFromRoom(person: string): Promise<unknown>;
   /** Give a private room's code: answers with the room, which you can now join. */

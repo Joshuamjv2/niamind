@@ -72,6 +72,10 @@ export const roomsMock = {
     if (db.doors[id]) db.doors[id].knocks = [];
     return wait(true, 20);
   },
+  setRoomKnock: async (on: boolean) => {
+    (inRoom() as { knock?: boolean }).knock = on;
+    return wait(true, 20);
+  },
   answerDoor: async (who: string | null, yes: boolean) => {
     const r = inRoom();
     const door = (db.doors[r.id] ??= {});
@@ -226,6 +230,7 @@ export const roomsMock = {
       ...(input.starts ? {} : { openedAt: Date.now() }),
       endsAt: (input.starts ?? Date.now()) + (input.minutes ?? 60) * 60_000,
       ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
+      knock: input.knock ?? true,
       ...(input.private ? { private: true, code: '482913' } : {}),
       ...(input.starts && input.weekly ? { weekly: true } : {}),
     });

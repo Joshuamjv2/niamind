@@ -5,6 +5,7 @@ import { Button, Chip, Sheet, useStillHere, useToast } from '@/ui';
 import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRefreshRooms } from './hooks';
+import { KnockChips } from './RoomDoor';
 import { useRoomUi } from './roomStore';
 import { lengthLabel } from './roomTime';
 import { soonest, whenMs, WhenPicker, type When } from './WhenPicker';
@@ -41,6 +42,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
   const [minutes, setMinutes] = useState<(typeof ROOM_LENGTHS)[number]>(60);
   const [approve, setApprove] = useState(false);
   const [secret, setSecret] = useState(false);
+  const [knock, setKnock] = useState(true);
   const [when, setWhen] = useState<When | null>(null); // null: now
   const [weekly, setWeekly] = useState(false);
   const at = when ? whenMs(when) : null;
@@ -63,6 +65,7 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
             minutes,
             hostApprovesTime: approve,
             private: secret,
+            knock,
             ...(at ? { starts: at, weekly } : {}),
           });
           await refresh(id);
@@ -142,6 +145,10 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
           Private
         </Chip>
       </div>
+      <p className={label} id="room-door">
+        Coming in
+      </p>
+      <KnockChips on={knock} onChange={setKnock} labelledBy="room-door" />
       <p className={label}>How big</p>
       <div className="flex flex-wrap gap-2">
         {SIZES.map((s) => (

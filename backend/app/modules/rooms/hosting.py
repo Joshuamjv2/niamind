@@ -99,6 +99,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
             Room.starts_at.is_not_distinct_from(later),
             Room.weekly_tz.is_not(None) if body.weekly and later else Room.weekly_tz.is_(None),
             Room.host_approves_time == body.host_approves_time,
+            Room.knock == body.knock,
             Room.code.is_not(None) if body.private else Room.code.is_(None),
         )
     )
@@ -114,6 +115,7 @@ async def open_room(db: AsyncSession, user_id: uuid.UUID, body: OpenRoomIn) -> u
         ends_at=(later or now) + timedelta(minutes=body.minutes),
         created_by=user_id,
         host_approves_time=body.host_approves_time,
+        knock=body.knock,
         code=await _new_code(db) if body.private else None,
     )
     if body.weekly and later:
@@ -146,6 +148,15 @@ async def set_about(db: AsyncSession, user_id: uuid.UUID, title: str, topic: str
     if room.porch:
         raise AppError("porch", "The porch stays as it is.", 409)
     room.title, room.topic = title, topic
+    await db.commit()
+
+
+async def set_knock(db: AsyncSession, user_id: uuid.UUID, on: bool) -> None:
+    """Whether people knock, or come straight in. Whoever was waiting goes in when it's turned off."""
+    room = await _hosted(db, user_id)
+    if room.porch:
+        raise AppError("porch", "The porch is open to everyone.", 409)
+    room.knock = on
     await db.commit()
 
 

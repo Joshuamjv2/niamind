@@ -37,6 +37,7 @@ from app.modules.rooms.hosting import (
     open_room,
     set_about,
     set_cap,
+    set_knock,
 )
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
 from app.modules.rooms.leaving import out_of_space
@@ -77,6 +78,7 @@ __all__ = [
     "set_about",
     "send_voice",
     "set_cap",
+    "set_knock",
     "set_pinned",
     "share_note",
     "tell_left",

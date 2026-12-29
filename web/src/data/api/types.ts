@@ -221,6 +221,8 @@ export type Room = {
   endsAt?: number;
   /** chosen on opening: added time waits for a host to say yes */
   hostApprovesTime?: boolean;
+  /** false: people come straight in; otherwise a host in the room lets them in */
+  knock?: boolean;
   /** again every week, at the same time */
   weekly?: boolean;
   /** people come in with a code (or a link with it) */
@@ -281,6 +283,8 @@ export type OpenRoomInput = {
   cap: number;
   minutes?: (typeof ROOM_LENGTHS)[number];
   hostApprovesTime?: boolean;
+  /** false: people come straight in; otherwise a host in the room lets them in */
+  knock?: boolean;
   /** later: when it starts (ms). Without it, now */
   starts?: number;
   /** a planned one: again every week */

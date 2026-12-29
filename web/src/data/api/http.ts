@@ -134,6 +134,7 @@ type RoomDto = {
   space_name?: string;
   ends_at?: string | null;
   host_approves_time?: boolean;
+  knock?: boolean;
   private?: boolean;
   weekly?: boolean;
   let_in?: boolean;
@@ -338,6 +339,7 @@ const room = (r: RoomDto): Room => ({
   ...(r.opened_at ? { openedAt: Date.parse(r.opened_at) } : {}),
   ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
   ...(r.host_approves_time ? { hostApprovesTime: true } : {}),
+  knock: r.knock ?? true,
   ...(r.private ? { private: true, locked: r.let_in === false } : {}),
   ...(r.code ? { code: r.code } : {}),
   ...(r.weekly ? { weekly: true } : {}),
@@ -569,6 +571,7 @@ export const httpApi = {
     waiting: !!(await call<{ waiting: boolean } | undefined>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }))?.waiting,
   }),
   stopWaiting: (id: string) => call<void>(`/v1/rooms/${enc(id)}/knock`, { method: 'DELETE' }),
+  setRoomKnock: (on: boolean) => call<void>('/v1/me/room/knock', { method: 'PUT', body: { on } }),
   answerDoor: (who: string | null, yes: boolean) =>
     call<void>('/v1/me/room/door', { method: 'POST', body: { who, yes } }),
   removeFromRoom: (person: string) => call<void>(`/v1/me/room/people/${enc(person)}`, { method: 'DELETE' }),
@@ -635,6 +638,7 @@ export const httpApi = {
           cap: input.cap,
           minutes: input.minutes ?? 60,
           host_approves_time: !!input.hostApprovesTime,
+          knock: input.knock ?? true,
           ...(input.private ? { private: true } : {}),
           ...(input.starts ? { starts_at: new Date(input.starts).toISOString() } : {}),
           ...(input.starts && input.weekly ? { weekly: true } : {}),

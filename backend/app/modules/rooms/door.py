@@ -3,6 +3,8 @@ come straight in, so nobody waits for someone who isn't there. Someone let in on
 Someone a host removes can't come back into that room, the next weeks of a weekly one too.
 
 Someone waiting is only shown while their app is still open on the room (it checks in as it looks).
+
+A host can turn knocking off (Room.knock): then whoever can get to the room comes straight in.
 """
 
 import uuid
@@ -54,8 +56,8 @@ async def host_here(db: AsyncSession, room_id: uuid.UUID) -> uuid.UUID | None:
 
 
 async def open_to(db: AsyncSession, room: Room, user_id: uuid.UUID) -> bool:
-    """Nothing to wait for: the porch, its hosts, someone already let in, or no host there to ask."""
-    if room.porch or await _is_host(db, room.id, user_id):
+    """Nothing to wait for: the porch, a room without knocking, its hosts, someone already let in, or no host there to ask."""
+    if room.porch or not room.knock or await _is_host(db, room.id, user_id):
         return True
     p = await db.get(RoomPass, (room.id, user_id))
     return bool(p and p.ok) or await host_here(db, room.id) is None

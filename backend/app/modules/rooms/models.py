@@ -50,6 +50,8 @@ class Room(Base):
     emptied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # chosen on opening: added time waits for a host to say yes (hosts add time straight away)
     host_approves_time: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # while a host is in it, people knock and are let in (door.py). False: they come straight in
+    knock: Mapped[bool] = mapped_column(Boolean, server_default="true", default=True)
     # every week at the same time on this clock (the host's time zone), for this many minutes; None: just once.
     # weekly.py plans the next one, with the same id, so its link and its code work week after week
     weekly_tz: Mapped[str | None] = mapped_column(Text)

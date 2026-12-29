@@ -157,3 +157,24 @@ async def test_removed_is_for_good_the_next_weeks_too(client: httpx.AsyncClient)
         await service.sweep(db)
     assert (await look(client, host, rid))["room"]["starts_at"]
     await shut_out()
+
+
+async def test_a_host_can_leave_the_door_open(client: httpx.AsyncClient) -> None:
+    host, b, c = [await person(client, n, "night-owls") for n in (1, 2, 3)]
+    rid = await open_room(client, host, private=True, knock=False)
+    room = (await look(client, host, rid))["room"]
+    assert room["knock"] is False
+    r = await client.post(f"/v1/rooms/{rid}/join", headers=b)
+    assert r.json()["error"]["code"] == "code_needed"  # the code still counts
+    for h in (b, c):
+        await client.post("/v1/rooms/enter", headers=h, json={"code": room["code"]})
+    assert await join(client, b, rid)
+    assert (await client.put("/v1/me/room/knock", headers=b, json={"on": True})).status_code == 403
+    assert (
+        await client.put("/v1/me/room/knock", headers=host, json={"on": True})
+    ).status_code == 204
+    assert not await join(client, c, rid)
+    # turned off again while someone waits: nobody has to let them in any more
+    await client.put("/v1/me/room/knock", headers=host, json={"on": False})
+    assert (await look(client, c, rid))["keeper"] is None
+    assert await join(client, c, rid)

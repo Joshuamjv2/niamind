@@ -131,6 +131,7 @@ async def _out(
             space_name=names[r.space_id][1] if r.space_id in names else "The porch",
             ends_at=r.ends_at,
             host_approves_time=r.host_approves_time,
+            knock=r.knock and not r.porch,
             title=r.title,
             # from outside a private room: its name, its host and how many are in, no more
             topic=r.topic if inside(r) else "",

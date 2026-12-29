@@ -27,6 +27,7 @@ KEEP = (
     Room.cap,
     Room.created_by,
     Room.host_approves_time,
+    Room.knock,
     Room.code,
     Room.weekly_tz,
     Room.weekly_minutes,

@@ -54,4 +54,19 @@ describe('hosting', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Remove' }));
     await waitFor(async () => expect((await api.roomView(id))!.room.faces.some((f) => f.name === 'Kito')).toBe(false));
   });
+
+  it('can let people come straight in, when opening it or later', async () => {
+    const open = vi.spyOn(api, 'openRoom');
+    renderApp('/out-there?space=night');
+    await userEvent.click(await screen.findByRole('button', { name: 'Open a room' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
+    await userEvent.type(await within(sheet).findByLabelText('Room name'), 'Tea');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Straight in' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Open the room' }));
+    expect(open.mock.calls[0]![0].knock).toBe(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Host tools' }));
+    expect(screen.getByRole('button', { name: 'Straight in' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'I let people in' }));
+    await waitFor(async () => expect((await api.roomView((await api.currentRoom())!))!.room.knock).toBe(true));
+  });
 });
