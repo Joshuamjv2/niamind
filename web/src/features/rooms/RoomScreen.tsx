@@ -23,6 +23,7 @@ import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceMessage } from '@/features/voice/VoiceMessage';
 import { clock } from '@/features/journal/dates';
+import { AtTheDoor, InTheRoom, KnockKnock, canRemove } from './RoomDoor';
 import { RoomAlreadyClosed, RoomClosedForYou, recalledRoom, rememberRoom, type EndedRoom } from './RoomEnded';
 import { Emojied } from '@/features/emoji/Emojied';
 import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
@@ -155,6 +156,20 @@ export function RoomScreen() {
     // oxlint-disable-next-line react/exhaustive-deps
   }, [code, isPending, id]);
 
+  // let in, or the host left: straight in
+  const waited = useRef(false);
+  useEffect(() => {
+    if (!view || view.joined || ended) return void (waited.current = false);
+    if (view.door === 'waiting') waited.current = true;
+    if (!waited.current || view.keeper || view.door === 'not_now') return;
+    waited.current = false;
+    api
+      .joinRoom(id)
+      .catch((e: unknown) => say(codeError(e)))
+      .finally(() => void refresh(id));
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [view?.door, view?.keeper, view?.joined, ended, id]);
+
   // from a reminder or a link, before it starts: Home, with the room's own card over it
   const planned = !!room?.startsAt && !room.locked && !view?.joined;
   useEffect(() => {
@@ -185,6 +200,19 @@ export function RoomScreen() {
         <RoomCode />
       </section>
     );
+  const atDoor = errorCode(error) === 'removed' ? 'removed' : view?.joined ? undefined : view?.door;
+  if (atDoor && !ended) {
+    const door = (
+      <AtTheDoor
+        id={id}
+        title={room?.title ?? recalledRoom(id)?.title ?? 'The room'}
+        at={atDoor}
+        keeper={view?.keeper}
+        frame={frame}
+      />
+    );
+    return phone ? createPortal(door, document.body) : door;
+  }
   if (error && view === undefined) return <DidNotLoad error={error} again={refetch} />;
   if (!view || !room || ended)
     return (
@@ -299,6 +327,7 @@ export function RoomScreen() {
       </header>
 
       <div className="flex-none border-b-2 border-dashed border-line bg-paper">
+        {view.joined && view.isHost && !tight ? <KnockKnock who={view.knocks ?? []} act={act} /> : null}
         {/* with the keyboard up there's no room for this: the chat and what you're writing come first. About has
             them all round its table */}
         <div className={tight || tab === 'about' ? 'hidden' : 'nm-scroll flex gap-1.5 overflow-x-auto px-3 pt-3'}>
@@ -308,7 +337,7 @@ export function RoomScreen() {
               key={p.id}
               type="button"
               disabled={p.id === 'me'}
-              onClick={() => openPerson(p.id)}
+              onClick={() => openPerson(p.id, canRemove(room, view.joined && view.isHost, p))}
               className="flex min-h-11 flex-none items-center gap-2 rounded-full bg-transparent py-0 pl-1 pr-2 text-sm font-bold text-ink disabled:opacity-100"
             >
               <Avatar a={p.avatar} size={26} />
@@ -598,6 +627,7 @@ export function RoomScreen() {
 
         {tab === 'host' && view.isHost ? (
           <div>
+            <InTheRoom view={view} />
             {room.code ? (
               <div className="mb-5">
                 <h3 className="nm-heading mb-1">The code</h3>
@@ -749,7 +779,7 @@ export function RoomScreen() {
         ) : (
           <div className="flex-none border-t-2 border-ink bg-paper px-4 pb-6 pt-3.5">
             <p className="nm-muted m-0 mb-2.5 text-center text-sm">
-              You’re listening in. Nobody can see you until you speak.
+              You’re listening in. {room.spaceId === 'open' ? 'Nobody' : 'Only the host'} can see you until you speak.
             </p>
             <Button className="w-full" onClick={() => void act(() => api.speak())}>
               Join the conversation

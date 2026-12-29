@@ -17,7 +17,7 @@ Headers = dict[str, str]
 
 async def into(client: httpx.AsyncClient, rid: str, *who: Headers) -> None:
     for h in who:
-        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 204
+        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 200
         assert (await client.post("/v1/me/room/speak", headers=h)).status_code == 204
 
 

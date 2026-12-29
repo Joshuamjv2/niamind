@@ -4,8 +4,9 @@ Rules, in one place:
 - You can see the porch, and rooms in open spaces you are a member of.
 - A private room has a six-digit code. Whoever has it (or a link with it) comes in, from outside the space too;
   others only see that it's there. Only its hosts see the code, and can change it.
+- While a host is in, people knock and a host lets them in (door.py). A host can remove someone, for good.
 - You are in one room at a time. Joining another moves you.
-- You come in listening (unseen). Stepping forward to speak makes you a face and lets you write.
+- You come in listening (only its hosts see you). Stepping forward to speak makes you a face and lets you write.
 - Chat starts from when you came in. Pins and shared notes catch you up.
 - A room can be planned up to a week ahead. Its host can move it or call it off until it starts; whoever said
   they'd come is told ten minutes before, and when it opens.
@@ -25,6 +26,10 @@ from app.modules.rooms.chat import (
     suggest_pin,
 )
 from app.modules.rooms.common import ROOM_AHEAD, _let_in, _room
+from app.modules.rooms.door import answer as answer_door
+from app.modules.rooms.door import remove as remove_person
+from app.modules.rooms.door import stop as stop_waiting
+from app.modules.rooms.door import waiting
 from app.modules.rooms.hosting import (
     close,
     make_private,
@@ -46,7 +51,11 @@ __all__ = [
     "_let_in",
     "_room",
     "all_rooms",
+    "answer_door",
     "answer_time",
+    "remove_person",
+    "stop_waiting",
+    "waiting",
     "call_off",
     "close",
     "current",

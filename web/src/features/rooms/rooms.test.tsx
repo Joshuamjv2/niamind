@@ -27,7 +27,7 @@ async function joinLateNight() {
   const sheet = await screen.findByRole('dialog', { name: 'Join Late night, no talking required' });
   expect(within(sheet).getByText('Hosted by Kito')).toBeInTheDocument();
   expect(
-    within(sheet).getByText('You’ll come in as a listener. Nobody sees you until you choose to speak.'),
+    within(sheet).getByText('You’ll come in as a listener. Only the host sees you until you choose to speak.'),
   ).toBeInTheDocument();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Join the room' }));
   await waitFor(() => expect(out.router.state.location.pathname).toBe('/rooms/r1'));
@@ -97,7 +97,7 @@ describe('a room', () => {
   it('you listen, then join the conversation and speak, and can keep a line', async () => {
     await joinLateNight();
     const r = (await room())!;
-    expect(within(r).getByText('You’re listening in. Nobody can see you until you speak.')).toBeInTheDocument();
+    expect(within(r).getByText('You’re listening in. Only the host can see you until you speak.')).toBeInTheDocument();
     await userEvent.click(within(r).getByRole('button', { name: 'Join the conversation' }));
     await userEvent.type(await within(r).findByRole('textbox', { name: 'Write a message' }), 'Evening, all.');
     await userEvent.click(within(r).getByRole('button', { name: 'Send' }));

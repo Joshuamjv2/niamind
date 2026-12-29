@@ -100,6 +100,11 @@ class RoomViewOut(BaseModel):
     pins: list[MessageOut]
     notes: list[NoteOut]
     pin_requests: list[MessageOut]  # hosts only
+    # you aren't in: "waiting" to be let in, "not_now" from the host, or null
+    door: Literal["waiting", "not_now"] | None = None
+    keeper: str | None = None  # who'd let you in; null: nobody has to, you can come in
+    knocks: list[PersonOut] = []  # hosts only: who's at the door
+    listeners: list[PersonOut] = []  # hosts only: in the room, and not speaking
     time_ask: TimeAskOut | None = None  # waiting for a host to say yes; everyone inside sees it
 
 
@@ -214,6 +219,15 @@ class CapOut(BaseModel):
 
 class ToggleOut(BaseModel):
     on: bool
+
+
+class JoinedOut(BaseModel):
+    waiting: bool  # a host is there: you knocked, and come in once they let you
+
+
+class DoorIn(BaseModel):
+    who: uuid.UUID | None = None  # null: everyone waiting
+    yes: bool
 
 
 class CreatedOut(BaseModel):

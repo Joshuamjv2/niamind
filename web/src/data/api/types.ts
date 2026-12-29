@@ -264,6 +264,13 @@ export type RoomView = {
   notes: RoomNote[];
   pinRequests: RoomMessage[];
   timeAsk?: TimeAsk;
+  /** you aren't in: you knocked and wait, or a host said not now */
+  door?: 'waiting' | 'not_now';
+  /** the host who'd let you in; none: nobody has to */
+  keeper?: string;
+  /** its hosts only: who's at the door, and who's in it without speaking */
+  knocks?: Person[];
+  listeners?: Person[];
 };
 export type OpenRoomInput = {
   /** people come in with a code */

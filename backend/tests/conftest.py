@@ -149,3 +149,15 @@ def storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> LocalStorage:
     local = LocalStorage(tmp_path)
     monkeypatch.setattr(storage_module, "_storage", lambda: local)
     return local
+
+
+@pytest.fixture(autouse=True)
+def _no_knocking(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """People come straight into rooms in tests, except in the ones about the door (test_door.py)."""
+    if request.module.__name__.endswith("test_door"):
+        return
+
+    async def nobody(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.modules.rooms.door.host_here", nobody)

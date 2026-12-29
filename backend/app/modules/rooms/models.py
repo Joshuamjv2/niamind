@@ -87,7 +87,7 @@ class RoomHost(Base):
 
 
 class RoomPass(Base):
-    """Someone who gave a private room's code: they can see it and come in, from outside its space too."""
+    """Someone with a way into a room. In a private one it also lets them see it, from outside its space too."""
 
     __tablename__ = "room_passes"
 
@@ -97,8 +97,41 @@ class RoomPass(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    # a host let them in or invited them, or was away when they came: no knocking. False: they only gave the code
+    ok: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
     __table_args__ = (Index("ix_room_passes_user", "user_id"),)
+
+
+class RoomKnock(Base):
+    """At the door, waiting for a host to let them in (door.py)."""
+
+    __tablename__ = "room_knocks"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # when a host said not now
+    no_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RoomRemoved(Base):
+    """Someone a host removed: this room is closed to them for good."""
+
+    __tablename__ = "room_removed"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class RoomMember(Base):

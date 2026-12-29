@@ -191,7 +191,7 @@ async def test_rooms_stay_inside_their_space_and_only_hosts_run_them(
     ]:
         assert denied(r), (r.request.method, r.request.url, r.status_code)
 
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=guest)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=guest)).status_code == 200
     await client.post("/v1/me/room/speak", headers=guest)
     msg = await client.post("/v1/me/room/messages", headers=host, json={"text": "welcome"})
     assert msg.status_code < 300, msg.text

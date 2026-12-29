@@ -22,6 +22,8 @@ export const roomsMock = {
   roomView: async (id: string): Promise<RoomView | null> => {
     const r = db.rooms.find((x) => x.id === id);
     if (!r) return wait(null, 20);
+    const door = db.doors[id] ?? {};
+    if (door.removed?.includes('me')) throw new Error('removed');
     const here = db.inRoom === id;
     const isHost = r.hosts.includes('me');
     const msgs = db.roomMsgs[id] ?? [];
@@ -36,6 +38,9 @@ export const roomsMock = {
         pins: msgs.filter((m) => m.pinned).map(msgOut),
         notes: (db.roomNotes[id] ?? []).map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
         pinRequests: isHost ? msgs.filter((m) => m.suggested && !m.pinned).map(msgOut) : [],
+        ...(!here && door.shut ? { keeper: person(r.hosts[0]!).name } : {}),
+        ...(!here && door.knocks?.includes('me') ? { door: door.notNow ? 'not_now' : 'waiting' } : {}),
+        knocks: here && isHost ? (door.knocks ?? []).map(person) : [],
         ...(here && r.timeAsk ? { timeAsk: { minutes: r.timeAsk.minutes, by: person(r.timeAsk.by) } } : {}),
       },
       40,
@@ -47,7 +52,12 @@ export const roomsMock = {
     if (!r || r.closing) throw new Error('not_found');
     if ((r as { locked?: boolean }).locked) throw new Error('code_needed');
     if (r.startsAt) throw new Error('not_started');
-    if (db.inRoom === id) return wait(true, 20);
+    if (db.inRoom === id) return wait({ waiting: false }, 20);
+    if (db.doors[id]?.shut) {
+      db.doors[id].knocks = ['me'];
+      return wait({ waiting: true }, 20);
+    }
+    if (db.doors[id]) db.doors[id].knocks = [];
     if (r.here >= r.cap) throw new Error('full');
     leave();
     db.inRoom = id;
@@ -56,7 +66,29 @@ export const roomsMock = {
     r.here += 1;
     r.inLine = false;
     startChatter(id);
-    return wait(true, 60);
+    return wait({ waiting: false }, 60);
+  },
+  stopWaiting: async (id: string) => {
+    if (db.doors[id]) db.doors[id].knocks = [];
+    return wait(true, 20);
+  },
+  answerDoor: async (who: string | null, yes: boolean) => {
+    const r = inRoom();
+    const door = (db.doors[r.id] ??= {});
+    const them = (door.knocks ?? []).filter((k) => !who || k === who);
+    door.knocks = (door.knocks ?? []).filter((k) => !them.includes(k));
+    if (yes) {
+      r.here += them.length;
+      r.faces.push(...them);
+    }
+    return wait(true, 20);
+  },
+  removeFromRoom: async (who: string) => {
+    const r = inRoom();
+    r.faces = r.faces.filter((f) => f !== who);
+    r.here -= 1;
+    (db.doors[r.id] ??= {}).removed = [who];
+    return wait(true, 20);
   },
   enterRoom: async (code: string) => {
     const r = (db.rooms as { id: string; code?: string; locked?: boolean }[]).find((x) => x.code === code);

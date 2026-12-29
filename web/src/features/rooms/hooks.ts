@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qk, type Room } from '@/data/api';
+import { api, errorCode, qk, type Room } from '@/data/api';
 import { useNow } from './roomTime';
 import { every, useLive } from '@/data/live';
 
@@ -28,7 +28,12 @@ export const useRoomView = (id: string | null | undefined, live = true) => {
     queryKey: qk.room(id ?? ''),
     queryFn: () => api.roomView(id!),
     enabled: !!id,
-    refetchInterval: live ? every(on, 2_500, 30_000) : false,
+    refetchInterval: (q) =>
+      !live || errorCode(q.state.error) === 'removed'
+        ? false
+        : q.state.data?.door === 'waiting' && !q.state.data.joined
+          ? 4_000 // at the door: this is also how they know you're still there
+          : every(on, 2_500, 30_000),
   });
 };
 

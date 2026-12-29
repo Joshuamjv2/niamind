@@ -147,7 +147,13 @@ export interface NiamindApi {
   rooms(): Promise<Room[]>;
   currentRoom(): Promise<string | null>;
   roomView(id: string): Promise<RoomView | null>;
-  joinRoom(id: string): Promise<unknown>;
+  /** Go in. While a host is there you knock instead (`waiting`), and go in once they let you. */
+  joinRoom(id: string): Promise<{ waiting: boolean }>;
+  stopWaiting(id: string): Promise<unknown>;
+  /** Hosts: let someone in, or everyone waiting (null), or not now. */
+  answerDoor(who: string | null, yes: boolean): Promise<unknown>;
+  /** Hosts: out of the room you're in, for good. */
+  removeFromRoom(person: string): Promise<unknown>;
   /** Give a private room's code: answers with the room, which you can now join. */
   enterRoom(code: string): Promise<string>;
   /** Hosts: a new code; the old one and links with it stop working. */

@@ -80,7 +80,7 @@ async def test_a_room_that_is_over_is_not_listed(client: httpx.AsyncClient) -> N
     assert "Late, quiet" in await titles(b)
     await client.post("/v1/me/room/leave", headers=a)
     assert await titles(b) == ["The porch"] == await titles(a)
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=a)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=a)).status_code == 200
     assert "Late, quiet" in await titles(b)
     # its time ran out: only whoever is in it still sees it
     async with SessionLocal() as db:
@@ -104,10 +104,10 @@ async def test_one_room_at_a_time_and_chat_starts_when_you_come_in(
     ).status_code == 201
 
     porch = await porch_id(client, b)
-    assert (await client.post(f"/v1/rooms/{porch}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{porch}/join", headers=b)).status_code == 200
     assert (
         await client.post(f"/v1/rooms/{rid}/join", headers=b)
-    ).status_code == 204  # moves b out of the porch
+    ).status_code == 200  # moves b out of the porch
     assert (await client.get("/v1/me/room", headers=b)).json() == {"id": rid}
     assert (await client.get("/v1/rooms", headers=b)).json()[0]["here"] == 0
 
@@ -213,7 +213,7 @@ async def test_full_rooms_the_line_and_size(client: httpx.AsyncClient) -> None:
     rid = await open_room(client, a, cap=4)
     others = [await person(client, n, "night-owls") for n in range(2, 6)]
     for h in others[:3]:
-        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 204
+        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 200
     last = others[3]
     r = await client.post(f"/v1/rooms/{rid}/join", headers=last)
     assert r.status_code == 409 and r.json()["error"]["code"] == "full"
@@ -222,7 +222,7 @@ async def test_full_rooms_the_line_and_size(client: httpx.AsyncClient) -> None:
 
     assert (await client.patch("/v1/me/room", headers=a, json={"cap": 31})).status_code == 422
     assert (await client.patch("/v1/me/room", headers=a, json={"cap": 6})).json() == {"cap": 6}
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=last)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=last)).status_code == 200
     assert (await client.get("/v1/rooms", headers=last)).json()[1][
         "in_line"
     ] is False  # out of the line once in
@@ -262,7 +262,7 @@ async def test_rooms_that_start_later(client: httpx.AsyncClient) -> None:
             .values(starts_at=datetime.now(UTC) - timedelta(minutes=1))
         )
         await db.commit()
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
 
 
 async def test_opening_a_room_needs_a_space_you_are_in(client: httpx.AsyncClient) -> None:
@@ -312,7 +312,7 @@ async def test_empty_rooms_go_away_and_the_porch_forgets_slowly(client: httpx.As
     porch = await porch_id(client, a)
     assert (
         await client.post(f"/v1/rooms/{porch}/join", headers=a)
-    ).status_code == 204  # leaves rid empty
+    ).status_code == 200  # leaves rid empty
     assert (await client.post("/v1/me/room/close", headers=a)).json()["error"]["code"] == "not_host"
     await client.post("/v1/me/room/speak", headers=a)
     await client.post("/v1/me/room/messages", headers=a, json={"text": "evening"})
@@ -419,7 +419,7 @@ async def test_voice_notes_in_a_room_play_for_everyone_and_go_with_the_room(
     a = await person(client, 1, "night-owls")
     b = await person(client, 2, "night-owls")
     rid = await open_room(client, a, cap=2)  # two people is a room too
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
 
     def voice(
         h: dict[str, str], data: bytes = WEBM, ctype: str = "audio/webm;codecs=opus", secs: int = 7
@@ -515,7 +515,7 @@ async def test_a_room_runs_for_the_time_chosen_and_people_inside_can_add_more(
     assert bad.status_code == 422
 
     # in its last minutes, anyone inside (not just the host) can add time
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
     async with SessionLocal() as db:
         await db.execute(
             update(Room)
@@ -579,7 +579,7 @@ async def test_a_host_can_choose_to_approve_added_time(client: httpx.AsyncClient
     assert listed["host_approves_time"] is False
 
     rid = await open_room(client, a, minutes=30, host_approves_time=True)
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
     await _last_minutes(rid)
     view = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()
     assert view["room"]["host_approves_time"] is True and view["time_ask"] is None
@@ -655,7 +655,7 @@ async def test_when_time_runs_out_everyone_gets_the_same_heads_up(
     b = await person(client, 2, "night-owls")
     c = await person(client, 3, "night-owls")
     rid = await open_room(client, a)
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
     ended = datetime.now(UTC) - timedelta(seconds=5)
     async with SessionLocal() as db:
         await db.execute(update(Room).where(Room.id == rid).values(ends_at=ended))

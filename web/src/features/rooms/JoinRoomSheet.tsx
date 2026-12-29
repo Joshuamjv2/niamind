@@ -83,7 +83,8 @@ export function JoinRoomSheet() {
               </div>
               {r.startsAt ? null : (
                 <p className="m-0 text-[15px] text-cream/80">
-                  You’ll come in as a listener. Nobody sees you until you choose to speak.
+                  You’ll come in as a listener. {r.spaceId === 'open' ? 'Nobody' : 'Only the host'} sees you until you
+                  choose to speak.
                 </p>
               )}
               {other && !r.startsAt && !full ? (

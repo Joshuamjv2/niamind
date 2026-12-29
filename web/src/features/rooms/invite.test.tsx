@@ -39,7 +39,7 @@ it('from outside its space: the space first, then into the room', async () => {
   const space = db.spaces.find((s) => !s.joined && s.status === 'open' && !s.private)!;
   const view = vi.spyOn(api, 'roomView').mockResolvedValue(null);
   vi.spyOn(api, 'roomOutside').mockResolvedValue({ title: 'Slow week', spaceId: space.id });
-  const went = vi.spyOn(api, 'joinRoom').mockResolvedValue(undefined);
+  const went = vi.spyOn(api, 'joinRoom').mockResolvedValue({ waiting: false });
   renderApp(`/rooms/${ID}`);
   expect(await screen.findByRole('heading', { name: space.title })).toBeInTheDocument();
   expect(screen.getByText('Slow week')).toBeInTheDocument();

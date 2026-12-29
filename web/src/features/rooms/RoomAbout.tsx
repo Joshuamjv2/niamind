@@ -1,3 +1,4 @@
+import { canRemove } from './RoomDoor';
 import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { api, clock, ROOM_TOPIC_MAX, type Room } from '@/data/api';
@@ -63,7 +64,7 @@ export function RoomAbout({
         ) : null}
       </article>
 
-      <Table room={room} />
+      <Table room={room} isHost={isHost} />
 
       {room.endsAt && !room.closing ? (
         <div className="mt-6">
@@ -102,7 +103,7 @@ export function RoomAbout({
 const CHAIRS = 6;
 
 /** Those talking sit round it, the host at the head; an empty chair invites someone. Listeners are only a line. */
-function Table({ room }: { room: Room }) {
+function Table({ room, isHost }: { room: Room; isHost: boolean }) {
   const openPerson = usePersonSheet((s) => s.open);
   const inviteTo = useCreate((s) => s.inviteTo);
   const hosts = room.hosts.map((h) => h.id);
@@ -151,7 +152,7 @@ function Table({ room }: { room: Room }) {
             <button
               type="button"
               disabled={p.id === 'me'}
-              onClick={() => openPerson(p.id)}
+              onClick={() => openPerson(p.id, canRemove(room, isHost, p))}
               className={place}
               style={seat(i)}
             >
@@ -202,7 +203,7 @@ function Table({ room }: { room: Room }) {
                 disabled={p.id === 'me'}
                 onClick={() => {
                   setList(false);
-                  openPerson(p.id);
+                  openPerson(p.id, canRemove(room, isHost, p));
                 }}
                 className="flex min-h-14 w-full items-center gap-3 bg-transparent py-1.5 text-left font-bold text-ink disabled:opacity-100"
               >

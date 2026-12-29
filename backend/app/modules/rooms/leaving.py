@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import live
 from app.modules.rooms.common import _membership, _now, _started
 from app.modules.rooms.joining import _step_out
-from app.modules.rooms.models import Room, RoomGoing, RoomHost, RoomLine, RoomPass
+from app.modules.rooms.models import Room, RoomGoing, RoomHost, RoomKnock, RoomLine, RoomPass
 from app.modules.rooms.planning import drop
 
 
@@ -33,7 +33,7 @@ async def out_of_space(
     if m and await db.scalar(theirs.where(Room.id == m.room_id)):
         changed.append(m.room_id)
         await _step_out(db, user_id)
-    for t in (RoomPass, RoomGoing, RoomLine, RoomHost):
+    for t in (RoomPass, RoomKnock, RoomGoing, RoomLine, RoomHost):
         await db.execute(delete(t).where(t.user_id == user_id, t.room_id.in_(theirs)))
     for room in hosted:
         if await db.scalar(select(exists().where(RoomHost.room_id == room.id))):

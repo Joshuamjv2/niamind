@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.media.storage import get_storage
+from app.modules.rooms import door
 from app.modules.rooms.common import (
     CHAT_SHOWN,
     FACES,
@@ -311,12 +312,24 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
     pins = [x for x in pins if x.author_id not in apart]
     asks = [x for x in asks if x.author_id not in apart]
     notes = [n for n in notes if n.author_id not in apart]
+    at_door, listening = [], []
+    if host and joined:
+        at_door = [u for u in await door.waiting(db, room.id) if u not in apart]
+        q_in = select(RoomMember.user_id).where(
+            RoomMember.room_id == room.id, RoomMember.speaking.is_(False)
+        )
+        listening = list(await db.scalars(q_in.order_by(RoomMember.joined_at)))
+    free = joined or await door.open_to(db, room, user_id)
+    keeper = None if free else await door.host_here(db, room.id)
     asker = room.time_asked_by if room.time_asked_minutes and joined else None
     people = await people_by_id(
         db,
         {x.author_id for x in [*chat, *pins, *asks]}
         | {n.author_id for n in notes}
-        | ({asker} if asker else set()),
+        | set(at_door)
+        | set(listening)
+        | ({asker} if asker else set())
+        | ({keeper} if keeper else set()),
     )
     on = await _reactions(db, {x.id for x in [*chat, *pins, *asks]}, user_id, set(apart))
     return RoomViewOut(
@@ -328,6 +341,10 @@ async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> Room
         pins=[_msg(x, people, on) for x in pins],
         notes=[NoteOut(id=n.id, author=people[n.author_id], text=n.text) for n in notes],
         pin_requests=[_msg(x, people, on) for x in asks],
+        door=None if joined else await door.still_there(db, room.id, user_id),
+        keeper=people[keeper].name if keeper in people else None,
+        knocks=[people[u] for u in at_door if u in people],
+        listeners=[people[u] for u in listening if u in people],
         time_ask=(
             TimeAskOut(minutes=room.time_asked_minutes, by=people.get(asker) if asker else None)
             if room.time_asked_minutes and joined and _closing_since(room, _now()) is None

@@ -90,12 +90,12 @@ async def test_a_private_room_only_its_host_invites(client: httpx.AsyncClient) -
     assert len(code) == 6
     # whoever was in can come back
     await client.post("/v1/me/room/leave", headers=ruth[0])
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=ruth[0])).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=ruth[0])).status_code == 200
     assert (await invite(client, ruth[0], rid, sam[1])).status_code == 403
     assert (await client.get(f"/v1/rooms/{rid}/outside", headers=sam[0])).status_code == 404
     # its host's invite is the way in: no code to type, no space to join
     assert (await invite(client, host[0], rid, sam[1])).status_code == 204
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=sam[0])).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=sam[0])).status_code == 200
 
 
 async def test_blocked_by_the_host_hears_nothing(client: httpx.AsyncClient) -> None:

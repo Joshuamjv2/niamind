@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, forbidden
 from app.modules.accounts.models import User
+from app.modules.rooms import door
 from app.modules.rooms.common import CODE_LEN, _hosted, _now
 from app.modules.rooms.joining import _step_out
 from app.modules.rooms.models import (
@@ -60,13 +61,12 @@ async def make_private(db: AsyncSession, user_id: uuid.UUID) -> str:
         raise AppError("porch", "The porch stays open.", 409)
     if room.code is None:
         room.code = await _new_code(db)
-        for who in (
-            select(RoomMember.room_id, RoomMember.user_id).where(RoomMember.room_id == room.id),
-            select(RoomGoing.room_id, RoomGoing.user_id).where(RoomGoing.room_id == room.id),
-        ):
-            await db.execute(
-                insert(RoomPass).from_select(["room_id", "user_id"], who).on_conflict_do_nothing()
-            )
+        inside = select(RoomMember.user_id).where(RoomMember.room_id == room.id)
+        await door.let(db, room.id, list(await db.scalars(inside)))
+        said = select(RoomGoing.room_id, RoomGoing.user_id).where(RoomGoing.room_id == room.id)
+        await db.execute(
+            insert(RoomPass).from_select(["room_id", "user_id"], said).on_conflict_do_nothing()
+        )
         await db.commit()
     return room.code
 

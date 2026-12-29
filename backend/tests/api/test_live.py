@@ -112,7 +112,7 @@ async def test_a_new_post_reaches_everyone_and_a_room_only_its_people(
         await ws.nothing_like(t="room", id=rid)
 
         # once A joins, the socket follows A into the room
-        assert (await client.post(f"/v1/rooms/{rid}/join", headers=a)).status_code == 204
+        assert (await client.post(f"/v1/rooms/{rid}/join", headers=a)).status_code == 200
         await ws.next(t="me", what="room")
         await client.post("/v1/me/room/speak", headers=b)
         await client.post("/v1/me/room/messages", headers=b, json={"text": "welcome"})

@@ -65,7 +65,7 @@ async def test_told_ten_minutes_before_and_when_it_opens(client: httpx.AsyncClie
     assert await remind() == 1 and await remind() == 0
     assert await kinds(client, b) == await kinds(client, host) == ["room_open"]  # in its place
     assert await kinds(client, c) == []
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=b)).status_code == 200
     r = await client.post(f"/v1/rooms/{rid}/going", headers=c)
     assert r.json()["error"]["code"] == "already_open"
 

@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
+from app.modules.rooms import door
 from app.modules.rooms.common import (
     CODE_LEN,
     _closing_since,
@@ -22,6 +23,7 @@ from app.modules.rooms.models import (
     Room,
     RoomGoing,
     RoomHost,
+    RoomKnock,
     RoomLine,
     RoomMember,
     RoomPass,
@@ -44,7 +46,8 @@ async def _step_out(db: AsyncSession, user_id: uuid.UUID) -> None:
         )
 
 
-async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None:
+async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> bool:
+    """True: in. False: a host is there, so they knocked and wait to be let in."""
     room = await _room(
         db, user_id, room_id, lock=True
     )  # the lock keeps two people from taking the last place
@@ -54,14 +57,23 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
         raise AppError("not_started", "This room has not started yet.", 409)
     m = await _membership(db, user_id)
     if m is not None and m.room_id == room.id:
-        return
+        return True
     if not await _let_in(db, room, user_id):
         raise AppError("code_needed", "This room needs a code.", 403)
     host = await _is_host(db, room.id, user_id)
     here = await db.scalar(select(func.count()).where(RoomMember.room_id == room.id)) or 0
     if here >= room.cap and not host:
         raise AppError("full", "This room is full right now.", 409)
+    if not await door.open_to(db, room, user_id):
+        await door.knock(db, room, user_id)
+        await db.commit()
+        return False
     await _step_out(db, user_id)
+    if not host and not room.porch:
+        await door.let(db, room.id, [user_id])  # they can leave and come back
+        await db.execute(
+            delete(RoomKnock).where(RoomKnock.room_id == room.id, RoomKnock.user_id == user_id)
+        )
     db.add(RoomMember(user_id=user_id, room_id=room.id, speaking=host))
     room.emptied_at = None
     room.weekly_missed = -1  # someone came
@@ -69,6 +81,7 @@ async def join(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> None
         delete(RoomLine).where(RoomLine.room_id == room.id, RoomLine.user_id == user_id)
     )
     await db.commit()
+    return True
 
 
 async def give_code(db: AsyncSession, user_id: uuid.UUID, code: str) -> uuid.UUID | None:
@@ -77,6 +90,8 @@ async def give_code(db: AsyncSession, user_id: uuid.UUID, code: str) -> uuid.UUI
     room = await db.scalar(select(Room).where(Room.code == code)) if len(code) == CODE_LEN else None
     if room is None or _closing_since(room, _now()) is not None:
         return None
+    if await door.was_removed(db, room.id, user_id):
+        raise AppError("removed", "The host removed you from this room.", 403)
     apart = exists().where(RoomHost.room_id == room.id, kept_apart(user_id, RoomHost.user_id))
     gone = exists().where(SpaceRemoval.space_id == room.space_id, SpaceRemoval.user_id == user_id)
     if await db.scalar(select(or_(apart, gone))):

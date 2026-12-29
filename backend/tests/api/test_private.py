@@ -147,7 +147,7 @@ async def test_a_private_room_opens_with_its_code(client: httpx.AsyncClient) -> 
     assert (await enter(inside, wrong)).json()["error"]["code"] == "wrong_code"
     for h in (inside, outside):  # the code is enough, in the space or not
         assert (await enter(h, f"{code[:3]} {code[3:]}")).json() == {"id": rid}
-        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 204
+        assert (await client.post(f"/v1/rooms/{rid}/join", headers=h)).status_code == 200
     assert (await room(outside))["code"] is None  # only its host has it to give
 
     # a new code: the old one is dead, whoever is inside stays

@@ -31,7 +31,12 @@ export function RoomBar() {
         <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
           {view.room.title}{' '}
           <span className="font-semibold">
-            · {view.room.here} here{view.speaking ? '' : ' · listening'}
+            ·{' '}
+            {view.knocks?.[0]
+              ? view.knocks[1]
+                ? 'people are knocking'
+                : `${view.knocks[0].name} is knocking`
+              : `${view.room.here} here${view.speaking ? '' : ' · listening'}`}
           </span>
         </span>
         {fresh ? (

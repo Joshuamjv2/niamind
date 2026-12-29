@@ -65,6 +65,16 @@ const ART = {
       <path d="M79 32c-3-4 3-6 0-10M85 32c-3-4 3-6 0-10" fill="none" style={{ stroke: c('rust') }} />
     </>
   ),
+  door: (
+    <>
+      <path d="M38 94h88" fill="none" />
+      <rect x="58" y="14" width="48" height="80" rx="6" fill={c('mustard')} />
+      <rect x="66" y="22" width="32" height="28" rx="4" fill={c('paper')} />
+      <path d="M66 62h32v22H66z" fill="none" />
+      <circle cx="98" cy="56" r="3" fill={c('ink')} />
+      <path d="M118 42l12-8M120 54h14M118 66l12 8" fill="none" style={{ stroke: c('rust') }} />
+    </>
+  ),
   todo: (
     <>
       <rect x="48" y="18" width="66" height="76" rx="9" fill={c('paper')} />

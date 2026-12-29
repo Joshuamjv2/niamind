@@ -72,7 +72,7 @@ async def test_it_comes_back_empty_with_the_same_link(client: httpx.AsyncClient)
     first = await see(client, host, rid)
     assert first and first["weekly"] and first["code"]
     await open_now(rid)
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=host)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=host)).status_code == 200
     r = await client.post("/v1/me/room/messages", headers=host, json={"text": "only for tonight"})
     assert r.status_code < 300, r.text
     was = await it_is_over(rid)
@@ -116,7 +116,7 @@ async def test_it_stops_when_nobody_comes_or_its_host_has_gone(client: httpx.Asy
     await it_is_over(rid)
     assert await see(client, host, rid)
     await open_now(rid)  # someone comes: it starts counting again
-    assert (await client.post(f"/v1/rooms/{rid}/join", headers=host)).status_code == 204
+    assert (await client.post(f"/v1/rooms/{rid}/join", headers=host)).status_code == 200
     await client.post("/v1/me/room/leave", headers=host)
     for _ in range(3):
         assert await see(client, host, rid)

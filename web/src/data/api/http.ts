@@ -160,6 +160,10 @@ type RoomViewDto = {
   notes: { id: string; author: PersonDto; text: string }[];
   pin_requests: MessageDto[];
   time_ask?: { minutes: number; by: PersonDto | null } | null;
+  door?: 'waiting' | 'not_now' | null;
+  keeper?: string | null;
+  knocks?: PersonDto[];
+  listeners?: PersonDto[];
 };
 type LetterDto = {
   id: string;
@@ -547,6 +551,10 @@ export const httpApi = {
         pins: v.pins.map(message),
         notes: v.notes.map((n) => ({ id: n.id, text: n.text, author: person(n.author) })),
         pinRequests: v.pin_requests.map(message),
+        ...(v.door ? { door: v.door } : {}),
+        ...(v.keeper ? { keeper: v.keeper } : {}),
+        knocks: (v.knocks ?? []).map(person),
+        listeners: (v.listeners ?? []).map(person),
         ...(v.time_ask
           ? { timeAsk: { minutes: v.time_ask.minutes, ...(v.time_ask.by ? { by: person(v.time_ask.by) } : {}) } }
           : {}),
@@ -557,7 +565,13 @@ export const httpApi = {
       throw e;
     }
   },
-  joinRoom: (id: string) => call<void>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }),
+  joinRoom: async (id: string) => ({
+    waiting: !!(await call<{ waiting: boolean } | undefined>(`/v1/rooms/${enc(id)}/join`, { method: 'POST' }))?.waiting,
+  }),
+  stopWaiting: (id: string) => call<void>(`/v1/rooms/${enc(id)}/knock`, { method: 'DELETE' }),
+  answerDoor: (who: string | null, yes: boolean) =>
+    call<void>('/v1/me/room/door', { method: 'POST', body: { who, yes } }),
+  removeFromRoom: (person: string) => call<void>(`/v1/me/room/people/${enc(person)}`, { method: 'DELETE' }),
   enterRoom: async (code: string) =>
     (await call<{ id: string }>('/v1/rooms/enter', { method: 'POST', body: { code } })).id,
   newRoomCode: async () => (await call<{ code: string }>('/v1/me/room/code', { method: 'POST' })).code,

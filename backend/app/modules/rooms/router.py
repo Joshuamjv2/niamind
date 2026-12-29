@@ -15,8 +15,10 @@ from app.modules.rooms.schemas import (
     CodeOut,
     CreatedOut,
     CurrentOut,
+    DoorIn,
     EndsOut,
     InviteIn,
+    JoinedOut,
     MessageIn,
     MoreTimeIn,
     MoveIn,
@@ -144,12 +146,24 @@ async def call_off(
     return NO_CONTENT
 
 
-@router.post("/{room_id}/join", status_code=204)
-async def join(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
-    """Come in listening. Moves you out of any other room. `full`, `not_started`."""
+@router.post("/{room_id}/join", response_model=JoinedOut)
+async def join(room_id: uuid.UUID, db: Session, user: CurrentUser, redis: Cache) -> JoinedOut:
+    """Come in listening. Moves you out of any other room. While a host is in, you knock and wait instead, until
+    they let you in; then join again. `full`, `not_started`, `removed`."""
+    await ratelimit.enforce(redis, f"rl:room-join:{user.id}", 60, 60)
     was = await service.room_of(db, user.id)
-    await service.join(db, user.id, room_id)
+    if not await service.join(db, user.id, room_id):
+        await _tell(db, room_id, list_too=False)
+        return JoinedOut(waiting=True)
     await _moved(db, user.id, was)
+    return JoinedOut(waiting=False)
+
+
+@router.delete("/{room_id}/knock", status_code=204)
+async def stop_waiting(room_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Walk away from the door."""
+    await service.stop_waiting(db, user.id, room_id)
+    await _tell(db, room_id, list_too=False)
     return NO_CONTENT
 
 
@@ -215,6 +229,24 @@ async def leave(db: Session, user: CurrentUser) -> Response:
     was = await service.room_of(db, user.id)
     await service.leave(db, user.id)
     await _moved(db, user.id, was)
+    return NO_CONTENT
+
+
+@mine.post("/door", status_code=204)
+async def answer_door(body: DoorIn, db: Session, user: CurrentUser) -> Response:
+    """Hosts only: let someone in, or everyone waiting, or not now."""
+    for u in await service.answer_door(db, user.id, body.who, body.yes):
+        await live.user_changed(u, "room")
+    await _inside(db, user.id)
+    return NO_CONTENT
+
+
+@mine.delete("/people/{user_id}", status_code=204)
+async def remove_person(user_id: uuid.UUID, db: Session, user: CurrentUser) -> Response:
+    """Hosts only: out straight away, and never back into this room. `is_host`, `porch`."""
+    await service.remove_person(db, user.id, user_id)
+    await _inside(db, user.id, list_too=True)
+    await live.user_changed(user_id, "room")
     return NO_CONTENT
 
 

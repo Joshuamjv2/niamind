@@ -130,6 +130,8 @@ const fresh = () => ({
   ) as Record<string, { id: string; author: string; text: string }[]>,
   inRoom: null as string | null,
   joinedAt: 0,
+  /** the door of each room: who knocks (`me`: you), who's removed, and whether its host answers knocks */
+  doors: {} as Record<string, { knocks?: string[]; removed?: string[]; shut?: boolean; notNow?: boolean }>,
   blocked: [] as string[],
   reported: new Set<string>(),
   speaking: false,

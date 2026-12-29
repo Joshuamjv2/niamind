@@ -14,6 +14,7 @@ from app.modules.rooms.models import (
     RoomHost,
     RoomMember,
     RoomPass,
+    RoomRemoved,
 )
 from app.modules.safety.rules import kept_apart
 from app.modules.spaces import service as spaces
@@ -72,13 +73,18 @@ def _can_add_time(r: Room, now: datetime) -> bool:
 
 
 async def _reachable(db: AsyncSession, user_id: uuid.UUID) -> ColumnElement[bool]:
-    """Rooms in your open spaces, and the porch. Never a room hosted by someone kept apart from you."""
+    """Rooms in your open spaces, and the porch. Never a room hosted by someone kept apart from you, or
+    one a host removed you from."""
     space_ids = await spaces.member_ids_open(db, user_id)
     # and private ones you were given the code of, wherever they are
-    let_in = exists().where(RoomPass.room_id == Room.id, RoomPass.user_id == user_id)
+    let_in = and_(
+        Room.code.is_not(None),
+        exists().where(RoomPass.room_id == Room.id, RoomPass.user_id == user_id),
+    )
+    removed = exists().where(RoomRemoved.room_id == Room.id, RoomRemoved.user_id == user_id)
     where = or_(Room.porch, let_in, Room.space_id.in_(space_ids))
     apart_host = exists().where(RoomHost.room_id == Room.id, kept_apart(user_id, RoomHost.user_id))
-    return and_(where, ~apart_host)
+    return and_(where, ~apart_host, ~removed)
 
 
 async def _room(
@@ -87,6 +93,8 @@ async def _room(
     q = select(Room).where(Room.id == room_id, await _reachable(db, user_id))
     room = (await db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
     if room is None:
+        if await db.get(RoomRemoved, (room_id, user_id)) is not None:
+            raise AppError("removed", "The host removed you from this room.", 403)
         raise not_found("That room is not there any more.")
     return room
 

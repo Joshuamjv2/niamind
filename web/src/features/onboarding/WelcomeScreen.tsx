@@ -259,7 +259,7 @@ export function WelcomeScreen() {
             Some people are around right now.
           </h1>
           <p className="mb-5 mt-0 text-muted">
-            You come in listening, and nobody sees you until you choose to speak. Leave whenever you like.
+            You come in listening, and only the host sees you until you choose to speak. Leave whenever you like.
           </p>
           <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
             {live.map((r) => (

@@ -12,6 +12,7 @@ const SAYS: Record<string, string> = {
   full: 'This room is full right now.',
   not_started: 'It hasn’t started yet.',
   not_found: 'That room has closed.',
+  removed: 'The host removed you from this room.',
 };
 export const codeError = (e: unknown) => SAYS[errorCode(e) ?? ''] ?? describeError(e);
 

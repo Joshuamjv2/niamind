@@ -6,8 +6,7 @@ Nothing says who came because of it, or who didn't.
 
 import uuid
 
-from sqlalchemy import exists, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, not_found
@@ -15,8 +14,9 @@ from app.modules.accounts.models import User
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.service import friend_ids
 from app.modules.push import service as push
+from app.modules.rooms import door
 from app.modules.rooms.common import _closing_since, _is_host, _now, _room
-from app.modules.rooms.models import Room, RoomHost, RoomMember, RoomPass
+from app.modules.rooms.models import Room, RoomHost, RoomMember, RoomRemoved
 from app.modules.rooms.schemas import OutsideOut
 from app.modules.safety.models import SpaceRemoval
 from app.modules.safety.rules import kept_apart
@@ -55,18 +55,17 @@ async def invite(db: AsyncSession, me: User, room_id: uuid.UUID, to: set[uuid.UU
     if not to <= set(await friend_ids(db, me.id)):
         raise AppError("not_friends", "You can invite people in your circle.", 403)
     apart = exists().where(RoomHost.room_id == room.id, kept_apart(User.id, RoomHost.user_id))
-    gone = exists().where(SpaceRemoval.space_id == room.space_id, SpaceRemoval.user_id == User.id)
+    gone = or_(
+        exists().where(SpaceRemoval.space_id == room.space_id, SpaceRemoval.user_id == User.id),
+        exists().where(RoomRemoved.room_id == room.id, RoomRemoved.user_id == User.id),
+    )
     fine = list(
         await db.scalars(
             select(User.id).where(User.id.in_(to), ~kept_apart(me.id, User.id), ~apart, ~gone)
         )
     )
-    if room.code is not None and fine:
-        await db.execute(
-            insert(RoomPass)
-            .values([{"room_id": room.id, "user_id": u} for u in fine])
-            .on_conflict_do_nothing()
-        )
+    if not room.porch and await _is_host(db, room.id, me.id):
+        await door.let(db, room.id, fine)  # a host asked them in: no knocking
     knows = set(
         await db.scalars(
             select(Update.user_id).where(
@@ -106,7 +105,10 @@ async def invite(db: AsyncSession, me: User, room_id: uuid.UUID, to: set[uuid.UU
 async def from_outside(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> OutsideOut:
     """A room in a space they aren't in yet, for someone who came with its link. What it's about stays inside a
     private space; a private room says nothing here (its link has the code)."""
-    apart = exists().where(RoomHost.room_id == Room.id, kept_apart(user_id, RoomHost.user_id))
+    apart = or_(
+        exists().where(RoomHost.room_id == Room.id, kept_apart(user_id, RoomHost.user_id)),
+        exists().where(RoomRemoved.room_id == Room.id, RoomRemoved.user_id == user_id),
+    )
     row = (
         await db.execute(
             select(Room, Space)
