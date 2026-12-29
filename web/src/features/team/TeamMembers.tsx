@@ -5,6 +5,7 @@ import { adminApi, type TeamMember } from '@/data/api/admin';
 import { authApi } from '@/data/api/auth';
 import { twoStepApi } from '@/data/api/twoStep';
 import { useAuth } from '@/features/auth/store';
+import { findAnyone, PersonField } from '@/features/people/PersonField';
 import { spaceError } from '@/features/spaces/messages';
 import { CodeForm } from '@/features/twoStep/CodeForm';
 import { Button, Sheet, useToast } from '@/ui';
@@ -149,17 +150,14 @@ export function TeamMembers() {
           </>
         ) : null}
       </Sheet>
-      <form onSubmit={(e) => void add(e)} className="mt-3 flex gap-2">
-        <input
-          className="nm-field !min-h-11 min-w-0 flex-1 !py-2"
-          aria-label="Handle of someone to add to the team"
-          placeholder="@handle"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={21}
+      <form onSubmit={(e) => void add(e)} className="mt-3 flex items-start gap-2">
+        <PersonField
+          label="Someone to add to the team"
           value={handle}
-          onChange={(e) => setHandle(e.target.value)}
+          onChange={setHandle}
+          find={findAnyone}
+          not={members.data?.map((m) => m.handle)}
+          none="Nobody by that name"
         />
         <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>
           Add

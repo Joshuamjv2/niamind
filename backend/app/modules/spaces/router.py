@@ -204,6 +204,14 @@ async def leave(slug: str, db: Session, user: CurrentUser) -> Response:
     return Response(status_code=204)
 
 
+@router.get("/{slug}/could-keep", response_model=list[PersonOut])
+async def could_keep(
+    slug: str, db: Session, user: CurrentUser, q: str = Query("", max_length=60)
+) -> list[PersonOut]:
+    """While typing: people in the space who could look after it too. `not_yours`."""
+    return await service.could_keep(db, user.id, slug, q, staff=user.acts_as_staff)
+
+
 @router.post("/{slug}/keepers", status_code=204)
 async def share_keeping(slug: str, body: KeeperIn, db: Session, user: CurrentUser) -> Response:
     """Those who look after a space can ask another member to look after it too. `not_member`, `not_yours`."""

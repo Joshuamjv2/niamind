@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type AdminSpace } from '@/data/api/admin';
 import { useCreate } from '@/features/create/createStore';
+import { findAnyone, PersonField } from '@/features/people/PersonField';
 import { spaceError } from '@/features/spaces/messages';
 import { SpaceBadge } from '@/features/spaces/SpaceBadge';
 import { Button, Chip, DidNotLoad, EmptyPage, Lock, Sheet, TypeToConfirm, useToast, Waiting } from '@/ui';
@@ -164,17 +165,14 @@ function OneSpace({ s, done }: { s: AdminSpace; done: () => void }) {
         ) : (
           <p className="m-0 mt-0.5 text-[14px] text-muted">Nobody yet.</p>
         )}
-        <form onSubmit={(e) => void add(e)} className="mt-2 flex gap-2">
-          <input
-            className="nm-field !min-h-11 min-w-0 flex-1 !py-2"
-            aria-label={`Handle of someone to put in charge of ${s.title}`}
-            placeholder="@handle"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={21}
+        <form onSubmit={(e) => void add(e)} className="mt-2 flex items-start gap-2">
+          <PersonField
+            label={`Someone to put in charge of ${s.title}`}
             value={handle}
-            onChange={(e) => setHandle(e.target.value)}
+            onChange={setHandle}
+            find={findAnyone}
+            not={s.keepers?.map((k) => k.handle)}
+            none="Nobody by that name"
           />
           <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>
             Add

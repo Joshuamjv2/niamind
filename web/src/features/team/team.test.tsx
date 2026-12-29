@@ -47,6 +47,7 @@ function teamHandlers(calls: string[]) {
       team = team.filter((m) => m.handle !== `@${String(params.handle)}`);
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get(`${API}/v1/admin/people`, () => HttpResponse.json([])),
     http.get(`${API}/v1/admin/approving`, () => HttpResponse.json({ on: true })),
     http.get(`${API}/v1/admin/spaces`, () => HttpResponse.json(gone ? [] : [{ ...SPACE, keepers }])),
     http.post(`${API}/v1/admin/spaces/:slug/keepers`, async ({ request }) => {
@@ -78,7 +79,6 @@ describe('the team page', () => {
     const calls: string[] = [];
     let suspended = false;
     server.use(
-      ...teamHandlers(calls),
       http.get(`${API}/v1/admin/people`, ({ request }) =>
         HttpResponse.json(
           (new URL(request.url).searchParams.get('q') ?? 'kito') === 'kito' && !calls.includes('delete kito')
@@ -106,6 +106,7 @@ describe('the team page', () => {
         calls.push(`delete ${String(params.handle)}`);
         return new HttpResponse(null, { status: 204 });
       }),
+      ...teamHandlers(calls),
     );
     renderApp('/team/people');
     expect(await screen.findByRole('button', { name: /Kito/ })).toBeInTheDocument(); // everyone, before you search
@@ -269,10 +270,7 @@ describe('the team page', () => {
     expect(await within(people).findByText('@quiet_fox')).toBeInTheDocument();
     // alone on the team: no way to leave it
     expect(within(people).queryByRole('button', { name: 'Leave the team' })).not.toBeInTheDocument();
-    await userEvent.type(
-      within(people).getByRole('textbox', { name: 'Handle of someone to add to the team' }),
-      '@kito',
-    );
+    await userEvent.type(within(people).getByRole('combobox', { name: 'Someone to add to the team' }), '@kito');
     await userEvent.click(within(people).getByRole('button', { name: 'Add' }));
     expect(await within(people).findByText('@kito')).toBeInTheDocument();
     await userEvent.click(within(people).getByRole('button', { name: 'Remove' }));
@@ -311,7 +309,7 @@ describe('the team page', () => {
     await userEvent.click(screen.getByRole('button', { name: /Quiet readers/ }));
     const row = await screen.findByRole('dialog', { name: 'Quiet readers' });
 
-    const box = within(row).getByRole('textbox', { name: /Handle of someone/ });
+    const box = within(row).getByRole('combobox', { name: /Someone to put in charge/ });
     await userEvent.type(box, '@nobody');
     await userEvent.click(within(row).getByRole('button', { name: 'Add' }));
     expect(await within(row).findByRole('alert')).toHaveTextContent('Nobody has that handle.');

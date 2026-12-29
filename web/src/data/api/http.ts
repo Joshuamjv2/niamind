@@ -422,6 +422,8 @@ export const httpApi = {
   deleteSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}`, { method: 'DELETE' }),
   addKeeper: (spaceId: string, handle: string) =>
     call<void>(`/v1/spaces/${enc(spaceId)}/keepers`, { method: 'POST', body: { handle } }),
+  couldKeep: async (id: string, q: string) =>
+    (await call<PersonDto[]>(`/v1/spaces/${enc(id)}/could-keep?q=${enc(q)}`)).map(person),
   removeKeeper: (spaceId: string, handle: string) =>
     call<void>(`/v1/spaces/${enc(spaceId)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
   leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),

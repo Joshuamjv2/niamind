@@ -73,6 +73,8 @@ export interface NiamindApi {
   deleteSpace(id: string): Promise<unknown>;
   /** Those who look after a space can ask another member to look after it too, or step someone off. */
   addKeeper(spaceId: string, handle: string): Promise<unknown>;
+  /** While typing: people in it who don't look after it yet. */
+  couldKeep(spaceId: string, q: string): Promise<Person[]>;
   removeKeeper(spaceId: string, handle: string): Promise<unknown>;
   leaveSpace(id: string): Promise<unknown>;
   /** waiting: the team has a look first */

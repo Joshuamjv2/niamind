@@ -5,7 +5,7 @@ import { SpaceReports } from '@/features/team/TeamReports';
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, qk, type Space } from '@/data/api';
+import { api, qk, type Person, type Space } from '@/data/api';
 
 import { SpaceEditor, draftOf, type SpaceDraft } from './SpaceEditor';
 import { SpaceBadge } from './SpaceBadge';
@@ -15,6 +15,7 @@ import { useAuth } from '@/features/auth/store';
 import { Button, Hint, Sheet, TypeToConfirm, useStillHere, useToast } from '@/ui';
 import { useCreate } from '@/features/create/createStore';
 import { spaceError } from './messages';
+import { PersonField } from '@/features/people/PersonField';
 import { TopicChips } from './TopicChips';
 import { useRoomUi } from '@/features/rooms/roomStore';
 
@@ -223,11 +224,12 @@ function EditForm({ space, done }: { space: Space; done: () => void }) {
   );
 }
 
-/** Who looks after the space: add another member by their handle, or take someone off. */
+/** Who looks after the space: add another member (their name brings them up), or take someone off. */
 function Keepers({ space }: { space: Space }) {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
   const [handle, setHandle] = useState('');
+  const [who, setWho] = useState<Person | null>(null);
   const [busy, setBusy] = useState(false);
   const [keepers, setKeepers] = useState(space.keepers ?? []);
   const run = async (fn: () => Promise<unknown>, after: () => void) => {
@@ -282,7 +284,7 @@ function Keepers({ space }: { space: Space }) {
         ))}
       </ul>
       <form
-        className="mt-2 flex gap-2"
+        className="mt-2 flex items-start gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           const h = handle.trim();
@@ -291,21 +293,23 @@ function Keepers({ space }: { space: Space }) {
             () => api.addKeeper(space.id, h),
             () => {
               const at = h.startsWith('@') ? h : `@${h}`;
-              setKeepers((ks) => [...ks.filter((x) => x.handle !== at), { name: at.slice(1), handle: at }]);
+              setKeepers((ks) => [
+                ...ks.filter((x) => x.handle !== at),
+                { name: who?.handle === at ? who.name : at.slice(1), handle: at },
+              ]);
               setHandle('');
             },
           );
         }}
       >
-        <input
-          className="nm-field flex-1"
-          aria-label="Add a keeper by their handle"
-          placeholder="@handle"
+        <PersonField
+          label="Add a keeper by their name or handle"
           value={handle}
-          onChange={(e) => setHandle(e.target.value)}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+          onChange={setHandle}
+          onPick={setWho}
+          find={(q) => api.couldKeep(space.id, q)}
+          from={space.id}
+          none="Nobody in this space by that name"
         />
         <Button type="submit" variant="secondary" disabled={busy || !handle.trim()}>
           Add

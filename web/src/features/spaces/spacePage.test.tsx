@@ -93,9 +93,17 @@ describe('leaving and looking after a space', () => {
     await user.click(within(head).getByRole('button', { name: 'Edit' }));
     const sheet = await screen.findByRole('dialog', { name: 'Edit your space' });
     const keepers = within(sheet).getByRole('region', { name: 'Keepers' });
-    await user.type(within(keepers).getByRole('textbox', { name: 'Add a keeper by their handle' }), 'kito');
+    // the start of a name is enough: they come up, and picking one puts their handle in
+    const box = within(keepers).getByRole('combobox', { name: 'Add a keeper by their name or handle' });
+    await user.type(box, 'zzz');
+    expect(await within(keepers).findByText('Nobody in this space by that name')).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, 'kit');
+    await user.click(await within(keepers).findByRole('option', { name: /Kito/ }));
+    expect(box).toHaveValue('@kito');
+    expect(within(keepers).queryByRole('option')).toBeNull();
     await user.click(within(keepers).getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(String), 'kito'));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.any(String), '@kito'));
     expect(await within(keepers).findByText('@kito')).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled(); // adding a keeper isn't "Save changes": the sheet stays
   });

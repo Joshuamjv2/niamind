@@ -174,6 +174,12 @@ export const spacesMock = {
     if (input.photos) s.photos = (s.photos ?? []).filter((p) => input.photos!.includes(p.id));
     return wait(true, 60);
   },
+  couldKeep: async (id: string, q: string): Promise<Person[]> => {
+    const kept = db.spaces.find((s) => s.id === id)?.keepers?.map((k) => k.handle) ?? [];
+    const t = q.toLowerCase();
+    const all = PEOPLE.filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
+    return wait(all.filter((p) => !kept.includes(p.handle)).slice(0, 6));
+  },
   addKeeper: async (spaceId: string, handle: string) => {
     const s = db.spaces.find((x) => x.id === spaceId);
     const h = handle.startsWith('@') ? handle : `@${handle}`;

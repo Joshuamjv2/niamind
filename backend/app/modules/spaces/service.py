@@ -17,6 +17,7 @@ from app.modules.media import service as media
 from app.modules.posts.models import Post
 from app.modules.rooms.models import Room
 from app.modules.safety.models import SpaceRemoval
+from app.modules.safety.rules import kept_apart
 from app.modules.spaces import asking, gathering
 from app.modules.spaces.known import all_known, known_in
 from app.modules.spaces.models import Space, SpaceKeeper, SpaceMember
@@ -662,6 +663,34 @@ async def add_keeper(db: AsyncSession, staff_id: uuid.UUID, slug: str, handle: s
         db.add(SpaceMember(space_id=space.id, user_id=person.id))
         await gathering.joined(db, space)
     await db.commit()
+
+
+async def could_keep(
+    db: AsyncSession, me: uuid.UUID, slug: str, q: str, staff: bool = False
+) -> list[PersonOut]:
+    """While typing a name or handle: people in the space who don't look after it yet, the closest first.
+    Only for those who look after it."""
+    space = await _editable(db, me, slug, staff)
+    t = q.strip().lstrip("@")
+    if not t:
+        return []
+    ids = list(
+        await db.scalars(
+            select(User.id)
+            .join(SpaceMember, SpaceMember.user_id == User.id)
+            .where(
+                SpaceMember.space_id == space.id,
+                User.status == "active",
+                ~exists().where(SpaceKeeper.space_id == space.id, SpaceKeeper.user_id == User.id),
+                ~kept_apart(me, User.id),
+                matches(t, User.display_name, User.handle),
+            )
+            .order_by(closeness(t, User.display_name, User.handle).desc(), User.display_name)
+            .limit(6)
+        )
+    )
+    people = await people_by_id(db, set(ids))
+    return [people[i] for i in ids if i in people]
 
 
 async def share_keeping(
