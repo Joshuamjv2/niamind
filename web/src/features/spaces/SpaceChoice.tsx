@@ -9,12 +9,18 @@ const short = (s: Space) => s.title.split(',')[0];
 /** fewer than this are all in view: nothing to search */
 const SEARCH_FROM = 7;
 
+/** Posts and rooms can go in it: approved, and enough people have joined. Anything else is never offered or picked. */
+const ready = (s: Space) => s.status === 'open' && !s.gathering;
+
 /** The space to use when none is picked yet: a favourite, else the first one you are in. */
 export function useDefaultSpace(initial: string | null): { spaces: Space[]; fallback: string | null } {
   const favourites = useSpaces((s) => s.favourites);
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
-  const fav = favourites.find((f) => spaces.some((s) => s.id === f));
-  return { spaces, fallback: initial ?? fav ?? spaces[0]?.id ?? null };
+  const { data: found = [] } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
+  const open = spaces.filter(ready);
+  const waiting = [...spaces, ...found].some((s) => s.id === initial && !ready(s));
+  const fav = favourites.find((f) => open.some((s) => s.id === f));
+  return { spaces, fallback: (waiting ? null : initial) ?? fav ?? open[0]?.id ?? null };
 }
 
 /** Join first if needed: posting or opening a room in a space you are not in yet makes you a member. */
@@ -46,10 +52,10 @@ export function SpaceChoice({ value, onChange, label = 'In which space' }: Props
   const t = q.trim().toLowerCase();
   const isMine = (id: string) => mine.some((m) => m.id === id);
   const yours = [...mine]
-    .filter((s) => !s.gathering)
+    .filter(ready)
     .filter((s) => !t || `${s.title} ${s.about}`.toLowerCase().includes(t))
     .sort((a, b) => Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)));
-  const others = found.filter((s) => s.status === 'open' && !s.gathering && !s.private && !isMine(s.id));
+  const others = found.filter((s) => ready(s) && !s.private && !isMine(s.id));
   const picked = mine.find((s) => s.id === value) ?? (other?.id === value ? other : undefined);
   const pick = (s: Space) => {
     setOpen(false);

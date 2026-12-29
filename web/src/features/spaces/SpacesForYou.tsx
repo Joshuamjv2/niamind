@@ -8,14 +8,20 @@ import { TopicChips } from './TopicChips';
 /** Below this many spaces, Out there suggests a few more right at the top. */
 export const SUGGEST_UNDER = 5;
 
+/** Whether there are any is known: until then the posts below wait, so they don't show and then jump. */
+export function useSpacesForYou(wanted = true) {
+  const q = useQuery({ queryKey: ['spaces', 'for-you'], queryFn: api.spacesForYou, enabled: wanted });
+  return { spaces: q.data ?? [], coming: wanted && q.isPending && q.failureCount === 0 };
+}
+
 /**
  * A few spaces you're not in yet, the ones about your interests first, then the liveliest. They slide sideways;
  * the next one peeks in so it's clear there's more. Join opens the short sheet (house rules folded) and lands you in it.
  */
 export function SpacesForYou({ className = '' }: { className?: string }) {
   const previewJoin = useCreate((x) => x.previewJoin);
-  const { data: spaces = [], isPending } = useQuery({ queryKey: ['spaces', 'for-you'], queryFn: api.spacesForYou });
-  if (isPending)
+  const { spaces, coming } = useSpacesForYou();
+  if (coming)
     return (
       // the height they'll take, so the posts below don't jump
       <Waiting as="tiles" className={className} />

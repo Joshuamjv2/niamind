@@ -41,7 +41,7 @@ LIMITS: dict[Key, Limit] = {
         Limit("per_post", "Photos in one post", "", 1, 10, lambda s: s.media_max_per_post),
         Limit("space_photos", "Photos on a space", "", 1, 12, lambda s: s.space_photos_max),
         Limit("album_photos", "Photos in one album", "", 10, 5000, lambda s: s.album_max_photos),
-        Limit("space_people", "People a new space needs", "", 1, 50, lambda s: s.space_people),
+        Limit("space_people", "People a new space needs", "", 1, 8, lambda s: s.space_people),
     )
 }
 

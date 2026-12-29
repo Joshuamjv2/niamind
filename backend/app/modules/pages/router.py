@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import RedirectResponse
+from pydantic import BeforeValidator
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
@@ -41,6 +42,17 @@ _drawing = asyncio.Semaphore(
     2
 )  # pictures drawn at once: a flood of asks waits, and the app stays quick
 CACHE = "public, max-age=300, s-maxage=600"
+
+
+def _id(v: str) -> uuid.UUID:
+    """A mistyped or cut-off link is one that finds nothing, so people get the page and not an error."""
+    try:
+        return uuid.UUID(v)
+    except ValueError:
+        return uuid.UUID(int=0)
+
+
+LinkId = Annotated[uuid.UUID, BeforeValidator(_id)]
 
 
 def _origin(url: str) -> str:
@@ -356,7 +368,7 @@ def _new_here() -> str:
 
 
 @router.get("/posts/{post_id}")
-async def post_page(post_id: uuid.UUID, db: Session) -> Response:
+async def post_page(post_id: LinkId, db: Session) -> Response:
     found = await posts.public_post(db, post_id)
     if found is None:
         return _gone()
@@ -398,7 +410,7 @@ async def post_page(post_id: uuid.UUID, db: Session) -> Response:
 
 
 @router.get("/posts/{post_id}/image.png")
-async def post_image(post_id: uuid.UUID, db: Session) -> Response:
+async def post_image(post_id: LinkId, db: Session) -> Response:
     found = await posts.public_post(db, post_id)
     if found is None:
         return Response(status_code=404, headers={"Cache-Control": "no-store"})
@@ -471,7 +483,7 @@ def _room_shell(title: str, inner: str, head: str = "", status: int = 200) -> Re
 
 @router.get("/rooms/{room_id}")
 async def room_page(
-    room_id: uuid.UUID,
+    room_id: LinkId,
     db: Session,
     code: Annotated[str, Query(max_length=12)] = "",
     space: Annotated[str, Query(alias="in", max_length=80)] = "",

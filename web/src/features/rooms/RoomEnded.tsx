@@ -108,7 +108,7 @@ export function RoomClosedForYou({ room }: { room: EndedRoom }) {
           className="mt-2 flex min-h-12 w-full items-center justify-center bg-transparent font-extrabold underline"
           style={{ color: '#FCF4E7' }}
         >
-          Open your own room
+          Open a room
         </button>
       </div>
     </div>
@@ -131,13 +131,14 @@ export function RoomAlreadyClosed({ room }: { room: EndedRoom | null }) {
         {space ? `It was in ${space}. Nothing in it was kept.` : 'Nothing in it was kept.'}
       </p>
       <h2 className="nm-heading mt-7">{space ? `Open now in ${space}` : 'Open now'}</h2>
-      <RoomsBlock {...(space && room ? { spaceId: room.spaceId } : {})} />
+      <RoomsBlock {...(space && room ? { spaceId: room.spaceId } : {})} hasOpen />
+      {/* wide screens have this button in the rooms list on the right */}
       <button
         type="button"
         onClick={() => startRoom(space && room ? room.spaceId : null)}
-        className="nm-press mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full border-[1.5px] border-ink bg-paper font-extrabold text-ink shadow-[2px_2px_0_var(--color-shadow)]"
+        className="nm-press mt-3 flex xl:hidden min-h-[52px] w-full items-center justify-center rounded-full border-[1.5px] border-ink bg-paper font-extrabold text-ink shadow-[2px_2px_0_var(--color-shadow)]"
       >
-        Open your own room
+        Open a room
       </button>
       <button
         type="button"

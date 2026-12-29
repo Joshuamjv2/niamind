@@ -59,7 +59,7 @@ export function CircleScreen() {
         </Link>
       </div>
       <Hint id="circle" className="mt-2 text-muted">
-        Letters travel only between friends. No messages, no counts.
+        Write to a friend, or to someone who isn’t on Niamind yet.
       </Hint>
       <div className="mt-4">
         <StampRow />

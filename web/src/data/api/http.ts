@@ -71,6 +71,8 @@ type SpaceDto = {
   shown?: boolean;
   private?: boolean;
   gathering?: boolean;
+  opens_with?: number;
+  needs?: number;
   asked?: Space['asked'] | null;
   invited?: boolean;
   wants_in?: { person: PersonDto; words: string; at: string }[];
@@ -243,7 +245,7 @@ const space = (s: SpaceDto): Space => ({
     : {}),
   ...(s.shown ? { shown: true } : {}),
   ...(s.private ? { private: true } : {}),
-  ...(s.gathering ? { gathering: true } : {}),
+  ...(s.gathering ? { gathering: true, opensWith: s.opens_with, needs: s.needs } : {}),
   ...(s.asked ? { asked: s.asked } : {}),
   ...(s.invited ? { invited: true } : {}),
   ...(s.wants_in?.length

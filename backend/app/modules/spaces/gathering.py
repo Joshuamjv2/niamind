@@ -1,7 +1,7 @@
 """A new space opens for posts and rooms once enough people are in it: a number the team picks (Team > New spaces).
 
-Until then it can be found, read about and joined, like any other. Once it has opened it stays open, whoever
-leaves and whatever the number becomes. The Niamind team's own spaces don't wait.
+Each space keeps the number it was approved with; changing it is for the ones approved after that. Until then
+it can be found, read about and joined, like any other. Once it has opened it stays open, whoever leaves. The Niamind team's own spaces don't wait.
 """
 
 import uuid
@@ -20,9 +20,24 @@ async def _people(db: AsyncSession, space_id: uuid.UUID) -> int:
     return await db.scalar(select(func.count()).where(SpaceMember.space_id == space_id)) or 0
 
 
+async def needs(db: AsyncSession, spaces: list[Space]) -> dict[uuid.UUID, int]:
+    """For the ones still waiting: how many more people until each opens."""
+    ids = [s.id for s in spaces if s.gathering]
+    if not ids:
+        return {}
+    rows = await db.execute(
+        select(SpaceMember.space_id, func.count())
+        .where(SpaceMember.space_id.in_(ids))
+        .group_by(SpaceMember.space_id)
+    )
+    there = {row[0]: int(row[1]) for row in rows}
+    return {s.id: max(1, (s.opens_with or 1) - there.get(s.id, 0)) for s in spaces if s.gathering}
+
+
 async def starts(db: AsyncSession, space: Space) -> None:
     """It has just been let up: does it have enough people already? The caller commits."""
-    space.gathering = await _people(db, space.id) < await limits.get(db, "space_people")
+    space.opens_with = await limits.get(db, "space_people")
+    space.gathering = await _people(db, space.id) < space.opens_with
 
 
 async def joined(db: AsyncSession, space: Space) -> None:
@@ -31,7 +46,7 @@ async def joined(db: AsyncSession, space: Space) -> None:
         return
     # two people joining at once are counted one after the other
     await db.refresh(space, with_for_update=True)
-    if space.gathering and await _people(db, space.id) >= await limits.get(db, "space_people"):
+    if space.gathering and await _people(db, space.id) >= (space.opens_with or 1):
         await _opens(db, space)
 
 
@@ -41,15 +56,6 @@ async def _opens(db: AsyncSession, space: Space) -> None:
         await db.scalars(select(SpaceMember.user_id).where(SpaceMember.space_id == space.id))
     ):
         updates.tell(db, person, "space_opened", space=space.slug, title=space.title)
-
-
-async def settle(db: AsyncSession) -> None:
-    """The number changed: the ones that have enough people now open."""
-    for space in list(
-        await db.scalars(select(Space).where(Space.gathering, Space.status == "open"))
-    ):
-        await joined(db, space)
-    await db.commit()
 
 
 def check(space: Space) -> None:

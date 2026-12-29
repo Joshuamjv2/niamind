@@ -162,6 +162,7 @@ async def _out(
     private = [s for s in spaces if s.private and s.id not in mine]
     asked = await asking.mine(db, user_id, [s.id for s in private])
     invited = await asking.invited(db, user_id, private)
+    needs = await gathering.needs(db, spaces)
     out = []
     for s in spaces:
         kept_by = keepers.get(s.id, [])
@@ -181,6 +182,8 @@ async def _out(
                 mine=s.created_by == user_id,
                 private=s.private,
                 gathering=s.gathering,
+                opens_with=(s.opens_with or 0) if s.gathering else 0,
+                needs=needs.get(s.id, 0),
                 asked=asked.get(s.id),
                 invited=s.id in invited,
                 live=s.id in live and (not s.private or s.id in mine),

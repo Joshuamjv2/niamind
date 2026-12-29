@@ -388,7 +388,7 @@ describe('the team page', () => {
   it('changes how many people a new space needs', async () => {
     let need = 3;
     const people = () => [
-      { key: 'space_people', label: 'People a new space needs', hint: '', value: need, default: 3, min: 1, max: 50 },
+      { key: 'space_people', label: 'People a new space needs', hint: '', value: need, default: 3, min: 1, max: 8 },
     ];
     server.use(
       ...teamHandlers([]),
@@ -402,9 +402,9 @@ describe('the team page', () => {
     const box = await screen.findByRole('region', { name: 'People a new space needs' });
     const field = await within(box).findByRole('spinbutton');
     await userEvent.clear(field);
-    await userEvent.type(field, '20');
+    await userEvent.type(field, '6');
     await userEvent.click(within(box).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(need).toBe(20));
+    await waitFor(() => expect(need).toBe(6));
   });
 
   it('changes the photo limits, within their ranges', async () => {

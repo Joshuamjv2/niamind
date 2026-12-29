@@ -174,3 +174,10 @@ async def test_the_author_or_the_writer_can_remove_a_comment(client: httpx.Async
     assert (await client.delete(f"/v1/comments/{second}", headers=c)).status_code == 204
     thread = (await client.get(f"/v1/posts/{pid}/comments", headers=a)).json()["comments"]
     assert thread == []  # the reply went with its comment
+
+
+@pytest.mark.parametrize("path", ["/p/posts/cut-off", "/p/rooms/cut-off", "/p/letters/cut-off"])
+async def test_a_mistyped_link_is_a_page_not_an_error(client: httpx.AsyncClient, path: str) -> None:
+    r = await client.get(path)
+    assert r.status_code == 404
+    assert "<h1>" in r.text

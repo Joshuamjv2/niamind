@@ -225,6 +225,8 @@ describe('hosting', () => {
     rememberRoom({ id: 'gone', title: 'Sunday reset', spaceId: 'night', spaceName: 'Night owls' });
     renderApp('/rooms/gone');
     expect(await screen.findByText('this room has closed')).toBeInTheDocument();
+    // one way to open a room on the page, not two
+    expect(within(screen.getByRole('main')).getAllByRole('button', { name: 'Open a room' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeInTheDocument();
     expect(screen.getByText('It was in Night owls. Nothing in it was kept.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Open now in Night owls' })).toBeInTheDocument();

@@ -24,7 +24,8 @@ import { sharePage } from '@/features/spaces/sharePage';
 import { markFeedSeen } from './feedSeen';
 import { useOverscroll } from './useOverscroll';
 import { rememberPostOrder } from './postNav';
-import { SpacesForYou, SUGGEST_UNDER } from '@/features/spaces/SpacesForYou';
+import { ToOpen } from '@/features/spaces/ToOpen';
+import { SpacesForYou, SUGGEST_UNDER, useSpacesForYou } from '@/features/spaces/SpacesForYou';
 
 /** Out there: everything from your spaces, or one space's page (its rooms, then its posts). */
 export function FeedScreen() {
@@ -39,7 +40,12 @@ export function FeedScreen() {
   useEffect(() => {
     if (space) markSeen(space);
   }, [space, markSeen]);
-  const mine = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const mine = useQuery({
+    queryKey: qk.spaces,
+    queryFn: api.spaces,
+    // while one is filling up, the number keeps up with who joins
+    refetchInterval: (q) => (q.state.data?.some((s) => s.gathering && s.id === space) ? 20_000 : false),
+  });
   const { data: spaces = [], isPending: spacesComing } = mine;
   const feed = useInfiniteQuery({
     queryKey: qk.feed(space ?? 'all', muted.join(',')),
@@ -60,6 +66,8 @@ export function FeedScreen() {
   }, [space, newest]);
   const here = spaces.find((s) => s.id === space);
   const joinedOpen = spaces.filter((s) => s.joined && s.status === 'open').length;
+  const suggest = !here && !!mine.data && joinedOpen < SUGGEST_UNDER;
+  const { coming: suggestionsComing } = useSpacesForYou(suggest);
   const endRef = useRef<HTMLDivElement>(null);
   const edge = useOverscroll(endRef, { endReachable: !feed.hasNextPage });
 
@@ -104,6 +112,7 @@ export function FeedScreen() {
               <HouseRules rules={here.rules} title="House rules" />
             </FoldSection>
           ) : null}
+          {here.gathering ? <ToOpen space={here} className="mt-4" /> : null}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {here.gathering ? (
               <Button className="!px-4" onClick={() => invite(here.id)}>
@@ -182,9 +191,7 @@ export function FeedScreen() {
           </div>
           <WantsIn space={here} />
           <AskingBack space={here} />
-          {here.gathering ? (
-            <EmptyPage art="post" line="Opens when a few more join" />
-          ) : (
+          {here.gathering ? null : (
             <>
               <h2 className="nm-heading mt-7">Rooms</h2>
               <RoomsBlock spaceId={here.id} hasOpen />
@@ -204,7 +211,7 @@ export function FeedScreen() {
               Your spaces ▾
             </button>
           </div>
-          {mine.data && joinedOpen < SUGGEST_UNDER ? <SpacesForYou className="mb-4 mt-1" /> : null}
+          {suggest ? <SpacesForYou className="mb-4 mt-1" /> : null}
           <h2 className="sr-only">Posts</h2>
         </div>
       )}
@@ -212,10 +219,10 @@ export function FeedScreen() {
       {failed ? (
         <DidNotLoad error={failed} again={() => Promise.all([mine.data ?? mine.refetch(), posts ?? feed.refetch()])} />
       ) : null}
-      {!failed && (isPending || (spacesComing && !posts?.length)) ? (
+      {!failed && (isPending || suggestionsComing || (spacesComing && !posts?.length)) ? (
         <Waiting as="posts" n={3} className="mt-4" />
       ) : null}
-      {posts?.length === 0 && mine.data && !here?.gathering ? (
+      {posts?.length === 0 && mine.data && !suggestionsComing && !here?.gathering ? (
         here || joinedOpen ? (
           <FirstPost spaceId={here?.id} />
         ) : (
@@ -226,10 +233,10 @@ export function FeedScreen() {
           </EmptyPage>
         )
       ) : null}
-      {posts?.map((p) => (
+      {(suggestionsComing ? undefined : posts)?.map((p) => (
         <PostCard key={p.id} post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />
       ))}
-      {posts && posts.length > 0 && feed.hasNextPage ? (
+      {posts && posts.length > 0 && !suggestionsComing && feed.hasNextPage ? (
         <div className="mt-6 flex justify-center">
           <Button variant="secondary" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
             {feed.isFetchingNextPage ? <Dots /> : 'Show older posts'}

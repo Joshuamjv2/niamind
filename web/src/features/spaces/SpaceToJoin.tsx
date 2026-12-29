@@ -6,6 +6,7 @@ import { KnownHere } from './KnownHere';
 import { SpaceBadge } from './SpaceBadge';
 import { SpaceCover } from './SpaceCover';
 import { SpacePhotos } from './SpacePhotos';
+import { ToOpen } from './ToOpen';
 import { WayIn } from './WayIn';
 
 /** A space you're not in: what it is, its house rules, and the way in. `before` sits over the button; `go` ends its words. */
@@ -44,7 +45,7 @@ export function SpaceToJoin({
           <HouseRules rules={space.rules} title="House rules" />
         </div>
       ) : null}
-      {space.gathering ? <p className="mb-0 mt-5 font-bold">Opens when a few more join</p> : null}
+      {space.gathering ? <ToOpen space={space} className="mt-5" /> : null}
       {before}
       <div className="mt-5">
         <WayIn space={space} via={via} go={go} joined={joined} />

@@ -39,6 +39,10 @@ async def gathering(client: httpx.AsyncClient, h: Headers) -> bool:
     return bool((await client.get(f"/v1/spaces/{SLUG}", headers=h)).json()["gathering"])
 
 
+async def needs(client: httpx.AsyncClient, h: Headers) -> int:
+    return int((await client.get(f"/v1/spaces/{SLUG}", headers=h)).json()["needs"])
+
+
 async def join(client: httpx.AsyncClient, h: Headers) -> None:
     r = await client.post(f"/v1/spaces/{SLUG}/join", headers=h, json={})
     assert r.status_code == 200, r.text
@@ -50,28 +54,40 @@ async def test_it_opens_when_enough_are_in_and_stays_open(client: httpx.AsyncCli
     await number(client, team, 3)
     await start(client, team, a)
     assert await gathering(client, b)  # others find it and can join
+    assert await needs(client, b) == 2
     await join(client, b)
+    assert await needs(client, a) == 1
     assert await post(client, b) == "gathering"
     room = {"space_id": SLUG, "title": "Now", "cap": 4}
     assert (await client.post("/v1/rooms", headers=a, json=room)).status_code == 409
     await join(client, c)
     assert not await gathering(client, a) and await post(client, a) == "ok"
+    assert await needs(client, a) == 0
     assert "space_opened" in [k for k, _ in await told(client, b)]
     # leaving doesn't shut it, and neither does a bigger number
     await client.post(f"/v1/spaces/{SLUG}/leave", headers=c)
-    await number(client, team, 20)
+    await number(client, team, 8)
     assert await post(client, b) == "ok"
 
 
-async def test_the_team_can_change_its_mind(client: httpx.AsyncClient) -> None:
-    team, a = await staff(client, 9), await person(client, 1)
-    await number(client, team, 20)
+async def test_a_space_keeps_the_number_it_was_approved_with(client: httpx.AsyncClient) -> None:
+    team, a, b = await staff(client, 9), await person(client, 1), await person(client, 2)
+    await number(client, team, 2)
     await start(client, team, a)
-    assert await gathering(client, a)
-    await number(client, team, 1)  # nobody waits
+    await number(client, team, 8)  # for the next ones, not this one
+    got = (await client.get(f"/v1/spaces/{SLUG}", headers=a)).json()
+    assert (got["gathering"], got["opens_with"], got["needs"]) == (True, 2, 1)
+    await join(client, b)
     assert not await gathering(client, a) and await post(client, a) == "ok"
-    for bad in (0, 51):
+    for bad in (0, 9):
         r = await client.put(
             "/v1/admin/limits", headers=team, json={"values": {"space_people": bad}}
         )
         assert r.status_code == 422
+
+
+async def test_one_is_enough_when_the_team_says_so(client: httpx.AsyncClient) -> None:
+    team, a = await staff(client, 9), await person(client, 1)
+    await number(client, team, 1)
+    await start(client, team, a)
+    assert not await gathering(client, a) and await post(client, a) == "ok"

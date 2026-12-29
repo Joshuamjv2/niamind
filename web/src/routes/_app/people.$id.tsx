@@ -8,6 +8,6 @@ function Profile() {
 }
 
 export const Route = createFileRoute('/_app/people/$id')({
-  validateSearch: z.object({ tab: z.enum(['posts', 'album']).optional() }),
+  validateSearch: z.object({ tab: z.enum(['posts', 'album']).optional().catch(undefined) }),
   component: Profile,
 });

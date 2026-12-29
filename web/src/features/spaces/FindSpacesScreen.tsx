@@ -15,7 +15,14 @@ function Row({ s }: { s: Space }) {
   const on = textOn(s.colour);
   // on a deep colour (teal, say) the teal main button would melt into the card: use the outlined one
   const main = on.dark ? 'secondary' : 'primary';
-  const chip = s.status === 'waiting' ? 'Waiting for approval' : s.status === 'declined' ? 'Not approved' : '';
+  const chip =
+    s.status === 'waiting'
+      ? 'Waiting for approval'
+      : s.status === 'declined'
+        ? 'Not approved'
+        : s.needs
+          ? `${s.needs} more to open`
+          : '';
   return (
     <article
       className="rounded-[20px] border-[1.5px] border-ink p-3.5 shadow-[2px_2px_0_var(--color-shadow)]"
@@ -33,7 +40,7 @@ function Row({ s }: { s: Space }) {
                 style={{
                   borderColor: '#1B2240',
                   color: '#1B2240',
-                  background: s.status === 'waiting' ? '#FFF1C7' : '#E4DDF5',
+                  background: s.status === 'declined' ? '#E4DDF5' : '#FFF1C7',
                 }}
               >
                 {chip}

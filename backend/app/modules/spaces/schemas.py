@@ -234,7 +234,9 @@ class SpaceOut(BaseModel):
     # keepers to let them back. After a no the space is gone for them, so there's no third state.
     removed: Literal["removed", "asked"] | None = None
     private: bool = False
-    gathering: bool = False  # posts and rooms open once a few more people join; never how many
+    gathering: bool = False  # posts and rooms open once enough people are in it
+    opens_with: int = 0  # only while gathering: how many people it opens with
+    needs: int = 0  # and how many of those are still to come
     # you asked to join this private one: "waiting", or "not_now" (you can ask again in a while)
     asked: Literal["waiting", "not_now"] | None = None
     invited: bool = False  # a keeper of this private one invited you: you can just join

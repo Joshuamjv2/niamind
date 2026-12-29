@@ -49,8 +49,11 @@ export type Space = {
   canDelete?: boolean;
   /** people ask to join, and a keeper lets them in */
   private?: boolean;
-  /** it can be joined, but posts and rooms open once a few more people are in it */
+  /** it can be joined, but posts and rooms open once enough people are in it */
   gathering?: boolean;
+  /** while gathering: how many people it opens with, and how many of them are still to come */
+  opensWith?: number;
+  needs?: number;
   /** you asked to join this private one; after a "not now" you can ask again in a week */
   asked?: 'waiting' | 'not_now';
   /** a keeper of this private one invited you: you can just join */
