@@ -272,6 +272,7 @@ describe('the HTTP client', () => {
       cap: 6,
       minutes: 60,
       host_approves_time: false,
+      knock: true,
     });
     expect(errorCode(await httpApi.joinRoom('r1').catch((e: unknown) => e))).toBe('full');
     expect(await httpApi.setRoomCap(2)).toBe(6);
