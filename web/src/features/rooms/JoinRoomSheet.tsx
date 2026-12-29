@@ -78,8 +78,8 @@ export function JoinRoomSheet() {
                 <span className="ml-6 text-[17px] font-bold">{r.startsAt ? starting(r) : `${r.here} here`}</span>
               </div>
               <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
-                <p className="m-0 font-bold">{r.startsAt ? 'On the table' : 'On the table right now'}</p>
-                <p className="m-0 mt-0.5 text-[15px] text-cream/85">{r.topic || 'Whatever comes up'}</p>
+                <p className="m-0 font-bold">What it’s about</p>
+                <Topic key={r.id} text={r.topic || 'Whatever comes up'} />
               </div>
               {r.startsAt ? null : (
                 <p className="m-0 text-[15px] text-cream/80">
@@ -128,5 +128,30 @@ export function JoinRoomSheet() {
         </div>
       ) : null}
     </Sheet>
+  );
+}
+
+/** The start of what it's about; the rest is a tap away when it's long. */
+function Topic({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const long = text.length > 160 || text.split('\n').length > 3;
+  return (
+    <>
+      <p
+        className={`m-0 mt-0.5 whitespace-pre-line text-[15px] leading-snug text-cream/85 [overflow-wrap:anywhere] ${long && !all ? 'line-clamp-3' : ''}`}
+      >
+        {text}
+      </p>
+      {long ? (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="min-h-11 bg-transparent p-0 text-[15px] font-bold text-mustard"
+        >
+          {all ? 'Read less' : 'Read more'}
+        </button>
+      ) : null}
+    </>
   );
 }

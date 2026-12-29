@@ -21,6 +21,7 @@ from app.modules.circle.service import friend_ids
 from app.modules.posts.common import _outs, _visible_post
 from app.modules.posts.models import Post, PostSend
 from app.modules.posts.schemas import SendIn, SentOut, SentPostOut
+from app.modules.push import service as push
 from app.modules.safety.rules import kept_apart, reported_by
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.spaces.service import is_member
@@ -94,6 +95,14 @@ async def send(
             send=str(row[0].id),
             line=body.line,
         )
+        push.later(
+            db,
+            t,
+            "post_sent",
+            row[0].id,
+            sender.display_name if sender else "",
+            datetime.now(UTC),
+        )
         told.append(t)
     await db.commit()
     return told
@@ -119,6 +128,12 @@ async def waiting(db: AsyncSession, me: uuid.UUID) -> list[SentOut]:
         for s in rows
         if s.from_id in people
     ]
+
+
+async def still_waiting(db: AsyncSession, me: uuid.UUID, send_id: uuid.UUID) -> bool:
+    """They can still see it, and haven't yet."""
+    row = (await db.execute(_reaches(me).where(PostSend.id == send_id))).first()
+    return row is not None and row[0].opened_at is None
 
 
 async def _one(db: AsyncSession, me: uuid.UUID, send_id: uuid.UUID) -> Row[PostSend, Post, Space]:

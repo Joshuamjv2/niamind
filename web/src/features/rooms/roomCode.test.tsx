@@ -55,7 +55,7 @@ it('opening one: only its host has the code, shares it and can change it', async
   renderApp('/out-there?space=night');
   await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
   const sheet = within(await screen.findByRole('dialog', { name: 'Open a room' }));
-  await userEvent.type(sheet.getByLabelText('Room name'), 'Altos only');
+  await userEvent.type(await sheet.findByLabelText('Room name'), 'Altos only');
   await userEvent.click(sheet.getByRole('button', { name: 'Private' }));
   await press(() => sheet.getByRole('button', { name: 'Open the room' }));
   const r = within(await screen.findByRole('region', { name: 'Altos only' }));

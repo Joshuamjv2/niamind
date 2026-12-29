@@ -34,7 +34,7 @@ it('plans a room, moves it, and cancels it', async () => {
   renderApp('/out-there?space=night');
   await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
   const form = within(await screen.findByRole('dialog', { name: 'Open a room' }));
-  await userEvent.type(form.getByLabelText('Room name'), 'Slow Sunday check-in');
+  await userEvent.type(await form.findByLabelText('Room name'), 'Slow Sunday check-in');
   await userEvent.click(form.getByRole('button', { name: 'Later' }));
   await userEvent.click(form.getByRole('button', { name: 'Tomorrow' }));
   fireEvent.change(form.getByLabelText('Starts at'), { target: { value: '19:30' } });
@@ -80,7 +80,7 @@ it('every week: planned once, a week skipped, then stopped', async () => {
   renderApp('/out-there?space=night');
   await userEvent.click((await screen.findAllByRole('button', { name: 'Open a room' }))[0]!);
   const form = within(await screen.findByRole('dialog', { name: 'Open a room' }));
-  await userEvent.type(form.getByLabelText('Room name'), 'Slow Sunday check-in');
+  await userEvent.type(await form.findByLabelText('Room name'), 'Slow Sunday check-in');
   expect(form.queryByRole('button', { name: 'Every week' })).toBeNull(); // only for later
   await userEvent.click(form.getByRole('button', { name: 'Later' }));
   await userEvent.click(form.getByRole('button', { name: 'Tomorrow' }));

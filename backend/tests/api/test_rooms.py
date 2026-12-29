@@ -650,3 +650,40 @@ async def test_when_time_runs_out_everyone_gets_the_same_heads_up(
         await service.sweep(db)
     again = (await client.get(f"/v1/rooms/{rid}", headers=b)).json()["room"]
     assert again["closes_at"] == seen["closes_at"]
+
+
+async def test_a_host_changes_what_the_room_is_about(client: httpx.AsyncClient) -> None:
+    host = await person(client, 1, "night-owls")
+    guest = await person(client, 2, "night-owls")
+    long = "Shoes off, day done.\n\n\n\nCome and   talk. " + "x" * 400
+    rid = await open_room(client, host, topic=long)
+    await client.post(f"/v1/rooms/{rid}/join", headers=guest)
+
+    async def seen() -> dict[str, Any]:
+        rooms = (await client.get("/v1/rooms", headers=guest)).json()
+        return next(r for r in rooms if r["id"] == rid)
+
+    first = await seen()
+    assert first["topic"].startswith("Shoes off, day done.\n\nCome and talk. x")
+    assert first["opened_at"] and first["starts_at"] is None
+    new = {"title": " Late,  loud ", "topic": "Music now"}
+    r = await client.put("/v1/me/room/about", headers=guest, json=new)
+    assert r.status_code == 403
+    assert (await client.put("/v1/me/room/about", headers=host, json=new)).status_code == 204
+    assert ((await seen())["title"], (await seen())["topic"]) == ("Late, loud", "Music now")
+    for bad in ({"title": "  "}, {"title": "ok", "topic": "x" * 501}):
+        r = await client.put("/v1/me/room/about", headers=host, json=bad)
+        assert r.status_code == 422
+
+
+async def test_the_room_itself_shows_everyone_talking(client: httpx.AsyncClient) -> None:
+    host = await person(client, 1, "night-owls")
+    rid = await open_room(client, host, cap=12)
+    for n in range(2, 10):  # eight more talking
+        h = await person(client, n, "night-owls")
+        await client.post(f"/v1/rooms/{rid}/join", headers=h)
+        await client.post("/v1/me/room/speak", headers=h)
+    room = (await client.get(f"/v1/rooms/{rid}", headers=host)).json()["room"]
+    assert (room["here"], len(room["faces"])) == (9, 9)
+    listed = (await client.get("/v1/rooms", headers=host)).json()
+    assert len(next(r for r in listed if r["id"] == rid)["faces"]) == 6

@@ -7,9 +7,6 @@ const MAX_FAVOURITES = 4;
 type SpacesState = {
   favourites: string[];
   muted: string[];
-  /** spaces whose new posts you have looked at this session */
-  seen: string[];
-  markSeen: (id: string) => void;
   pickerOpen: boolean;
   openPicker: () => void;
   closePicker: () => void;
@@ -21,8 +18,6 @@ export const useSpaces = create<SpacesState>((set, get) => ({
   // the mock's demo favourites; a real account starts with none and stars its own
   favourites: env.mockData ? ['night', 'scared', 'grief', 'work'] : [],
   muted: [],
-  seen: [],
-  markSeen: (id) => set((s) => (s.seen.includes(id) ? s : { seen: [...s.seen, id] })),
   pickerOpen: false,
   openPicker: () => set({ pickerOpen: true }),
   closePicker: () => set({ pickerOpen: false }),

@@ -98,6 +98,8 @@ class SpaceMember(Base):
     joined_via: Mapped[str | None] = mapped_column(Text)
     # their friends may see they're here; off until they say so. Nobody else outside the space ever can
     shown: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    # when they last looked at its posts: only later ones give it a dot. Only for their own eyes
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (Index("ix_space_members_user", "user_id"),)
 

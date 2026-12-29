@@ -15,6 +15,7 @@ import { needsOpening } from '@/features/journal/lockStore';
 import { BackIcon, PenIcon } from '@/app/shell/icons';
 import { useRefreshRooms, useRoomView } from './hooks';
 import { arrived, forget, sayAgain, sayInRoom, useOutbox, type Outgoing } from './outbox';
+import { RoomAbout } from './RoomAbout';
 import { codeError, RoomCode, shareRoom, spaced, useComeIn } from './RoomCode';
 import { RoomLine } from './RoomLine';
 import { useRoomUi } from './roomStore';
@@ -28,7 +29,7 @@ import { EmojiButton, EmojiPanel } from '@/features/emoji/EmojiPanel';
 import { useEmojiSheet, useWithCodes } from '@/features/emoji/data';
 import { madeIn, plainEmojis, spoken } from '@/features/emoji/text';
 
-type Tab = 'chat' | 'kept' | 'host';
+type Tab = 'chat' | 'about' | 'kept' | 'host';
 
 const ghost =
   'min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-3.5 text-sm font-bold text-ink disabled:opacity-50';
@@ -244,6 +245,7 @@ export function RoomScreen() {
   const asks = !!room.hostApprovesTime && !view.isHost;
   const tabs: [Tab, string][] = [
     ['chat', 'Chat'],
+    ['about', 'About'],
     ['kept', `Kept${kept ? ` · ${kept}` : ''}`],
     ...(view.isHost
       ? ([['host', view.pinRequests.length ? `Host tools · ${view.pinRequests.length}` : 'Host tools']] as [
@@ -296,11 +298,9 @@ export function RoomScreen() {
       </header>
 
       <div className="flex-none border-b-2 border-dashed border-line bg-paper">
-        {/* with the keyboard up there's no room for this: the chat and what you're writing come first */}
-        <p className={tight ? 'sr-only' : 'm-0 line-clamp-2 px-4 pt-2 text-[14px] leading-snug'}>
-          <span className="text-muted">On the table:</span> <b>{room.topic || 'Whatever comes up'}</b>
-        </p>
-        <div className={tight ? 'hidden' : 'nm-scroll flex gap-1.5 overflow-x-auto px-3 pt-1'}>
+        {/* with the keyboard up there's no room for this: the chat and what you're writing come first. About has
+            them all round its table */}
+        <div className={tight || tab === 'about' ? 'hidden' : 'nm-scroll flex gap-1.5 overflow-x-auto px-3 pt-3'}>
           {view.joined ? <InviteButton room={room} /> : null}
           {room.faces.map((p) => (
             <button
@@ -512,6 +512,16 @@ export function RoomScreen() {
               <OnItsWay key={o.key} o={o} again={() => sayAgain(o, () => refresh(id))} />
             ))}
           </div>
+        ) : null}
+
+        {tab === 'about' ? (
+          <RoomAbout
+            room={room}
+            spaceName={room.spaceName || spaceName}
+            colour={spaces.find((s) => s.id === room.spaceId)?.colour}
+            isHost={view.isHost}
+            now={now}
+          />
         ) : null}
 
         {tab === 'kept' ? (

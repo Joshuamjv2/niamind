@@ -180,6 +180,10 @@ export const spacesMock = {
     const all = PEOPLE.filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
     return wait(all.filter((p) => !kept.includes(p.handle)).slice(0, 6));
   },
+  sawSpaces: async (ids: string[]) => {
+    for (const s of db.spaces) if (ids.includes(s.id)) s.fresh = false;
+    return wait(true, 20);
+  },
   addKeeper: async (spaceId: string, handle: string) => {
     const s = db.spaces.find((x) => x.id === spaceId);
     const h = handle.startsWith('@') ? handle : `@${handle}`;

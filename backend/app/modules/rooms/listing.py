@@ -35,6 +35,7 @@ from app.modules.rooms.models import (
     RoomReaction,
 )
 from app.modules.rooms.schemas import (
+    CAP_MAX,
     MessageOut,
     NoteOut,
     ReactionOut,
@@ -47,7 +48,11 @@ from app.modules.safety.rules import apart_ids
 from app.modules.spaces.models import Space
 
 
-async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[RoomOut]:
+async def _out(
+    db: AsyncSession, rooms: list[Room], user_id: uuid.UUID, everyone: bool = False
+) -> list[RoomOut]:
+    """`everyone`: all who are talking, for the room itself; a list shows the first few."""
+    most = CAP_MAX if everyone else FACES
     if not rooms:
         return []
     ids = [r.id for r in rooms]
@@ -103,7 +108,7 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
         )
     }
     people = await people_by_id(
-        db, {u for v in hosts.values() for u in v} | {u for v in faces.values() for u in v[:FACES]}
+        db, {u for v in hosts.values() for u in v} | {u for v in faces.values() for u in v[:most]}
     )
 
     passes = set(
@@ -131,12 +136,13 @@ async def _out(db: AsyncSession, rooms: list[Room], user_id: uuid.UUID) -> list[
             hosts=ps(hosts[r.id]),
             cap=r.cap,
             here=here.get(r.id, 0),
-            faces=ps(faces[r.id][:FACES]) if inside(r) else [],
+            faces=ps(faces[r.id][:most]) if inside(r) else [],
             private=r.code is not None,
             weekly=r.weekly_tz is not None,
             let_in=inside(r),
             code=r.code if user_id in hosts[r.id] else None,
             starts_at=None if _started(r, now) else r.starts_at,
+            opened_at=(r.starts_at or r.created_at) if _started(r, now) else None,
             going=r.id in going,
             in_line=r.id in line,
             closing=_closing_since(r, now) is not None,
@@ -252,7 +258,7 @@ async def _reactions(
 
 async def view(db: AsyncSession, user_id: uuid.UUID, room_id: uuid.UUID) -> RoomViewOut:
     room = await _room(db, user_id, room_id)
-    (out,) = await _out(db, [room], user_id)
+    (out,) = await _out(db, [room], user_id, everyone=True)
     m = await _membership(db, user_id)
     joined = m is not None and m.room_id == room.id
     host = await _is_host(db, room.id, user_id)

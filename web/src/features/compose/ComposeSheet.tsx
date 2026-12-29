@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk } from '@/data/api';
 import { Button, Chip, Sheet, useToast, useStillHere } from '@/ui';
+import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRoomUi, type ComposeDraft, type ComposeStart } from '@/features/rooms/roomStore';
 import { MOODS, PLAIN_POST, wordsStyle, type Look } from '@/features/journal/look';
@@ -24,7 +25,9 @@ export function ComposeSheet() {
   const { composeSpace, composeDraft, composeStart, closeCompose: close } = useRoomUi();
   return (
     <Sheet open={composeSpace !== undefined} onClose={close} title="Post to a space" size="tall">
-      <Form initialSpace={composeSpace ?? null} draft={composeDraft} start={composeStart} />
+      <JoinFirst close={close}>
+        {(joined) => <Form initialSpace={joined ?? composeSpace ?? null} draft={composeDraft} start={composeStart} />}
+      </JoinFirst>
     </Sheet>
   );
 }

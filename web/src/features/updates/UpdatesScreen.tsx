@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, clock, qk, type Update } from '@/data/api';
 import { NO_LINES } from '@/features/spaces/messages';
 import { SEND_LINES } from '@/features/feed/sendLines';
+import { PushRow } from '@/features/push/PushRow';
 import { BackIcon } from '@/app/shell/icons';
 import { DidNotLoad, EmptyPage, Waiting } from '@/ui';
 
@@ -30,6 +31,7 @@ export function UpdatesScreen() {
         </Link>
         <h1 className="m-0 font-display text-2xl font-bold tracking-tight">Updates</h1>
       </header>
+      <PushRow />
       {isPending ? <Waiting as="list" n={4} className="mt-3" /> : null}
       {isError ? <DidNotLoad error={error} again={refetch} /> : null}
       {items && !items.length ? <EmptyPage art="quiet" line="All quiet" /> : null}

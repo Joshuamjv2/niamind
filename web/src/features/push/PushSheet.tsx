@@ -67,7 +67,7 @@ function Step({ step }: { step: PushStep }) {
     case 'hello':
       return (
         <>
-          <P>For letters and friend requests, even when Niamind is closed.</P>
+          <P>For letters, friends, rooms and spaces, even when Niamind is closed. Never for likes or comments.</P>
           {on}
         </>
       );

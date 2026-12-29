@@ -10,7 +10,7 @@ const short = (s: Space) => s.title.split(',')[0];
 const SEARCH_FROM = 7;
 
 /** Posts and rooms can go in it: approved, and enough people have joined. Anything else is never offered or picked. */
-const ready = (s: Space) => s.status === 'open' && !s.gathering;
+export const ready = (s: Space) => s.status === 'open' && !s.gathering;
 
 /** The space to use when none is picked yet: a favourite, else the first one you are in. */
 export function useDefaultSpace(initial: string | null): { spaces: Space[]; fallback: string | null } {

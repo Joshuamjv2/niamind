@@ -5,12 +5,14 @@ it can be found, read about and joined, like any other. Once it has opened it st
 """
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError
 from app.modules.limits import service as limits
+from app.modules.push import service as push
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.updates import service as updates
 
@@ -40,22 +42,25 @@ async def starts(db: AsyncSession, space: Space) -> None:
     space.gathering = await _people(db, space.id) < space.opens_with
 
 
-async def joined(db: AsyncSession, space: Space) -> None:
-    """Someone came in. If that's enough, it opens and everyone in it hears. The caller commits."""
+async def joined(db: AsyncSession, space: Space, who: uuid.UUID | None = None) -> None:
+    """Someone came in. If that's enough, it opens and everyone in it hears; on their phones too, except `who`
+    just joined and is looking at it. The caller commits."""
     if not space.gathering:
         return
     # two people joining at once are counted one after the other
     await db.refresh(space, with_for_update=True)
     if space.gathering and await _people(db, space.id) >= (space.opens_with or 1):
-        await _opens(db, space)
+        await _opens(db, space, who)
 
 
-async def _opens(db: AsyncSession, space: Space) -> None:
+async def _opens(db: AsyncSession, space: Space, but: uuid.UUID | None) -> None:
     space.gathering = False
     for person in list(
         await db.scalars(select(SpaceMember.user_id).where(SpaceMember.space_id == space.id))
     ):
         updates.tell(db, person, "space_opened", space=space.slug, title=space.title)
+        if person != but:
+            push.later(db, person, "space_opened", space.id, space.title, datetime.now(UTC))
 
 
 def check(space: Space) -> None:

@@ -126,6 +126,7 @@ type RoomDto = {
   here: number;
   faces: PersonDto[];
   starts_at: string | null;
+  opened_at?: string | null;
   going: boolean;
   in_line: boolean;
   closing: boolean;
@@ -330,6 +331,7 @@ const room = (r: RoomDto): Room => ({
   closing: r.closing,
   ...(r.closes_at ? { closesAt: Date.parse(r.closes_at) } : {}),
   ...(r.space_name ? { spaceName: r.space_name } : {}),
+  ...(r.opened_at ? { openedAt: Date.parse(r.opened_at) } : {}),
   ...(r.ends_at ? { endsAt: Date.parse(r.ends_at) } : {}),
   ...(r.host_approves_time ? { hostApprovesTime: true } : {}),
   ...(r.private ? { private: true, locked: r.let_in === false } : {}),
@@ -426,6 +428,7 @@ export const httpApi = {
     (await call<PersonDto[]>(`/v1/spaces/${enc(id)}/could-keep?q=${enc(q)}`)).map(person),
   removeKeeper: (spaceId: string, handle: string) =>
     call<void>(`/v1/spaces/${enc(spaceId)}/keepers/${enc(handle.replace(/^@/, ''))}`, { method: 'DELETE' }),
+  sawSpaces: (spaces: string[]) => call<void>('/v1/spaces/seen', { method: 'POST', body: { spaces } }),
   leaveSpace: (id: string) => call<void>(`/v1/spaces/${enc(id)}/leave`, { method: 'POST' }),
   createSpace: (input: CreateSpaceInput) =>
     call<{ id: string; status: 'open' | 'waiting' }>('/v1/spaces', { method: 'POST', body: input }),
@@ -600,6 +603,8 @@ export const httpApi = {
   dismissPin: (msgId: string) => call<void>(`/v1/me/room/messages/${enc(msgId)}/suggest-pin`, { method: 'DELETE' }),
   shareRoomNote: (text: string) => call<void>('/v1/me/room/notes', { method: 'POST', body: { text } }),
   toggleLine: async (id: string) => (await call<{ on: boolean }>(`/v1/rooms/${enc(id)}/line`, { method: 'POST' })).on,
+  setRoomAbout: (about: { title: string; topic: string }) =>
+    call<void>('/v1/me/room/about', { method: 'PUT', body: about }),
   moveRoom: (id: string, starts: number) =>
     call<void>(`/v1/rooms/${enc(id)}`, { method: 'PATCH', body: { starts_at: new Date(starts).toISOString() } }),
   cancelRoom: (id: string, onlyThis = false) =>

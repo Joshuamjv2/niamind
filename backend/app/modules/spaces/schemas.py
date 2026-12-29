@@ -258,6 +258,10 @@ class NameIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)  # the waiting name being answered
 
 
+class SeenIn(BaseModel):
+    spaces: list[str] = Field(min_length=1, max_length=50)  # slugs
+
+
 class InviteIn(BaseModel):
     to: list[uuid.UUID] = Field(min_length=1, max_length=50)
 

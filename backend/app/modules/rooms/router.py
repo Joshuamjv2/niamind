@@ -24,6 +24,7 @@ from app.modules.rooms.schemas import (
     OpenRoomIn,
     OutsideOut,
     ReactIn,
+    RoomAboutIn,
     RoomOut,
     RoomViewOut,
     ToggleOut,
@@ -181,6 +182,15 @@ async def set_cap(body: CapIn, db: Session, user: CurrentUser) -> CapOut:
     cap = await service.set_cap(db, user.id, body.cap)
     await _inside(db, user.id, list_too=True)
     return CapOut(cap=cap)
+
+
+@mine.put("/about", status_code=204)
+async def set_about(body: RoomAboutIn, db: Session, user: CurrentUser, redis: Cache) -> Response:
+    """Hosts only: its name and what it's about, while it's on."""
+    await ratelimit.enforce(redis, f"rl:room-about:{user.id}", 20, 3600)
+    await service.set_about(db, user.id, body.title, body.topic)
+    await _inside(db, user.id, list_too=True)
+    return NO_CONTENT
 
 
 @mine.post("/code", response_model=CodeOut)

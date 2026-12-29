@@ -142,3 +142,21 @@ it('on an iPhone with an empty journal: straight to the steps', async () => {
   await userEvent.click(await toggle(/On this device/));
   expect(within(await dialog('Add Niamind to your Home Screen')).getAllByRole('listitem')).toHaveLength(3);
 });
+
+it('Updates offers them until they’re on, or you say no thanks', async () => {
+  const p = phone('ready');
+  const first = renderApp('/updates');
+  const row = within(await screen.findByRole('region', { name: 'Notifications' }));
+  await userEvent.click(row.getByRole('button', { name: 'Turn on' }));
+  await waitFor(() => expect(p.on).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull());
+  first.unmount();
+  for (const k of Object.keys(localStorage)) if (k.startsWith('niamind.push')) localStorage.removeItem(k);
+  const second = renderApp('/updates');
+  await userEvent.click(await screen.findByRole('button', { name: 'No thanks' }));
+  second.unmount();
+  renderApp('/updates');
+  await screen.findByRole('region', { name: 'Today' });
+  await waitFor(() => expect(usePush.getState().key).toBeTruthy());
+  expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
+});

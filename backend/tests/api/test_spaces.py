@@ -231,3 +231,29 @@ async def test_inviting_friends_tells_them_once_and_you_nothing(client: httpx.As
     assert (await client.post(url, headers=me[0], json={"to": [stranger[1]]})).status_code == 403
     # only from inside the space
     assert (await client.post(url, headers=friend[0], json={"to": [me[1]]})).status_code == 403
+
+
+async def test_a_dot_goes_once_you_have_looked_and_stays_gone(client: httpx.AsyncClient) -> None:
+    a, b, c = [bearer(await signup(client, n)) for n in (1, 2, 3)]
+    for h in (a, b, c):
+        await client.post("/v1/spaces/night-owls/join", headers=h)
+
+    async def fresh(h: dict[str, str]) -> bool:
+        mine = (await client.get("/v1/spaces?joined=true", headers=h)).json()
+        return bool(next(s for s in mine if s["id"] == "night-owls")["fresh"])
+
+    async def post(text: str) -> None:
+        body = {"space_id": "night-owls", "kind": "words", "text": text}
+        assert (await client.post("/v1/posts", headers=a, json=body)).status_code == 201
+
+    await post("one")
+    assert await fresh(b) and await fresh(c) and not await fresh(a)
+    r = await client.post("/v1/spaces/seen", headers=b, json={"spaces": ["night-owls", "nope"]})
+    assert r.status_code == 204
+    assert not await fresh(b) and await fresh(c)  # each person their own
+    await post("two")
+    assert await fresh(b)
+    # nothing to see from someone you blocked: no dot for it either
+    who = (await client.get("/v1/me", headers=a)).json()["id"]
+    assert (await client.put(f"/v1/people/{who}/block", headers=c)).status_code < 300
+    assert not await fresh(c)

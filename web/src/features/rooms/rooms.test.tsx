@@ -174,8 +174,8 @@ describe('hosting', () => {
       (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
     );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
-    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Sunday check-in');
-    await userEvent.type(within(sheet).getByLabelText('On the table'), 'One good thing');
+    await userEvent.type(await within(sheet).findByLabelText('Room name'), 'Sunday check-in');
+    await userEvent.type(within(sheet).getByLabelText('What it’s about'), 'One good thing');
     await userEvent.click(within(sheet).getByRole('button', { name: 'More people' }));
     expect(within(sheet).getByRole('button', { name: '1 hour', pressed: true })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: '30 min' }));
@@ -185,6 +185,17 @@ describe('hosting', () => {
     const r = await screen.findByRole('region', { name: 'Sunday check-in' });
     expect(within(r).getByText(/ends in 30 min/)).toBeInTheDocument();
     expect(within(r).queryByRole('region', { name: 'Add time' })).not.toBeInTheDocument();
+    // About: what it's for, who's at the table, and the host can change it
+    await userEvent.click(within(r).getByRole('button', { name: 'About' }));
+    expect(within(r).getByText('One good thing')).toBeInTheDocument();
+    expect(within(within(r).getByRole('region', { name: 'At the table' })).getByText('Host')).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'Edit' }));
+    const about = within(await screen.findByRole('dialog', { name: 'What it’s about' }));
+    await userEvent.clear(about.getByLabelText('What it’s about'));
+    await userEvent.type(about.getByLabelText('What it’s about'), 'Two good things');
+    await userEvent.click(about.getByRole('button', { name: 'Save' }));
+    expect(await within(r).findByText('Two good things')).toBeInTheDocument();
+    await userEvent.click(within(r).getByRole('button', { name: 'Chat' }));
     await userEvent.type(within(r).getByRole('textbox', { name: 'Write a message' }), 'Welcome in.');
     await userEvent.click(within(r).getByRole('button', { name: 'Send' }));
     await userEvent.click(await within(r).findByRole('button', { name: 'Welcome in.' }));
@@ -206,8 +217,8 @@ describe('hosting', () => {
       (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
     );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
-    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Short one');
-    await userEvent.type(within(sheet).getByLabelText('On the table'), 'Quick hello');
+    await userEvent.type(await within(sheet).findByLabelText('Room name'), 'Short one');
+    await userEvent.type(within(sheet).getByLabelText('What it’s about'), 'Quick hello');
     await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     const r = await screen.findByRole('region', { name: 'Short one' }, { timeout: 3000 });
     await userEvent.click(within(r).getByRole('button', { name: /^Host tools/ }));
@@ -319,8 +330,10 @@ describe('posting', () => {
       (await within(await screen.findByRole('main')).findAllByRole('button', { name: 'Open a room' }))[0]!,
     );
     const sheet = await screen.findByRole('dialog', { name: 'Open a room' });
-    expect(within(sheet).getByRole('button', { name: 'Anyone inside adds it', pressed: true })).toBeInTheDocument();
-    await userEvent.type(within(sheet).getByLabelText('Room name'), 'Careful one');
+    expect(
+      await within(sheet).findByRole('button', { name: 'Anyone inside adds it', pressed: true }),
+    ).toBeInTheDocument();
+    await userEvent.type(await within(sheet).findByLabelText('Room name'), 'Careful one');
     await userEvent.click(within(sheet).getByRole('button', { name: 'I say yes first' }));
     await press(() => within(sheet).getByRole('button', { name: 'Open the room' }));
     await waitFor(() => expect(open).toHaveBeenCalled());

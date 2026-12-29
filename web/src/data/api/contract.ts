@@ -77,6 +77,8 @@ export interface NiamindApi {
   couldKeep(spaceId: string, q: string): Promise<Person[]>;
   removeKeeper(spaceId: string, handle: string): Promise<unknown>;
   leaveSpace(id: string): Promise<unknown>;
+  /** You've looked at what's new in these. */
+  sawSpaces(ids: string[]): Promise<unknown>;
   /** waiting: the team has a look first */
   createSpace(input: CreateSpaceInput): Promise<{ id: string; status: 'open' | 'waiting' }>;
   /** After a no: changed, and back to the team. */
@@ -178,6 +180,8 @@ export interface NiamindApi {
   cancelRoom(id: string, onlyThis?: boolean): Promise<unknown>;
   openRoom(input: OpenRoomInput): Promise<string>;
   setRoomCap(cap: number): Promise<number>;
+  /** Its host, while it's on: its name, and what it's about. */
+  setRoomAbout(about: { title: string; topic: string }): Promise<unknown>;
   closeRoom(): Promise<unknown>;
   /** where the host approves added time, anyone else only asks (asked: true, endsAt unchanged) */
   moreRoomTime(minutes: number): Promise<{ endsAt: number; asked: boolean }>;

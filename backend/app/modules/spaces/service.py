@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, exists, func, or_, select
+from sqlalchemy import update as change
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -126,7 +127,7 @@ async def _out(
         )
     )
     now = datetime.now(UTC)
-    # live: a room is on right now; fresh: someone else posted in the last day
+    # live: a room is on right now; fresh: someone else posted in the last day, since you last looked
     live = set(
         await db.scalars(
             select(Room.space_id).where(
@@ -138,9 +139,16 @@ async def _out(
     )
     fresh = set(
         await db.scalars(
-            select(Post.space_id).where(
+            select(Post.space_id)
+            .outerjoin(
+                SpaceMember,
+                and_(SpaceMember.space_id == Post.space_id, SpaceMember.user_id == user_id),
+            )
+            .where(
                 Post.space_id.in_(ids),
                 Post.author_id != user_id,
+                ~kept_apart(user_id, Post.author_id),
+                or_(SpaceMember.seen_at.is_(None), Post.created_at > SpaceMember.seen_at),
                 Post.private.is_(False),
                 Post.removed_at.is_(None),
                 Post.created_at > now - timedelta(days=1),
@@ -389,7 +397,20 @@ async def join(
         )
     db.add(SpaceMember(space_id=space.id, user_id=user_id, joined_via=via, shown=shown))
     await asking.forget(db, space, user_id)
-    await gathering.joined(db, space)
+    await gathering.joined(db, space, user_id)
+    await db.commit()
+
+
+async def seen(db: AsyncSession, user_id: uuid.UUID, slugs: list[str]) -> None:
+    """You've looked at what's posted in these: no dot until something newer."""
+    await db.execute(
+        change(SpaceMember)
+        .where(
+            SpaceMember.user_id == user_id,
+            SpaceMember.space_id.in_(select(Space.id).where(Space.slug.in_(slugs))),
+        )
+        .values(seen_at=func.now())
+    )
     await db.commit()
 
 

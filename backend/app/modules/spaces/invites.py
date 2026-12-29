@@ -1,6 +1,7 @@
 """Inviting friends to a space you're in: one quiet line under their bell, once. Nothing says who came or who didn't."""
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from app.errors import forbidden
 from app.modules.accounts.models import User
 from app.modules.accounts.people import PersonOut, people_by_id
 from app.modules.circle.service import friend_ids
+from app.modules.push import service as push
 from app.modules.safety.models import SpaceRemoval
 from app.modules.safety.rules import kept_apart
 from app.modules.spaces.models import SpaceMember
@@ -63,5 +65,13 @@ async def invite(db: AsyncSession, me: User, slug: str, to: set[uuid.UUID]) -> N
             by=str(me.id),
             space=space.slug,
             title=space.title,
+        )
+        push.later(
+            db,
+            person,
+            "space_invite",
+            space.id,
+            f"{me.display_name} invited you to {space.title}",
+            datetime.now(UTC),
         )
     await db.commit()

@@ -10,6 +10,7 @@ import { api, qk, FEED_PAGE } from '@/data/api';
 import { Button, DidNotLoad, Dots, emptyLink, EmptyPage, Lock, QuickMenu, Sheet, useToast, Waiting } from '@/ui';
 import { useSpaces } from '@/features/spaces/store';
 import { SpaceChips } from '@/features/spaces/SpaceChips';
+import { useRooms } from '@/features/rooms/hooks';
 import { RoomsBlock } from '@/features/rooms/RoomsBlock';
 import { useRoomUi } from '@/features/rooms/roomStore';
 import { FirstPost } from './FirstPost';
@@ -22,6 +23,7 @@ import { useCreate } from '@/features/create/createStore';
 import { FoldSection } from '@/ui';
 import { sharePage } from '@/features/spaces/sharePage';
 import { markFeedSeen } from './feedSeen';
+import { OnScreen, useSaw } from './saw';
 import { useOverscroll } from './useOverscroll';
 import { rememberPostOrder } from './postNav';
 import { ToOpen } from '@/features/spaces/ToOpen';
@@ -33,13 +35,10 @@ export function FeedScreen() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { muted, markSeen, openPicker } = useSpaces();
+  const { muted, openPicker } = useSpaces();
   const { compose, startRoom } = useRoomUi();
   const editSpace = useCreate((s) => s.editSpace);
   const invite = useCreate((s) => s.invite);
-  useEffect(() => {
-    if (space) markSeen(space);
-  }, [space, markSeen]);
   const mine = useQuery({
     queryKey: qk.spaces,
     queryFn: api.spaces,
@@ -65,6 +64,15 @@ export function FeedScreen() {
     if (!space) markFeedSeen(newest);
   }, [space, newest]);
   const here = spaces.find((s) => s.id === space);
+  // its posts are on the screen: its dot goes, here and wherever else they're signed in
+  const saw = useSaw();
+  const shown = !!posts;
+  const isNew = !!here?.fresh;
+  useEffect(() => {
+    if (space && shown && isNew) saw(space);
+  }, [space, shown, isNew, saw]);
+  const { data: rooms } = useRooms();
+  const noRooms = !!rooms && !rooms.some((r) => r.spaceId === space);
   const joinedOpen = spaces.filter((s) => s.joined && s.status === 'open').length;
   const suggest = !here && !!mine.data && joinedOpen < SUGGEST_UNDER;
   const { coming: suggestionsComing } = useSpacesForYou(suggest);
@@ -193,8 +201,11 @@ export function FeedScreen() {
           <AskingBack space={here} />
           {here.gathering ? null : (
             <>
-              <h2 className="nm-heading mt-7">Rooms</h2>
-              <RoomsBlock spaceId={here.id} hasOpen />
+              {/* no rooms: wide screens say so once, in the rooms list on the right */}
+              <div className={noRooms ? 'xl:hidden' : undefined}>
+                <h2 className="nm-heading mt-7">Rooms</h2>
+                <RoomsBlock spaceId={here.id} hasOpen />
+              </div>
               <h2 className="nm-heading mt-7">Posts</h2>
             </>
           )}
@@ -234,7 +245,13 @@ export function FeedScreen() {
         )
       ) : null}
       {(suggestionsComing ? undefined : posts)?.map((p) => (
-        <PostCard key={p.id} post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />
+        <OnScreen
+          key={p.id}
+          watch={!space && !!spaces.find((s) => s.id === p.spaceId)?.fresh}
+          seen={() => saw(p.spaceId)}
+        >
+          <PostCard post={p} author={p.author} space={spaces.find((s) => s.id === p.spaceId)} />
+        </OnScreen>
       ))}
       {posts && posts.length > 0 && !suggestionsComing && feed.hasNextPage ? (
         <div className="mt-6 flex justify-center">

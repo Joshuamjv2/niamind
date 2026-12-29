@@ -17,9 +17,9 @@ const glyph =
  * With one or two, a "Find a space" tile keeps the row from looking empty.
  */
 export function SpaceTiles() {
-  const { favourites, seen, muted, openPicker } = useSpaces();
+  const { favourites, muted, openPicker } = useSpaces();
   const { data: spaces = [], isPending } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
-  const status = (s: Space) => spaceStatus(s, seen, muted);
+  const status = (s: Space) => spaceStatus(s, muted);
   const ranked = [...spaces].sort(
     (a, b) =>
       Number(favourites.includes(b.id)) - Number(favourites.includes(a.id)) ||

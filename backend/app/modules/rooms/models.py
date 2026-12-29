@@ -67,7 +67,7 @@ class Room(Base):
     __table_args__ = (
         CheckConstraint("cap between 2 and 50", name="cap_range"),
         CheckConstraint("char_length(title) between 1 and 60", name="title_length"),
-        CheckConstraint("char_length(topic) <= 140", name="topic_length"),
+        CheckConstraint("char_length(topic) <= 500", name="topic_length"),
         CheckConstraint("porch or space_id is not null", name="space_unless_porch"),
         Index("ix_rooms_space", "space_id"),
         Index("uq_rooms_code", "code", unique=True),

@@ -11,7 +11,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.config import get_settings
 from app.db import SessionLocal
@@ -19,6 +19,8 @@ from app.modules.push import service, webpush
 from app.modules.push.models import PushDevice, PushWaiting
 from tests.api.test_circle import friends
 from tests.api.test_circle import person as someone
+from tests.api.test_gathering import join, number, start
+from tests.api.test_safety import staff
 
 REAL_WAIT = service.wait_until
 pytestmark = pytest.mark.usefixtures("seeded")
@@ -257,3 +259,57 @@ async def test_off_until_the_key_is_set(
     assert r.status_code == 503
     await friends(client, a, b)
     assert await waiting() == 0
+
+
+async def test_a_sent_post_and_an_invitation_to_a_space(client: httpx.AsyncClient) -> None:
+    a, b = await someone(client, 1, "night-owls"), await someone(client, 2, "night-owls")
+    await friends(client, a, b)
+    async with SessionLocal() as db:
+        await db.execute(delete(PushWaiting))
+        await db.commit()
+    phone, tablet, post = Browser(1), Browser(2), Post()
+    await turn_on(client, b[0], phone)
+    await turn_on(client, b[0], tablet, hide_names=True)
+    who = (await client.get("/v1/me", headers=a[0])).json()["display_name"]
+
+    async def said() -> tuple[dict[str, str], dict[str, str]]:
+        post.got.clear()
+        assert await post.round() == 2
+        by = {str(r.url): r.content for r in post.got}
+        return phone.open(by[phone.endpoint]), tablet.open(by[tablet.endpoint])
+
+    made = await client.post(
+        "/v1/posts", headers=a[0], json={"space_id": "night-owls", "kind": "words", "text": "hi"}
+    )
+    pid = made.json()["id"]
+    r = await client.post(f"/v1/posts/{pid}/send", headers=a[0], json={"to": [b[1]]})
+    assert r.status_code < 300, r.text
+    named, hidden = await said()
+    assert named["body"] == f"{who} sent you a post" and named["url"].startswith("/sent/")
+    assert hidden["body"] == "Someone sent you a post"
+
+    await client.post("/v1/spaces/slow-mornings/join", headers=a[0], json={"agree_rules": True})
+    invite = {"to": [b[1]]}
+    r = await client.post("/v1/spaces/slow-mornings/invites", headers=a[0], json=invite)
+    assert r.status_code == 204
+    named, hidden = await said()
+    assert named["body"].startswith(f"{who} invited you to ")
+    assert named["url"] == "/space/slow-mornings" and who not in hidden["body"]
+    await client.post("/v1/spaces/slow-mornings/invites", headers=a[0], json=invite)
+    assert await waiting() == 0  # only the first time
+
+
+async def test_everyone_waiting_hears_when_their_space_opens(client: httpx.AsyncClient) -> None:
+    team = await staff(client, 9)
+    a, b = await someone(client, 1), await someone(client, 2)
+    await number(client, team, 2)
+    await start(client, team, a[0])
+    here, there, post = Browser(1), Browser(2), Post()
+    await turn_on(client, a[0], here)
+    await turn_on(client, b[0], there)
+    await hurry()
+    assert await post.round() == 0  # approved, but it isn't open yet
+    await join(client, b[0])
+    assert await post.round() == 1  # not the one who just came in
+    got = here.open(post.got[0].content)
+    assert (got["body"], got["url"]) == ("Early runners is open", "/out-there?space=early-runners")

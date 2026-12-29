@@ -191,6 +191,7 @@ export const roomsMock = {
       inLine: false,
       closing: false,
       ...(input.starts ? { starts: input.starts, startsAt: clock(input.starts) } : {}),
+      ...(input.starts ? {} : { openedAt: Date.now() }),
       endsAt: (input.starts ?? Date.now()) + (input.minutes ?? 60) * 60_000,
       ...(input.hostApprovesTime ? { hostApprovesTime: true } : {}),
       ...(input.private ? { private: true, code: '482913' } : {}),
@@ -202,6 +203,12 @@ export const roomsMock = {
     await roomsMock.joinRoom(id);
     db.speaking = true;
     return id;
+  },
+  setRoomAbout: async (about: { title: string; topic: string }) => {
+    const r = inRoom();
+    if (!r.hosts.includes('me')) throw new Error('not_host');
+    Object.assign(r, about);
+    return wait(true, 40);
   },
   setRoomCap: async (cap: number) => {
     const r = inRoom();

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { api, clock, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS } from '@/data/api';
+import { api, clock, ROOM_CAP_MAX, ROOM_CAP_MIN, ROOM_LENGTHS, ROOM_TOPIC_MAX } from '@/data/api';
 import { Button, Chip, Sheet, useStillHere, useToast } from '@/ui';
+import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
 import { useRefreshRooms } from './hooks';
 import { useRoomUi } from './roomStore';
@@ -19,7 +20,7 @@ export function OpenRoomSheet() {
   const { openRoomSpace, closeOpenRoom: close } = useRoomUi();
   return (
     <Sheet open={openRoomSpace !== undefined} onClose={close} title="Open a room" size="tall">
-      <Form initialSpace={openRoomSpace ?? null} />
+      <JoinFirst close={close}>{(joined) => <Form initialSpace={joined ?? openRoomSpace ?? null} />}</JoinFirst>
     </Sheet>
   );
 }
@@ -92,15 +93,16 @@ function Form({ initialSpace }: { initialSpace: string | null }) {
         maxLength={60}
       />
       <label className={label} htmlFor="room-topic">
-        On the table
+        What it’s about
       </label>
-      <input
+      <textarea
         id="room-topic"
         className="nm-field"
         placeholder="One thing to talk about"
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
-        maxLength={120}
+        rows={3}
+        maxLength={ROOM_TOPIC_MAX}
       />
       <div className="mt-4">
         <SpaceChoice value={spaceId} onChange={setPicked} />

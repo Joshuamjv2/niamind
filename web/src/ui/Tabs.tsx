@@ -5,8 +5,8 @@ export type TabItem<K extends string> = {
   label: ReactNode;
   /** a name for screen readers when the label alone isn't enough ("Reading club, new posts") */
   name?: string;
-  /** a small dot: something new here */
-  dot?: boolean;
+  /** a small dot: something new here (rust), or something on right now (teal) */
+  dot?: boolean | 'live';
 };
 
 /**
@@ -45,7 +45,12 @@ export function Tabs<K extends string>({
               className={`flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap border-b-[3px] bg-transparent px-0 text-[15px] font-bold ${on ? 'border-rust text-ink' : 'border-transparent text-muted'}`}
             >
               {t.label}
-              {t.dot && !on ? <span aria-hidden="true" className="size-2 flex-none rounded-full bg-rust" /> : null}
+              {t.dot && !on ? (
+                <span
+                  aria-hidden="true"
+                  className={`size-2 flex-none rounded-full ${t.dot === 'live' ? 'bg-teal' : 'bg-rust'}`}
+                />
+              ) : null}
             </button>
           );
         })}

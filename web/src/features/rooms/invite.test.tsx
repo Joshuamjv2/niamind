@@ -24,7 +24,7 @@ afterEach(async () => {
 it('a room’s card invites friends, or shares its page', async () => {
   const sent = vi.spyOn(api, 'inviteToRoom');
   renderApp('/out-there?space=night');
-  await userEvent.click(await screen.findByRole('button', { name: /Late night, no talking required/ }));
+  await userEvent.click((await screen.findAllByRole('button', { name: /Late night, no talking required/ }))[0]!);
   const card = within(await screen.findByRole('dialog', { name: /^Join Late night/ }));
   await userEvent.click(card.getByRole('button', { name: 'Invite' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Invite to this room' }));

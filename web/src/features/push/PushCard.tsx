@@ -27,7 +27,7 @@ export function PushCard() {
         on={on}
         disabled={busy}
         label="On this device"
-        sub="Letters and friend requests"
+        sub="Letters, friends, rooms and spaces"
         onChange={(v) => void run(() => (v ? turnOn(user) : pushOff()))}
       />
       {on ? (

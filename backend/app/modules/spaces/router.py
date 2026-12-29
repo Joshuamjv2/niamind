@@ -22,6 +22,7 @@ from app.modules.spaces.schemas import (
     KeeperIn,
     NameIn,
     SayNoIn,
+    SeenIn,
     ShownIn,
     SpaceOut,
     UpdateSpaceIn,
@@ -77,6 +78,13 @@ async def create_space(
     await db.commit()
     _post(tasks, mailer, [*mails])
     return CreatedOut(id=space.slug, status="open" if opens else "waiting")
+
+
+@router.post("/seen", status_code=204)
+async def seen(body: SeenIn, db: Session, user: CurrentUser) -> Response:
+    """You've looked at the posts in these: `fresh` stays off until something newer."""
+    await service.seen(db, user.id, body.spaces)
+    return Response(status_code=204)
 
 
 @router.get("/for-you", response_model=list[SpaceOut])

@@ -104,6 +104,7 @@ const fresh = () => ({
     closesAt?: number;
     startsAt?: string;
     starts?: number;
+    openedAt?: number;
     endsAt?: number;
     hostApprovesTime?: boolean;
     timeAsk?: { minutes: number; by: string };

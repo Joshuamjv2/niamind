@@ -215,6 +215,8 @@ export type Room = {
   closesAt?: number;
   /** the space's name, for showing beside the room ("The porch" for the porch) */
   spaceName?: string;
+  /** when it opened (ms), once it has */
+  openedAt?: number;
   /** when it ends (ms). Not set for the porch, which stays open */
   endsAt?: number;
   /** chosen on opening: added time waits for a host to say yes */
@@ -312,6 +314,7 @@ export const STAMPS_PER_WEEK = 10;
 /** Two people is a room too: meet in a context instead of texting all day. */
 export const ROOM_CAP_MIN = 2;
 export const ROOM_CAP_MAX = 30;
+export const ROOM_TOPIC_MAX = 500;
 export type Relation = 'me' | 'friends' | 'asked' | 'asking' | 'none';
 /** Someone you share a space with, as they are to you. */
 export type PersonCard = {

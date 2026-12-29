@@ -1,5 +1,5 @@
 """Phone notifications: a letter that has arrived, someone asking to be friends, a planned room they said they'd
-come to. Nothing else, ever, unless asked.
+come to, a post a friend sent, an invitation, a space of theirs opening. Never likes or comments.
 
 What to send is written down in the same transaction as the thing it's about; the worker sends it. By then the
 letter may have been read or taken away, so each one is checked again just before it goes.
@@ -22,6 +22,7 @@ from app.modules.circle.models import FriendRequest, Letter
 from app.modules.push import webpush
 from app.modules.push.models import PushDevice, PushWaiting
 from app.modules.rooms.models import Room, RoomGoing, RoomMember
+from app.modules.spaces.models import Space, SpaceMember
 from app.timezones import zone
 
 log = logging.getLogger(__name__)
@@ -39,6 +40,9 @@ Kind = Literal[
     "room_off",
     "room_skip",
     "room_invite",
+    "post_sent",
+    "space_invite",
+    "space_opened",
 ]
 # These are only any use on time. They asked for them by saying they'd come, so they come at night too:
 # a room at eleven needs its reminder at eleven.
@@ -106,7 +110,18 @@ def wait_until(now: datetime, tz_name: str) -> datetime | None:
     return datetime.combine(day, MORNING, tzinfo=here.tzinfo).astimezone(UTC)
 
 
-def words(kind: str, who: str, hide: bool, about: uuid.UUID | None = None) -> dict[str, str]:
+def words(
+    kind: str, who: str, hide: bool, about: uuid.UUID | None = None, space: str = ""
+) -> dict[str, str]:
+    """`space`: the slug, for the ones about a space."""
+    if kind == "post_sent":
+        body = f"{who} sent you a post" if who and not hide else "Someone sent you a post"
+        return {"body": body, "url": f"/sent/{about}"}
+    if kind == "space_invite":
+        return {"body": "Someone invited you to a space" if hide else who, "url": f"/space/{space}"}
+    if kind == "space_opened":
+        body = "A space you're in is open" if hide else f"{who} is open"
+        return {"body": body, "url": f"/out-there?space={space}"}
     if kind == "room_invite":
         body = "Someone invited you to a room" if hide else who
         return {"body": body, "url": f"/rooms/{about}"}
@@ -130,6 +145,16 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
         return lt is not None and lt.opened_at is None and lt.returned_at is None
     if w.kind in ("room_off", "room_skip"):
         return True
+    if w.kind == "post_sent":
+        from app.modules.posts.sending import still_waiting  # it uses this module
+
+        return await still_waiting(db, w.user_id, w.about)
+    if w.kind in ("space_invite", "space_opened"):
+        space = await db.get(Space, w.about, populate_existing=True)
+        inside = await db.get(SpaceMember, (w.about, w.user_id), populate_existing=True)
+        if space is None or space.status != "open":
+            return False
+        return inside is None if w.kind == "space_invite" else inside is not None
     if w.kind == "room_invite":
         room = await db.get(Room, w.about, populate_existing=True)
         there = await db.get(RoomMember, w.user_id, populate_existing=True)
@@ -216,11 +241,15 @@ async def _send_one(
 
     # one notification per room: "it's open" takes the place of "it's soon"
     tag = f"{'room' if w.kind.startswith('room_') else w.kind}-{w.about}"
+    slug = ""
+    if w.kind.startswith("space_"):
+        slug = await db.scalar(select(Space.slug).where(Space.id == w.about)) or ""
     for d in devices:
         if d.quiet and morning is not None and w.kind not in ON_TIME:
             hold(d, morning, w.tries)
             continue
-        message = json.dumps({**words(w.kind, w.who, d.hide_names, w.about), "tag": tag})
+        said = words(w.kind, w.who, d.hide_names, w.about, slug)
+        message = json.dumps({**said, "tag": tag})
         try:
             status = await webpush.send(
                 http, d.endpoint, d.p256dh, d.auth, message.encode(), int(keep.total_seconds())

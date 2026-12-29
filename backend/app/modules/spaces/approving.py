@@ -16,6 +16,7 @@ from app.mail_look import Button, app_url, write
 from app.mailer import Mail
 from app.modules.accounts.models import User, UserStatus
 from app.modules.limits.models import AppLimit
+from app.modules.push import service as push
 from app.modules.safety.service import team_emails
 from app.modules.spaces import gathering
 from app.modules.spaces.models import Space, SpaceMember
@@ -128,6 +129,8 @@ async def _open(db: AsyncSession, space: Space, by: uuid.UUID | None = None) -> 
                 title=space.title,
                 gathering=space.gathering or None,
             )
+            if not space.gathering:
+                push.later(db, person, "space_opened", space.id, space.title, space.opened_at)
 
 
 async def ask_name(db: AsyncSession, space: Space, by: uuid.UUID, title: str) -> None:

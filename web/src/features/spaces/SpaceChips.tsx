@@ -31,7 +31,7 @@ function CompassIcon({ size = 18 }: { size?: number }) {
  */
 export function SpaceChips({ selected }: { selected?: string }) {
   const navigate = useNavigate();
-  const { favourites, seen, muted } = useSpaces();
+  const { favourites, muted } = useSpaces();
   const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const mine = spaces
     .filter((s) => (s.joined && s.status === 'open') || s.id === selected)
@@ -39,7 +39,8 @@ export function SpaceChips({ selected }: { selected?: string }) {
       (a, b) =>
         Number(!favourites.includes(a.id)) - Number(!favourites.includes(b.id)) || a.title.localeCompare(b.title),
     );
-  const anyNew = spaces.some((s) => spaceStatus(s, seen, muted) !== 'caught-up');
+  // posts only: a live room is already in the rooms list
+  const anyNew = spaces.some((s) => s.fresh && !muted.includes(s.id));
 
   return (
     <Tabs
@@ -50,12 +51,13 @@ export function SpaceChips({ selected }: { selected?: string }) {
       items={[
         { k: 'all', label: 'All', dot: !!selected && anyNew },
         ...mine.map((s) => {
-          const st = spaceStatus(s, seen, muted);
+          const st = spaceStatus(s, muted);
           return {
             k: s.id,
             label: s.title.split(',')[0],
             name: `${s.title}${st === 'caught-up' ? '' : st === 'live' ? ', a room is on' : ', new posts'}`,
-            dot: st !== 'caught-up',
+            // teal while a room is on, as in the rooms list; rust for posts, until you've seen them
+            dot: st === 'live' ? ('live' as const) : st === 'new',
           };
         }),
       ]}

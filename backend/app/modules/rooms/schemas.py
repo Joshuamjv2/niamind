@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Literal
@@ -7,11 +8,18 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_val
 from app.modules.accounts.people import PersonOut
 from app.modules.posts.schemas import VoiceRef
 
+TOPIC_MAX = 500
 CAP_MIN, CAP_MAX = 2, 30  # two people is a room too: meet in a context instead of texting all day
 
 
 def _tidy(v: str) -> str:
     return " ".join(v.split())
+
+
+def _tidy_lines(v: str) -> str:
+    """As written, line breaks too, but never more than one empty line in a row."""
+    lines = [_tidy(line) for line in v.strip().splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
 
 
 class RoomOut(BaseModel):
@@ -24,6 +32,7 @@ class RoomOut(BaseModel):
     here: int
     faces: list[PersonOut]  # people who stepped forward to speak; listeners stay unseen
     starts_at: datetime | None  # only while it has not started
+    opened_at: datetime | None = None  # once it has: when
     going: bool
     in_line: bool
     closing: bool
@@ -114,27 +123,35 @@ class MoveIn(BaseModel):
     starts_at: AwareDatetime
 
 
-class OpenRoomIn(BaseModel):
-    space_id: str = Field(min_length=2, max_length=40)
+class RoomAboutIn(BaseModel):
     title: str = Field(min_length=1, max_length=60)
-    topic: str = Field(default="", max_length=140)
+    topic: str = Field(default="", max_length=TOPIC_MAX)  # what it's about
+
+    @field_validator("title")
+    @classmethod
+    def _t(cls, v: str) -> str:
+        return _tidy(v)
+
+    @field_validator("topic")
+    @classmethod
+    def _about(cls, v: str) -> str:
+        return _tidy_lines(v)
+
+    @model_validator(mode="after")
+    def _title(self) -> "RoomAboutIn":
+        if not self.title:
+            raise ValueError("A room needs a name.")
+        return self
+
+
+class OpenRoomIn(RoomAboutIn):
+    space_id: str = Field(min_length=2, max_length=40)
     cap: int = Field(ge=CAP_MIN, le=CAP_MAX)
     starts_at: AwareDatetime | None = None
     minutes: Literal[15, 30, 60, 120] = 60  # how long it runs from when it starts
     host_approves_time: bool = False  # added time waits for a host to say yes
     private: bool = False  # people come in with a code
     weekly: bool = False  # a planned one: again every week, at the same time
-
-    @field_validator("title", "topic")
-    @classmethod
-    def _t(cls, v: str) -> str:
-        return _tidy(v)
-
-    @model_validator(mode="after")
-    def _title(self) -> "OpenRoomIn":
-        if not self.title:
-            raise ValueError("A room needs a name.")
-        return self
 
 
 class MessageIn(BaseModel):

@@ -140,6 +140,15 @@ async def set_cap(db: AsyncSession, user_id: uuid.UUID, cap: int) -> int:
     return room.cap
 
 
+async def set_about(db: AsyncSession, user_id: uuid.UUID, title: str, topic: str) -> None:
+    """Its name, and what it's about."""
+    room = await _hosted(db, user_id)
+    if room.porch:
+        raise AppError("porch", "The porch stays as it is.", 409)
+    room.title, room.topic = title, topic
+    await db.commit()
+
+
 async def close(db: AsyncSession, user_id: uuid.UUID) -> None:
     room = await _hosted(db, user_id)
     if room.porch:
