@@ -11,7 +11,7 @@ x-app: &app
   env_file: .env
   environment: &app-env
     # Redis lives in this compose file, so its address is fixed here rather than in .env
-    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@niamind-redis:6379/0
   networks: [internal]
   init: true
   cap_drop: [ALL]
@@ -87,7 +87,10 @@ services:
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes: [redis-data:/data]
-    networks: [internal]
+    networks:
+      internal:
+        # a name of our own: the API also shares a network with other apps, which may have a "redis" too
+        aliases: [niamind-redis]
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]

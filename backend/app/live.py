@@ -34,6 +34,7 @@ log = logging.getLogger("niamind.live")
 PREFIX = "live:"
 PING_SECONDS = 25
 AUTH_SECONDS = 10
+NUDGE_SECONDS = 1
 
 
 def _default_redis() -> Redis:
@@ -58,9 +59,10 @@ async def nudge(channel: str, **event: Any) -> None:
     """Tell everyone listening on a channel that something changed. Never fails the request: if Redis
     is down, the apps still find out at their next poll."""
     try:
-        await _redis_for().publish(
-            PREFIX + channel, json.dumps({"c": channel, **event}, default=str)
-        )
+        async with asyncio.timeout(NUDGE_SECONDS):  # nobody's request waits long for a nudge
+            await _redis_for().publish(
+                PREFIX + channel, json.dumps({"c": channel, **event}, default=str)
+            )
     except Exception:  # noqa: BLE001 - a missed nudge is harmless
         log.warning("live: could not publish to %s", channel, exc_info=True)
 
