@@ -24,7 +24,7 @@ async def test_a_short_blink_goes_unnoticed(monkeypatch) -> None:  # type: ignor
     ours._client.cache_clear()
     client = ours._client()
     try:
-        asking = asyncio.create_task(client.ping())
+        asking = asyncio.ensure_future(client.ping())
         await asyncio.sleep(0.5)
         assert not asking.done()
         back = await asyncio.start_server(answer, "127.0.0.1", port)
