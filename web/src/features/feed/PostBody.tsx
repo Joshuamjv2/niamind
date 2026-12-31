@@ -1,36 +1,58 @@
+import type { ReactNode } from 'react';
 import type { Post } from '@/data/api';
 import { wordsStyle } from '@/features/journal/look';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { Photo } from '@/features/media/Photo';
 import type { PostPhoto } from '@/data/api';
 import { Emojied } from '@/features/emoji/Emojied';
+import { ReadMore, useShort } from './useShort';
+
+/** A list with more than this shows its first few. */
+const LIST_MOST = 7;
+const LIST_START = 5;
 
 /** What a post says or shows, without its header and buttons. */
-export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhoto?: (i: number) => void }) {
+export function PostBody({
+  post,
+  full,
+  onPhoto,
+  onOpen,
+}: {
+  post: Post;
+  full?: boolean;
+  onPhoto?: (i: number) => void;
+  /** just before "Read more" goes to the post */
+  onOpen?: () => void;
+}) {
+  // among other posts a long one shows its start; on its own page it's all there
+  const short = useShort(!full);
+  const items = post.list?.items ?? [];
+  const cut = !full && items.length > LIST_MOST;
+  const text = (
+    <span ref={short.ref} className={short.className}>
+      <Emojied text={post.text} />
+    </span>
+  );
+  const more = short.long ? <ReadMore id={post.id} onOpen={onOpen} /> : null;
   return (
     <>
-      {post.kind === 'words' && post.words ? <Words post={post} /> : null}
+      {post.kind === 'words' && post.words ? <Words post={post}>{text}</Words> : null}
       {/* words posted without a style (the server allows it): plain text */}
       {post.kind === 'words' && !post.words && post.text ? (
-        <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px]">
-          <Emojied text={post.text} />
-        </p>
+        <p className="mb-0 mt-3 whitespace-pre-wrap text-[17px] [overflow-wrap:anywhere]">{text}</p>
       ) : null}
+      {post.kind === 'words' ? more : null}
       {post.kind === 'voice' && post.voice ? (
         <div className="mt-3">
           <VoicePlayer voice={post.voice} />
-          {post.text ? (
-            <p className="mb-0 mt-2">
-              <Emojied text={post.text} />
-            </p>
-          ) : null}
+          {post.text ? <p className="mb-0 mt-2 [overflow-wrap:anywhere]">{text}</p> : null}
+          {more}
         </div>
       ) : null}
       {post.kind === 'photo' && post.text ? (
-        <p className="mb-0 mt-3 whitespace-pre-wrap">
-          <Emojied text={post.text} />
-        </p>
+        <p className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
       ) : null}
+      {post.kind === 'photo' ? more : null}
       {post.photos?.length ? <Photos photos={post.photos} onOpen={onPhoto} /> : null}
       {post.kind === 'list' && post.list ? (
         <div className="mt-3">
@@ -38,7 +60,7 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
             <Emojied text={post.list.title} />
           </h3>
           <ul className="mb-0 mt-2 grid list-none gap-1.5 p-0">
-            {post.list.items.map((it) => (
+            {(cut ? items.slice(0, LIST_START) : items).map((it) => (
               <li key={it} className="flex gap-2">
                 <span aria-hidden="true" className="text-rust">
                   •
@@ -49,6 +71,7 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
               </li>
             ))}
           </ul>
+          {cut ? <ReadMore id={post.id} onOpen={onOpen} /> : null}
         </div>
       ) : null}
     </>
@@ -56,7 +79,7 @@ export function PostBody({ post, onPhoto }: { post: Post; full?: boolean; onPhot
 }
 
 /** Styled words, the same way as "Style the words" in the composer and the notebook. */
-function Words({ post }: { post: Post }) {
+function Words({ post, children }: { post: Post; children: ReactNode }) {
   const w = post.words!;
   const s = wordsStyle({ font: w.font, size: w.size ?? 'small', align: w.align ?? 'left', bg: w.bg });
   if (w.bg === 'none') {
@@ -67,7 +90,7 @@ function Words({ post }: { post: Post }) {
         className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]"
         style={{ fontFamily: s.fam, fontWeight: s.fw, fontSize: fz, textAlign: s.align, lineHeight: 1.5 }}
       >
-        <Emojied text={post.text} />
+        {children}
       </p>
     );
   }
@@ -88,7 +111,7 @@ function Words({ post }: { post: Post }) {
         padding: s.pad,
       }}
     >
-      <Emojied text={post.text} />
+      {children}
     </p>
   );
 }

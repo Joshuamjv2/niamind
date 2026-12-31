@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { useLocation, useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { BackIcon } from '@/app/shell/icons';
@@ -29,10 +29,17 @@ export function PostScreen() {
   useEffect(() => {
     document.querySelector('main')?.scrollTo?.({ top: 0 });
   }, [id]);
+  // from a post's comment button: straight to its comments, past however long the post is
+  const hash = useLocation({ select: (l) => l.hash });
+  const ready = !!post;
+  useEffect(() => {
+    if (ready && hash === 'comments') document.getElementById('comments')?.scrollIntoView?.();
+  }, [id, hash, ready]);
 
   return (
     <div className="pb-8">
-      <div className="flex items-center gap-2">
+      {/* stays in view, so the next post is never a scroll away */}
+      <div className="sticky -top-2 z-10 -mx-4 -mt-2 flex items-center gap-2 bg-cream px-4 pb-1 pt-2 md:-top-3 md:shadow-[0_-12px_0_var(--color-cream)]">
         <button
           type="button"
           onClick={back}

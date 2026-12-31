@@ -219,7 +219,7 @@ function Thread({
   };
 
   return (
-    <section aria-labelledby="comments-title" id="comments" className="mt-5">
+    <section aria-labelledby="comments-title" id="comments" className="scroll-mt-16 mt-5">
       <h2 id="comments-title" className="nm-heading">
         {roots.length === 0 ? 'comments' : roots.length === 1 ? '1 comment' : `${roots.length} comments`}
       </h2>

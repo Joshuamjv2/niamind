@@ -41,8 +41,9 @@ function Row({ p, space, order }: { p: MyPost; space?: Space; order?: string[] }
   const hasNew = p.newLikes + p.newComments > 0;
   const short = space?.title.split(',')[0] ?? 'the space';
   const [photo, setPhoto] = useState<number | null>(null);
+  const inOrder = () => rememberPostOrder(order ?? [p.id]);
   const open = (hash?: string) => {
-    rememberPostOrder(order ?? [p.id]);
+    inOrder();
     void navigate({ to: '/posts/$id', params: { id: p.id }, ...(hash ? { hash } : {}) });
   };
   return (
@@ -64,7 +65,7 @@ function Row({ p, space, order }: { p: MyPost; space?: Space; order?: string[] }
           {p.private ? 'Only me' : `Public in ${short}`}
         </span>
       </div>
-      <PostBody post={p} onPhoto={setPhoto} />
+      <PostBody post={p} onPhoto={setPhoto} onOpen={inOrder} />
       {p.photos?.length ? (
         // the viewer sits inside the card: tapping in it must not open the post
         <span className="contents" onClick={(e) => e.stopPropagation()}>
