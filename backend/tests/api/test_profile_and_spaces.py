@@ -114,3 +114,14 @@ async def test_plain_face_is_steady_and_shows_to_others(client: httpx.AsyncClien
     again = (await client.get("/v1/me", headers=bearer(a))).json()["profile"]["avatar"]
     assert first == again
     assert (first["beard"], first["glasses"], first["earrings"]) == ("none", "none", "none")
+
+
+async def test_the_app_says_which_time_zone_you_are_in(client: httpx.AsyncClient) -> None:
+    data = await signup(client)
+    assert data["user"]["timezone"] == "Africa/Kampala"  # until the app says
+    url, me = "/v1/me/profile", bearer(data)
+    r = await client.patch(url, headers=me, json={"timezone": "America/Chicago"})
+    assert r.status_code == 200 and r.json()["timezone"] == "America/Chicago"
+    for wrong in ("Mars/Base", "../etc/passwd", ""):
+        assert (await client.patch(url, headers=me, json={"timezone": wrong})).status_code == 422
+    assert (await client.get("/v1/me", headers=me)).json()["timezone"] == "America/Chicago"

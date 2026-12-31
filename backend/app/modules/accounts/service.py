@@ -687,6 +687,8 @@ async def update_profile(db: AsyncSession, user: User, patch: ProfilePatch) -> U
         if fields["display_name"] != user.display_name:
             check_name(fields["display_name"], user.handle)
         user.display_name = fields["display_name"]
+    if fields.get("timezone"):
+        user.timezone = fields["timezone"]
     if fields.get("posts_shareable") is not None:
         user.profile.posts_shareable = fields["posts_shareable"]
     for name in ("bio", "about", "link", "avatar_drawn"):

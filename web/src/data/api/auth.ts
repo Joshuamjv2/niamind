@@ -45,6 +45,7 @@ export const authApi = {
     link?: string;
     avatar_drawn?: Record<string, string> | null;
     posts_shareable?: boolean;
+    timezone?: string;
   }) => api<ApiUser>('/v1/me/profile', { method: 'PATCH', body }),
   checkHandle: (h: string, signal?: AbortSignal) =>
     api<HandleCheck>(`/v1/handles/check?h=${encodeURIComponent(h)}`, { ...none, signal }),

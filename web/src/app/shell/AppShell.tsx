@@ -29,6 +29,7 @@ import { LockSheet } from '@/features/journal/JournalLock';
 import { MoveSheet, useMoveJournal } from '@/features/journal/MoveJournal';
 import { keepJournal } from '@/data/journal/keeper';
 import { useAuth } from '@/features/auth/store';
+import { useTimeZone } from '@/features/auth/useTimeZone';
 import { useNavigate } from '@tanstack/react-router';
 import { pendingJoin } from '@/features/spaces/pendingJoin';
 import { FriendsHereSheet } from '@/features/spaces/FriendsHereSheet';
@@ -65,6 +66,7 @@ export function AppShell() {
   useEffect(() => (me ? keepJournal(me) : undefined), [me]);
   useMoveJournal(me);
   usePushHere(me);
+  useTimeZone();
   return (
     <div
       className="mx-auto flex h-dvh max-w-[480px] flex-col md:max-w-[1320px] md:flex-row md:justify-center md:gap-6 md:px-4"

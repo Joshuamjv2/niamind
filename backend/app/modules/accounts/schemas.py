@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, 
 from app.modules.accounts.avatar import AvatarOut
 from app.modules.accounts.avatar import check as check_face
 from app.security.passwords import HANDLE_RE
+from app.timezones import known_zone
 
 
 class Strict(BaseModel):
@@ -112,6 +113,15 @@ class ProfilePatch(Strict):
     about: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     avatar_drawn: dict[str, str] | None = None
     posts_shareable: bool | None = None
+    # where they are, from their phone: when their letters come, when it's night there
+    timezone: Annotated[str, StringConstraints(max_length=64)] | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, v: str | None) -> str | None:
+        if v is not None and not known_zone(v):
+            raise ValueError("That isn't a time zone we know.")
+        return v
 
     @field_validator("display_name", "bio", "about")
     @classmethod
@@ -160,6 +170,7 @@ class UserOut(BaseModel):
     handle: str
     display_name: str
     profile: ProfileOut
+    timezone: str
     is_staff: bool = False  # the Niamind team: can set up spaces and put people in charge of them
 
 

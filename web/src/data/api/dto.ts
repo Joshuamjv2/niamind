@@ -19,6 +19,7 @@ export type ApiUser = {
   handle: string;
   display_name: string;
   profile: ApiProfile;
+  timezone?: string;
   /** the Niamind team: sets up spaces and puts people in charge of them */
   is_staff?: boolean;
 };

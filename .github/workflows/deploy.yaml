@@ -27,6 +27,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read # the image the backend checks built
 
 env:
   APP_DIR: niamind-api # on the server, relative to the user's home folder
@@ -76,7 +77,27 @@ jobs:
             --exclude '__pycache__/' --exclude '.pytest_cache/' --exclude '.mypy_cache/' --exclude '.ruff_cache/' \
             backend/ vps:$APP_DIR/
 
-      - name: Build and start
+      # The backend checks already built this version and put it in GitHub's registry: the server only downloads it,
+      # so an update doesn't slow the app down. If there's no image for this commit (a run started by hand, after
+      # a push that didn't touch the backend), the next step builds it on the server, as before.
+      - name: Download the image
+        env:
+          TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # works only until this run ends
+        run: |
+          image="ghcr.io/${REPO,,}/api:sha-${TAG::7}"
+          # signed in apart from anything else on the server, and forgotten right after
+          printf '%s' "$TOKEN" | ssh vps "
+            export DOCKER_CONFIG=\$(mktemp -d)
+            trap 'rm -rf \"\$DOCKER_CONFIG\"' EXIT
+            docker login ghcr.io -u github --password-stdin >/dev/null 2>&1 \
+              && docker pull -q $image \
+              && docker tag $image niamind-api:${TAG::12} \
+              && docker image rm $image >/dev/null
+          " || echo "::warning::$image could not be downloaded, so the server builds it."
+
+      - name: Start
         env:
           TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
@@ -135,9 +156,9 @@ jobs:
           compose() { docker compose -p "$PROJECT" -f docker-compose.yml -f deploy/docker-compose.vps.yml "$@"; }
           export IMAGE_TAG="$TAG"
           compose config --quiet
-          compose build --pull
+          docker image inspect "niamind-api:$TAG" >/dev/null 2>&1 || compose build --pull
           # migrations run first (the migrate service); the api and worker wait for them
-          compose up -d --remove-orphans
+          compose up -d --no-build --remove-orphans
           echo "waiting for the API to be healthy…"
           for i in $(seq 1 40); do
             state=$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q api)" 2>/dev/null || echo starting)
@@ -161,8 +182,11 @@ jobs:
         run: |
           domain=$(ssh vps "grep -E '^API_DOMAIN=' ~/$APP_DIR/.env | cut -d= -f2" || true)
           domain=${domain:-api.niamind.com}
-          for i in 1 2 3 4 5; do
-            if curl -fsS --max-time 10 "https://$domain/healthz"; then echo; exit 0; fi
+          # readyz also asks the database and Redis; a run that fails here shows red in Actions
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 10 "https://$domain/readyz"; then echo; exit 0; fi
             sleep 6
           done
-          echo "::warning::https://$domain/healthz did not answer yet (DNS or certificate may still be settling)."
+          curl -sS --max-time 10 "https://$domain/readyz" || true
+          echo "::error::https://$domain/readyz says something is down."
+          exit 1

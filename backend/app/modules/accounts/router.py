@@ -47,6 +47,7 @@ def user_out(user: User) -> UserOut:
         email_verified=user.email_verified_at is not None,
         handle=user.handle,
         display_name=user.display_name,
+        timezone=user.timezone,
         is_staff=user.is_staff,
         profile=ProfileOut(
             bio=p.bio,
