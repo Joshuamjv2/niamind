@@ -39,3 +39,24 @@ it('the comment button goes past a long post to its comments', async () => {
   await screen.findByRole('button', { name: 'Next post' });
   await waitFor(() => expect(to.mock.contexts.some((el) => (el as Element).id === 'comments')).toBe(true));
 });
+
+it('shows four of many photos in the feed, and the last goes to the rest', async () => {
+  const [p] = await api.feed(undefined, []);
+  const photo = (n: number) => ({
+    id: `p${n}`,
+    kind: 'photo',
+    status: 'ready',
+    alt_text: null,
+    width: 1000,
+    height: 800,
+    placeholder: null,
+    variants: [{ width: 1000, height: 800, url: `/p${n}.webp` }],
+    failure_code: null,
+  });
+  const many = { ...p, photos: Array.from({ length: 10 }, (_, n) => photo(n)) };
+  vi.spyOn(api, 'feed').mockResolvedValue([many] as Awaited<ReturnType<typeof api.feed>>);
+  renderApp('/out-there');
+  const rest = await screen.findByRole('link', { name: 'See all 10 photos' });
+  expect(rest).toHaveTextContent('+6');
+  expect(screen.getAllByRole('button', { name: /^Open photo/ })).toHaveLength(3);
+});

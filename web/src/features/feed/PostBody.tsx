@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import type { Post } from '@/data/api';
 import { wordsStyle } from '@/features/journal/look';
 import { VoicePlayer } from '@/features/voice/VoicePlayer';
 import { Photo } from '@/features/media/Photo';
 import type { PostPhoto } from '@/data/api';
 import { Emojied } from '@/features/emoji/Emojied';
-import { ReadMore, useShort } from './useShort';
+import { ReadMore, useShort, useShortList } from './useShort';
 
-/** A list with more than this shows its first few. */
-const LIST_MOST = 7;
-const LIST_START = 5;
+/** Among other posts, the most photos one shows. The last says how many more there are. */
+const PHOTOS_MOST = 4;
 
 /** What a post says or shows, without its header and buttons. */
 export function PostBody({
@@ -25,9 +25,9 @@ export function PostBody({
   onOpen?: () => void;
 }) {
   // among other posts a long one shows its start; on its own page it's all there
-  const short = useShort(!full);
-  const items = post.list?.items ?? [];
-  const cut = !full && items.length > LIST_MOST;
+  // (fewer lines when they're big, or when there are photos to fit in as well)
+  const short = useShort(!full, post.photos?.length ? 3 : post.words?.size === 'big' ? 4 : 6);
+  const list = useShortList(!full);
   const text = (
     <span ref={short.ref} className={short.className}>
       <Emojied text={post.text} />
@@ -53,14 +53,20 @@ export function PostBody({
         <p className="mb-0 mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
       ) : null}
       {post.kind === 'photo' ? more : null}
-      {post.photos?.length ? <Photos photos={post.photos} onOpen={onPhoto} /> : null}
+      {post.photos?.length ? (
+        <Photos photos={post.photos} onOpen={onPhoto} {...(full ? {} : { rest: { id: post.id, onOpen } })} />
+      ) : null}
       {post.kind === 'list' && post.list ? (
         <div className="mt-3">
           <h3 className="m-0 font-display text-lg font-bold">
             <Emojied text={post.list.title} />
           </h3>
-          <ul className="mb-0 mt-2 grid list-none gap-1.5 p-0">
-            {(cut ? items.slice(0, LIST_START) : items).map((it) => (
+          <ul
+            ref={list.ref}
+            className="mb-0 mt-2 grid list-none gap-1.5 overflow-hidden p-0"
+            style={{ maxHeight: list.height }}
+          >
+            {post.list.items.map((it) => (
               <li key={it} className="flex gap-2">
                 <span aria-hidden="true" className="text-rust">
                   •
@@ -71,7 +77,7 @@ export function PostBody({
               </li>
             ))}
           </ul>
-          {cut ? <ReadMore id={post.id} onOpen={onOpen} /> : null}
+          {list.height ? <ReadMore id={post.id} onOpen={onOpen} /> : null}
         </div>
       ) : null}
     </>
@@ -117,29 +123,64 @@ function Words({ post, children }: { post: Post; children: ReactNode }) {
 }
 
 /**
- * A post's photos. One shows in its own shape (very tall ones are trimmed to 4:5);
- * two sit side by side; three put the first across the top; four make a square of squares.
+ * A post's photos. One shows in its own shape (very tall ones are trimmed to 4:5); two sit side by side;
+ * an odd number puts the first across the top. Wide screens get flatter shapes, so they never fill the window.
+ * With `rest`, only the first four show, and the last leads to the others on the post's page.
  */
-export function Photos({ photos, onOpen }: { photos: PostPhoto[]; onOpen?: (i: number) => void }) {
-  const one = photos.length === 1;
-  const p0 = photos[0]!;
+export function Photos({
+  photos,
+  onOpen,
+  rest,
+}: {
+  photos: PostPhoto[];
+  onOpen?: (i: number) => void;
+  rest?: { id: string; onOpen?: () => void };
+}) {
+  const shown = rest ? photos.slice(0, PHOTOS_MOST) : photos;
+  const more = photos.length - shown.length;
+  const one = shown.length === 1;
+  const p0 = shown[0]!;
   const tall = one && (p0.height ?? 1) / (p0.width ?? 1) > 1.25;
   return (
     <div className={['mt-3 grid gap-1.5 overflow-hidden rounded-2xl', one ? '' : 'grid-cols-2'].join(' ')}>
-      {photos.map((m, i) => {
-        const wide = photos.length === 3 && i === 0;
-        const ratio = one ? (tall ? '4 / 5' : undefined) : wide ? '16 / 9' : photos.length === 2 ? '4 / 5' : '1 / 1';
+      {shown.map((m, i) => {
+        const wide = !one && shown.length % 2 === 1 && i === 0;
+        const pair = shown.length === 2;
+        const ratio = one ? (tall ? '4 / 5' : undefined) : wide ? '16 / 9' : pair ? '4 / 5' : '1 / 1';
+        const flatter = one
+          ? 'md:max-h-[440px]'
+          : wide
+            ? 'md:aspect-[21/9]!'
+            : pair
+              ? 'md:aspect-square!'
+              : 'md:aspect-[3/2]!';
         const pic = (
           <Photo
             media={m}
             frameless
             rounded="rounded-none"
-            className={one ? 'w-full md:max-h-[440px]' : undefined}
+            className={`w-full ${flatter}`}
             eager={i === 0}
             {...(ratio ? { ratio } : {})}
             sizes={one || wide ? '(min-width: 640px) 560px, 100vw' : '(min-width: 640px) 280px, 50vw'}
           />
         );
+        if (rest && more && i === shown.length - 1)
+          return (
+            <Link
+              key={m.id}
+              to="/posts/$id"
+              params={{ id: rest.id }}
+              onClick={rest.onOpen}
+              aria-label={`See all ${photos.length} photos`}
+              className="relative block no-underline"
+            >
+              {pic}
+              <span className="absolute inset-0 grid place-items-center bg-ink/55 text-3xl font-bold text-white">
+                +{more}
+              </span>
+            </Link>
+          );
         return onOpen ? (
           <button
             key={m.id}
