@@ -11,7 +11,7 @@ it('friends see you in a space only if you switch it on, as you join or later', 
   const join = vi.spyOn(api, 'joinSpace');
   renderApp('/spaces');
   const card = (await screen.findByRole('heading', { name: 'Slow mornings' })).closest('article') as HTMLElement;
-  await userEvent.click(within(card).getByRole('button', { name: 'Have a look' }));
+  await userEvent.click(within(card).getByRole('button', { name: 'Slow mornings' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Slow mornings' }));
   const on = sheet.getByRole('switch', { name: 'Let my friends see I’m here' });
   expect(on).not.toBeChecked();

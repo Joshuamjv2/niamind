@@ -8,6 +8,7 @@ import { useCurrentRoom, useRefreshRooms, useRooms } from './hooks';
 import { PlannedRoom } from './PlannedRoom';
 import { RoomCode } from './RoomCode';
 import { useRoomUi } from './roomStore';
+import { howMany } from './howMany';
 
 const big = 'w-full min-h-[54px] rounded-full border-[1.5px] border-cream bg-teal text-lg font-bold text-white';
 
@@ -63,7 +64,7 @@ export function JoinRoomSheet() {
           {r.locked ? (
             <>
               <p className="m-0 flex items-center gap-2 text-[17px] font-bold">
-                <Lock size={18} /> Private room · {r.startsAt ? starting(r) : `${r.here} here`}
+                <Lock size={18} /> Private room · {r.startsAt ? starting(r) : howMany(r.here)}
               </p>
               <RoomCode done={close} />
             </>
@@ -75,7 +76,7 @@ export function JoinRoomSheet() {
                     <Avatar a={f.avatar} size={44} />
                   </span>
                 ))}
-                <span className="ml-6 text-[17px] font-bold">{r.startsAt ? starting(r) : `${r.here} here`}</span>
+                <span className="ml-6 text-[17px] font-bold">{r.startsAt ? starting(r) : howMany(r.here)}</span>
               </div>
               <div className="rounded-2xl border-[1.5px] border-cream/50 px-4 py-3.5">
                 <p className="m-0 font-bold">What it’s about</p>

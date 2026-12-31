@@ -237,7 +237,7 @@ function Thread({
                 ))}
               </div>
             ) : !isOpen ? (
-              <div className={thread + ' pb-3'}>
+              <div className="-mt-1 ml-[46px] pb-1.5">
                 <button
                   type="button"
                   aria-label={`Reply to ${r.authorId === 'me' ? 'your comment' : r.author.name}${kids.length ? `, and see ${kids.length === 1 ? '1 reply' : `${kids.length} replies`}` : ''}`}
@@ -245,7 +245,7 @@ function Thread({
                     setOpenRoot(r.id);
                     setReplyText('');
                   }}
-                  className="min-h-10 rounded-full border-[1.5px] border-ink bg-paper px-4 text-sm font-bold text-ink"
+                  className="min-h-10 bg-transparent px-1.5 text-[14px] font-bold text-muted"
                 >
                   {kids.length ? `Reply · ${kids.length === 1 ? '1 reply' : `${kids.length} replies`}` : 'Reply'}
                 </button>

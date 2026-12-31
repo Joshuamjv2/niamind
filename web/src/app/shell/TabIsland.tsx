@@ -14,7 +14,7 @@ const tabs = [
 
 /**
  * Phones: a plain bar along the bottom edge, like most apps. Content scrolls above it, never under it.
- * Icons only; each one is named for screen readers. The + in the middle starts anything.
+ * The + in the middle starts anything.
  */
 export function TabIsland() {
   const { data: letters } = useQuery({ queryKey: qk.letters, queryFn: api.letters });
@@ -26,14 +26,17 @@ export function TabIsland() {
         to={t.to}
         aria-label={t.label}
         activeOptions={{ exact: t.to === '/' }}
-        className="group relative flex h-12 items-center justify-center text-muted"
+        className="group relative flex h-14 flex-col items-center justify-center text-muted"
         activeProps={{ className: '!text-ink', 'aria-current': 'page' }}
       >
-        <span className="grid h-8 w-12 place-items-center rounded-full group-aria-[current=page]:bg-mustard/60">
+        <span className="grid h-7 w-12 place-items-center rounded-full group-aria-[current=page]:bg-mustard/60">
           {t.icon}
         </span>
+        <span aria-hidden="true" className="mt-0.5 text-[11px] font-bold leading-none">
+          {t.label}
+        </span>
         {t.to === '/circle' && unread ? (
-          <span className="absolute right-[calc(50%-18px)] top-1.5">
+          <span className="absolute right-[calc(50%-18px)] top-1">
             <Dot label="A letter has arrived" />
           </span>
         ) : null}
@@ -55,7 +58,7 @@ export function TabIsland() {
             aria-label="Start something"
             aria-haspopup="dialog"
             onClick={openMenu}
-            className="nm-press grid h-9 w-12 place-items-center rounded-[12px] border-[1.5px] border-ink bg-teal text-white"
+            className="nm-press grid h-10 w-[52px] place-items-center rounded-[12px] border-[1.5px] border-ink bg-teal text-white"
           >
             <PlusIcon size={22} />
           </button>

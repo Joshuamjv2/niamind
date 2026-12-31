@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/data/api/auth';
 import type { ApiSession } from '@/data/api/dto';
 import { ago } from '@/data/api/http';
 import { describeError } from '@/features/auth/messages';
-import { useAuth } from '@/features/auth/store';
+import { SheetLine } from './Line';
 import { Button, Sheet, useToast } from '@/ui';
 
 const key = ['auth', 'sessions'] as const;
@@ -58,18 +57,15 @@ export function lines(list: ApiSession[]): Line[] {
   return out;
 }
 
-/** Signing out here, and one line that opens the list of phones and browsers you're signed in on. */
-export function SignedInCard() {
-  const router = useRouter();
+/** One line that opens the list of phones and browsers you're signed in on. */
+export function SignedInLine() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const signOut = useAuth((s) => s.signOut);
   const { data = [] } = useQuery({ queryKey: key, queryFn: authApi.sessions });
   const list = lines(data);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const others = list.filter((s) => !s.here);
-  const here = list.find((s) => s.here);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -85,39 +81,12 @@ export function SignedInCard() {
   };
 
   return (
-    <section className="mt-5 rounded-[22px] border-[1.5px] border-ink bg-paper p-4">
-      <h2 className="m-0 font-display text-[20px] font-bold tracking-tight">Signed in</h2>
-      {list.length ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-haspopup="dialog"
-          className="mt-1.5 flex min-h-16 w-full items-center gap-3 bg-transparent p-0 text-left text-ink"
-        >
-          <Device s={here ?? list[0]!} />
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">{list.length === 1 ? '1 device' : `${list.length} devices`}</span>
-            <span className="block text-sm text-muted">
-              {!others.length ? 'Just this one' : here ? `This one, and ${others.length} more` : 'See them all'}
-            </span>
-          </span>
-          <span aria-hidden="true" className="text-2xl">
-            ›
-          </span>
-        </button>
-      ) : null}
-      <Button
-        variant="secondary"
-        className="mt-2.5"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void signOut().then(() => router.history.push('/auth/login'));
-        }}
-      >
-        Sign out
-      </Button>
-
+    <>
+      <SheetLine
+        label="Signed in"
+        value={!list.length ? '' : list.length === 1 ? 'Just here' : `${list.length} devices`}
+        onOpen={() => setOpen(true)}
+      />
       <Sheet open={open} onClose={() => setOpen(false)} title="Where you’re signed in">
         <ul className="m-0 list-none p-0">
           {list.map((s) => (
@@ -162,6 +131,6 @@ export function SignedInCard() {
           </Button>
         ) : null}
       </Sheet>
-    </section>
+    </>
   );
 }

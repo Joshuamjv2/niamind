@@ -19,6 +19,7 @@ import { RoomAbout } from './RoomAbout';
 import { codeError, RoomCode, shareRoom, spaced, useComeIn } from './RoomCode';
 import { RoomLine } from './RoomLine';
 import { useRoomUi } from './roomStore';
+import { howMany } from './howMany';
 import { useSafety } from '@/features/safety/safetyStore';
 import { endsLabel, inLastMinutes, lengthLabel, useNow } from './roomTime';
 import { VoiceMessage } from '@/features/voice/VoiceMessage';
@@ -308,7 +309,7 @@ export function RoomScreen() {
             {room.title} {room.private ? <Lock /> : null}
           </h1>
           <p className="m-0 mt-0.5 truncate text-[13px] font-semibold">
-            {room.here} here · {room.spaceName || spaceName}
+            {howMany(room.here)} · {room.spaceName || spaceName}
             {room.endsAt && !closing ? ` · ${endsLabel(room.endsAt, now)}` : ''}
           </p>
         </div>

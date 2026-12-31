@@ -169,7 +169,7 @@ describe('Find a space and Start a space', () => {
   it('joins an open space and lands you in it, in its own tab', async () => {
     const { router } = renderApp('/spaces');
     const money = (await screen.findByRole('heading', { name: 'Money worries' })).closest('article') as HTMLElement;
-    await userEvent.click(within(money).getByRole('button', { name: 'Have a look' }));
+    await userEvent.click(within(money).getByRole('button', { name: 'Money worries' }));
     // you see what it's about first, then join
     const preview = await screen.findByRole('dialog', { name: 'Money worries' });
     await userEvent.click(within(preview).getByRole('button', { name: 'Join' }));

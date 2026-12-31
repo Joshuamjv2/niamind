@@ -9,7 +9,7 @@ import { quickRepo } from '@/data/journal/book';
 beforeEach(() => server.use(...signedInHandlers()));
 
 describe('the bottom bar', () => {
-  it('is icons only, named for screen readers, with + in the middle', async () => {
+  it('names every icon, with + in the middle', async () => {
     renderApp('/');
     const bar = await screen.findByRole('navigation', { name: 'Tabs' });
     const names = within(bar)
@@ -17,7 +17,7 @@ describe('the bottom bar', () => {
       .map((l) => l.getAttribute('aria-label'));
     expect(names).toEqual(['Home', 'Search', 'Out there', 'Circle']);
     expect(within(bar).getByRole('button', { name: 'Start something' })).toBeInTheDocument();
-    expect(bar).not.toHaveTextContent(/\w/); // no words under the icons
+    expect(bar).toHaveTextContent('HomeSearchOut thereCircle');
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   });
 

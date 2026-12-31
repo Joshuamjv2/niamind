@@ -282,7 +282,7 @@ describe('the team page', () => {
   it('is linked from Settings for the team only', async () => {
     server.use(...teamHandlers([]));
     renderApp('/settings');
-    await userEvent.click(await screen.findByRole('link', { name: 'Open the team page' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'The Niamind team' }));
     expect(await screen.findByRole('heading', { name: 'Niamind team' })).toBeInTheDocument();
   });
 
@@ -292,7 +292,7 @@ describe('the team page', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     renderApp('/settings');
     await screen.findAllByRole('heading', { name: 'Settings' });
-    expect(screen.queryByRole('link', { name: 'Open the team page' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'The Niamind team' })).not.toBeInTheDocument();
   });
 
   it('finds a space, puts people in charge, takes them off, and deletes it', async () => {

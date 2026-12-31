@@ -3,6 +3,8 @@ import type { Room } from '@/data/api';
 import { Lock } from '@/ui';
 import { useCurrentRoom, useRooms } from './hooks';
 import { useRoomUi } from './roomStore';
+import { howMany } from './howMany';
+import { PlusIcon } from '@/app/shell/icons';
 
 /** The rooms on now and coming up, under their heading, in one space or everywhere. None: nothing at all. */
 export function RoomsBlock({ spaceId, title }: { spaceId?: string; title: string }) {
@@ -34,7 +36,7 @@ export function RoomsBlock({ spaceId, title }: { spaceId?: string; title: string
                 aria-hidden="true"
                 className="relative grid size-[46px] flex-none place-items-center rounded-full border-[1.5px] border-ink bg-mint font-display text-[15px] font-bold text-ink"
               >
-                {r.startsAt ? <Tile r={r} /> : r.here}
+                {r.startsAt ? <Tile r={r} /> : r.here || <PlusIcon size={20} />}
                 {live ? <span className="nm-livedot" /> : null}
               </span>
               <span className="min-w-0 flex-1">
@@ -44,7 +46,7 @@ export function RoomsBlock({ spaceId, title }: { spaceId?: string; title: string
                 <span className="mt-0.5 block truncate text-[13px] text-muted">
                   {r.startsAt
                     ? `Starts ${r.startsAt}${r.going ? ' · you’re going' : ''}`
-                    : `${r.here} here · ${r.locked ? 'private' : r.topic || 'whatever comes up'}`}
+                    : `${howMany(r.here)} · ${r.locked ? 'private' : r.topic || 'whatever comes up'}`}
                 </span>
               </span>
               <span className="flex min-h-9 flex-none items-center rounded-full border-[1.5px] border-ink bg-mustard px-3.5 text-sm font-bold text-ink">

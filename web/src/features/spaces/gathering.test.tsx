@@ -56,7 +56,7 @@ it('says how many are missing before and after joining, and doesn’t offer a po
   renderApp('/spaces');
   const card = (await screen.findByRole('heading', { name: money.title })).closest('article')!;
   expect(within(card).getByText('3 more to open')).toBeInTheDocument();
-  await userEvent.click(within(card).getByRole('button', { name: 'Have a look' }));
+  await userEvent.click(within(card).getByRole('button', { name: money.title }));
   const sheet = within(await screen.findByRole('dialog', { name: money.title }));
   expect(await sheet.findByText('3 more people and this space opens')).toBeInTheDocument();
   await userEvent.click(sheet.getByRole('button', { name: /join/i }));

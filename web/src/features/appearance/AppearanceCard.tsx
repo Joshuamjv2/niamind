@@ -5,13 +5,8 @@ import { useAppearance } from './appearance';
 export function AppearanceCard() {
   const { theme, font, set, reset } = useAppearance();
   return (
-    <section aria-labelledby="look-title" className="mt-5 rounded-[22px] border-[1.5px] border-ink bg-paper p-4">
-      <h2 id="look-title" className="m-0 font-display text-[20px] font-bold tracking-tight">
-        Look and feel
-      </h2>
-      <p className="nm-muted m-0 mt-1 text-sm">Make Niamind feel like yours. Saved on this device.</p>
-
-      <fieldset className="m-0 mt-4 border-0 p-0">
+    <section aria-label="Look and feel" className="mt-3 rounded-[22px] border-[1.5px] border-ink bg-paper p-4">
+      <fieldset className="m-0 border-0 p-0">
         <legend className="mb-2 p-0 text-[13px] font-bold text-muted">Theme</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {THEMES.map((t) => {

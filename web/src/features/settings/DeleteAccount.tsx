@@ -22,7 +22,7 @@ export function DeleteAccount() {
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="mt-4 inline-flex min-h-11 items-center bg-transparent p-0 text-[15px] font-bold text-rust-deep"
+        className="inline-flex min-h-11 items-center bg-transparent p-0 text-[15px] font-bold text-rust-deep"
       >
         Delete account
       </button>

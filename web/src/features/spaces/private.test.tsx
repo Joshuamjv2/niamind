@@ -15,7 +15,7 @@ it('a private space: you ask, and can take it back', async () => {
   renderApp('/spaces');
   const card = (await screen.findByRole('heading', { name: 'Slow mornings' })).closest('article')!;
   expect(within(card).getByRole('img', { name: 'Private' })).toBeInTheDocument();
-  await userEvent.click(within(card).getByRole('button', { name: 'Have a look' }));
+  await userEvent.click(within(card).getByRole('button', { name: 'Slow mornings' }));
   const sheet = within(await screen.findByRole('dialog', { name: 'Slow mornings' }));
   expect(sheet.queryByRole('button', { name: /^(Agree and join|Join)$/ })).toBeNull();
   await userEvent.type(sheet.getByRole('textbox', { name: 'Add a few words' }), 'Coffee first.');

@@ -2,12 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/data/api';
 import { Avatar, useToast } from '@/ui';
 
-/** Settings: the people you blocked, with Unblock. Only shows once you've blocked someone. */
+export const useBlocked = () => useQuery({ queryKey: ['blocked'], queryFn: api.blocked });
+
+/** Settings: the people you blocked, with Unblock. */
 export function BlockedCard() {
   const qc = useQueryClient();
   const say = useToast((s) => s.say);
-  const { data: people = [] } = useQuery({ queryKey: ['blocked'], queryFn: api.blocked });
-  if (!people.length) return null;
+  const { data: people = [] } = useBlocked();
+  if (!people.length) return <p className="m-0 mt-3 text-muted">Nobody is blocked.</p>;
   const unblock = async (id: string, name: string) => {
     try {
       await api.unblockPerson(id);
@@ -18,9 +20,8 @@ export function BlockedCard() {
     }
   };
   return (
-    <section className="mt-5 rounded-[22px] border-[1.5px] border-ink bg-paper p-4">
-      <h2 className="m-0 font-display text-[20px] font-bold tracking-tight">Blocked people</h2>
-      <ul className="m-0 mt-1 list-none p-0">
+    <section className="mt-3 rounded-[22px] border-[1.5px] border-ink bg-paper px-4 py-1">
+      <ul className="m-0 list-none p-0">
         {people.map((p) => (
           <li
             key={p.id}

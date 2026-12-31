@@ -1,44 +1,109 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { Avatar, Button, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
 import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
-import type { OAuthProviderId } from '@/data/api/dto';
+import type { ApiUser, OAuthProviderId } from '@/data/api/dto';
 import { DeleteAccount } from './DeleteAccount';
-import { SignedInCard } from './SignedIn';
-import { CheckIcon } from '@/app/shell/icons';
+import { SignedInLine } from './SignedIn';
+import { PartLine, TeamLine } from './Line';
+import { SETTINGS_PARTS, type SettingsPart } from './parts';
+import { BackIcon, CheckIcon } from '@/app/shell/icons';
 import { confirmEmail } from '@/features/auth/ConfirmEmail';
 import { describeError, fieldErrors } from '@/features/auth/messages';
 import { useAuth } from '@/features/auth/store';
 import { AppearanceCard } from '@/features/appearance/AppearanceCard';
+import { useAppearance } from '@/features/appearance/appearance';
+import { themeById } from '@/features/appearance/themes';
+import { useJournal } from '@/data/journal/keeper';
 import { LetterTestingCard } from './LetterTestingCard';
 import { LockCard } from '@/features/journal/JournalLock';
 import { PushCard } from '@/features/push/PushCard';
 import { usePush } from '@/data/push/push';
-import { BlockedCard } from '@/features/safety/BlockedCard';
-import { InterestsCard } from '@/features/interests/InterestsCard';
+import { BlockedCard, useBlocked } from '@/features/safety/BlockedCard';
+import { InterestsLine } from '@/features/interests/InterestsLine';
 import { env } from '@/lib/env';
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="mt-5 rounded-[22px] border-[1.5px] border-ink bg-paper p-4">
-      <h2 className="m-0 font-display text-[20px] font-bold tracking-tight">{title}</h2>
+      {title ? <h2 className="m-0 font-display text-[20px] font-bold tracking-tight">{title}</h2> : null}
       {children}
     </section>
   );
 }
 
-export function SettingsScreen() {
-  const push = usePush((s) => !!s.key); // only when the server can send them
+const back = '-ml-2 grid size-11 flex-none place-items-center text-ink';
+
+/** One short list: each line says how it's set, and opens its own page (or sheet). */
+export function SettingsScreen({ part }: { part?: SettingsPart }) {
   const user = useAuth((s) => s.user);
+  useEffect(() => {
+    document.querySelector('main')?.scrollTo?.({ top: 0 });
+  }, [part]);
   if (!user) return null;
   return (
     <div className="pb-6">
-      <h1 className="m-0 mt-2 font-display md:flex md:min-h-12 md:items-center text-[25px] font-bold tracking-tight">
-        Settings
-      </h1>
+      <header className="flex items-center gap-1.5 pt-2">
+        {part ? (
+          <Link to="/settings" search={{}} aria-label="Back to settings" className={back}>
+            <BackIcon />
+          </Link>
+        ) : (
+          <Link to="/profile" aria-label="Back to your profile" className={back}>
+            <BackIcon />
+          </Link>
+        )}
+        <h1 className="m-0 font-display text-2xl font-bold tracking-tight">
+          {part ? SETTINGS_PARTS[part] : 'Settings'}
+        </h1>
+      </header>
+      {part ? <Part part={part} /> : <All user={user} />}
+    </div>
+  );
+}
+
+function Part({ part }: { part: SettingsPart }) {
+  switch (part) {
+    case 'look':
+      return <AppearanceCard />;
+    case 'journal':
+      return (
+        <Card>
+          <LockCard />
+        </Card>
+      );
+    case 'notifications':
+      return (
+        <Card>
+          <PushCard />
+        </Card>
+      );
+    case 'blocked':
+      return <BlockedCard />;
+    case 'password':
+      return (
+        <>
+          <SignInMethods />
+          <ChangePassword />
+        </>
+      );
+  }
+}
+
+function All({ user }: { user: ApiUser }) {
+  const router = useRouter();
+  const signOut = useAuth((s) => s.signOut);
+  const say = useToast((x) => x.say);
+  const [leaving, setLeaving] = useState(false);
+  const push = usePush();
+  const lock = useJournal((s) => s.lock);
+  const theme = useAppearance((s) => s.theme);
+  const { data: blocked = [] } = useBlocked();
+  return (
+    <>
       <Card title="You">
         <div className="mt-2 flex items-center gap-3">
           <Avatar a={myFace(user)} size={64} label="Your face" />
@@ -64,38 +129,44 @@ export function SettingsScreen() {
           </Button>
         )}
       </Card>
-      {user.is_staff ? (
-        <Card title="The Niamind team">
-          <p className="m-0 mt-1 text-[15px] leading-snug text-muted">
-            Who’s on the team, and every space: start them, add photos, put people in charge.
-          </p>
-          <Link
-            to="/team"
-            className="nm-press mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]"
-          >
-            Open the team page
-          </Link>
-        </Card>
-      ) : null}
-      <AppearanceCard />
-      <InterestsCard />
-      <Card title="Your journal">
-        <LockCard />
-      </Card>
-      {push ? (
-        <Card title="Notifications">
-          <PushCard />
-        </Card>
-      ) : null}
-      <SharingCard />
-      <BlockedCard />
-      <TipsCard />
+      <div className="mt-5 rounded-[22px] border-[1.5px] border-ink bg-paper px-4 py-1 [&>*:last-child]:border-b-0">
+        {user.is_staff ? <TeamLine /> : null}
+        <PartLine part="look" label="Look and feel" value={themeById(theme).name} />
+        <InterestsLine />
+        <PartLine part="journal" label="Your journal" value={lock ? 'Locked' : 'No lock'} />
+        {push.key ? ( // only when the server can send them
+          <PartLine part="notifications" label="Notifications" value={push.on ? 'On' : 'Off'} />
+        ) : null}
+        <SharingLine />
+        {blocked.length ? <PartLine part="blocked" label="Blocked people" value={blocked.length} /> : null}
+        <PartLine part="password" label="Password" />
+        <SignedInLine />
+        <button
+          type="button"
+          onClick={() => {
+            resetHints();
+            say('Tips will show once more.');
+          }}
+          className="flex min-h-14 w-full items-center bg-transparent p-0 text-left font-bold text-ink"
+        >
+          Show tips again
+        </button>
+      </div>
       <LetterTestingCard />
-      <SignInMethods />
-      <ChangePassword />
-      <SignedInCard />
-      <DeleteAccount />
-    </div>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
+        <Button
+          variant="secondary"
+          disabled={leaving}
+          onClick={() => {
+            setLeaving(true);
+            void signOut().then(() => router.history.push('/auth/login'));
+          }}
+        >
+          Sign out
+        </Button>
+        <DeleteAccount />
+      </div>
+    </>
   );
 }
 
@@ -253,7 +324,7 @@ function ChangePassword() {
 
   if (ids.data && !ids.data.has_password) {
     return (
-      <Card title="Password">
+      <Card>
         <p className="m-0 mt-1 text-muted">
           You sign in with Google or Apple. To add a password, sign out and use &quot;Forgot your password?&quot; on the
           sign-in screen.
@@ -300,7 +371,7 @@ function ChangePassword() {
 }
 
 /** Whether others may share your posts, to a friend or outside Niamind (each post can still say no in its ⋮). */
-function SharingCard() {
+function SharingLine() {
   const user = useAuth((s) => s.user);
   const setUser = useAuth((s) => s.setUser);
   const say = useToast((x) => x.say);
@@ -322,30 +393,8 @@ function SharingCard() {
     }
   };
   return (
-    <Card title="Sharing">
-      <div className="mt-2">
-        <Switch on={on} disabled={busy} onChange={(v) => void flip(v)} label="Let people share my posts" />
-      </div>
-    </Card>
-  );
-}
-
-/** Tips show once each. This brings them all back. */
-function TipsCard() {
-  const say = useToast((x) => x.say);
-  return (
-    <Card title="Tips">
-      <div className="mt-3">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            resetHints();
-            say('Tips will show once more.');
-          }}
-        >
-          Show tips again
-        </Button>
-      </div>
-    </Card>
+    <div className="-mx-1 flex min-h-14 items-center border-b border-dashed border-line">
+      <Switch on={on} disabled={busy} onChange={(v) => void flip(v)} label="Let people share my posts" />
+    </div>
   );
 }

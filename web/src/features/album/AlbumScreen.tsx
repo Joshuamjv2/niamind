@@ -195,13 +195,15 @@ export function AlbumScreen({
           >
             Your profile
           </Link>
-          <button
-            type="button"
-            onClick={() => pick.current?.click()}
-            className="nm-press inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]"
-          >
-            + Add photos
-          </button>
+          {data.photos.length ? (
+            <button
+              type="button"
+              onClick={() => pick.current?.click()}
+              className="nm-press inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-teal px-5 text-[15px] font-bold text-white shadow-[2px_2px_0_var(--color-shadow)]"
+            >
+              + Add photos
+            </button>
+          ) : null}
         </div>
       ) : null}
 

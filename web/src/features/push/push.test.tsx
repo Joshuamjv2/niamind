@@ -59,7 +59,7 @@ it.each<[string, Partial<Parameters<typeof placeFor>[0]>, Place]>([
 
 it('Settings: on, quieter choices, off', async () => {
   const p = phone('ready');
-  renderApp('/settings');
+  renderApp('/settings?part=notifications');
   const on = await toggle(/On this device/);
   expect(on).not.toBeChecked();
   expect(screen.queryByRole('switch', { name: /Quiet at night/ })).toBeNull();
@@ -77,7 +77,7 @@ it('Settings: on, quieter choices, off', async () => {
 it('remembers, and gives the address again next time; signing out ends it', async () => {
   localStorage.setItem('niamind.push', JSON.stringify({ user: 'u1', quiet: false, hide: true }));
   const p = phone('ready');
-  renderApp('/settings');
+  renderApp('/settings?part=notifications');
   await waitFor(() => expect(p.on).toHaveBeenCalledWith(ADDRESS, { quiet: false, hide: true }));
   expect(await toggle(/On this device/)).toBeChecked();
   await useAuth.getState().signOut();
@@ -88,7 +88,7 @@ it('remembers, and gives the address again next time; signing out ends it', asyn
 it('someone else signing in here never keeps the last person’s', async () => {
   localStorage.setItem('niamind.push', JSON.stringify({ user: 'someone-else', quiet: false, hide: true }));
   const p = phone('ready');
-  renderApp('/settings');
+  renderApp('/settings?part=notifications');
   expect(await toggle(/On this device/)).not.toBeChecked();
   await waitFor(() => expect(p.forget).toHaveBeenCalled());
   expect(p.on).not.toHaveBeenCalled();
@@ -98,9 +98,9 @@ it('not offered at all when the server can’t send them', async () => {
   phone('ready');
   vi.spyOn(pushApi, 'key').mockResolvedValue(null);
   renderApp('/settings');
-  await screen.findByRole('heading', { name: 'Sharing' });
+  await screen.findByRole('switch', { name: 'Let people share my posts' });
   await waitFor(() => expect(usePush.getState().key).toBeNull());
-  expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
+  expect(screen.queryByRole('link', { name: /Notifications/ })).toBeNull();
 });
 
 it('asks once after a letter, and says what to do if the browser says no', async () => {
@@ -125,7 +125,7 @@ it('on an iPhone: pages still on the phone move first, then the Home Screen step
   await old.journal.put({ id: 'p1', date: Date.now(), text: 'Dear me', ctx: null });
   localStorage.setItem('niamind.push.asked.move.u1', '1'); // asked before, and put off
   phone('home');
-  renderApp('/settings');
+  renderApp('/settings?part=notifications');
   await waitFor(() => expect(useOldPages.getState().found).toMatchObject({ pages: 1, sure: true }));
   await userEvent.click(await toggle(/On this device/));
   await userEvent.click(
@@ -138,7 +138,7 @@ it('on an iPhone: pages still on the phone move first, then the Home Screen step
 
 it('on an iPhone with an empty journal: straight to the steps', async () => {
   phone('home');
-  renderApp('/settings');
+  renderApp('/settings?part=notifications');
   await userEvent.click(await toggle(/On this device/));
   expect(within(await dialog('Add Niamind to your Home Screen')).getAllByRole('listitem')).toHaveLength(3);
 });

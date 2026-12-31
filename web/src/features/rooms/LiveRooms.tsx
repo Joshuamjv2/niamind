@@ -3,6 +3,7 @@ import type { Room } from '@/data/api';
 import { Button, EmptyPage, EmptyRow, Lock, Waiting } from '@/ui';
 import { useCurrentRoom, useRooms } from './hooks';
 import { useRoomUi } from './roomStore';
+import { howMany } from './howMany';
 import { endsLabel, useNow } from './roomTime';
 import { HomeCard } from '@/features/home/HomeSection';
 import type { FoldProps } from '@/features/home/folds';
@@ -13,7 +14,7 @@ const MOST = 5;
 function liveLine(r: Room, here: boolean, now: number): string {
   const space = r.spaceName || (r.spaceId === 'open' ? 'The porch' : '');
   if (r.startsAt) return [space, `starts ${r.startsAt}`, r.going ? 'you’re going' : ''].filter(Boolean).join(' · ');
-  const who = here ? 'you’re here' : r.here >= r.cap ? `full (${r.here})` : `${r.here} in`;
+  const who = here ? 'you’re here' : r.here >= r.cap ? `full (${r.here})` : r.here ? `${r.here} in` : howMany(0);
   const ends = r.closing ? 'closing' : r.endsAt ? endsLabel(r.endsAt, now) : '';
   return [space === r.title ? '' : space, who, ends].filter(Boolean).join(' · ');
 }

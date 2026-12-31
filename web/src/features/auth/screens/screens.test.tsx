@@ -341,7 +341,7 @@ describe('settings', () => {
       ),
       ...signedInHandlers(),
     );
-    renderApp('/settings');
+    renderApp('/settings?part=password');
     const button = await screen.findByRole('button', { name: 'Disconnect' });
     expect(button).toBeDisabled();
   });

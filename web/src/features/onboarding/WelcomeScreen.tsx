@@ -1,3 +1,4 @@
+import { howMany } from '@/features/rooms/howMany';
 import { useLayoutEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -273,7 +274,7 @@ export function WelcomeScreen() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{r.title}</span>
                   <span className="block truncate text-sm text-muted">
-                    {r.here} here · {r.topic || 'whatever comes up'}
+                    {howMany(r.here)} · {r.topic || 'whatever comes up'}
                   </span>
                 </span>
                 <Button disabled={busy} aria-label={`Join ${r.title}`} onClick={() => void enter(r)}>

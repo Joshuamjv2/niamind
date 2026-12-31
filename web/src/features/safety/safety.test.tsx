@@ -66,8 +66,8 @@ describe('blocking', () => {
     const [someone] = (await api.feed(undefined, [])).filter((p) => !p.mine);
     await api.blockPerson(someone!.authorId);
     renderApp('/settings');
-    const card = (await screen.findByRole('heading', { name: 'Blocked people' })).closest('section')!;
-    await userEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Unblock' }));
+    await userEvent.click(await screen.findByRole('link', { name: /Blocked people/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Unblock' }));
     expect(await screen.findByText(`${someone!.author.name} is unblocked.`)).toBeInTheDocument();
     expect(await api.blocked()).toEqual([]);
   });

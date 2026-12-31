@@ -41,7 +41,7 @@ it('deletes your account after your password, and signs you out', async () => {
 it('isn’t there for the team', async () => {
   server.use(...signedInHandlers({ is_staff: true }));
   renderApp('/settings');
-  await screen.findByRole('heading', { name: 'Change password' });
+  await screen.findByRole('link', { name: 'Password' });
   expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
 });
 

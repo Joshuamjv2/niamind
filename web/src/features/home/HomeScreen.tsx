@@ -28,6 +28,7 @@ import { FRESH, putAway, useWriting } from '@/features/journal/draftStore';
 import { keepLook } from '@/features/journal/look';
 import { IDLE_MS, lastPlace } from '@/features/journal/lastPlace';
 import { LiveRooms } from '@/features/rooms/LiveRooms';
+import { SpacesForYou } from '@/features/spaces/SpacesForYou';
 import { SpaceTiles } from '@/features/spaces/SpaceTiles';
 import { SEND_LINES } from '@/features/feed/sendLines';
 import { HomeSection, Marker } from './HomeSection';
@@ -371,7 +372,7 @@ export function HomeScreen() {
   const note = useNoteToSelf();
   const journal = useJournal((s) => s.status);
   const todos = useLiveQuery(() => todoRepo.list(), [], [] as Todo[]);
-  const { data: spaces = [] } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
+  const { data: spaces = [], isSuccess: spacesKnown } = useQuery({ queryKey: qk.spaces, queryFn: api.spaces });
   const written = useMyPosts();
   const myPosts = written.data ?? [];
   const mineNew = myPosts.some((p) => p.newLikes + p.newComments > 0);
@@ -400,6 +401,8 @@ export function HomeScreen() {
       {/* the page's name for screen readers; the logo above already says where you are */}
       <h1 className="sr-only">Home</h1>
       <div className="mt-0.5 flex flex-col gap-2.5">
+        {/* no space yet: that comes first, or there's nobody here but you */}
+        {spacesKnown && !spaces.length ? <SpacesForYou className="mb-1 mt-2" /> : null}
         <HomeSection label="note to self" marker={<SparkIcon />} {...fold('note')}>
           {note ? <AffirmationCard n={note} /> : <div aria-hidden="true" className="min-h-[148px]" />}
         </HomeSection>

@@ -180,11 +180,7 @@ export function CircleScreen() {
           ) : lettersComing || !circle ? (
             <Waiting as="list" n={2} className="mt-2" />
           ) : circle.friends.length ? (
-            <EmptyPage art="letter" line="Write to someone you miss">
-              <Link to="/letters/new" search={{}} className={emptyLink}>
-                Write a letter
-              </Link>
-            </EmptyPage>
+            <EmptyPage art="letter" line="Write to someone you miss" />
           ) : (
             <EmptyPage art="letter" line="Your letters land here" />
           )

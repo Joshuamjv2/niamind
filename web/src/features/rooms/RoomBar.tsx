@@ -19,7 +19,7 @@ export function RoomBar() {
     <div
       role="region"
       aria-label="You are in a room"
-      className="fixed inset-x-0 bottom-[calc(49.5px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-[480px] items-center gap-1 border-t-[1.5px] border-ink bg-mustard px-2 md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[360px] xl:right-4 xl:w-[300px] md:rounded-full md:border-[1.5px] md:p-1"
+      className="fixed inset-x-0 bottom-[calc(57.5px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-[480px] items-center gap-1 border-t-[1.5px] border-ink bg-mustard px-2 md:bottom-6 md:left-auto md:right-6 md:mx-0 md:w-[360px] xl:right-4 xl:w-[300px] md:rounded-full md:border-[1.5px] md:p-1"
     >
       <button
         type="button"

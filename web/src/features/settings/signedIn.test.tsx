@@ -31,7 +31,7 @@ it('lists where you’re signed in, and signs one out, then the rest', async () 
     ...signedInHandlers(),
   );
   renderApp('/settings');
-  await userEvent.click(await screen.findByRole('button', { name: /5 devices.*This one, and 4 more/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /Signed in.*5 devices/ }));
   const sheet = await screen.findByRole('dialog', { name: 'Where you’re signed in' });
   expect(within(sheet).getByText('2 h ago')).toBeInTheDocument();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Sign out Chrome on Windows' }));
