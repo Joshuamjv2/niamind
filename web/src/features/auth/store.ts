@@ -13,6 +13,7 @@ import {
 import { isApiError } from '@/data/http/errors';
 import { forgetPush, pushOff, usePush } from '@/data/push/push';
 import { flush } from '@/data/journal/keeper';
+import { half } from '@/data/device/half';
 import { env } from '@/lib/env';
 
 /** loading: finding out. unreachable: the server could not be reached at start-up (not the same as signed out). */
@@ -97,6 +98,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     } catch {
       /* offline: the cookie will simply expire; the screen should still sign out */
     }
+    half.forget(get().user?.id);
     endSession(true);
   },
 }));

@@ -120,7 +120,12 @@ it('locked: nothing is here, until it is opened', async () => {
   expect([useJournal.getState().status, here()]).toEqual(['locked', []]);
   expect(there()).toEqual(['last words', 'secret']);
   await expect(openLock('tea?')).rejects.toMatchObject({ code: 'wrong_word' });
+  const seen: string[] = [];
+  const stop = useJournal.subscribe((j) => seen.push(j.status));
   await openLock('teas');
+  stop();
+  // from the lock straight to the pages: never an empty journal in between
+  expect([...new Set(seen)]).toEqual(['locked', 'ready']);
   expect(here()).toEqual(['last words', 'secret']);
   leave();
   await arrive(); // a reload closes it

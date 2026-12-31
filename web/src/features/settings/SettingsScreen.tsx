@@ -99,7 +99,7 @@ function All({ user }: { user: ApiUser }) {
   const say = useToast((x) => x.say);
   const [leaving, setLeaving] = useState(false);
   const push = usePush();
-  const lock = useJournal((s) => s.lock);
+  const journal = useJournal();
   const theme = useAppearance((s) => s.theme);
   const { data: blocked = [] } = useBlocked();
   return (
@@ -133,7 +133,11 @@ function All({ user }: { user: ApiUser }) {
         {user.is_staff ? <TeamLine /> : null}
         <PartLine part="look" label="Look and feel" value={themeById(theme).name} />
         <InterestsLine />
-        <PartLine part="journal" label="Your journal" value={lock ? 'Locked' : 'No lock'} />
+        <PartLine
+          part="journal"
+          label="Your journal"
+          value={journal.lock ? 'Locked' : journal.status === 'ready' ? 'No lock' : ''}
+        />
         {push.key ? ( // only when the server can send them
           <PartLine part="notifications" label="Notifications" value={push.on ? 'On' : 'Off'} />
         ) : null}

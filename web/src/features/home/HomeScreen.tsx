@@ -214,18 +214,15 @@ function Notebook({ resumed, onResumed }: { resumed: boolean; onResumed: (on: bo
 
   // pick up a page you walked away from, if it was recent; leaving Home keeps it the same way
   useEffect(() => {
-    let live = true;
     if (!useWriting.getState().text.trim() && !useWriting.getState().voice) {
-      void draftRepo.takeLeft(Date.now() - IDLE_MS).then((d) => {
-        if (!live || !d) return;
+      // all in one go: between leaving the drafts and arriving here it must never be nowhere
+      const d = draftRepo.takeLeft(Date.now() - IDLE_MS);
+      if (d) {
         set({ writing: true, text: toBox.current(d.text), ...(d.look ? { look: d.look } : {}), voice: d.voice });
         onResumed(true);
-      });
+      }
     }
-    return () => {
-      live = false;
-      putAway();
-    };
+    return () => void putAway();
   }, [set, onResumed]);
 
   const done = () => {

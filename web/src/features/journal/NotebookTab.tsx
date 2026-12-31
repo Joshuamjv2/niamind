@@ -1,5 +1,5 @@
 import { splitPrompt } from './prompts';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EmojiBar } from '@/features/emoji/EmojiBar';
 import { Emojied } from '@/features/emoji/Emojied';
 import { useToBox, useWithCodes } from '@/features/emoji/data';
@@ -38,8 +38,8 @@ function PageText({ page: p }: { page: JournalPage }) {
 export function NotebookTab() {
   const say = useToast((s) => s.say);
   const compose = useRoomUi((s) => s.compose);
-  const { writing, text, look, styling, voice, set } = useWriting();
-  const drafts = useLiveQuery(() => draftRepo.list(), [], [] as Draft[]);
+  const { writing, text, look, styling, voice, safe, set } = useWriting();
+  const drafts = useLiveQuery(() => draftRepo.list(), [], [] as Draft[]).filter((d) => d.id !== safe);
   const pages = useLiveQuery(() => journalRepo.recent(500), [], [] as JournalPage[]);
   const empty = text.trim() === '' && !voice;
   // only today's pages can be changed; earlier days are kept as written
@@ -47,6 +47,11 @@ export function NotebookTab() {
   const toBox = useToBox();
   const page = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // going on with a draft: from where its words end
+  useEffect(() => {
+    const t = writing ? page.current?.querySelector('textarea') : null;
+    t?.setSelectionRange(t.value.length, t.value.length);
+  }, [writing]);
 
   return (
     <div>

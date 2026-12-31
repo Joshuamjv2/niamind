@@ -194,7 +194,7 @@ async function load(): Promise<void> {
   } catch (e) {
     if (mine !== session) return;
     if (isApiError(e) && e.code === 'journal_locked') return shut();
-    if (now().status === 'loading') set({ status: 'offline' });
+    if (now().status !== 'ready') set({ status: 'offline' });
     clearTimeout(again);
     again = setTimeout(() => void refresh(), timing.retryMs * 3);
   }
@@ -232,9 +232,9 @@ export async function lockNow(): Promise<void> {
 }
 async function reopen() {
   session += 1;
-  loading = null;
-  set({ status: 'loading' });
-  await refresh();
+  // it stays "locked" until the pages are here, so the lock gives way to them once, with nothing empty in between
+  loading = load().finally(() => (loading = null));
+  await loading;
 }
 export async function openLock(word: string): Promise<void> {
   setJournalKey(await journalApi.open(word));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Look } from '@/features/journal/look';
 import type { VoiceRef } from '@/data/api/types';
 
@@ -119,7 +119,8 @@ export function useLiveQuery<T>(ask: () => T | Promise<T>, deps: unknown[], firs
   const [answer, setAnswer] = useState<T | undefined>(first);
   const latest = useRef(ask);
   latest.current = ask;
-  useEffect(() => {
+  // before anything is painted, so what's already here never shows up a moment late
+  useLayoutEffect(() => {
     let here = true;
     let turn = 0;
     const again = () => {
@@ -236,10 +237,19 @@ export const draftRepo = {
         ...(left ? { left } : {}),
       });
   },
+  /** The page being written, kept as it's written: the same draft each time. Answers with its id. */
+  keep(id: string | undefined, text: string, look?: Look, voice?: VoiceRef): string {
+    const d = { date: Date.now(), text: text.trim(), look, voice };
+    if (id && book.drafts.update(id, d)) return id;
+    const fresh = newId();
+    book.drafts.add({ id: fresh, left: true, date: d.date, text: d.text });
+    book.drafts.update(fresh, d);
+    return fresh;
+  },
   /** Is there a page you walked away from since then? (Without taking it.) */
   hasLeft: (since: number): boolean => book.drafts.toArray().some((d) => d.left && d.date > since),
   /** The page you walked away from, if it was recent enough; it leaves the drafts as it goes back to you. */
-  async takeLeft(since: number): Promise<Draft | undefined> {
+  takeLeft(since: number): Draft | undefined {
     const d = draftRepo.list().find((x) => x.left);
     if (!d || d.date < since) return undefined;
     book.drafts.delete(d.id);

@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { Button, QuickMenu } from '@/ui';
 import { isToday, quickRepo, type QuickNote, useLiveQuery } from '@/data/journal/book';
 import { useRoomUi } from '@/features/rooms/roomStore';
+import { useJournal } from '@/data/journal/keeper';
+import { half } from '@/data/device/half';
+import { useHalf } from '@/data/device/useHalf';
+import { useAuth } from '@/features/auth/store';
 
 const STICKY = ['#F5C242', '#CBEAE4', '#FBD8C4', '#E4DDF5'];
 /** each note keeps its colour, wherever pinning moves it */
@@ -11,7 +15,9 @@ export const colorOf = (id: string) =>
 
 /** Quick notes: small sticky scraps. */
 export function NotesTab() {
-  const [draft, setDraft] = useState('');
+  const locks = useJournal((s) => s.lock); // behind a lock, nothing is left lying in the browser
+  const [draft, setDraft] = useState(() => half.get<string>(useAuth.getState().user?.id, 'note') ?? '');
+  useHalf('note', draft, !draft.trim(), locks);
   const compose = useRoomUi((s) => s.compose);
   const notes = useLiveQuery(() => quickRepo.list(), [], [] as QuickNote[]);
   // only today's notes can be changed; earlier days are kept as written

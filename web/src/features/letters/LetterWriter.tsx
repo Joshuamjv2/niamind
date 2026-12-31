@@ -23,10 +23,13 @@ import { savedSignature, saveSignature } from './savedSignature';
 import { offerAfterLetter } from '@/features/push/pushSteps';
 import { EmojiBar } from '@/features/emoji/EmojiBar';
 import { InBox } from '@/features/emoji/inBox';
-import { useWithCodes } from '@/features/emoji/data';
+import { useToBox, useWithCodes } from '@/features/emoji/data';
+import { half } from '@/data/device/half';
+import { useHalf } from '@/data/device/useHalf';
 import { useAuth } from '@/features/auth/store';
 
 const MAX = 1500;
+type HalfLetter = { to?: string; name: string; body: string; paper: PaperTint; style: LetterStyle };
 /** the "To" for someone who isn't on Niamind yet */
 const NEW = 'new';
 
@@ -63,6 +66,27 @@ export function LetterWriter() {
   }, [userId]);
   const [newName, setNewName] = useState('');
   const [done, setDone] = useState<LetterLink | 'waiting' | null>(null);
+  // the one you were writing (to them), if the app closed or you walked away
+  const toBox = useToBox();
+  const looked = useRef(false);
+  useEffect(() => {
+    if (!userId || looked.current) return;
+    looked.current = true;
+    const was = to
+      ? (half.get<HalfLetter>(userId, `letter.${to}`) ?? half.get<HalfLetter>(userId, 'letter.'))
+      : half.newest<HalfLetter>(userId, 'letter.');
+    if (!was) return;
+    setBody((b) => b || toBox(was.body));
+    setPaper(was.paper);
+    setStyle(was.style);
+    setNewName(was.name);
+    if (!to) setRecipient(was.to);
+  }, [userId, to, toBox]);
+  const letGo = useHalf<HalfLetter>(
+    `letter.${recipient ?? ''}`,
+    { to: recipient, name: newName, body: codes(body), paper, style },
+    !body.trim(),
+  );
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState('');
   useLayoutEffect(() => {
@@ -78,6 +102,7 @@ export function LetterWriter() {
       return { held: !!sent?.held };
     },
     onSuccess: (sent) => {
+      letGo();
       if (resigning && remember && signature) saveSignature(userId, signature);
       void qc.invalidateQueries({ queryKey: qk.letters });
       void qc.invalidateQueries({ queryKey: qk.stamps });

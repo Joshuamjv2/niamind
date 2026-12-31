@@ -330,6 +330,21 @@ async def login(
     return session
 
 
+# the answer with the new token can get lost (a weak signal, a page closed at that moment): the old one still
+# works this long after it was swapped, or people would be signed out for having a bad connection
+SWAP_LEEWAY = timedelta(seconds=60)
+
+
+async def _just_swapped(db: AsyncSession, row: RefreshToken) -> bool:
+    if row.replaced_by is None or row.revoked_at is None or row.revoked_at < _now() - SWAP_LEEWAY:
+        return False
+    # and not signed out since
+    alive = select(RefreshToken.id).where(
+        RefreshToken.family_id == row.family_id, RefreshToken.revoked_at.is_(None)
+    )
+    return await db.scalar(alive.limit(1)) is not None
+
+
 async def refresh(db: AsyncSession, raw_token: str | None, client: ClientInfo) -> Session_:
     if not raw_token:
         raise unauthenticated()
@@ -342,7 +357,7 @@ async def refresh(db: AsyncSession, raw_token: str | None, client: ClientInfo) -
     ).scalar_one_or_none()
     if row is None:
         raise unauthenticated()
-    if row.revoked_at is not None:
+    if row.revoked_at is not None and not await _just_swapped(db, row):
         if row.replaced_by is not None:
             # A token that was already swapped for a new one is being used again: assume it was stolen
             # and end the whole family, so neither the thief nor the owner keeps a session.
@@ -359,8 +374,9 @@ async def refresh(db: AsyncSession, raw_token: str | None, client: ClientInfo) -
     session = await open_session(
         db, user, client, family_id=row.family_id, two_step_at=row.two_step_at
     )
-    row.revoked_at = _now()
-    row.replaced_by = session.refresh_id
+    if row.revoked_at is None:
+        row.revoked_at = _now()
+        row.replaced_by = session.refresh_id
     await db.commit()
     return session
 

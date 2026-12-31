@@ -4,6 +4,8 @@ import { api, errorCode, qk } from '@/data/api';
 import { Button, Chip, Sheet, Switch, useToast, useStillHere } from '@/ui';
 import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
+import { half } from '@/data/device/half';
+import { useHalf } from '@/data/device/useHalf';
 import { useRoomUi, type ComposeDraft, type ComposeStart } from '@/features/rooms/roomStore';
 import { MOODS, PLAIN_POST, wordsStyle, type Look } from '@/features/journal/look';
 import { LookPicker } from '@/features/journal/LookPicker';
@@ -21,6 +23,8 @@ import { EmojiBar } from '@/features/emoji/EmojiBar';
 import type { Box } from '@/features/emoji/EmojiPanel';
 import { InBox } from '@/features/emoji/inBox';
 import { useToBox, useWithCodes } from '@/features/emoji/data';
+
+type HalfPost = { kind: 'words' | 'list'; text: string; title: string; items: string; look: Look; mood?: string };
 
 /** Post to a space: words (styled with the same kit as the notebook) with photos if you like, a short list, or a recording. */
 export function ComposeSheet() {
@@ -52,9 +56,11 @@ function Form({
   const spaceId = picked ?? fallback;
   const ensureJoined = useEnsureJoined();
   const { data: found = [] } = useQuery({ queryKey: qk.findSpaces(''), queryFn: () => api.findSpaces('') });
+  // what you were writing last time, if it was never posted (not when you bring a journal page)
+  const [was] = useState(() => (draft ? null : half.get<HalfPost>(useAuth.getState().user?.id, 'post')));
   // a journal page with a voice note goes out as a recording, its words the line about it
   const [kind, setKind] = useState<'words' | 'list' | 'voice'>(
-    draft?.voice ? 'voice' : start === 'voice' || start === 'list' ? start : 'words',
+    draft?.voice ? 'voice' : start === 'voice' || start === 'list' ? start : (was?.kind ?? 'words'),
   );
   const [voice, setVoice] = useState<VoiceRef | undefined>(draft?.voice);
   const [ownRec, setOwnRec] = useState(!!draft?.voice);
@@ -63,11 +69,11 @@ function Form({
   const journalVoice = draft?.voice?.ref;
   // from your journal: the same words, looking the way they do there
   const toBox = useToBox();
-  const [text, setText] = useState(() => toBox(draft?.text ?? ''));
-  const [look, setLook] = useState<Look>(draft ? { ...draft.look, mood: undefined } : PLAIN_POST);
-  const [title, setTitle] = useState('');
-  const [items, setItems] = useState('');
-  const [mood, setMood] = useState<string | undefined>(draft?.look.mood);
+  const [text, setText] = useState(() => toBox(draft?.text ?? was?.text ?? ''));
+  const [look, setLook] = useState<Look>(draft ? { ...draft.look, mood: undefined } : (was?.look ?? PLAIN_POST));
+  const [title, setTitle] = useState(() => toBox(was?.title ?? ''));
+  const [items, setItems] = useState(() => toBox(was?.items ?? ''));
+  const [mood, setMood] = useState<string | undefined>(draft?.look.mood ?? was?.mood);
   const [photos, setPhotos] = useState<Media[]>([]);
   const [uploading, setUploading] = useState(false);
   const [commentsOff, setCommentsOff] = useState(false);
@@ -99,6 +105,19 @@ function Form({
   const label = 'nm-muted mb-1.5 mt-4 block text-[13px] font-bold';
   // emojis go in the box they were last typing in
   const codes = useWithCodes();
+  const letGo = useHalf<HalfPost>(
+    'post',
+    {
+      kind: kind === 'list' ? 'list' : 'words',
+      text: codes(text),
+      title: codes(title),
+      items: codes(items),
+      look,
+      ...(mood ? { mood } : {}),
+    },
+    !(text + title + items).trim(),
+    !!draft,
+  );
   const lastBox = useRef<Box | null>(null);
   const boxes = useRef<HTMLDivElement>(null);
   const box = () =>
@@ -146,6 +165,7 @@ function Form({
               }
             : { spaceId, kind, list: { title: codes(title.trim()), items: lines.map(codes) }, mood }),
       });
+      if (!draft) letGo();
       await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
       if (still()) close();
       say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
