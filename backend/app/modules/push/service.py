@@ -143,10 +143,19 @@ def words(
     return {"body": body, "url": "/circle"}
 
 
+async def _is_leaving(db: AsyncSession, who: uuid.UUID) -> bool:
+    """Deleting their account: nobody hears from them any more."""
+    from app.modules.safety.rules import leaving
+
+    return await db.scalar(leaving().where(User.id == who)) is not None
+
+
 async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
     if w.kind == "letter":
         lt = await db.get(Letter, w.about, populate_existing=True)
-        return lt is not None and lt.opened_at is None and lt.returned_at is None
+        if lt is None or lt.opened_at is not None or lt.returned_at is not None:
+            return False
+        return not await _is_leaving(db, lt.from_id)
     if w.kind in ("room_off", "room_skip"):
         return True
     if w.kind == "post_sent":
@@ -155,7 +164,8 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
         return await still_waiting(db, w.user_id, w.about)
     if w.kind == "friend_yes":
         a, b = sorted((w.user_id, w.about))
-        return await db.get(Friendship, (a, b), populate_existing=True) is not None
+        still = await db.get(Friendship, (a, b), populate_existing=True) is not None
+        return still and not await _is_leaving(db, w.about)
     if w.kind in ("space_invite", "space_opened"):
         space = await db.get(Space, w.about, populate_existing=True)
         inside = await db.get(SpaceMember, (w.about, w.user_id), populate_existing=True)
@@ -178,7 +188,8 @@ async def _still_true(db: AsyncSession, w: PushWaiting) -> bool:
             return False
         started = room.starts_at <= datetime.now(UTC)
         return started if w.kind == "room_open" else not started
-    return await db.get(FriendRequest, w.about, populate_existing=True) is not None
+    asked = await db.get(FriendRequest, w.about, populate_existing=True)
+    return asked is not None and not await _is_leaving(db, asked.from_id)
 
 
 async def send_due(db: AsyncSession, http: httpx.AsyncClient) -> int:

@@ -40,7 +40,7 @@ from app.modules.rooms.hosting import (
     set_knock,
 )
 from app.modules.rooms.joining import give_code, join, leave, speak, toggle_going, toggle_line
-from app.modules.rooms.leaving import out_of_space
+from app.modules.rooms.leaving import out_of_all, out_of_space
 from app.modules.rooms.leaving import tell as tell_left
 from app.modules.rooms.listing import all_rooms, current, list_rooms, room_of, spaces_of, view
 from app.modules.rooms.planning import call_off, move, remind
@@ -72,6 +72,7 @@ __all__ = [
     "new_code",
     "remind",
     "open_room",
+    "out_of_all",
     "out_of_space",
     "room_of",
     "send",

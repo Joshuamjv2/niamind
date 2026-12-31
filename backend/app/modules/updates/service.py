@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, cast, delete, select, update
+from sqlalchemy import ColumnElement, Text, and_, cast, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,6 +60,25 @@ async def forget_sends(db: AsyncSession, send_ids: list[str]) -> None:
         await db.execute(delete(Update).where(Update.data["send"].astext.in_(send_ids)))
 
 
+async def forget_person(db: AsyncSession, who: uuid.UUID) -> None:
+    """A deleted account takes its name out of everyone's updates."""
+    from app.modules.circle.models import Letter
+    from app.modules.posts.models import PostSend
+
+    letters = select(cast(Letter.id, Text)).where(or_(Letter.from_id == who, Letter.to_id == who))
+    sends = select(cast(PostSend.id, Text)).where(PostSend.from_id == who)
+    await db.execute(
+        delete(Update).where(
+            or_(
+                Update.data["by"].astext == str(who),
+                Update.data["person"].astext == str(who),
+                Update.data["letter"].astext.in_(letters),
+                Update.data["send"].astext.in_(sends),
+            )
+        )
+    )
+
+
 async def forget_emoji(db: AsyncSession, code: str) -> None:
     """A deleted emoji takes "Sam sent you an emoji" with it."""
     await db.execute(delete(Update).where(Update.data["emoji"].astext == code))
@@ -67,8 +86,24 @@ async def forget_emoji(db: AsyncSession, code: str) -> None:
 
 def _shown(user_id: uuid.UUID) -> ColumnElement[bool]:
     now = datetime.now(UTC)
+    from app.modules.circle.models import Letter
+    from app.modules.posts.models import PostSend
+    from app.modules.safety.rules import leaving
+
+    # nothing with the name of someone who is deleting their account
+    away = leaving().cte("away")
+    names = select(cast(away.c.id, Text))
+    letters = select(cast(Letter.id, Text)).where(
+        or_(Letter.from_id.in_(select(away.c.id)), Letter.to_id.in_(select(away.c.id)))
+    )
+    sends = select(cast(PostSend.id, Text)).where(PostSend.from_id.in_(select(away.c.id)))
     return and_(
-        Update.user_id == user_id, Update.created_at >= now - KEEP_FOR, Update.created_at <= now
+        Update.user_id == user_id,
+        Update.created_at >= now - KEEP_FOR,
+        Update.created_at <= now,
+        func.coalesce(Update.data["by"].astext, Update.data["person"].astext, "").not_in(names),
+        func.coalesce(Update.data["letter"].astext, "").not_in(letters),
+        func.coalesce(Update.data["send"].astext, "").not_in(sends),
     )
 
 

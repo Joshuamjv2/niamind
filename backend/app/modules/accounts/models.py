@@ -104,6 +104,8 @@ class User(Base):
         CheckConstraint(_in("status", UserStatus), name="status"),
         Index("uq_users_email", "email", unique=True),
         Index("uq_users_handle", "handle", unique=True),
+        # who is deleting their account: asked by every list of other people's things
+        Index("ix_users_leaving", "id", postgresql_where=text("status = 'pending_deletion'")),
         # search forgives spelling (pg_trgm)
         Index(
             "users_display_name_trgm",

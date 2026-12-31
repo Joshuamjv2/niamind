@@ -24,7 +24,9 @@ async def send(db: AsyncSession, me: User, code: str, to: set[uuid.UUID]) -> Non
     q = insert(EmojiSend).values(rows).on_conflict_do_nothing().returning(EmojiSend.to_id)
     for t in list(await db.scalars(q)):
         if await look_up(db, t, [code]):  # not one they reported
-            updates.tell(db, t, "emoji_sent", who=me.display_name, emoji=code, name=one.name)
+            updates.tell(
+                db, t, "emoji_sent", who=me.display_name, by=str(me.id), emoji=code, name=one.name
+            )
     await db.commit()
 
 

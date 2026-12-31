@@ -380,7 +380,9 @@ async def claim(
         db.add(asked)
         await db.flush()
         push.later(db, writer, "friend_request", asked.id, user.display_name, now)
-        updates.tell(db, writer, "friend_request", who=user.display_name, letter="link")
+        updates.tell(
+            db, writer, "friend_request", who=user.display_name, by=str(user.id), letter="link"
+        )
     await db.commit()
     for p in (user.id, writer):
         await live.user_changed(p, "circle")

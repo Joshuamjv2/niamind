@@ -1,8 +1,8 @@
-"""Out of a space means out of its rooms, whether they left it or were taken out."""
+"""Out of a space means out of its rooms, whether they left it or were taken out. Off Niamind: out of them all."""
 
 import uuid
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import Select, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import live
@@ -17,12 +17,22 @@ async def out_of_space(
 ) -> list[uuid.UUID]:
     """They leave the space's rooms and host none of them. A room nobody else hosts closes with the usual
     warning, or is called off if it hadn't started. Answers with the rooms this changed. The caller commits."""
-    theirs = select(Room.id).where(Room.space_id == space_id)
+    return await _out_of(db, user_id, select(Room.id).where(Room.space_id == space_id))
+
+
+async def out_of_all(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """The same, for every room there is."""
+    return await _out_of(db, user_id, select(Room.id))
+
+
+async def _out_of(
+    db: AsyncSession, user_id: uuid.UUID, theirs: Select[uuid.UUID]
+) -> list[uuid.UUID]:
     hosted = list(
         await db.scalars(
             select(Room)
             .where(
-                Room.space_id == space_id,
+                Room.id.in_(theirs),
                 exists().where(RoomHost.room_id == Room.id, RoomHost.user_id == user_id),
             )
             .with_for_update()

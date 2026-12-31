@@ -106,7 +106,7 @@ async def login(
     tasks: BackgroundTasks,
     mailer: MailerDep,
 ) -> AuthOut | CodeNextOut:
-    sess = await service.login(db, redis, body.email, body.password, client)
+    sess = await service.login(db, redis, body.email, body.password, client, keep=body.keep)
     if isinstance(sess, service.CodeNext):
         cookies.set_sign_in_cookie(
             response, cookies.TICKET_COOKIE, sess.ticket, max_age=TICKET_SECONDS

@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Text, cast, delete, select, tuple_
+from sqlalchemy import Text, cast, delete, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +13,7 @@ from app.modules.posts.schemas import (
     PostOut,
 )
 from app.modules.spaces.models import Space
-from app.search import matches
+from app.search import forgive, indexed
 
 
 async def feed(
@@ -70,15 +70,24 @@ async def set_heart(db: AsyncSession, user_id: uuid.UUID, post_id: uuid.UUID, on
     await db.commit()
 
 
+FEW = 1000
+
+
 async def search(db: AsyncSession, user_id: uuid.UUID, q: str) -> list[PostOut]:
     """Posts you can already see whose words match (spelling forgiven), newest first. Nothing new becomes
     visible by searching."""
     t = q.strip()
     if len(t) < 2:
         return []
+    await forgive(db)
+    says = or_(indexed(t, Post.text), Post.list.is_not(None) & indexed(t, cast(Post.list, Text)))
+    # a rare word: the index finds the few posts with it. A common one: walking back from the newest is quicker
+    few = list(await db.scalars(select(Post.id).where(says).limit(FEW + 1)))
+    if not few:
+        return []
     rows = await db.execute(
         _visible(user_id)
-        .where(~Post.private, matches(t, Post.text, cast(Post.list, Text)))
+        .where(~Post.private, Post.id.in_(few) if len(few) <= FEW else says)
         .order_by(Post.created_at.desc(), Post.id.desc())
         .limit(20)
     )

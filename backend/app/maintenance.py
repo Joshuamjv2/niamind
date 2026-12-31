@@ -27,6 +27,7 @@ from app.modules.push import service as push
 from app.modules.rooms import service as rooms
 from app.modules.safety import copies
 from app.modules.safety import service as safety
+from app.modules.safety.leaving import sweep_left
 from app.modules.safety.removal import sweep_unconfirmed
 from app.modules.spaces import asking
 from app.modules.teamlog import service as teamlog
@@ -62,6 +63,7 @@ async def run_once() -> dict[str, Any]:
         result["taken_down"] = await safety.sweep_removed(db)
         result["report_copies"] = await copies.sweep(db)
         result["unconfirmed"] = await sweep_unconfirmed(db)
+        result["left"] = await sweep_left(db)
         result["files_moved"] = await post_files.sweep(db)
     async with SessionLocal() as db:
         result["updates"] = await updates.sweep(db)

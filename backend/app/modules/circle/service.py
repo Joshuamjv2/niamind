@@ -31,7 +31,7 @@ from app.modules.circle.schemas import (
     StampsOut,
 )
 from app.modules.push import service as push
-from app.modules.safety.rules import apart_ids, kept_apart
+from app.modules.safety.rules import apart_ids, kept_apart, leaving
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.updates import service as updates
 from app.search import closeness, matches
@@ -49,7 +49,9 @@ def _pair(a: uuid.UUID, b: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
 async def friend_ids(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
     rows = await db.execute(
         select(Friendship.user_a, Friendship.user_b).where(
-            or_(Friendship.user_a == user_id, Friendship.user_b == user_id)
+            or_(Friendship.user_a == user_id, Friendship.user_b == user_id),
+            Friendship.user_a.not_in(leaving()),
+            Friendship.user_b.not_in(leaving()),
         )
     )
     return [b if a == user_id else a for a, b in rows.all()]
@@ -57,7 +59,9 @@ async def friend_ids(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
 
 async def are_friends(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> bool:
     x, y = _pair(a, b)
-    return await db.get(Friendship, (x, y)) is not None
+    if await db.get(Friendship, (x, y)) is None:
+        return False
+    return await db.scalar(leaving().where(User.id.in_((a, b))).limit(1)) is None
 
 
 async def shared_space_refs(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> list[SpaceRefOut]:
@@ -109,7 +113,8 @@ async def circle(db: AsyncSession, user_id: uuid.UUID) -> CircleOut:
     )
     sent = list(await db.scalars(select(FriendRequest).where(FriendRequest.from_id == user_id)))
     outgoing = [r.to_id for r in sent]
-    people = await people_by_id(db, {*friends, *outgoing, *(r.from_id for r in incoming)})
+    apart = await apart_ids(db, user_id)
+    people = await people_by_id(db, {*friends, *outgoing, *(r.from_id for r in incoming)} - apart)
     return CircleOut(
         friends=sorted((people[f] for f in friends if f in people), key=lambda p: p.name.lower()),
         requests=[
@@ -207,7 +212,12 @@ async def ask(db: AsyncSession, me: uuid.UUID, other: uuid.UUID) -> Relation:
     asker = await db.get(User, me)
     push.later(db, other, "friend_request", req, asker.display_name if asker else "", _now())
     updates.tell(
-        db, other, "friend_request", who=asker.display_name if asker else None, via=shared[0]
+        db,
+        other,
+        "friend_request",
+        who=asker.display_name if asker else None,
+        by=str(me),
+        via=shared[0],
     )
     await db.commit()
     return "asked"
@@ -490,13 +500,7 @@ async def closest_friends(db: AsyncSession, user_id: uuid.UUID, limit: int = 6) 
     still come after, by name. Nobody else ever shows here."""
     from app.modules.posts.models import Comment, Post, PostHeart
 
-    friends = set(
-        await db.scalars(
-            select(Friendship.user_b)
-            .where(Friendship.user_a == user_id)
-            .union(select(Friendship.user_a).where(Friendship.user_b == user_id))
-        )
-    )
+    friends = set(await friend_ids(db, user_id))
     if not friends:
         return []
     since = datetime.now(UTC) - timedelta(days=90)

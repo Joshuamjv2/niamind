@@ -75,6 +75,12 @@ class Post(Base):
             postgresql_using="gin",
             postgresql_ops={"text": "gin_trgm_ops"},
         ),
+        Index(
+            "posts_list_trgm",
+            text_("(list::text) gin_trgm_ops"),
+            postgresql_using="gin",
+            postgresql_where=text_("list is not null"),
+        ),
     )
 
 

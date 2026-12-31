@@ -44,7 +44,8 @@ export type SignupInput = {
   terms_version?: string;
   turnstile_token?: string;
 };
-export type LoginInput = { email: string; password: string };
+/** `keep`: the account is being deleted, and they want it back */
+export type LoginInput = { email: string; password: string; keep?: boolean };
 
 export type OAuthProviderId = 'google' | 'apple';
 export type OAuthProvider = { id: OAuthProviderId; name: string };

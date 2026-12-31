@@ -154,6 +154,7 @@ async def _tell_keepers(db: AsyncSession, space: Space, *, anew: bool = True) ->
             k,
             "space_ask",
             who=last.display_name if last else None,
+            by=str(last.id) if last else None,
             more=True if len(rows) > 1 else None,
             space=space.slug,
             title=space.title,

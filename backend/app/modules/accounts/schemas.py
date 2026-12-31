@@ -70,6 +70,7 @@ class LoginIn(Strict):
     email: Email
     password: Password
     turnstile_token: BotToken | None = None  # not asked for any more; older apps may still send it
+    keep: bool = False  # an account that's being deleted: keep it after all
 
     _email = field_validator("email", mode="after")(_norm_email)
 

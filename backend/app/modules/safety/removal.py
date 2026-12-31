@@ -28,6 +28,7 @@ from app.modules.posts.models import Comment, Post
 from app.modules.safety.models import Report
 from app.modules.spaces.models import Space, SpaceMember
 from app.modules.teamlog import service as teamlog
+from app.modules.updates import service as updates
 from app.modules.voice import service as voice
 from app.modules.voice.models import VoiceNote
 from app.security.passwords import is_ours
@@ -151,7 +152,9 @@ async def lift(handle: str, db: Session, user: StaffUser) -> Response:
     """They can sign in again."""
     person = await _by_handle(db, handle)
     if person.status == UserStatus.SUSPENDED:
-        person.status = UserStatus.ACTIVE
+        # they may have asked for it to be deleted before that
+        asked = person.deletion_requested_at is not None
+        person.status = UserStatus.PENDING_DELETION if asked else UserStatus.ACTIVE
         await db.execute(
             update(Report)
             .where(Report.subject_id == person.id, Report.status == "suspended")
@@ -175,6 +178,7 @@ async def delete_account(db: AsyncSession, who: uuid.UUID) -> None:
         .where(Report.subject_id == who, Report.status == "open")
         .values(status="removed", handled_at=datetime.now(UTC))
     )
+    await updates.forget_person(db, who)
     await db.execute(delete(User).where(User.id == who))
     await db.commit()
     await voice.forget(files)

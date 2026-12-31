@@ -41,6 +41,10 @@ from app.security import breach, disposable, passwords, ratelimit, tokens, turns
 log = logging.getLogger(__name__)
 
 
+# someone who deletes their account can still change their mind this long, by signing in
+CHANGE_OF_MIND = timedelta(days=7)
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -148,9 +152,19 @@ async def revoke_all(db: AsyncSession, user: User) -> None:
     user.token_version += 1
 
 
+def goes_at(user: User) -> datetime:
+    """When an account someone asked to delete is gone for good."""
+    return (user.deletion_requested_at or _now()) + CHANGE_OF_MIND
+
+
 def check_can_sign_in(user: User) -> None:
     if user.status == UserStatus.PENDING_DELETION:
-        raise AppError("account_pending_deletion", "This account is being deleted.", 403)
+        raise AppError(
+            "account_pending_deletion",
+            "This account is being deleted.",
+            403,
+            details={"goes_at": goes_at(user).isoformat()},
+        )
     if user.status != UserStatus.ACTIVE:
         raise forbidden("This account cannot sign in right now.")
 
@@ -279,6 +293,8 @@ async def login(
     email: str,
     password: str,
     client: ClientInfo,
+    *,
+    keep: bool = False,
 ) -> Session_ | CodeNext:
     s = get_settings()
     fail_key, ip_key = _login_keys(email, client.ip)
@@ -302,6 +318,8 @@ async def login(
             "invalid_credentials", "That did not match. Please check and try again.", 401
         )
 
+    if keep and user.status == UserStatus.PENDING_DELETION:  # they changed their mind
+        user.status, user.deletion_requested_at = UserStatus.ACTIVE, None
     check_can_sign_in(user)
     await ratelimit.clear(redis, fail_key)
     if passwords.needs_rehash(user.password_hash):

@@ -130,7 +130,13 @@ async def appeal(slug: str, body: AppealIn, db: Session, user: CurrentUser) -> R
         keepers.add(space.created_by)
     for k in keepers:
         updates.tell(
-            db, k, "asked_back", who=user.display_name, space=space.slug, title=space.title
+            db,
+            k,
+            "asked_back",
+            who=user.display_name,
+            by=str(user.id),
+            space=space.slug,
+            title=space.title,
         )
     await db.commit()
     return Response(status_code=204)

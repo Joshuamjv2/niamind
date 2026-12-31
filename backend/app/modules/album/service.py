@@ -31,6 +31,7 @@ from app.modules.circle.service import are_friends
 from app.modules.limits import service as limits_service
 from app.modules.media import service as media
 from app.modules.media.models import Media, MediaStatus
+from app.modules.safety.rules import apart_ids
 
 COLLECTIONS_MAX = 20
 
@@ -270,7 +271,7 @@ async def hearters(db: AsyncSession, owner: uuid.UUID, photo_id: uuid.UUID) -> l
     )
     p.seen_hearts = len(rows)
     await db.commit()
-    people = await people_by_id(db, set(rows))
+    people = await people_by_id(db, set(rows) - await apart_ids(db, owner))
     return [people[u] for u in rows if u in people]
 
 

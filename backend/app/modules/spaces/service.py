@@ -89,7 +89,7 @@ async def _keepers(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, li
     rows = await db.execute(
         select(SpaceKeeper.space_id, User)
         .join(User, User.id == SpaceKeeper.user_id)
-        .where(SpaceKeeper.space_id.in_(ids))
+        .where(SpaceKeeper.space_id.in_(ids), User.status != "pending_deletion")
         .order_by(SpaceKeeper.added_at)
     )
     out: dict[uuid.UUID, list[User]] = {}

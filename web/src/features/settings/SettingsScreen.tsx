@@ -6,6 +6,7 @@ import { FaceMaker } from '@/features/face/FaceMaker';
 import { myFace, useSaveFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { OAuthProviderId } from '@/data/api/dto';
+import { DeleteAccount } from './DeleteAccount';
 import { SignedInCard } from './SignedIn';
 import { CheckIcon } from '@/app/shell/icons';
 import { confirmEmail } from '@/features/auth/ConfirmEmail';
@@ -93,6 +94,7 @@ export function SettingsScreen() {
       <SignInMethods />
       <ChangePassword />
       <SignedInCard />
+      <DeleteAccount />
     </div>
   );
 }

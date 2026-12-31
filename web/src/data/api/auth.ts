@@ -38,6 +38,11 @@ export const authApi = {
   correctEmail: (email: string) => api<ApiUser>('/v1/auth/email/correct', { method: 'POST', body: { email } }),
   verifyEmail: (code: string) => api<ApiUser>('/v1/auth/email/verify', { method: 'POST', body: { code } }),
   me: () => api<ApiUser>('/v1/me'),
+  /** spaces with people in them that only you look after */
+  onlyKeeperOf: () => api<{ id: string; title: string }[]>('/v1/me/delete'),
+  /** hidden and signed out at once; gone at `goes_at`, unless you sign in and keep it before then */
+  deleteAccount: (password: string) =>
+    api<{ goes_at: string }>('/v1/me/delete', { method: 'POST', body: { password } }),
   updateProfile: (body: {
     display_name?: string;
     bio?: string;
