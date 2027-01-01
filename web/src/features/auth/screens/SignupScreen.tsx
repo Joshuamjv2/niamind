@@ -129,7 +129,7 @@ export function SignupScreen() {
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          hint="At least 10 characters. A few words together works well."
+          hint="At least 10 characters. A few words together work well."
           error={fields.password}
         />
         <Check

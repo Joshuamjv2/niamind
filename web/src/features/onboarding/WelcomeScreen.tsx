@@ -24,7 +24,7 @@ const short = (t: string) => t.split(',')[0];
 const HOW = [
   { word: 'Your journal', mark: 'J', line: 'Notes and to-dos, just for you.', bg: 'var(--color-lavender)' },
   { word: 'Spaces', mark: 'S', line: 'Small groups around something you share.', bg: 'var(--color-mint)' },
-  { word: 'Rooms', mark: 'R', line: 'Live chats in a space. Nothing is kept.', bg: 'var(--color-mustard)' },
+  { word: 'Rooms', mark: 'R', line: 'Live chats in a space, gone when they end.', bg: 'var(--color-mustard)' },
   { word: 'Your circle', mark: 'C', line: 'Friends you write letters to.', bg: 'var(--color-peach)' },
 ];
 
@@ -106,7 +106,7 @@ export function WelcomeScreen() {
       // when one is actually on in a space you picked.
       if (now.some((r) => isOn(r) && picked.includes(r.spaceId))) setStep('room');
       else {
-        say('You’re in. Your spaces will fill up as people post.');
+        say('You’re in. Pull up a chair.');
         home();
       }
     } catch {

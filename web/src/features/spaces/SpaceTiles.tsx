@@ -74,7 +74,7 @@ export function SpaceTiles() {
             +
           </span>
           <span className="mt-2.5 block text-base font-bold leading-tight">All {spaces.length} spaces</span>
-          <span className="mt-0.5 block text-[13px] font-semibold text-muted">Favourites, search and mute</span>
+          <span className="mt-0.5 block text-[13px] font-semibold text-muted">Favourites and search</span>
         </button>
       ) : spaces.length <= 2 ? (
         <Link to="/spaces" className={tile + ' border-dashed bg-paper'}>
@@ -82,7 +82,7 @@ export function SpaceTiles() {
             +
           </span>
           <span className="mt-2.5 block text-base font-bold leading-tight">Find a space</span>
-          <span className="mt-0.5 block text-[13px] font-semibold text-muted">Small, slow communities</span>
+          <span className="mt-0.5 block text-[13px] font-semibold text-muted">People into what you’re into</span>
         </Link>
       ) : null}
     </div>

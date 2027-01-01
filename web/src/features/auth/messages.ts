@@ -11,7 +11,7 @@ const MESSAGES: Record<string, string> = {
   account_pending_deletion: 'This account is being deleted.',
   two_step_wrong: 'That code did not match. Try the newest one.',
   forbidden: 'That is not available to you right now.',
-  no_password: 'This account signs in with Google or Apple. Use "Forgot password" to add a password.',
+  no_password: 'This account signs in with Google or Apple. Use “Forgot your password?” to add a password.',
   network: "We couldn't reach Niamind. Please check your connection and try again.",
   server_error: 'Something went wrong on our side. Please try again in a moment.',
   // photos

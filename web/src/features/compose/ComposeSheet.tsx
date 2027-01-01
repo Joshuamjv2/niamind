@@ -310,7 +310,7 @@ function Form({
       ) : null}
       <p className="nm-muted m-0 mt-3 text-sm">
         People in {space?.title.split(',')[0] ?? 'this space'} see it
-        {othersMayShare ? ', and can share it without your name' : ''}. Hearts are private; nobody sees a total.
+        {othersMayShare ? ', and can share it without your name' : ''}. Only you see who likes it.
       </p>
       <Button className="mt-3 w-full" disabled={!ready} onClick={() => void post()}>
         {uploading ? 'Adding your photos…' : sending ? 'Posting…' : 'Post'}

@@ -724,7 +724,7 @@ export function RoomScreen() {
             </div>
             <h3 className="nm-heading mb-2 mt-6">Closing</h3>
             <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">
-              Everyone gets a heads-up first. Then the room and its chat are gone. Nothing is kept.
+              Everyone gets a heads-up first. Then the room and its chat are gone.
             </p>
             <Button
               variant="secondary"

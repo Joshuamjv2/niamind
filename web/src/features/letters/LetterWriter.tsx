@@ -206,7 +206,7 @@ export function LetterWriter() {
             ? 'You’ll get a link to send them. This uses one stamp.'
             : waits
               ? `It goes with the next post once ${toName} says it’s you. This uses one stamp.`
-              : 'It goes out with the next post (8 am or 5 pm their time), never instantly. This uses one stamp.'}
+              : 'It goes out with the next post (8 am or 5 pm their time). This uses one stamp.'}
         </p>
         {outOfStamps ? (
           <p className="mb-0 mt-3 font-semibold text-rust">

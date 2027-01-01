@@ -23,7 +23,7 @@ export function activityText(p: MyPost): string {
     p.likers.length && plural(p.likers.length, 'like'),
     p.commentCount && plural(p.commentCount, 'comment'),
   ].filter(Boolean);
-  return total.length ? `${total.join(' · ')}. Only you see likes.` : 'Posted. No activity yet.';
+  return total.length ? `${total.join(' · ')}. Only you see likes.` : 'Posted.';
 }
 
 const btn = 'flex min-h-11 items-center gap-1.5 bg-transparent p-0 text-[15px] font-bold';

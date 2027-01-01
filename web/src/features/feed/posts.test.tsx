@@ -50,7 +50,7 @@ describe('the pretend server keeps likes private', () => {
       newLikes: 0,
       newComments: 0,
     };
-    expect(activityText(base)).toBe('Posted. No activity yet.');
+    expect(activityText(base)).toBe('Posted.');
     expect(activityText({ ...base, newLikes: 1, newComments: 2 })).toBe(
       '1 new like · 2 new comments. Tap when you’ve seen it.',
     );

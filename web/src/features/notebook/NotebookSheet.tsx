@@ -49,7 +49,7 @@ export function NotebookSheet() {
   return (
     <Sheet open={open} onClose={() => setOpen(false)} title="Notebook" size="tall">
       <p className="nm-muted mb-2.5 mt-0 text-sm leading-snug">
-        {room ? `In “${room.title}”. ` : ''}Private to you. Never shown to anyone unless you share it.
+        {room ? `In “${room.title}”. ` : ''}Private to you, unless you share it.
       </p>
       <div className="mb-3 flex gap-2">
         <Chip pressed={view === 'write'} className="min-h-11 flex-1 text-base" onClick={() => setView('write')}>
