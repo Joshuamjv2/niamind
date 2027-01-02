@@ -208,7 +208,7 @@ export function FaceMaker({ value, onChange }: { value: Face; onChange: (f: Face
           </fieldset>
         ))}
         <p className="m-0 mt-5 text-[13px] leading-snug text-muted">
-          Only a drawing: no photo of you is needed, and you can change it any time in Settings.
+          Only a drawing: no photo of you is needed. To change it later, tap your face on your profile.
         </p>
       </div>
     </div>

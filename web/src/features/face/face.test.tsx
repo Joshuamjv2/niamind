@@ -105,6 +105,15 @@ describe('saving your face', () => {
     expect(ME.avatar.beard).toBe('beard'); // your sample posts show it too
   });
 
+  it('on your profile, your face opens big with a pencil that goes to changing it', async () => {
+    server.use(...signedInHandlers());
+    renderApp('/profile');
+    await userEvent.click(await screen.findByRole('button', { name: /face bigger$/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change your face' }));
+    expect(screen.getByRole('dialog', { name: 'Make your face' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /^Photo/ })).toBeNull();
+  });
+
   it('in the welcome, This is me saves it and moves on to spaces', async () => {
     let saved = false;
     server.use(

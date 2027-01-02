@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { Avatar, Button, PasswordField, Sheet, Switch, resetHints, useToast, PersonName } from '@/ui';
-import { FaceMaker } from '@/features/face/FaceMaker';
-import { myFace, useSaveFace } from '@/features/face/myFace';
+import { Button, PasswordField, Switch, resetHints, useToast, PersonName } from '@/ui';
+import { MyFaceButton, useFaceEditor } from '@/features/face/FaceEditor';
+import { myFace } from '@/features/face/myFace';
 import { authApi } from '@/data/api/auth';
 import type { ApiUser, OAuthProviderId } from '@/data/api/dto';
 import { DeleteAccount } from './DeleteAccount';
@@ -106,7 +106,7 @@ function All({ user }: { user: ApiUser }) {
     <>
       <Card title="You">
         <div className="mt-2 flex items-center gap-3">
-          <Avatar a={myFace(user)} size={64} label="Your face" />
+          <MyFaceButton size={64} />
           <div className="min-w-0">
             <p className="m-0 font-bold">
               <PersonName p={{ name: user.display_name, avatar: myFace(user) }} />
@@ -175,52 +175,16 @@ function All({ user }: { user: ApiUser }) {
 }
 
 function ChangeFace() {
-  const user = useAuth((s) => s.user);
-  const say = useToast((s) => s.say);
-  const save = useSaveFace();
-  const [open, setOpen] = useState(false);
-  const [face, setFace] = useState(() => myFace(user));
-  const done = () =>
-    save.mutate(face, {
-      onSuccess: () => {
-        setOpen(false);
-        say('Saved. That’s you, everywhere on Niamind.');
-      },
-      onError: () => say('Could not save your face just now. Try again.'),
-    });
+  const { edit, sheet } = useFaceEditor();
   return (
     <>
-      <Button
-        variant="secondary"
-        className="mt-3"
-        onClick={() => {
-          setFace(myFace(user));
-          setOpen(true);
-        }}
-      >
+      <Button variant="secondary" className="mt-3" onClick={edit}>
         Change your face
       </Button>
       <Link to="/profile" className="ml-4 mt-3 inline-flex min-h-11 items-center text-[15px] font-bold text-link">
         Your profile
       </Link>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Make your face"
-        size="full"
-        footer={
-          <div className="flex gap-3">
-            <Button variant="quiet" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button className="flex-1" disabled={save.isPending} onClick={done}>
-              {save.isPending ? 'Saving…' : 'Done'}
-            </Button>
-          </div>
-        }
-      >
-        <FaceMaker value={face} onChange={setFace} />
-      </Sheet>
+      {sheet}
     </>
   );
 }

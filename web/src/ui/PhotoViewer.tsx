@@ -11,6 +11,8 @@ export type ViewerPhoto = {
   alt: string;
   /** a drawn picture (someone's face) instead of a photo file: shown large in its place */
   node?: ReactNode;
+  /** a button on the drawn picture, at its lower right */
+  corner?: (close: () => void) => ReactNode;
 };
 
 type Props = {
@@ -141,13 +143,19 @@ export function PhotoViewer({ photos, index, onIndex, actions, title, footer }: 
             }}
           >
             {photo.node ? (
-              <div
-                key={photo.key}
-                role="img"
-                aria-label={photo.alt}
-                className="grid aspect-square w-[min(80vw,70vh,560px)] select-none place-items-center [&>svg]:size-full"
-              >
-                {photo.node}
+              <div key={photo.key} className="relative aspect-square w-[min(80vw,70vh,560px)]">
+                <div
+                  role="img"
+                  aria-label={photo.alt}
+                  className="grid size-full select-none place-items-center [&>svg]:size-full"
+                >
+                  {photo.node}
+                </div>
+                {photo.corner ? (
+                  <div className="absolute bottom-[calc(14.6%-28px)] right-[calc(14.6%-28px)]">
+                    {photo.corner(() => onIndex(null))}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <picture key={photo.key} className="contents">

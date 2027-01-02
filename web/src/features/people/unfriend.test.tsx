@@ -24,3 +24,16 @@ it('a friend can be let go, once you say you’re sure', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   vi.restoreAllMocks();
 });
+
+it('your own card: your face opens big, and its pencil changes it', async () => {
+  server.use(...signedInHandlers());
+  vi.spyOn(api, 'personCard').mockResolvedValue({ person: sam, relation: 'me', shared: [] });
+  renderApp('/');
+  await screen.findByRole('main');
+  usePersonSheet.getState().open(sam.id);
+  const card = within(await screen.findByRole('dialog', { name: sam.name }));
+  await press(() => card.getByRole('button', { name: /face bigger$/ }));
+  await press(() => screen.getByRole('button', { name: 'Change your face' }));
+  expect(await screen.findByRole('dialog', { name: 'Make your face' })).toBeInTheDocument();
+  vi.restoreAllMocks();
+});

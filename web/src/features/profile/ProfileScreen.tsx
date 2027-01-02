@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, qk } from '@/data/api';
 import { albumApi, albumKey } from '@/data/api/album';
 import { useAuth } from '@/features/auth/store';
+import { MyFaceButton } from '@/features/face/FaceEditor';
 import { myFace } from '@/features/face/myFace';
 import { AlbumScreen } from '@/features/album/AlbumScreen';
 import { PostCard } from '@/features/feed/PostCard';
@@ -78,7 +79,7 @@ export function ProfileScreen({ who }: { who: string }) {
       </header>
       {me && person ? (
         <div className="mt-2 flex items-center gap-3.5">
-          <FaceButton a={person.avatar} label={person.name} size={64} />
+          <MyFaceButton size={64} />
           <div className="min-w-0">
             <p className="m-0 truncate font-display text-[22px] font-extrabold leading-tight">
               <PersonName p={person} />

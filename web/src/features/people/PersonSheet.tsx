@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Relation } from '@/data/api';
 import { albumKey } from '@/data/api/album';
 import { Button, FaceButton, PersonName, Sheet, useToast, Waiting } from '@/ui';
+import { MyFaceButton } from '@/features/face/FaceEditor';
 import { usePersonSheet } from './personSheetStore';
 
 const said: Record<Exclude<Relation, 'me'>, string> = {
@@ -117,7 +118,11 @@ export function PersonSheet() {
           {card && p ? (
             <div>
               <div className="flex items-center gap-3">
-                <FaceButton a={p.avatar} label={p.name} size={56} />
+                {card.relation === 'me' ? (
+                  <MyFaceButton size={56} />
+                ) : (
+                  <FaceButton a={p.avatar} label={p.name} size={56} />
+                )}
                 <div className="min-w-0">
                   <p className="m-0 text-lg font-bold">
                     <PersonName p={p} />
