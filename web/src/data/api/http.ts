@@ -705,6 +705,7 @@ export const httpApi = {
   askFriend: async (id: string) =>
     (await call<{ relation: Relation }>('/v1/circle/requests', { method: 'POST', body: { to: id } })).relation,
   acceptRequest: (id: string) => call<void>(`/v1/circle/requests/${enc(id)}/accept`, { method: 'POST' }),
+  unfriend: (id: string) => call<void>(`/v1/circle/friends/${enc(id)}`, { method: 'DELETE' }),
   declineRequest: (id: string) => call<void>(`/v1/circle/requests/${enc(id)}`, { method: 'DELETE' }),
   letters: async () => (await call<LetterDto[]>('/v1/letters')).map(letter),
   letter: async (id: string) => {

@@ -1,3 +1,4 @@
+import { ConfirmRow } from '@/features/auth/ConfirmRow';
 import { EmojiBar } from '@/features/emoji/EmojiBar';
 import { InBox } from '@/features/emoji/inBox';
 import { useToBox, useWithCodes } from '@/features/emoji/data';
@@ -398,6 +399,7 @@ export function HomeScreen() {
       {/* the page's name for screen readers; the logo above already says where you are */}
       <h1 className="sr-only">Home</h1>
       <div className="mt-0.5 flex flex-col gap-2.5">
+        <ConfirmRow />
         {/* no space yet: that comes first, or there's nobody here but you */}
         {spacesKnown && !spaces.length ? <SpacesForYou className="mb-1 mt-2" /> : null}
         <HomeSection label="note to self" marker={<SparkIcon />} {...fold('note')}>

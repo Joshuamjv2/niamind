@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorCode, qk } from '@/data/api';
+import { api, qk } from '@/data/api';
 import { Button, Chip, Sheet, Switch, useToast, useStillHere } from '@/ui';
 import { JoinFirst } from '@/features/spaces/JoinFirst';
 import { SpaceChoice, useDefaultSpace, useEnsureJoined } from '@/features/spaces/SpaceChoice';
@@ -169,8 +169,8 @@ function Form({
       await Promise.all([qc.invalidateQueries({ queryKey: ['feed'] }), qc.invalidateQueries({ queryKey: qk.myPosts })]);
       if (still()) close();
       say(`Posted in ${space?.title.split(',')[0] ?? 'your space'}. You can pull it back from Home any time.`);
-    } catch (e) {
-      if (errorCode(e) !== 'confirm_email') say('Could not post that. Try again.'); // they closed the 6 digits: it's still here
+    } catch {
+      say('Could not post that. Try again.');
     } finally {
       setSending(false);
     }

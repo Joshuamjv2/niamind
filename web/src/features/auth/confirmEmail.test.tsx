@@ -14,7 +14,7 @@ function setup() {
   let email = me.email;
   server.use(
     ...signedInHandlers({ email_verified: false }),
-    http.post(`${API}/v1/posts`, async ({ request }) => {
+    http.post(`${API}/v1/letter-links/l1/email`, async ({ request }) => {
       if (!confirmed) return apiError(403, 'confirm_email', 'Confirm your email first.');
       seen.push(`posted ${JSON.stringify(await request.json())}`);
       return HttpResponse.json({ id: 'p1' }, { status: 201 });
@@ -36,10 +36,10 @@ function setup() {
   );
   return seen;
 }
-const post = () => api('/v1/posts', { method: 'POST', body: { text: 'hi' } });
+const post = () => api('/v1/letter-links/l1/email', { method: 'POST', body: { text: 'hi' } });
 const sheet = async (name: string) => within(await screen.findByRole('dialog', { name }));
 
-it('asks for the 6 digits, and then the post goes out by itself', async () => {
+it('asks for the 6 digits, and then the letter is emailed by itself', async () => {
   const seen = setup();
   renderApp('/');
   await screen.findByRole('main');
@@ -48,7 +48,7 @@ it('asks for the 6 digits, and then the post goes out by itself', async () => {
   expect(box.getByText(me.email)).toBeInTheDocument();
   const digits = () => box.getByLabelText('The 6 digits from the email');
   await userEvent.type(digits(), '111111');
-  await userEvent.click(box.getByRole('button', { name: 'Confirm and post' }));
+  await userEvent.click(box.getByRole('button', { name: 'Confirm and send' }));
   expect(await box.findByRole('alert')).toHaveTextContent('That code did not work');
 
   // a mistyped address can be put right
@@ -66,7 +66,7 @@ it('asks for the 6 digits, and then the post goes out by itself', async () => {
   expect(box.getByText('right@example.com')).toBeInTheDocument();
 
   await userEvent.type(digits(), '482913');
-  await userEvent.click(box.getByRole('button', { name: 'Confirm and post' }));
+  await userEvent.click(box.getByRole('button', { name: 'Confirm and send' }));
   await expect(sent).resolves.toEqual({ id: 'p1' });
   expect(seen).toEqual(['code if needed', 'code if needed', 'posted {"text":"hi"}']);
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirm your email first' })).toBeNull());
@@ -81,4 +81,19 @@ it('closing it sends nothing', async () => {
   await userEvent.click(box.getByRole('button', { name: 'Close' }));
   expect(await sent).toBe('confirm_email');
   expect(seen).toEqual(['code if needed']);
+});
+
+it('reminds on Home, and can wait a week', async () => {
+  setup();
+  const first = renderApp('/');
+  const row = within(await screen.findByRole('region', { name: 'Your email' }));
+  await userEvent.click(row.getByRole('button', { name: 'Confirm' }));
+  await sheet('Confirm your email');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: 'Later' }));
+  expect(screen.queryByRole('region', { name: 'Your email' })).toBeNull();
+  first.unmount();
+  renderApp('/');
+  await screen.findByRole('heading', { name: 'Home' });
+  expect(screen.queryByRole('region', { name: 'Your email' })).toBeNull();
 });

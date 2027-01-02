@@ -3,7 +3,8 @@
 - One letter per link. It uses a stamp, works for LASTS, and can be taken back any time.
 - Anyone with the link can read it, so the link is a long random code and the words only leave when they break the
   seal. Chat apps looking at the link for a preview get the writer's first name and nothing else.
-- One person can join from it. They ask the writer to be friends, and what they write back waits for that yes.
+- One person can join from it, and they and the writer are friends straight away: one invited, the other came.
+  Either can unfriend, and opening the link again doesn't undo that.
 - We can email the link once, if the writer types an address. The address isn't kept; someone who says "no more" is
   remembered only as a scrambled mark (`NoLetters`).
 """
@@ -17,7 +18,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
-from sqlalchemy import ColumnElement, delete, or_, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import live
@@ -27,17 +28,15 @@ from app.mail_look import Button, Small, write
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
 from app.modules.accounts.deps import Client, ConfirmedUser, CurrentUser, Session
 from app.modules.accounts.models import User, UserStatus
-from app.modules.circle.models import FriendRequest, Letter, LetterLink, NoLetters
+from app.modules.circle.models import Letter, LetterLink, NoLetters
 from app.modules.circle.schemas import LetterWords
-from app.modules.circle.service import are_friends, stamps
+from app.modules.circle.service import are_friends, joined_from_letter, stamps
 from app.modules.emojis.schemas import EmojiOut
 from app.modules.emojis.service import pictures_in
-from app.modules.push import service as push
 from app.modules.safety.models import Report
 from app.modules.safety.rules import apart_ids
 from app.modules.spaces.models import Space
 from app.modules.spaces.service import get_open, is_member
-from app.modules.updates import service as updates
 from app.redis import Cache
 from app.security import ratelimit
 
@@ -121,7 +120,7 @@ def _out(link: LetterLink) -> LinkOut:
 
 
 @router.post("/v1/letter-links", response_model=LinkOut, status_code=201)
-async def make(body: LinkIn, db: Session, user: ConfirmedUser, redis: Cache) -> LinkOut:
+async def make(body: LinkIn, db: Session, user: CurrentUser, redis: Cache) -> LinkOut:
     """Seal a letter for someone who isn't here yet, with an invite to a space you're in if you like. `no_stamps`."""
     space = await get_open(db, body.space) if body.space else None
     if space is not None and not await is_member(db, space.id, user.id):
@@ -343,8 +342,7 @@ async def report(
 async def claim(
     code: str, db: Session, user: CurrentUser, redis: Cache, client: Client
 ) -> ClaimOut:
-    """You're in, and this letter was for you: it's yours to keep, and its writer is asked if you're who they wrote
-    to. `yours`: you wrote it."""
+    """You're in, and this letter was for you: it's yours to keep, and you and its writer are friends. `yours`: you wrote it."""
     await ratelimit.enforce(redis, f"rl:open-letter:{client.ip}", 60, 60)
     link = await db.scalar(select(LetterLink).where(LetterLink.code == code).with_for_update())
     if link is not None and link.taken_by == user.id:  # again, on another phone
@@ -369,20 +367,8 @@ async def claim(
             opened_at=now,
         )
     )
-    between = select(FriendRequest.id).where(
-        or_(
-            (FriendRequest.from_id == user.id) & (FriendRequest.to_id == writer),
-            (FriendRequest.from_id == writer) & (FriendRequest.to_id == user.id),
-        )
-    )
-    if not await are_friends(db, user.id, writer) and await db.scalar(between) is None:
-        asked = FriendRequest(from_id=user.id, to_id=writer, via="", by_letter=True)
-        db.add(asked)
-        await db.flush()
-        push.later(db, writer, "friend_request", asked.id, user.display_name, now)
-        updates.tell(
-            db, writer, "friend_request", who=user.display_name, by=str(user.id), letter="link"
-        )
+    if not await are_friends(db, user.id, writer):
+        await joined_from_letter(db, user.id, writer)
     await db.commit()
     for p in (user.id, writer):
         await live.user_changed(p, "circle")

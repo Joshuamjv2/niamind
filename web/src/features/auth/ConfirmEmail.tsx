@@ -18,17 +18,10 @@ const askFor = (title: string, button: string) =>
 /** From Settings, with nothing waiting for it. */
 export const confirmEmail = () => askFor('Confirm your email', 'Confirm');
 
-/** What goes through by itself once it's confirmed. */
-function buttonFor(path: string): string {
-  if (/^\/v1\/posts$/.test(path)) return 'Confirm and post';
-  if (/\/(comments|messages|letters|send|voice)\b/.test(path)) return 'Confirm and send';
-  return 'Confirm';
-}
-
 export function ConfirmEmailSheet() {
   const { open, title, button, done } = useConfirm();
   useEffect(() => {
-    setConfirmAsker((path) => askFor('Confirm your email first', buttonFor(path)));
+    setConfirmAsker(() => askFor('Confirm your email first', 'Confirm and send'));
     return () => {
       setConfirmAsker(null);
       useConfirm.getState().done(false);

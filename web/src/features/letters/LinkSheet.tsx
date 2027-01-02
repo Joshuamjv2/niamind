@@ -39,14 +39,13 @@ export function SendLink({ link, onGone }: { link: LetterLink; onGone: () => voi
       await refresh();
     } catch (e) {
       const code = errorCode(e);
+      if (code === 'confirm_email') return; // they closed the 6 digits
       say(
         code === 'rate_limited'
           ? 'That’s enough emails for today. Share the link instead.'
           : code === 'validation_error'
             ? 'That doesn’t look like an email address.'
-            : code === 'confirm_email'
-              ? 'Confirm your email first.'
-              : 'Could not send that. Try again.',
+            : 'Could not send that. Try again.',
       );
     } finally {
       setBusy(false);

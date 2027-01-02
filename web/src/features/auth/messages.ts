@@ -6,8 +6,10 @@ const MESSAGES: Record<string, string> = {
   email_taken: 'That email already has an account. Try signing in instead.',
   handle_taken: 'That handle is taken. Try another one.',
   code_invalid: 'That code did not work. Ask for a new one and try again.',
-  bot_check_required: 'Please complete the quick check below.',
-  bot_check_failed: 'That check did not pass. Please try again.',
+  bot_check_required: 'Please refresh this page and try again.',
+  bot_check_failed: 'We couldn’t tell you’re a person just now. Please try once more.',
+  bot_check_blocked:
+    'Something is stopping our quick “are you a person” check. Turn off any ad blocker or VPN for this page, or try another browser.',
   account_pending_deletion: 'This account is being deleted.',
   two_step_wrong: 'That code did not match. Try the newest one.',
   forbidden: 'That is not available to you right now.',

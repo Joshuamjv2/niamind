@@ -106,6 +106,7 @@ function said(u: Update): Said {
         mark: (d.who ?? '?')[0]!.toUpperCase(),
         bg: 'var(--color-mint)',
         line: `You and ${d.who ?? 'someone'} are friends now`,
+        sub: d.letter ? 'Joined from your letter' : undefined,
         label: 'Write a letter',
         go: d.person ? (p) => <Link to="/letters/new" search={{ to: d.person! } as never} {...p} /> : undefined,
       };

@@ -60,40 +60,31 @@ SPACE = {
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_reaching_people_needs_a_confirmed_email(
+async def test_only_an_email_to_someone_else_needs_a_confirmed_one(
     client: httpx.AsyncClient, mailer: ConsoleMailer
 ) -> None:
     other = (await signup(client, 2))["user"]["id"]
     me = bearer(await signup(client, 1, confirmed=False))
-    # looking around, joining and the journal are open to everyone
     assert (await client.post("/v1/spaces/night-owls/join", headers=me)).status_code == 200
-    assert (await client.get("/v1/feed", headers=me)).status_code == 200
-    page = {"entries": [{"id": "p1", "kind": "journal", "row": {"id": "p1", "text": "x"}}]}
-    assert (await client.put("/v1/journal/entries", headers=me, json=page)).status_code == 200
-
     post = {"space_id": "night-owls", "kind": "words", "text": "Still up"}
-    nobody = "00000000-0000-0000-0000-000000000001"
-    tries = [
-        ("/v1/posts", post),
-        (f"/v1/posts/{nobody}/comments", {"text": "hi"}),
-        (f"/v1/posts/{nobody}/share", {}),
-        (f"/v1/posts/{nobody}/send", {"to": [other]}),
-        ("/v1/rooms", {}),
-        ("/v1/me/room/messages", {"text": "hi"}),
-        ("/v1/me/room/voice?secs=1", {}),
-        ("/v1/me/room/notes", {"text": "hi"}),
-        ("/v1/circle/requests", {"to": other}),
-        ("/v1/letters", {"to": other, "body": "Dear you"}),
-        ("/v1/spaces", SPACE),
-        ("/v1/spaces/night-owls/invites", {"to": [other]}),
-    ]
-    for url, body in tries:
-        r = await client.post(url, headers=me, json=body)
-        assert (r.status_code, r.json()["error"]["code"]) == (403, "confirm_email"), url
+    made = await client.post("/v1/posts", headers=me, json=post)
+    assert made.status_code == 201, made.text
+    on_it = f"/v1/posts/{made.json()['id']}/comments"
+    assert (await client.post(on_it, headers=me, json={"text": "hi"})).status_code == 201
+    assert (await client.post("/v1/spaces", headers=me, json=SPACE)).status_code == 201
+    r = await client.post("/v1/letters", headers=me, json={"to": other, "body": "Dear you"})
+    assert r.json()["error"]["code"] == "not_friends"  # the usual answer, nothing about their email
+    link = await client.post("/v1/letter-links", headers=me, json={"name": "J", "body": "hi"})
+    assert link.status_code == 201, link.text
 
+    mail_it = f"/v1/letter-links/{link.json()['id']}/email"
+    to = {"email": "someone@example.com"}
+    r = await client.post(mail_it, headers=me, json=to)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "confirm_email")
+    await client.post("/v1/auth/email/send-code", headers=me)
     code = code_from(mailer.outbox[-1].body)
     await client.post("/v1/auth/email/verify", headers=me, json={"code": code})
-    assert (await client.post("/v1/posts", headers=me, json=post)).status_code == 201
+    assert (await client.post(mail_it, headers=me, json=to)).status_code == 204
 
 
 async def test_asking_again_uses_the_code_already_on_its_way(

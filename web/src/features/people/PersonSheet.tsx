@@ -4,6 +4,7 @@ import { useSafety } from '@/features/safety/safetyStore';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorCode, qk, type Relation } from '@/data/api';
+import { albumKey } from '@/data/api/album';
 import { Button, FaceButton, PersonName, Sheet, useToast, Waiting } from '@/ui';
 import { usePersonSheet } from './personSheetStore';
 
@@ -18,8 +19,10 @@ const said: Record<Exclude<Relation, 'me'>, string> = {
 export function PersonSheet() {
   const { id, from, close: shut } = usePersonSheet();
   const [removing, setRemoving] = useState(false);
+  const [parting, setParting] = useState(false);
   const close = () => {
     setRemoving(false);
+    setParting(false);
     shut();
   };
   const { openReport, openBlock } = useSafety();
@@ -50,6 +53,16 @@ export function PersonSheet() {
       say('Added to your circle.');
     },
   });
+  const part = useMutation({
+    mutationFn: () => api.unfriend(id!),
+    onSuccess: () => {
+      done();
+      void qc.invalidateQueries({ queryKey: albumKey(id!) });
+      close();
+      say('You’re not friends any more.');
+    },
+    onError: () => say('That did not work. Try again.'),
+  });
 
   const p = card?.person;
   const remove = from ? (
@@ -65,10 +78,32 @@ export function PersonSheet() {
     <Sheet
       open={!!id}
       onClose={close}
-      title={removing && from ? `Remove ${from.name} from this room?` : p ? p.name : (from?.name ?? 'Someone')}
+      title={
+        removing && from
+          ? `Remove ${from.name} from this room?`
+          : parting && p
+            ? `Unfriend ${p.name}?`
+            : p
+              ? p.name
+              : (from?.name ?? 'Someone')
+      }
     >
       {removing && from && id ? (
         <RemoveFromRoom id={id} from={from} onCancel={() => setRemoving(false)} done={close} />
+      ) : parting && p ? (
+        <div>
+          <p className="m-0 text-[15px] leading-relaxed">
+            You won’t be able to write to each other or see each other’s albums. {p.name} won’t be told.
+          </p>
+          <div className="mt-4 flex gap-2.5">
+            <Button variant="secondary" className="flex-1" onClick={() => setParting(false)}>
+              Cancel
+            </Button>
+            <Button className="flex-1 !bg-rust-deep" disabled={part.isPending} onClick={() => part.mutate()}>
+              Unfriend
+            </Button>
+          </div>
+        </div>
       ) : (
         <>
           {isPending ? <Waiting as="list" n={1} /> : null}
@@ -150,6 +185,15 @@ export function PersonSheet() {
               </div>
               {card.relation !== 'me' ? (
                 <p className="m-0 mt-4 flex gap-5 text-sm">
+                  {card.relation === 'friends' ? (
+                    <button
+                      type="button"
+                      className="min-h-11 bg-transparent p-0 font-bold text-muted"
+                      onClick={() => setParting(true)}
+                    >
+                      Unfriend
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="min-h-11 bg-transparent p-0 font-bold text-muted"

@@ -6,7 +6,7 @@ import { Button, Check, Field } from '@/ui';
 import { authApi } from '@/data/api/auth';
 import { AuthLayout, FormError, TermsLabel } from '../AuthLayout';
 import { TERMS_VERSION } from './SignupScreen';
-import { Turnstile } from '../Turnstile';
+import { useBotCheck } from '../Turnstile';
 import { describeError, fieldErrors } from '../messages';
 import { useAuth } from '../store';
 import { useHandleCheck } from './SignupScreen';
@@ -28,8 +28,7 @@ export function FinishScreen() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
+  const check = useBotCheck();
   const handleState = useHandleCheck(handle);
 
   async function submit(e: FormEvent) {
@@ -39,21 +38,21 @@ export function FinishScreen() {
     setError(null);
     setFields({});
     try {
-      const auth = await authApi.oauthComplete({
-        handle: handle.trim().toLowerCase(),
-        display_name: name.trim() || undefined,
-        adult_18: true,
-        terms_version: TERMS_VERSION,
-        turnstile_token: token ?? undefined,
-      });
+      const auth = await check.run((token) =>
+        authApi.oauthComplete({
+          handle: handle.trim().toLowerCase(),
+          display_name: name.trim() || undefined,
+          adult_18: true,
+          terms_version: TERMS_VERSION,
+          turnstile_token: token,
+        }),
+      );
       accept(auth);
       router.history.push('/welcome');
     } catch (err) {
       const f = fieldErrors(err);
       setFields(f);
       setError(Object.keys(f).length ? null : describeError(err));
-      setToken(null);
-      setResetSignal((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -104,10 +103,10 @@ export function FinishScreen() {
           error={fields.adult_18}
         />
         <Check label={<TermsLabel />} checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-        <Turnstile onToken={setToken} resetSignal={resetSignal} />
+        {check.box}
         <FormError message={error} />
         <Button type="submit" className="mt-5 w-full" disabled={busy || !adult || !terms || !handle}>
-          {busy ? 'Creating…' : 'Create my account'}
+          {busy && check.asking ? 'Tick the box above' : busy ? 'Creating…' : 'Create my account'}
         </Button>
       </form>
     </AuthLayout>

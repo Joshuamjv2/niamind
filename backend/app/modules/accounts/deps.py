@@ -77,8 +77,8 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 async def get_confirmed_user(user: CurrentUser) -> User:
-    """For anything that reaches other people: the email has to be real. The app asks for the 6 digits and then
-    does it by itself. Niamind's own accounts are made by the team, so theirs is known."""
+    """For when we send an email to someone else for them: theirs has to be real, or anyone could send mail in our
+    name. The app asks for the 6 digits and then does it by itself. Everything else only reminds them. Niamind's own accounts are made by the team, so theirs is known."""
     if user.email_verified_at is None and not is_ours(user.handle):
         raise AppError("confirm_email", "Confirm your email first.", 403)
     return user

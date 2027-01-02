@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response
 
-from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session
+from app.modules.accounts.deps import CurrentUser, Session
 from app.modules.emojis import sending, service
 from app.modules.emojis.schemas import (
     EmojiOut,
@@ -37,7 +37,7 @@ async def look_up(
 
 
 @router.post("", response_model=EmojiOut, status_code=201)
-async def make(body: MakeIn, db: Session, user: ConfirmedUser, redis: Cache) -> EmojiOut:
+async def make(body: MakeIn, db: Session, user: CurrentUser, redis: Cache) -> EmojiOut:
     """Make one from a photo you uploaded."""
     await ratelimit.enforce(redis, f"rl:emoji:{user.id}", MADE_PER_DAY, DAY)
     return await service.make(db, user.id, body.media_id, body.name)
@@ -57,9 +57,7 @@ async def save(code: Code, db: Session, user: CurrentUser) -> EmojiOut:
 
 
 @router.post("/{code}/send", status_code=204)
-async def send(
-    code: Code, body: SendIn, db: Session, user: ConfirmedUser, redis: Cache
-) -> Response:
+async def send(code: Code, body: SendIn, db: Session, user: CurrentUser, redis: Cache) -> Response:
     """Send one you can see to friends in your circle. The same one reaches the same friend once."""
     await ratelimit.enforce(redis, f"rl:emoji-sends:{user.id}", 60, DAY)
     await sending.send(db, user, code, set(body.to))

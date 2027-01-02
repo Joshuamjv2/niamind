@@ -18,7 +18,7 @@ from app.errors import AppError, not_found
 from app.modules.accounts.deps import Session, StaffUser
 from app.modules.accounts.models import RefreshToken, User, UserStatus
 from app.modules.accounts.people import PersonOut, people_by_id
-from app.modules.circle.models import Friendship, Letter
+from app.modules.circle.models import Friendship, Letter, LetterLink
 from app.modules.journal import service as journal
 from app.modules.journal.models import Journal, JournalCopy, JournalEntry, JournalItem
 from app.modules.media.models import Media
@@ -200,6 +200,7 @@ async def sweep_unconfirmed(db: AsyncSession) -> int:
             Comment.author_id,
             Letter.from_id,
             Letter.to_id,
+            LetterLink.from_id,
             Friendship.user_a,
             Friendship.user_b,
             Media.owner_id,

@@ -157,7 +157,7 @@ function SendIt({ e }: { e: MadeEmoji }) {
       close();
       say(`Sent to ${names}.`);
     } catch (err) {
-      if (errorCode(err) !== 'confirm_email') say(failed(err));
+      say(failed(err));
       setBusy(false);
     }
   };
@@ -295,7 +295,7 @@ function Make({ done }: { done: (e: MadeEmoji) => void }) {
       if (still()) close();
       done(e);
     } catch (e) {
-      if (errorCode(e) !== 'confirm_email') say(errorCode(e) === 'no_picture' ? failed(e) : describeError(e));
+      say(errorCode(e) === 'no_picture' ? failed(e) : describeError(e));
     } finally {
       setBusy(false);
     }

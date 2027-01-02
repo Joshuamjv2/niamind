@@ -169,6 +169,20 @@ async def test_bot_check_outage_does_not_lock_people_out(
     assert r.status_code == 201
 
 
+async def test_a_wrong_key_of_ours_does_not_lock_people_out(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(get_settings(), "turnstile_secret_key", "typo")
+
+    def wrong(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"success": False, "error-codes": ["invalid-input-secret"]})
+
+    fake_http(monkeypatch, turnstile, wrong)
+    r = await client.post("/v1/auth/signup", json=signup_body(turnstile_token="whatever"))
+    assert r.status_code == 201
+    assert any("invalid-input-secret" in x.getMessage() for x in caplog.records)
+
+
 # --- breached passwords --------------------------------------------------------------------------
 
 LEAKED = "Tr0ub4dor&3 horse"

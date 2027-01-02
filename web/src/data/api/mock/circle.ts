@@ -54,6 +54,10 @@ export const circleMock = {
     }
     return wait(true);
   },
+  unfriend: (id: string) => {
+    db.friends = db.friends.filter((f) => f !== id);
+    return wait(true);
+  },
   // like the server: a letter you sent leaves your side once it has arrived (unless it came back)
   letters: (): Promise<Letter[]> =>
     wait(db.letters.filter((l) => !(l.dir === 'out' && l.status === 'delivered')).map(letterOut)),

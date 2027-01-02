@@ -233,12 +233,20 @@ async def accept(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None
     await db.commit()
 
 
-async def _said_yes(db: AsyncSession, me: uuid.UUID, asker: uuid.UUID) -> None:
-    """The one who asked hears that you're friends now."""
+async def joined_from_letter(db: AsyncSession, me: uuid.UUID, writer: uuid.UUID) -> None:
+    """They wrote to you and you came: friends, with nobody left to ask."""
+    await _befriend(db, me, writer)
+    await _said_yes(db, me, writer, letter="link")
+
+
+async def _said_yes(
+    db: AsyncSession, me: uuid.UUID, asker: uuid.UUID, letter: str | None = None
+) -> None:
+    """The one who asked (or wrote the letter you came from) hears that you're friends now."""
     who = await db.get(User, me)
     name = who.display_name if who else ""
     push.later(db, asker, "friend_yes", me, name, _now())
-    updates.tell(db, asker, "friend_yes", who=name or None, person=str(me))
+    updates.tell(db, asker, "friend_yes", who=name or None, person=str(me), letter=letter)
 
 
 async def drop_request(db: AsyncSession, me: uuid.UUID, request_id: uuid.UUID) -> None:

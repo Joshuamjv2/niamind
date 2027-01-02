@@ -4,7 +4,7 @@ import { Button, Check, Field, PasswordField, useToast } from '@/ui';
 import { authApi } from '@/data/api/auth';
 import { AuthLayout, FormError, TermsLabel } from '../AuthLayout';
 import { OAuthButtons } from '../OAuthButtons';
-import { Turnstile } from '../Turnstile';
+import { useBotCheck } from '../Turnstile';
 import { describeError, fieldErrors } from '../messages';
 import { useAuth } from '../store';
 
@@ -52,8 +52,7 @@ export function SignupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [resetSignal, setResetSignal] = useState(0);
+  const check = useBotCheck();
   const handleState = useHandleCheck(handle);
   const submitting = useRef(false);
 
@@ -65,25 +64,25 @@ export function SignupScreen() {
     setError(null);
     setFields({});
     try {
-      const auth = await authApi.signup({
-        email: email.trim(),
-        password,
-        handle: handle.trim().toLowerCase(),
-        display_name: name.trim() || undefined,
-        adult_18: true,
-        terms_version: TERMS_VERSION,
-        turnstile_token: token ?? undefined,
-      });
+      const auth = await check.run((token) =>
+        authApi.signup({
+          email: email.trim(),
+          password,
+          handle: handle.trim().toLowerCase(),
+          display_name: name.trim() || undefined,
+          adult_18: true,
+          terms_version: TERMS_VERSION,
+          turnstile_token: token,
+        }),
+      );
       accept(auth);
-      say('Welcome! We emailed you a code to confirm your address (Settings).');
+      say('Welcome! We emailed you a code to confirm your address.');
       router.history.push('/welcome');
     } catch (err) {
       const f = fieldErrors(err);
       if (isEmailTaken(err)) f.email = describeError(err);
       setFields(f);
       setError(Object.keys(f).length ? null : describeError(err));
-      setToken(null);
-      setResetSignal((n) => n + 1);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -139,10 +138,10 @@ export function SignupScreen() {
           error={fields.adult_18}
         />
         <Check label={<TermsLabel />} checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-        <Turnstile onToken={setToken} resetSignal={resetSignal} />
+        {check.box}
         <FormError message={error} />
         <Button type="submit" className="mt-5 w-full" disabled={busy || !ready}>
-          {busy ? 'Creating…' : 'Create account'}
+          {busy && check.asking ? 'Tick the box above' : busy ? 'Creating…' : 'Create account'}
         </Button>
       </form>
       <p className="m-0 mt-6 border-t border-line pt-5 text-center">

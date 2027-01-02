@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from app.config import get_settings
 from app.errors import AppError
 from app.mailer import Mail, Mailer, get_mailer, send_quietly
-from app.modules.accounts.deps import ConfirmedUser, CurrentUser, Session, StaffUser
+from app.modules.accounts.deps import CurrentUser, Session, StaffUser
 from app.modules.accounts.people import PersonOut
 from app.modules.rooms import service as rooms
 from app.modules.spaces import approving, asking, invites, service
@@ -62,7 +62,7 @@ async def discover(
 async def create_space(
     body: CreateSpaceIn,
     db: Session,
-    user: ConfirmedUser,
+    user: CurrentUser,
     redis: Cache,
     tasks: BackgroundTasks,
     mailer: Mailing,
@@ -128,7 +128,7 @@ async def join(slug: str, db: Session, user: CurrentUser, body: JoinIn | None = 
 
 
 @router.post("/{slug}/ask", status_code=204)
-async def ask(slug: str, body: AskIn, db: Session, user: ConfirmedUser, redis: Cache) -> Response:
+async def ask(slug: str, body: AskIn, db: Session, user: CurrentUser, redis: Cache) -> Response:
     """Ask to join a private space. `ask_later`, `rules_unagreed`, `not_private`."""
     await ratelimit.enforce(redis, f"rl:space-ask:{user.id}", 30, 86_400)
     await asking.ask(db, user, await service.get_open(db, slug), body)
@@ -161,7 +161,7 @@ async def show(slug: str, body: ShownIn, db: Session, user: CurrentUser) -> Resp
 
 @router.post("/{slug}/send-again", status_code=204)
 async def send_again(
-    slug: str, db: Session, user: ConfirmedUser, tasks: BackgroundTasks, mailer: Mailing
+    slug: str, db: Session, user: CurrentUser, tasks: BackgroundTasks, mailer: Mailing
 ) -> Response:
     """The team said no, its starter changed it: have another look. `not_yours`, `already_sent`."""
     _post(tasks, mailer, [*await approving.send_again(db, user, slug)])
@@ -176,7 +176,7 @@ async def could_invite(slug: str, db: Session, user: CurrentUser) -> list[Person
 
 @router.post("/{slug}/invites", status_code=204)
 async def invite(
-    slug: str, body: InviteIn, db: Session, user: ConfirmedUser, redis: Cache
+    slug: str, body: InviteIn, db: Session, user: CurrentUser, redis: Cache
 ) -> Response:
     """Invite friends to a space you're in. The answer is the same whoever it reached."""
     await ratelimit.enforce(redis, f"rl:invites:{user.id}", 20, 86_400)

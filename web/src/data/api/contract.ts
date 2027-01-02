@@ -203,6 +203,7 @@ export interface NiamindApi {
   /** ask to be friends (you must share a space). If they asked you first, you are friends now. */
   askFriend(id: string): Promise<Relation>;
   acceptRequest(id: string): Promise<unknown>;
+  unfriend(id: string): Promise<unknown>;
   /** not now: their request just goes away, nobody is told */
   declineRequest(id: string): Promise<unknown>;
   letters(): Promise<Letter[]>;

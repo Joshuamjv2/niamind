@@ -1,6 +1,7 @@
-"""A letter to someone who isn't here yet: open it from a link, join, write back, and wait for the yes."""
+"""A letter to someone who isn't here yet: open it from a link, join, and you're friends."""
 
 import re
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -12,7 +13,8 @@ from app.db import SessionLocal
 from app.mailer import Mail, Mailer
 from app.modules.accounts.models import User
 from app.modules.circle import links
-from app.modules.circle.models import Letter, LetterLink, NoLetters
+from app.modules.circle.models import LetterLink, NoLetters
+from app.modules.updates.models import Update
 from tests.api.test_private import me
 from tests.api.test_safety import staff
 from tests.helpers import bearer, signup
@@ -81,37 +83,31 @@ async def test_from_a_link_to_friends(client: httpx.AsyncClient, amara: Headers)
     assert (await client.post(f"/v1/open-letters/{link['code']}")).status_code == 404
     assert (await client.get(f"/p/letters/{link['code']}")).status_code == 404
 
-    # he writes back; it waits for her yes
-    assert (await client.get("/v1/circle", headers=jackson)).json()["write_back"] == [a]
+    # friends straight away: nobody has to say yes, and she hears about it once
+    hers = (await client.get("/v1/circle", headers=amara)).json()
+    assert [p["id"] for p in hers["friends"]] == [j] and hers["requests"] == []
+    his = (await client.get("/v1/circle", headers=jackson)).json()
+    assert [p["id"] for p in his["friends"]] == [a] and his["asked"] == []
+    async with SessionLocal() as db:
+        (told,) = await db.scalars(select(Update).where(Update.user_id == uuid.UUID(a)))
+        assert told.kind == "friend_yes" and told.data["letter"] == "link"
+
+    # he writes back like to any friend, with no space in common
     reply = {"to": a, "body": "It was good to hear from you."}
     r = await client.post("/v1/letters", headers=jackson, json=reply)
-    assert r.status_code == 201 and r.json()["held"] is True
-    r = await client.post("/v1/letters", headers=jackson, json=reply)
-    assert r.json()["error"]["code"] == "one_waiting"
-    sent = (await client.get("/v1/letters", headers=jackson)).json()
-    assert "held" in [x["status"] for x in sent]
-    assert (await client.get("/v1/letters", headers=amara)).json() == []
-
-    (asking,) = (await client.get("/v1/circle", headers=amara)).json()["requests"]
-    assert asking["person"]["id"] == j and asking["by_letter"] is True
-    await client.post(f"/v1/circle/requests/{asking['id']}/accept", headers=amara)
-    async with SessionLocal() as db:
-        lt = await db.scalar(select(Letter).where(Letter.from_id == j))
-        assert lt and not lt.held and lt.deliver_at - lt.created_at < timedelta(days=1)
+    assert r.status_code == 201 and r.json()["held"] is False
+    assert (await client.get(f"/v1/people/{a}", headers=jackson)).json()["relation"] == "friends"
 
 
-async def test_not_who_she_wrote_to(client: httpx.AsyncClient, amara: Headers) -> None:
+async def test_unfriending_lasts(client: httpx.AsyncClient, amara: Headers) -> None:
     link = await seal(client, amara)
     stranger = bearer(await signup(client, 2))
-    a = await me(client, amara)
+    a, s = await me(client, amara), await me(client, stranger)
     await claim(client, stranger, link["code"])
-    await client.post("/v1/letters", headers=stranger, json={"to": a, "body": "hello"})
-    (asking,) = (await client.get("/v1/circle", headers=amara)).json()["requests"]
-    await client.delete(f"/v1/circle/requests/{asking['id']}", headers=amara)
-    async with SessionLocal() as db:
-        assert await db.scalar(select(func.count()).where(Letter.to_id == a)) == 0
-    await claim(client, stranger, link["code"])  # doesn't ask again
-    assert (await client.get("/v1/circle", headers=amara)).json()["requests"] == []
+    r = await client.delete(f"/v1/circle/friends/{s}", headers=amara)
+    assert r.status_code == 204, r.text
+    await claim(client, stranger, link["code"])  # the same link doesn't bring them back
+    assert (await client.get("/v1/circle", headers=amara)).json()["friends"] == []
     r = await client.post("/v1/letters", headers=stranger, json={"to": a, "body": "hello"})
     assert r.json()["error"]["code"] == "not_friends"
     assert (await claim(client, amara, link["code"])).status_code in (404, 409)
@@ -192,10 +188,7 @@ async def test_reporting_without_an_account(client: httpx.AsyncClient, amara: He
     assert (await client.post(f"/v1/open-letters/{link['code']}")).status_code == 404
 
 
-async def test_an_unconfirmed_writer_or_no_stamps(client: httpx.AsyncClient) -> None:
-    h = bearer(await signup(client, 1, confirmed=False))
-    r = await client.post("/v1/letter-links", headers=h, json={"name": "J", "body": "hi"})
-    assert r.json()["error"]["code"] == "confirm_email"
+async def test_no_stamps(client: httpx.AsyncClient) -> None:
     b = bearer(await signup(client, 2))
     for _ in range(10):
         await seal(client, b)

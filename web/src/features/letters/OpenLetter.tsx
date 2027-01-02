@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorCode } from '@/data/api';
+import { errorCode, qk } from '@/data/api';
 import { letterLinks } from '@/data/api/letterLinks';
 import { postmarkOf } from '@/data/api/postmark';
 import { isApiError } from '@/data/http/errors';
@@ -45,6 +45,7 @@ export function OpenLetter() {
     try {
       const { to, space } = await letterLinks.claim(code);
       forgetLetter();
+      void qc.invalidateQueries({ queryKey: qk.circle }); // you're friends now
       void navigate({ to: '/letters/new', search: { to, ...(space ? { space } : {}) }, replace: true });
     } catch (e) {
       forgetLetter();
